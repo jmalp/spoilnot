@@ -9,9 +9,10 @@ An Apps Script trigger in the owner's Google account starts it every quarter hou
 as the backup; DESIGN 10.4 says why, and how on time the runs are. Setting the trigger up is "On-time reminders"
 below. The job catches up and sends at most one digest a day per user, however many runs start. Each project's run
 signs in as that project's `reminder-job` service account, with workload identity when its repository variables are
-set, otherwise with a key ("How the jobs get their keys"):
+set, otherwise with a key ("How the jobs get their keys"). Since 2026-11-26 both sign in with workload identity, and
+since 2026-11-30 no key is stored: the key column is only the fallback.
 
-| Project | Workload identity (repository variable) | Key until then (repository secret) |
+| Project | Workload identity (repository variable) | Fallback key (repository secret; none stored) |
 | --- | --- | --- |
 | `spoilnot-prod` (testers) | `GCP_SA_REMINDERS_PROD` | `FIREBASE_SERVICE_ACCOUNT_JSON` |
 | `spoilnot-dev` (development, optional) | `GCP_SA_REMINDERS_DEV` | `FIREBASE_SERVICE_ACCOUNT_JSON_DEV` |
@@ -725,7 +726,12 @@ as export-job."):
 - **A key**, while workload identity isn't set up for that job: the JSON key in a repository secret. A job never gets
   the key when its workload identity variables are set.
 
-| Job (workflow name) | Service account | Roles | Variable | Key until then |
+Since 2026-11-26 all four sign in with workload identity (the owner's setup, checked with a dry run of each job and
+the live runs after), and on 2026-11-30 the owner deleted the JSON keys and their two secrets. The key column below is
+only the fallback; to use it again, create a key as in "Create the service account" step 4 and delete the job's
+variable.
+
+| Job (workflow name) | Service account | Roles | Variable | Fallback key (none stored) |
 | --- | --- | --- | --- | --- |
 | `expiry-reminders`, prod | `reminder-job@spoilnot-prod` | Cloud Datastore User, Firebase Cloud Messaging API Admin | `GCP_SA_REMINDERS_PROD` | `FIREBASE_SERVICE_ACCOUNT_JSON` |
 | `expiry-reminders`, dev | `reminder-job@spoilnot-dev` | the same | `GCP_SA_REMINDERS_DEV` | `FIREBASE_SERVICE_ACCOUNT_JSON_DEV` |
