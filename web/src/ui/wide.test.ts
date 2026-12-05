@@ -31,10 +31,21 @@ describe('wide layout (DESIGN 18.9)', () => {
   it('starts at 840 px, as the stylesheet does', () => {
     expect(WIDE_MIN_PX).toBe(840);
     // Every rule of the wide layout is in this one query, so nothing in it reaches a narrower window.
-    const css = readFileSync(join('src', 'ui', 'wide.css'), 'utf8');
-    const queries = [...css.matchAll(/@media ([^{]+)\{/g)].map((m) => m[1]!.trim());
-    expect(queries.length).toBeGreaterThan(0);
-    expect(new Set(queries)).toEqual(new Set([WIDE_QUERY]));
+    // Inside it, only the mouse-or-touch queries of the rows' hover actions (round 2).
+    const css = readFileSync(join('src', 'ui', 'wide.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const top: string[] = [];
+    const nested: string[] = [];
+    let depth = 0;
+    for (const [i, char] of [...css].entries()) {
+      if (char === '{') {
+        const media = /@media ([^{;}]+)$/.exec(css.slice(0, i));
+        if (media) (depth === 0 ? top : nested).push(media[1]!.trim());
+        depth++;
+      } else if (char === '}') depth--;
+    }
+    expect(top.length).toBeGreaterThan(0);
+    expect(new Set(top)).toEqual(new Set([WIDE_QUERY]));
+    expect(new Set(nested)).toEqual(new Set(['(hover: hover)', '(hover: none)']));
   });
 
   it('useWide follows the window across the breakpoint', () => {
@@ -55,8 +66,8 @@ describe('wide layout (DESIGN 18.9)', () => {
     expect(result.current).toBe(false);
   });
 
-  it('splits Recipes only for its list and an open recipe', () => {
-    expect(wideLayout('recipes', { name: 'root' })).toBe('split');
+  it('lays Recipes out as a grid with nothing open, split with a recipe open, and nothing else', () => {
+    expect(wideLayout('recipes', { name: 'root' })).toBe('grid');
     expect(wideLayout('recipes', { name: 'recipe', id: 'r1' })).toBe('split');
     expect(wideLayout('recipes', { name: 'recipeEdit', id: 'r1' })).toBe('full');
     expect(wideLayout('recipes', { name: 'cookMode', id: 'r1', servings: null })).toBe('full');

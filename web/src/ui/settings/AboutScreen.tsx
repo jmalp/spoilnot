@@ -3,6 +3,8 @@ import { str } from '../../core/i18n';
 import { APP_BUILD, WEB_BUILD } from '../../core/version';
 import { Button, Dialog, GroupHeading, IconTile, ListGroup, ListItem, PlainCard, Progress } from '../kit';
 import { DetailScaffold } from '../Scaffold';
+import { SHORTCUTS } from '../shortcuts';
+import { useWide } from '../wide';
 import './settings.css';
 
 /** public/licenses.json, written by scripts/gen-licenses.ts. */
@@ -18,6 +20,7 @@ type Licenses = { texts: string[]; libraries: Library[] };
 export function AboutScreen({ onBack }: { onBack: () => void }) {
   const [licenses, setLicenses] = useState<Licenses | null>(null);
   const [open, setOpen] = useState<Library | null>(null);
+  const wide = useWide();
   useEffect(() => {
     let active = true;
     fetch(`${import.meta.env.BASE_URL}licenses.json`)
@@ -46,6 +49,27 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
           <h2 className="t-section-title">{str('about_privacy_title')}</h2>
           <p className="t-body-large">{str('web_about_privacy_body')}</p>
         </PlainCard>
+        {/* The keyboard shortcuts of a wide window (DESIGN 18.9), listed where a computer user looks for them. */}
+        {wide && (
+          <PlainCard className="sn-about__shortcuts" data-testid="about_shortcuts">
+            <h2 className="t-section-title">{str('web_shortcuts_title')}</h2>
+            <dl className="sn-shortcuts">
+              {(
+                [
+                  [SHORTCUTS.search, str('web_shortcut_search')],
+                  [SHORTCUTS.add, str('web_shortcut_add')],
+                ] as const
+              ).map(([key, what]) => (
+                <div key={key} className="sn-shortcuts__row">
+                  <dt>
+                    <kbd className="sn-kbd t-label-large">{key}</kbd>
+                  </dt>
+                  <dd className="t-body-large">{what}</dd>
+                </div>
+              ))}
+            </dl>
+          </PlainCard>
+        )}
         <GroupHeading text={str('about_licenses')} />
       </div>
       {licenses ? (

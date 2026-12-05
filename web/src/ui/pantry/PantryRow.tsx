@@ -11,6 +11,7 @@ import type { OutItem, PantryItem, PurchaseItem } from '../../domain/pantry/item
 import type { LocalDate } from '../../domain/time';
 import { Button, Dialog, Icon, IconButton, Menu, MenuItem, Radio, StatusTile } from '../kit';
 import { useSwipe } from '../swipe';
+import { useWide } from '../wide';
 import {
   amountDescription,
   chipText,
@@ -91,6 +92,7 @@ function PurchaseRow({
   selected: boolean;
 }) {
   const batch = item.batch;
+  const wide = useWide();
   const swipe = useSwipe((direction) => (direction === 'right' ? actions.onUsedUp(batch) : actions.onThrowAway(batch)));
   const amount = rowAmount(batch.quantity, batch.unit);
   const location = locationLabel(batch.location);
@@ -133,6 +135,23 @@ function PurchaseRow({
           </span>
           {amount && <span className="sn-pantry-row__amount t-row-title">{amount}</span>}
         </button>
+        {/* With a mouse there is no swipe: its two actions show on hover or focus in a wide window (DESIGN 18.9). */}
+        {wide && (
+          <span className="sn-row-actions">
+            <IconButton
+              icon="round/done"
+              label={str('web_row_used_up', item.name)}
+              data-testid={`used_up_${batch.id}`}
+              onClick={() => actions.onUsedUp(batch)}
+            />
+            <IconButton
+              icon="round/delete_outline"
+              label={str('web_row_throw_away', item.name)}
+              data-testid={`throw_away_${batch.id}`}
+              onClick={() => actions.onThrowAway(batch)}
+            />
+          </span>
+        )}
         <PurchaseMenu batch={batch} actions={actions} />
       </div>
     </div>

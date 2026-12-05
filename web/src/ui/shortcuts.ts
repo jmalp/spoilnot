@@ -1,0 +1,53 @@
+// Keyboard shortcuts in a wide window (DESIGN 18.9): "/" puts the cursor in the screen's search field (Pantry,
+// Recipes) or Groceries' quick add, "N" opens Add item on Pantry. A control takes its key with data-shortcut (and says
+// so with aria-keyshortcuts and its tooltip); a key does nothing while the user types in a field, holds a modifier, or
+// has a dialog or sheet open, and nothing on a screen without its control.
+import { useEffect } from 'react';
+
+/** The keys, as data-shortcut holds them and aria-keyshortcuts names them. */
+export const SHORTCUTS = { search: '/', add: 'N' } as const;
+export type Shortcut = (typeof SHORTCUTS)[keyof typeof SHORTCUTS];
+
+/** Where a key would land text: a text field, a text area, a list box, or anything editable. */
+export function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+    return true;
+  }
+  return target instanceof HTMLInputElement && !NOT_TYPED.has(target.type);
+}
+
+const NOT_TYPED = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image']);
+
+/** The shortcut [event] presses, if it is one: "/" or N (either case), with no Command, Control or Option. */
+export function shortcutOf(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>): Shortcut | null {
+  if (event.metaKey || event.ctrlKey || event.altKey) return null;
+  if (event.key === '/') return SHORTCUTS.search;
+  if (event.key === 'n' || event.key === 'N') return SHORTCUTS.add;
+  return null;
+}
+
+/** Listens for the shortcuts while [enabled] (a wide window): the search key focuses, the others click. */
+export function useShortcuts(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
+      const key = shortcutOf(event);
+      if (!key || isTyping(event.target)) return;
+      // A dialog or sheet is modal: its own keys only.
+      if (document.querySelector('dialog[open]')) return;
+      const control = document.querySelector<HTMLElement>(`[data-shortcut="${key}"]`);
+      if (!control) return;
+      event.preventDefault();
+      if (key === SHORTCUTS.search) control.focus();
+      else control.click();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [enabled]);
+}
+
+/** The attributes that give a control [key] in a wide window, and nothing on a phone. */
+export const shortcutProps = (key: Shortcut, wide: boolean) =>
+  wide ? { 'data-shortcut': key, 'aria-keyshortcuts': key } : {};

@@ -34,7 +34,8 @@ import {
   SpoilNotFilterChip,
   useSnackbars,
 } from '../kit';
-import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../Scaffold';
+import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { categoryLabel, locationIcon, locationLabel } from './labels';
 import { AddItemSheet, EditItemSheet } from './ItemForm';
@@ -238,14 +239,8 @@ export function PantryScreen({
       }}
     />
   );
-  const aside =
-    wide && data && !empty ? (
-      <SheetPane>
-        {editSheet || (
-          <PaneHint icon="outlined/kitchen" message={str('web_pantry_pane_hint')} testId="pantry_pane_hint" />
-        )}
-      </SheetPane>
-    ) : undefined;
+  // The pane is there only while an item is open in it; until then the list has the column (DESIGN 18.9).
+  const aside = wide && data && !empty ? editSheet ? <SheetPane>{editSheet}</SheetPane> : null : undefined;
 
   return (
     <TabScaffold
@@ -270,6 +265,8 @@ export function PantryScreen({
               icon="round/add"
               className="sn-header-action"
               data-testid="button_add_item"
+              title={str('web_shortcut_tooltip', str('action_add_item'), SHORTCUTS.add)}
+              {...shortcutProps(SHORTCUTS.add, true)}
               onClick={() => setAdding({ prefill: null })}
             >
               {str('action_add_item')}
@@ -310,6 +307,8 @@ export function PantryScreen({
               placeholder={str('pantry_search')}
               clearLabel={str('action_cancel')}
               testId="pantry_search"
+              title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
+              {...shortcutProps(SHORTCUTS.search, wide)}
             />
           </div>
           <div className="sn-filter-row sn-filter-row--look">

@@ -30,6 +30,7 @@ import {
 } from '../kit';
 import { amountText, categoryLabel, unitLabel } from '../pantry/labels';
 import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { AddToPantryDrafts, type AddToPantryDraft } from './addToPantryDrafts';
 import { AddToPantrySheet, EditGroceryItemSheet } from './GroceryForms';
@@ -548,6 +549,7 @@ function QuickAddField({
   onAdd: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const wide = useWide();
   const add = (value: string) => {
     setOpen(false);
     onAdd(value);
@@ -566,6 +568,8 @@ function QuickAddField({
         enterKeyHint="done"
         maxLength={GroceryRules.MAX_NAME_LENGTH + 12}
         data-testid="grocery_quick_add"
+        title={wide ? str('web_shortcut_tooltip', str('grocery_quick_add'), SHORTCUTS.search) : undefined}
+        {...shortcutProps(SHORTCUTS.search, wide)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();

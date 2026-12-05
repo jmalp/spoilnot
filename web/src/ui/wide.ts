@@ -25,11 +25,11 @@ export function useWide(): boolean {
 }
 
 /**
- * How the current screen fills a wide window: 'split' puts the Recipes list on the left and the open recipe (or a
- * hint to pick one) on the right; 'full' is one screen, as on a phone. Edit and Cook mode, and a recipe opened from
- * another tab, stay full.
+ * How the current screen fills a wide window: 'grid' is the Recipes cards across the tabs' column while no recipe is
+ * open; 'split' puts the list on the left and the open recipe on the right; 'full' is one screen, as on a phone. Edit
+ * and Cook mode, and a recipe opened from another tab, stay full.
  */
-export function wideLayout(tab: Tab, route: Route): 'split' | 'full' {
+export function wideLayout(tab: Tab, route: Route): 'grid' | 'split' | 'full' {
   if (tab !== 'recipes') return 'full';
-  return route.name === 'root' || route.name === 'recipe' ? 'split' : 'full';
+  return route.name === 'root' ? 'grid' : route.name === 'recipe' ? 'split' : 'full';
 }
