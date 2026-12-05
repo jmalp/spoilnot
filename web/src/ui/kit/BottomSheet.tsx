@@ -163,6 +163,9 @@ function ModalSheet({ label, children, onDismiss, testId }: SheetProps) {
     if (!drag.current || !sheet) return;
     const dismissed = drag.current.dy > sheet.offsetHeight * DISMISS_FRACTION;
     drag.current = null;
+    // The keyboard slides away with the sheet instead of after it, as the app's sheets do (owner, 2026-12-05).
+    const focused = document.activeElement;
+    if (dismissed && focused instanceof HTMLElement && sheet.contains(focused)) focused.blur();
     sheet.style.transition = 'transform 200ms var(--sn-motion-standard)';
     sheet.style.transform = dismissed ? 'translateY(100%)' : '';
     window.setTimeout(() => {

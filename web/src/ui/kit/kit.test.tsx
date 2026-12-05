@@ -12,7 +12,7 @@ import {
   UNDO_WINDOW_MS,
   useSnackbars,
 } from '.';
-import { keyboardInset } from './BottomSheet';
+import { BottomSheet, keyboardInset } from './BottomSheet';
 
 describe('kit', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -213,6 +213,41 @@ describe('kit', () => {
     expect(status()).not.toHaveAttribute('data-held');
     act(() => vi.advanceTimersByTime(4_000));
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('BottomSheet', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('a drag down that dismisses takes the focus out of the field at once, so the keyboard leaves with the sheet', () => {
+    const capture = HTMLElement.prototype.setPointerCapture;
+    HTMLElement.prototype.setPointerCapture = () => {};
+    try {
+      const onDismiss = vi.fn();
+      render(
+        <BottomSheet label="Add item" onDismiss={onDismiss}>
+          <input aria-label="Name" />
+        </BottomSheet>,
+      );
+      const field = screen.getByLabelText('Name');
+      act(() => field.focus());
+      expect(field).toHaveFocus();
+      const handle = screen.getByRole('button', { name: 'Add item' });
+      fireEvent.pointerDown(handle, { pointerId: 1, clientY: 100 });
+      fireEvent.pointerMove(handle, { pointerId: 1, clientY: 600 });
+      fireEvent.pointerUp(handle, { pointerId: 1, clientY: 600 });
+      // Still sliding away (200 ms), but the field has let go of the focus already.
+      expect(field).not.toHaveFocus();
+      expect(onDismiss).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(200));
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    } finally {
+      HTMLElement.prototype.setPointerCapture = capture;
+    }
   });
 });
 

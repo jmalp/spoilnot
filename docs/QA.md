@@ -646,6 +646,10 @@ its Home Screen, and three accounts are ready.
     code, and on the removed phone the old code says "That code doesn't work."; the new one finds the household.
     **Android sign-in** (after the release): sign out, sign in with the wrong and the right password, reset password:
     each works as before.
+86. The keyboard leaves with a closing sheet (both apps, after v1, 2026-12-05, DESIGN 6.5, 18): Pantry > Add item,
+    the keyboard is up on Name; go Back: the keyboard slides down with the sheet, not after it. The same with a tap
+    above the sheet, and with Edit item and Add to grocery list. On the iPhone, open Add item, tap Name, then drag the
+    sheet down by its handle: the keyboard goes as the sheet slides away.
 87. Wide windows (web app, after v1, 2026-12-04, DESIGN 18.9), in Safari and Chrome on a computer at
     https://spoilnot-dev.web.app, signed in to a test household: with the window wide, the five tabs are a rail on the
     left and each screen's title lines up with its content. Home: two columns of cards. Pantry: click an item, its
