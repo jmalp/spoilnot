@@ -6,7 +6,6 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -14,7 +13,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotAppTheme
 import com.parcha.spoilnot.core.firebase.RequestEmulatorNetworkAccess
 import com.parcha.spoilnot.core.navigation.DeepLink
 import com.parcha.spoilnot.core.navigation.DeepLinkRouter
@@ -42,6 +41,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().setKeepOnScreenCondition {
             sessionManager.session.value == Session.Loading && SystemClock.uptimeMillis() - start < SPLASH_MAX_MS
         }
+        // The phone's light or dark until the app's own setting is read (SpoilNotAppTheme, DESIGN 6.4).
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A tapped digest opens the app with the FCM data as extras (DESIGN 10.2); a share brings a link (11.1).
@@ -49,12 +49,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by preferences.themeMode.collectAsStateWithLifecycle(ThemeMode.System)
             val colorTheme by preferences.colorTheme.collectAsStateWithLifecycle(ColorTheme.Wallpaper)
-            val dark = when (themeMode) {
-                ThemeMode.System -> isSystemInDarkTheme()
-                ThemeMode.Light -> false
-                ThemeMode.Dark -> true
-            }
-            SpoilNotTheme(darkTheme = dark, colorTheme = colorTheme) {
+            // Also sets the system bars' icons from the app's light or dark, not the phone's (DESIGN 6.4).
+            SpoilNotAppTheme(themeMode = themeMode, colorTheme = colorTheme) {
                 RequestEmulatorNetworkAccess()
                 SpoilNotRoot(Modifier.semantics { testTagsAsResourceId = EXPOSE_TEST_TAGS })
             }

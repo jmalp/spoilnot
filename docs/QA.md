@@ -660,6 +660,13 @@ its Home Screen, and three accounts are ready.
     Narrow the window slowly: below about 840 px the bottom bar comes back and sheets slide up again, as on the iPhone;
     widen it again. Tab (Option-Tab in Safari) from the top reaches the rail first, with a visible ring. On the iPhone,
     nothing looks different.
+88. Status bar icons follow Appearance (both apps, after v1, 2026-12-04, DESIGN 6.4, 18.2): put the phone in dark
+    mode and set Settings > Appearance to Light: the clock, battery and Wi-Fi at the top, and the navigation bar's
+    handle or buttons, are dark on every tab, on a pushed screen (Your kitchen), with Add item open and on a recipe
+    with a photo (the photo has a light band under the icons). Switch to Dark without leaving Settings: the icons turn
+    light at once. Put the phone in light mode with the app on Dark: light icons; on System: they follow the phone.
+    Repeat with a preset theme (Contrast Pop). On the iPhone's Home Screen app, the same with the iPhone in dark mode
+    and the app on Light: the status bar's text stays readable.
 
 ## 3. Conditions
 
