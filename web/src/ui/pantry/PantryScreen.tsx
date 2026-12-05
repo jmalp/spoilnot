@@ -257,15 +257,28 @@ export function PantryScreen({
       aside={aside}
       testId="screen_pantry"
       actions={
-        <SortGroupMenu
-          sort={query.sort}
-          grouping={query.grouping}
-          onSort={(sort) => setQuery({ ...query, sort })}
-          onGroup={(grouping) => setQuery({ ...query, grouping })}
-        />
+        <>
+          <SortGroupMenu
+            sort={query.sort}
+            grouping={query.grouping}
+            onSort={(sort) => setQuery({ ...query, sort })}
+            onGroup={(grouping) => setQuery({ ...query, grouping })}
+          />
+          {/* In a wide window Add item is in the header, next to what it adds to, not floating (DESIGN 18.9). */}
+          {wide && data && !empty && (
+            <Button
+              icon="round/add"
+              className="sn-header-action"
+              data-testid="button_add_item"
+              onClick={() => setAdding({ prefill: null })}
+            >
+              {str('action_add_item')}
+            </Button>
+          )}
+        </>
       }
       fab={
-        data && !empty ? (
+        !wide && data && !empty ? (
           <Fab
             icon="round/add"
             label={str('action_add_item')}
@@ -322,6 +335,7 @@ export function PantryScreen({
             today={today}
             actions={actions}
             onOpen={onOpen}
+            selectedId={wide && editing ? editing.batch.id : null}
           />
         </>
       )}
@@ -409,6 +423,7 @@ function PantryList({
   today,
   actions,
   onOpen,
+  selectedId,
 }: {
   groups: PantryItemGroup[];
   query: PantryQuery;
@@ -416,6 +431,8 @@ function PantryList({
   today: string;
   actions: BatchActions;
   onOpen: (item: PantryItem) => void;
+  /** The batch open in the Edit pane (DESIGN 18.9). */
+  selectedId: string | null;
 }) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   // The rows are held with the query that picked them and every batch, so all of them change at once (Android's
@@ -467,6 +484,7 @@ function PantryList({
                     actions={actions}
                     onOpen={onOpen}
                     highlight={remote.has(line.key)}
+                    selected={line.item.kind === 'purchase' && line.item.batch.id === selectedId}
                   />
                 ),
               )}

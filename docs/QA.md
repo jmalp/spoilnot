@@ -650,13 +650,18 @@ its Home Screen, and three accounts are ready.
     the keyboard is up on Name; go Back: the keyboard slides down with the sheet, not after it. The same with a tap
     above the sheet, and with Edit item and Add to grocery list. On the iPhone, open Add item, tap Name, then drag the
     sheet down by its handle: the keyboard goes as the sheet slides away.
-87. Wide windows (web app, after v1, 2026-12-04, DESIGN 18.9), in Safari and Chrome on a computer at
+87. Wide windows (web app, after v1, 2026-12-04, polished 2026-12-05, DESIGN 18.9), in Safari and Chrome on a computer at
     https://spoilnot-dev.web.app, signed in to a test household: with the window wide, the five tabs are a rail on the
-    left and each screen's title lines up with its content. Home: two columns of cards. Pantry: click an item, its
-    Edit item opens on the right while the list still scrolls and clicks; change the quantity and Save: the row shows
-    it and the pane is empty again; Add item opens as a centered dialog with a Close (×). Plan: the whole week side by side,
-    add a meal to Thursday. Recipes: click two recipes in turn; Back closes the right pane; Edit fills the window.
-    Groceries: the aisles in two columns; check an item off and it moves to In cart without the other aisles jumping.
+    left with Settings at its foot, and switching tabs leaves each title in the same place (no tab has a Settings
+    button in its header). Click Settings on the rail, open About, click it again: Settings, and one Back returns to
+    the tab. Home: two columns of cards. Pantry: click an item, its Edit item opens on the right, the row is outlined,
+    while the list still scrolls and clicks; change the quantity and Save: the row shows it, the outline goes and the
+    pane is empty again; Add item, in the header after Sort, opens as a centered dialog with a Close (×). Narrow the
+    window to about 1000 px: the filter chips wrap onto a second row and all of them can be clicked. Plan: the whole
+    week side by side, add a meal to Thursday. Recipes: click two recipes in turn; × in the recipe's top-right corner
+    closes the right pane; Edit fills the window, with Back. Groceries: the aisles in two columns; check an item off
+    and it moves to In cart without the other aisles jumping, and Add 1 to pantry shows in In cart's header after
+    Clear cart.
     Narrow the window slowly: below about 840 px the bottom bar comes back and sheets slide up again, as on the iPhone;
     widen it again. Tab (Option-Tab in Safari) from the top reaches the rail first, with a visible ring. On the iPhone,
     nothing looks different.

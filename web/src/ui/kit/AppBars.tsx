@@ -54,10 +54,13 @@ export function NavigationBar<T extends string>({
   items,
   selected,
   onSelect,
+  footer,
 }: {
   items: NavigationItem<T>[];
   selected: T;
   onSelect: (id: T) => void;
+  /** After the tabs: the rail's Settings button in a wide window (DESIGN 18.9). */
+  footer?: ReactNode;
 }) {
   return (
     <nav className="m3-navigation-bar">
@@ -80,6 +83,7 @@ export function NavigationBar<T extends string>({
           </button>
         );
       })}
+      {footer}
     </nav>
   );
 }

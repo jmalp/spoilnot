@@ -50,6 +50,7 @@ export const PantryItemRow = memo(function PantryItemRow({
   actions,
   onOpen,
   highlight = false,
+  selected = false,
 }: {
   item: PantryItem;
   today: LocalDate;
@@ -57,9 +58,18 @@ export const PantryItemRow = memo(function PantryItemRow({
   onOpen: (item: PantryItem) => void;
   /** Changed on another phone a moment ago (DESIGN 6.4). */
   highlight?: boolean;
+  /** Open in the Edit pane beside the list in a wide window (DESIGN 18.9): outlined, and "current" to VoiceOver. */
+  selected?: boolean;
 }) {
   return item.kind === 'purchase' ? (
-    <PurchaseRow item={item} today={today} actions={actions} onOpen={onOpen} highlight={highlight} />
+    <PurchaseRow
+      item={item}
+      today={today}
+      actions={actions}
+      onOpen={onOpen}
+      highlight={highlight}
+      selected={selected}
+    />
   ) : (
     <OutRow item={item} onOpen={onOpen} />
   );
@@ -71,12 +81,14 @@ function PurchaseRow({
   actions,
   onOpen,
   highlight,
+  selected,
 }: {
   item: PurchaseItem;
   today: LocalDate;
   actions: BatchActions;
   onOpen: (item: PantryItem) => void;
   highlight: boolean;
+  selected: boolean;
 }) {
   const batch = item.batch;
   const swipe = useSwipe((direction) => (direction === 'right' ? actions.onUsedUp(batch) : actions.onThrowAway(batch)));
@@ -93,7 +105,7 @@ function PurchaseRow({
 
   return (
     <div
-      className={`sn-segment sn-pantry-row ${highlight ? 'sn-remote-highlight' : ''}`}
+      className={`sn-segment sn-pantry-row ${highlight ? 'sn-remote-highlight' : ''} ${selected ? 'sn-pantry-row--selected' : ''}`}
       data-testid={`pantry_item_${batch.id}`}
       data-remote={highlight || undefined}
     >
@@ -103,6 +115,7 @@ function PurchaseRow({
           type="button"
           className="sn-pantry-row__main m3-state"
           aria-label={description}
+          aria-current={selected ? 'true' : undefined}
           onClick={() => {
             if (!swipe.wasDragged()) onOpen(item);
           }}
