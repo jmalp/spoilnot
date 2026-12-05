@@ -34,7 +34,7 @@ import {
   SpoilNotFilterChip,
   useSnackbars,
 } from '../kit';
-import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../Scaffold';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { categoryLabel, locationIcon, locationLabel } from './labels';
@@ -239,8 +239,14 @@ export function PantryScreen({
       }}
     />
   );
-  // The pane is there only while an item is open in it; until then the list has the column (DESIGN 18.9).
-  const aside = wide && data && !empty ? editSheet ? <SheetPane>{editSheet}</SheetPane> : null : undefined;
+  const aside =
+    wide && data && !empty ? (
+      <SheetPane>
+        {editSheet || (
+          <PaneHint icon="outlined/kitchen" message={str('web_pantry_pane_hint')} testId="pantry_pane_hint" />
+        )}
+      </SheetPane>
+    ) : undefined;
 
   return (
     <TabScaffold

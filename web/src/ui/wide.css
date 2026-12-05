@@ -156,15 +156,6 @@
     flex: none;
     width: clamp(360px, 40%, 560px);
   }
-  /* No recipe open: the cards across the whole column, no empty pane beside them. */
-  .sn-split--grid > .sn-split__list {
-    flex: 1;
-    min-width: 0;
-  }
-  .sn-split--grid .sn-recipe-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
-  }
   .sn-split__detail {
     position: relative;
     flex: 1;
@@ -278,6 +269,18 @@
   }
   .m3-sheet-pane .m3-sheet__content {
     padding-top: 24px;
+  }
+  /* The pane beside a list while nothing is open in it (PaneHint): a dashed card saying what goes there. */
+  .sn-pane-hint {
+    flex: 1;
+    display: flex;
+    border-radius: 28px;
+    border: 1px dashed var(--md-sys-color-outline-variant);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+  .sn-split__detail > .sn-pane-hint {
+    position: absolute;
+    inset: 24px;
   }
 
   /* Home: two columns of cards (HomeScreen); the install and join request cards span both. */

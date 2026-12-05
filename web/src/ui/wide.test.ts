@@ -66,8 +66,8 @@ describe('wide layout (DESIGN 18.9)', () => {
     expect(result.current).toBe(false);
   });
 
-  it('lays Recipes out as a grid with nothing open, split with a recipe open, and nothing else', () => {
-    expect(wideLayout('recipes', { name: 'root' })).toBe('grid');
+  it('splits Recipes only for its list and an open recipe', () => {
+    expect(wideLayout('recipes', { name: 'root' })).toBe('split');
     expect(wideLayout('recipes', { name: 'recipe', id: 'r1' })).toBe('split');
     expect(wideLayout('recipes', { name: 'recipeEdit', id: 'r1' })).toBe('full');
     expect(wideLayout('recipes', { name: 'cookMode', id: 'r1', servings: null })).toBe('full');

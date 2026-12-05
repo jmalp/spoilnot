@@ -1594,6 +1594,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-05 | Web fix: Groceries' quick add dropped an add made before the list had loaded, which is why `csp.spec.ts`' sign-up-to-reset flow under the hosting headers failed now and then (2026-12-04 locally, 2026-12-05 in the prod web deploy, both passing on retry): the test adds Eggs about 100 ms after the household is created, while the lists listener waits for the creation to reach the server and listens again 250 ms after (9.1's `retryAfterOwnWrites`); a trace showed the Add tap during that wait, no write, no error, and the list arriving about 300 ms after the creation's ack, with "Eggs" still in the field. Reproduced with `--repeat-each=20 --retries=0`: 2 of the first 16 runs failed this way (the run's other failures came from the Mac sleeping mid-run). An add is now kept until the list and its own items have loaded, then made and checked for Already on the list against that list (right after a switch it was checked against the old list's items). New browser test in `groceries.spec.ts` (the listen channel blocked: the text stays and nothing is written, then it is added once); it fails without the fix. Afterwards the CSP test passed 20 of 20 runs (`--repeat-each=20 --retries=0`), with 499 unit, 70 browser and 7 hosting-header tests green. Android drops the add the same way (follow-up). QA flow 89 | 5.3, 18.7, DECISIONS, QA |
 | 2026-12-05 | The web app's wide layout, polished (round 1 of the owner's desktop review, approved from before and after screenshots at 1440 by 900): Settings moves from every tab's header to the foot of the navigation rail, labelled; every tab uses one column up to 1440 px, so the titles no longer move between tabs (Recipes' list and open recipe included); filter chips wrap instead of running off the edge; the Pantry row being edited is outlined and marked current, like the open recipe's card; Pantry's Add item and Groceries' Add N to pantry move from floating buttons to the header and In cart's header; the open recipe's pane closes with × in its corner, like Pantry's Edit pane. Phones and windows under 840 px are unchanged (the iPhone screenshots are). Tests: four new cases in `wide.spec.ts` and new screenshots, a `navigation.test.ts` case for `openSettings`; QA flow 87 updated | 18.9, QA, DECISIONS |
 | 2026-12-05 | The web app's wide layout, polished, round 2 (the rest of the owner's desktop review, approved from before and after screenshots at 1440 by 900 and 2560 by 1440): Plan's empty slots are dashed outlines, a meal's name has the card's width, the week's arrows sit by its dates; Recipes' cards fill the column until one opens; Pantry's Edit pane shows only while an item is open; with a mouse a row's swipe actions show on hover and focus (Used up and Throw away, Delete); "/" goes to search or Groceries' quick add and N opens Add item, listed in tooltips and Settings > About; secondary text a step larger and darker. Recipes on a very wide monitor was already in the 1440 px column (no change). Phones and windows under 840 px are unchanged (the iPhone screenshots are). Tests: five new or rewritten cases in `wide.spec.ts`, new screenshots (all references re-recorded: the comparison's color threshold had let pale-on-pale changes through), `shortcuts.test.tsx`, `wide.test.ts`; QA flow 87 extended | 18.9, QA, DECISIONS |
+| 2026-12-05 | The web app's wide layout: the side cards are back on Pantry and Recipes (the owner's request after round 2, approved from before and after screenshots at 1440 by 900). In a wide window Pantry's Edit pane and Recipes' recipe pane are always beside the list; with nothing open each is the dashed card with the tab's icon ("Choose an item to edit it here.", "Choose a recipe to see it here."), as after round 1, so Recipes' cards no longer spread across the column. The rest of round 2 stays (Plan, the hover actions, "/" and N, the larger secondary text, the panes' × and the outlined open row or card). Phones and windows under 840 px are unchanged (the iPhone screenshots are). Tests: the Recipes and Pantry cases of `wide.spec.ts` (the side card, dashed, beside the list; the list kept when a pane opens), eight wide screenshots re-recorded (Pantry, its hover, Add item over it, Recipes; light and dark), `wide.test.ts`; QA flow 87 updated | 18.9, QA, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 
@@ -1957,10 +1958,12 @@ below 840 px, every iPhone included, nothing changes, not a pixel (every rule is
   wheel can't scroll a row sideways.
 - **Sheets are centered dialogs** (560 px wide, 28 px corners, faded in): the drag handle becomes a Close (×) button
   in the corner; Escape and a click outside close them as before. Dialogs are centered in the window.
-- **Panes only while something is open in them**: Pantry's list and Recipes' cards have the whole column until an
-  item or recipe is chosen; there is no empty pane. The list stays the same one when its pane opens or closes (its
-  scroll, its search and the keyboard's place stay). Panes close with Close (×) at their top-right corner, as the
-  dialogs do; neither has Back. The item or recipe open in a pane is outlined in primary in the list (3 px) and is
+- **A side card beside Pantry's and Recipes' lists**, always there in a wide window: while nothing is open in it, a
+  dashed card with the tab's icon says what goes there ("Choose an item to edit it here.", "Choose a recipe to see it
+  here."), so the list keeps one width whether or not something is open (the owner brought it back, 2026-12-05,
+  after round 2 had dropped it). The list stays the same one when an item or recipe opens or closes (its scroll, its
+  search and the keyboard's place stay). Panes close with Close (×) at their top-right corner, as the dialogs do,
+  and the side card comes back; neither has Back. The item or recipe open in a pane is outlined in primary in the list (3 px) and is
   "current" to VoiceOver (`aria-current`).
 - **Row actions on hover**: with a mouse there is no swipe, so a row's swipe actions show as icon buttons between
   the row and its ⋮ while the pointer is on the row or the keyboard's focus is in it: Pantry's Used up and Throw
@@ -1978,7 +1981,7 @@ below 840 px, every iPhone included, nothing changes, not a pixel (every rule is
   list and Recent activity on the right; the install and join request cards across both.
 - **Pantry**: Edit item opens in a pane beside the list (up to 440 px) instead of a sheet; the list stays usable, a
   click on another item opens that one (an unsaved edit is dropped, as when a sheet is closed), and Close (×) or
-  Escape closes it, giving the list its width back. Add item and the other sheets stay dialogs.
+  Escape closes it. With nothing open the pane is the side card. Add item and the other sheets stay dialogs.
 - **Plan**: the whole week side by side, each day a column with its slots; the row of day buttons is hidden (every
   day is on screen). Days wrap onto a second row where a column would be narrower than about 148 px (9.25 rem, so
   larger text wraps sooner). Empty slots are quieter than planned meals: a dashed outline on the page instead of a
@@ -1986,23 +1989,22 @@ below 840 px, every iPhone included, nothing changes, not a pixel (every rule is
   the card's whole width and up to three lines. The week's ‹ › are either side of its dates at the start of the row
   (the dates keep one width, so the arrows stay put from week to week), with Go to this week after them. Today is
   the highlight card with its Today badge, as on a phone.
-- **Recipes**: with no recipe open, the cards across the whole column (as many 200 px or wider as fit: six at 1440
-  px). Opening one puts the box on the left (40% of the column, 360 to 560 px) and the recipe on the right; opening
-  another replaces it (`openInPane`), so Close (or the browser's Back) closes the pane and the grid comes back. Edit
-  and Cook mode take the whole window, with Back, as do recipes opened from Home or Plan.
+- **Recipes**: the box on the left (40% of the column, 360 to 560 px) and the open recipe on the right. Opening
+  another recipe replaces it (`openInPane`), so Close (or the browser's Back) closes the pane; with none open the
+  pane is the side card. Edit and Cook mode take the whole window, with Back, as do recipes opened from Home or Plan.
 - **Groceries**: the aisles in two columns (in order, left to right), In cart across both.
 - Settings and its screens, Insights and sign-in keep the phone's column, with the rail and aligned headers.
 
 `wide.spec.ts` checks the switch at 839 and 840 px (bar, sheet, rail first in the page), the rail's names, order,
 current tab, Option-Tab and Settings last, Settings at the rail's foot and every tab's title at the same x, each
-screen's layout and behaviour (the panes' ×, opening and closing, and the list kept through them; the Recipes grid's
-columns; the marked row and card; the chips wrapping at 1024 px; the actions in the headers and their order; Plan's
+screen's layout and behaviour (the side cards, the panes' ×, opening and closing, and the list kept through them;
+the marked row and card; the chips wrapping at 1024 px; the actions in the headers and their order; Plan's
 slots, names, arrows and today), the row actions (hidden until hover or focus, names, Option-Tab order, Undo), the
 shortcuts (each screen's, not while typing, with Command or under a dialog, the tooltips and About's card), the
 secondary text's sizes and colors against 839 px, and screenshots at 1440 by 900 in light and dark.
 `shortcuts.test.tsx` checks the keys' rules. The iPhone screenshots of `screens.spec.ts` and `a11y.spec.ts` are
-unchanged, which shows the phone layout is. Close, the shortcuts' words and the row actions' names are web-only
-strings (`strings-web.xml`).
+unchanged, which shows the phone layout is. Close, the side cards' words, the shortcuts' words and the row actions'
+names are web-only strings (`strings-web.xml`).
 
 ## 19. Visual overhaul (after v1)
 

@@ -1,7 +1,7 @@
 // The layout for wide windows (DESIGN 18.9), on Safari on a Mac at 1440 by 900 (the desktop project): the rail in
 // place of the bottom bar from 840 px with Settings at its foot, every tab's title in one place, sheets as centered
-// dialogs, Recipes' cards across the column until one opens beside the list, Pantry's Edit pane only while an item is
-// open (closed with ×, the open row or card marked), Plan's whole week with quiet empty slots, Home's and Groceries'
+// dialogs, Recipes' list beside the open recipe and Pantry's beside Edit item, each pane a dashed card saying what goes
+// there while nothing is open (closed with ×, the open row or card marked), Plan's whole week with quiet empty slots, Home's and Groceries'
 // two columns, wrapping filter chips, the main actions in headers, the rows' swipe actions on hover, the "/" and N
 // shortcuts, and the larger secondary text. Below 840 px the phone layout is drawn unchanged; the iPhone screenshots
 // of screens.spec.ts are its check.
@@ -199,18 +199,19 @@ test("Settings is at the rail's foot, and every tab's title starts in the same p
   await expect(page.getByTestId('screen_groceries')).toBeVisible();
 });
 
-test('Recipes: the cards fill the column until one opens beside them; × brings the grid back', async ({ page }) => {
+test('Recipes: the open recipe beside the list; another replaces it, Close (×) closes it', async ({ page }) => {
   const { hid, uid } = await signedIn(page);
   await seedKitchen(hid, uid);
   await tab(page, 'Recipes').click();
   await expect(page.getByTestId('recipe_card')).toHaveCount(2);
-  // Nothing open: no pane, and the grid across the column, four or more cards to a row.
-  await expect(page.getByTestId('screen_recipe_detail')).toHaveCount(0);
-  const grid = page.getByTestId('recipe_grid');
-  const columns = () => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-  expect(await columns()).toBeGreaterThanOrEqual(4);
-  expect((await box(grid)).width).toBeGreaterThan(1200);
-  // A search typed in the grid stays through the switch: the list is the same one, not drawn again.
+  // Nothing open: the pane beside the list is a dashed card saying what goes there.
+  const hint = page.getByTestId('recipes_pane_hint');
+  await expect(hint).toContainText('Choose a recipe to see it here.');
+  await expect(hint).toHaveCSS('border-top-style', 'dashed');
+  const list = await box(page.getByTestId('screen_recipes'));
+  expect(list.width).toBeLessThanOrEqual(560);
+  expect((await box(hint)).x).toBeGreaterThanOrEqual(list.x + list.width);
+  // A search typed in the list stays when a recipe opens: the list is the same one, not drawn again.
   await page.getByTestId('recipe_search').fill('pan');
   await expect(page.getByTestId('recipe_card')).toHaveCount(1);
   await page.getByTestId('screen_recipes').evaluate((el) => (el.dataset.mark = 'kept'));
@@ -220,11 +221,10 @@ test('Recipes: the cards fill the column until one opens beside them; × brings 
   await expect(page.getByTestId('recipe_search')).toHaveValue('pan');
   await expect(page.locator('[data-testid="screen_recipes"][data-mark="kept"]')).toHaveCount(1);
   await page.getByTestId('recipe_search').fill('');
-  // The list stays on screen beside the recipe, narrower, the card marked as the open one.
+  // The list stays on screen, the card marked as the open one; the recipe takes the hint's place.
   await expect(pancakes).toHaveAttribute('aria-current', 'true');
-  const list = await box(page.getByTestId('screen_recipes'));
+  await expect(hint).toHaveCount(0);
   const detail = await box(page.getByTestId('screen_recipe_detail'));
-  expect(list.width).toBeLessThanOrEqual(560);
   expect(detail.x).toBeGreaterThanOrEqual(list.x + list.width);
   await page.getByRole('button', { name: /^Weeknight chicken curry with rice/ }).click();
   await expect(page.getByTestId('recipe_title')).toHaveText('Weeknight chicken curry with rice');
@@ -237,7 +237,7 @@ test('Recipes: the cards fill the column until one opens beside them; × brings 
   expect(closeBox.x).toBeGreaterThan(editBox.x);
   await close.click();
   await expect(page.getByTestId('screen_recipe_detail')).toHaveCount(0);
-  expect((await box(grid)).width).toBeGreaterThan(1200);
+  await expect(hint).toBeVisible();
   // Edit takes the whole window, as on a phone, with Back; its Back returns to the two panes.
   await pancakes.click();
   await page.getByTestId('recipe_edit').click();
@@ -253,13 +253,12 @@ test('Pantry: Edit item opens beside the list, which stays usable', async ({ pag
   await seedKitchen(hid, uid);
   await tab(page, 'Pantry').click();
   await expect(page.getByTestId('pantry_item_rice')).toBeVisible();
-  // Until an item is chosen there is no pane: the list has the whole column.
-  const aside = page.locator('.sn-screen__aside');
-  await expect(aside).toHaveCount(0);
-  const header = await box(page.locator('.sn-screen-header'));
-  const wideRow = await box(page.getByTestId('pantry_item_rice'));
-  expect(wideRow.x + wideRow.width).toBeGreaterThan(header.x + header.width - 40);
-  // The list is the same one once the pane opens beside it (its scroll and search stay).
+  // Until an item is chosen the pane beside the list is a dashed card saying what goes there.
+  const hint = page.getByTestId('pantry_pane_hint');
+  await expect(hint).toContainText('Choose an item to edit it here.');
+  await expect(hint).toHaveCSS('border-top-style', 'dashed');
+  expect((await box(hint)).x).toBeGreaterThan((await box(page.getByTestId('pantry_item_rice'))).x + 300);
+  // The list is the same one once an item opens in the pane (its scroll and search stay).
   await page.locator('.sn-screen__content').evaluate((el) => (el.dataset.mark = 'kept'));
   await page.getByTestId('pantry_item_rice').click();
   const pane = page.getByRole('region', { name: 'Edit item' });
@@ -282,7 +281,7 @@ test('Pantry: Edit item opens beside the list, which stays usable', async ({ pag
   // Escape closes it; Save saves and closes it.
   await pane.getByLabel('Name').press('Escape');
   await expect(pane).toHaveCount(0);
-  await expect(aside).toHaveCount(0);
+  await expect(hint).toBeVisible();
   await expect(page.locator('[aria-current="true"]')).toHaveCount(0);
   await page.getByTestId('pantry_item_eggs').click();
   await pane.getByLabel('Name').fill('Free-range eggs');
@@ -631,7 +630,7 @@ test('"/" goes to the search field or quick add, N opens Add item, never while t
   await page.keyboard.press('/');
   await expect(page.getByTestId('grocery_quick_add')).toBeFocused();
   await expect(page.getByTestId('grocery_quick_add')).toHaveAttribute('title', 'Add an item (/)');
-  // Recipes: its search, in the grid and beside an open recipe.
+  // Recipes: its search, in the list beside the pane.
   await tab(page, 'Recipes').click();
   await expect(page.getByTestId('recipe_card')).toHaveCount(2);
   await blurAll(page);
