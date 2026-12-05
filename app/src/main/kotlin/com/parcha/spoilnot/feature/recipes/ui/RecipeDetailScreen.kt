@@ -64,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -228,6 +229,12 @@ private val HeaderHeight = 220.dp
 /** How far the page overlaps the header, with its rounded top. */
 private val PageOverlap = 28.dp
 
+/** Below the status bar, the band over a recipe's photo fades out over this height. */
+private val StatusBarFade = 24.dp
+
+/** The band behind the status bar: the photo shows through a little, the icons stay readable on it. */
+private const val STATUS_BAR_BAND_ALPHA = 0.88f
+
 /**
  * A recipe (DESIGN 5.5, 19.12): the photo or the letter block, then the page with the title, the facts as pills, the
  * ingredients as a checklist with the servings stepper beside their heading, Add to grocery list and I cooked this,
@@ -250,12 +257,31 @@ internal fun RecipeBody(
     val page = SpoilNotSurfaces.current.page
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        RecipeImage(
-            c.imageUrl,
-            Modifier.fillMaxWidth().height(HeaderHeight + statusBar),
-            recipe.title,
-            RecipeLetterSize.Header,
-        )
+        Box {
+            RecipeImage(
+                c.imageUrl,
+                Modifier.fillMaxWidth().height(HeaderHeight + statusBar),
+                recipe.title,
+                RecipeLetterSize.Header,
+            )
+            // The status bar's icons follow the theme (DESIGN 6.4), so a photo under them gets a band of the page's
+            // color that fades out: dark icons on a dark photo were unreadable. The letter's block needs none.
+            if (c.imageUrl != null) {
+                val band = statusBar + StatusBarFade
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(band)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to page.copy(alpha = STATUS_BAR_BAND_ALPHA),
+                                statusBar / band to page.copy(alpha = STATUS_BAR_BAND_ALPHA),
+                                1f to Color.Transparent,
+                            ),
+                        ),
+                )
+            }
+        }
         Column(
             Modifier
                 .offset(y = -PageOverlap)
