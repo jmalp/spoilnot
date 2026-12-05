@@ -920,7 +920,9 @@ Compose, Firebase or DataStore update (their code is in it; "Baseline profile").
   an `overrides` entry in that project's `package.json` (scoped to the old line, like `"glob@^10"`, so other users
   are untouched), check that the callers' APIs still exist in the new version, run the project's tests, and add a
   DECISIONS entry saying when to remove it. All four projects pass `npm audit`: since 2026-11-14, and `web/` since
-  2026-11-25, when the audit stopped listing its build-time deepmerge (DECISIONS 2026-11-25). The overrides (DECISIONS 2026-11-14): `@grpc/grpc-js` in `web/` and
+  2026-11-25, when the audit stopped listing its build-time deepmerge (DECISIONS 2026-11-25). The exception is
+  `tar` inside the Firebase CLI in `firebase/`: its advisories need `tar` 8, which the CLI doesn't allow yet, so it
+  waits for Dependabot's `firebase/` update that brings a CLI allowing it, with no override (DECISIONS 2026-12-04). The overrides (DECISIONS 2026-11-14): `@grpc/grpc-js` in `web/` and
   `firebase/` (the Firebase web SDK pins it to 1.9 for its Node build; drop it when a release lifts that pin, and
   update `firebase` in both projects together), glob, minimatch, uuid and OpenTelemetry core in the Firebase CLI and
   the web build tools, and `@babel/plugin-transform-runtime` in `web/`, which only lets `@vitejs/plugin-react`
