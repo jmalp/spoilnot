@@ -16,6 +16,7 @@ import {
   signUp,
   uidOf,
   uniqueEmail,
+  uniqueHouseholdName,
 } from './support';
 
 test.afterEach(closeOtherPhones);
@@ -27,7 +28,7 @@ const rows = (page: Page) => page.getByTestId('pantry_list').locator('[data-test
 
 async function pantryWithItems(page: Page) {
   const email = uniqueEmail('Sam');
-  const household = `Pantry ${Date.now()}`;
+  const household = uniqueHouseholdName('Pantry');
   await openApp(page);
   await signUp(page, 'Sam', email);
   await createHousehold(page, household);
@@ -49,6 +50,9 @@ async function pantryWithItems(page: Page) {
   ]);
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
   await expect(rows(page)).toHaveCount(5);
+  // The seeded rows can come in more than one snapshot, and the app rightly highlights the later ones as another
+  // phone's for 1.5 s (DESIGN 6.4): a test starts once the list is still, so it sees only what it does itself.
+  await expect(page.getByTestId('pantry_list').locator('[data-remote]')).toHaveCount(0);
   return { email, hid };
 }
 
@@ -194,7 +198,7 @@ test('swipe to use up and Undo; throw away with a reason; mark some opened; anot
 
 test('three expired purchases fold into a header', async ({ page }) => {
   const email = uniqueEmail('Sam');
-  const household = `Expired ${Date.now()}`;
+  const household = uniqueHouseholdName('Expired');
   await openApp(page);
   await signUp(page, 'Sam', email);
   await createHousehold(page, household);
@@ -215,7 +219,7 @@ test('a new filter starts the list at the top, also when the default view has no
   page,
 }) => {
   const email = uniqueEmail('Sam');
-  const household = `Pantry top ${Date.now()}`;
+  const household = uniqueHouseholdName('Pantry top');
   await openApp(page);
   await signUp(page, 'Sam', email);
   await createHousehold(page, household);
