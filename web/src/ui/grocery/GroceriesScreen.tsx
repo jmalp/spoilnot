@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { map, of } from 'rxjs';
 import { useSessionDraft } from '../../core/drafts';
 import { messageId } from '../../core/errors';
@@ -30,6 +30,7 @@ import {
 } from '../kit';
 import { amountText, categoryLabel, unitLabel } from '../pantry/labels';
 import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { useWide } from '../wide';
 import { AddToPantryDrafts, type AddToPantryDraft } from './addToPantryDrafts';
 import { AddToPantrySheet, EditGroceryItemSheet } from './GroceryForms';
 import { GroceryRow } from './GroceryRow';
@@ -257,6 +258,8 @@ export function GroceriesScreen({
   const suggestions = useMemo(() => GroceryLayout.suggestions(text, shown, pantryData), [text, shown, pantryData]);
 
   const checkedCount = view.inCart.length;
+  // In a wide window Add to pantry sits in In cart's header, by the items it adds, not floating (DESIGN 18.9).
+  const wide = useWide();
   return (
     <TabScaffold
       title={<ListMenu lists={lists ?? []} current={list} onSelect={(l) => onSelectList(l.id)} onDialog={setDialog} />}
@@ -272,7 +275,7 @@ export function GroceriesScreen({
       testId="screen_groceries"
       wide
       fab={
-        checkedCount > 0 ? (
+        !wide && checkedCount > 0 ? (
           <Fab
             icon="round/inventory_2"
             label={plural('grocery_add_to_pantry', checkedCount, checkedCount)}
@@ -301,6 +304,17 @@ export function GroceriesScreen({
             list && actUndo(() => groceryService.clearChecked(hid, actor, list.id, shown), str('grocery_cleared'))
           }
           row={rowProps}
+          addToPantry={
+            wide && checkedCount > 0 ? (
+              <Button
+                icon="round/inventory_2"
+                data-testid="button_add_to_pantry"
+                onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
+              >
+                {plural('grocery_add_to_pantry', checkedCount, checkedCount)}
+              </Button>
+            ) : undefined
+          }
           aisleHint={aisleHint}
           onAisleHintDone={() => preferences.set({ aisleHintDone: true })}
         />
@@ -431,6 +445,7 @@ function GroceryListView({
   onToggleCart,
   onClear,
   row,
+  addToPantry,
   aisleHint,
   onAisleHintDone,
 }: {
@@ -439,6 +454,8 @@ function GroceryListView({
   onToggleCart: () => void;
   onClear: () => void;
   row: (item: GroceryItem) => Parameters<typeof GroceryRow>[0];
+  /** In a wide window, Add to pantry after Clear cart (DESIGN 18.9). */
+  addToPantry?: ReactNode;
   aisleHint: boolean;
   onAisleHintDone: () => void;
 }) {
@@ -487,6 +504,7 @@ function GroceryListView({
             <Button variant="text" onClick={onClear} data-testid="button_clear_checked">
               {str('grocery_clear_checked')}
             </Button>
+            {addToPantry}
           </div>
           {cartOpen && (
             <div className="sn-group">

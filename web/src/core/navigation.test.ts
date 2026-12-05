@@ -1,6 +1,17 @@
 // Ported from TabNavigatorTest.
 import { describe, expect, it } from 'vitest';
-import { depth, goBack, initialNav, navigate, openInPane, selectTab, showRoot, top, type NavState } from './navigation';
+import {
+  depth,
+  goBack,
+  initialNav,
+  navigate,
+  openInPane,
+  openSettings,
+  selectTab,
+  showRoot,
+  top,
+  type NavState,
+} from './navigation';
 
 const recipe = (id: string) => ({ name: 'recipe', id }) as const;
 const settings = { name: 'settings' } as const;
@@ -76,5 +87,14 @@ describe('navigation', () => {
     // Anything else is pushed as usual.
     s = openInPane(openInPane(s, recipe('r1')), { name: 'recipeEdit', id: 'r1' });
     expect(s.stacks.recipes).toEqual([{ name: 'root' }, recipe('r1'), { name: 'recipeEdit', id: 'r1' }]);
+  });
+
+  it("openSettings pushes Settings once: from one of its screens it goes back to it (the rail's button, DESIGN 18.9)", () => {
+    let s = openInPane(selectTab(initialNav(), 'recipes'), recipe('r1'));
+    s = openSettings(s);
+    expect(s.stacks.recipes).toEqual([{ name: 'root' }, recipe('r1'), settings]);
+    expect(openSettings(s)).toEqual(s);
+    s = openSettings(navigate(s, householdSettings));
+    expect(s.stacks.recipes).toEqual([{ name: 'root' }, recipe('r1'), settings]);
   });
 });

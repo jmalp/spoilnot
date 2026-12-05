@@ -12,6 +12,7 @@ import {
   type IconName,
 } from './kit';
 import { ripple } from './kit/ripple';
+import { useWide } from './wide';
 import './scaffold.css';
 
 /** The floating button at 100% text (64 px) and its 16 px margin: snackbars show above it, as Scaffold places them. */
@@ -22,7 +23,8 @@ const FAB_INSET_PX = 64 + 16;
  * [eyebrow] line over the title, the screen's actions and the Settings button, content centered at most 640 px wide,
  * and an optional extended FAB. The header is the old top app bar's 64 px at 100% text and keeps its color while the
  * content scrolls. With [innerScroll] the content fills the screen and scrolls itself (a fixed search and filters
- * above a list).
+ * above a list). In a wide window the header spans the tabs' one column and has no Settings button: Settings is at the
+ * rail's foot (DESIGN 18.9).
  */
 export function TabScaffold({
   title,
@@ -46,7 +48,7 @@ export function TabScaffold({
   fab?: ReactNode;
   joinRequests?: number;
   innerScroll?: boolean;
-  /** In a wide window, a column up to 1200 px instead of 640 (Home, Plan, Groceries; DESIGN 18.9). */
+  /** In a wide window, the tabs' column (up to 1440 px) instead of 640 (Home, Plan, Groceries; DESIGN 18.9). */
   wide?: boolean;
   /** In a wide window, a pane beside the content under the same header (Pantry's Edit item; DESIGN 18.9). */
   aside?: ReactNode;
@@ -54,6 +56,8 @@ export function TabScaffold({
   children: ReactNode;
 }) {
   const snackbars = useSnackbars();
+  // In a wide window Settings is at the foot of the rail instead (AppShell, DESIGN 18.9).
+  const wideWindow = useWide();
   const [fabRef, fabSpace] = useFabSpace(Boolean(fab));
   useEffect(() => {
     if (!fab) return;
@@ -77,7 +81,7 @@ export function TabScaffold({
         </div>
         <div className="sn-screen-header__actions">
           {actions}
-          <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />
+          {!wideWindow && <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />}
         </div>
       </header>
       {aside ? (
@@ -103,8 +107,7 @@ export function TabScaffold({
  * again.
  */
 function SettingsButton({ joinRequests, onClick }: { joinRequests: number; onClick: () => void }) {
-  const label =
-    joinRequests > 0 ? plural('open_settings_with_requests', joinRequests, joinRequests) : str('open_settings');
+  const label = settingsLabel(joinRequests);
   return (
     <button
       type="button"
@@ -120,6 +123,41 @@ function SettingsButton({ joinRequests, onClick }: { joinRequests: number; onCli
           {joinRequests}
         </span>
       )}
+    </button>
+  );
+}
+
+const settingsLabel = (joinRequests: number) =>
+  joinRequests > 0 ? plural('open_settings_with_requests', joinRequests, joinRequests) : str('open_settings');
+
+/**
+ * Settings at the foot of the navigation rail in a wide window (DESIGN 18.9), where every tab's header had its own
+ * Settings button: the same tonal circle with a person and the join request badge, in a rail item's place with
+ * "Settings" under it, named as the header's button is.
+ */
+export function RailSettingsButton({ joinRequests, onClick }: { joinRequests: number; onClick: () => void }) {
+  const label = settingsLabel(joinRequests);
+  return (
+    <button
+      type="button"
+      className="m3-navigation-bar__item sn-rail-settings"
+      aria-label={label}
+      title={label}
+      data-testid="rail_settings"
+      onClick={onClick}
+      onPointerDown={ripple}
+    >
+      <span className="sn-settings-button sn-rail-settings__circle m3-state">
+        <Icon name="round/person" />
+        {joinRequests > 0 && (
+          <span className="m3-badge" aria-hidden>
+            {joinRequests}
+          </span>
+        )}
+      </span>
+      <span className="m3-navigation-bar__label" aria-hidden>
+        {str('settings')}
+      </span>
     </button>
   );
 }
@@ -167,10 +205,16 @@ export function DetailScaffold({
   testId,
   header = 'bar',
   eyebrow,
+  closes = false,
   children,
 }: {
   title: string;
   onBack: () => void;
+  /**
+   * A pane beside a list in a wide window (the open recipe, DESIGN 18.9): Close (×) at the end of the buttons, as on
+   * Pantry's Edit pane and the dialogs, in place of Back at the start. With header 'pushed' or 'overlay'.
+   */
+  closes?: boolean;
   actions?: ReactNode;
   /** Stays in place while the content scrolls under it. */
   fab?: ReactNode;
@@ -191,7 +235,10 @@ export function DetailScaffold({
     snackbars.setBottomInset(inset);
     return () => snackbars.setBottomInset(0);
   }, [inset, snackbars]);
-  const back = <RoundIconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />;
+  const back = closes ? null : <RoundIconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />;
+  const close = closes ? (
+    <RoundIconButton icon="round/close" label={str('web_close')} onClick={onBack} data-testid="pane_close" />
+  ) : null;
   const top =
     header === 'pushed' ? (
       <header className="sn-pushed-header">
@@ -199,6 +246,7 @@ export function DetailScaffold({
           {back}
           <span className="sn-pushed-header__spacer" />
           {actions}
+          {close}
         </div>
         {eyebrow && (
           <p className="t-screen-eyebrow c-on-surface-variant sn-pushed-header__eyebrow" data-testid="screen_eyebrow">
@@ -218,6 +266,7 @@ export function DetailScaffold({
           {back}
           <span className="sn-pushed-header__spacer" />
           {actions}
+          {close}
         </div>
       </header>
     ) : (

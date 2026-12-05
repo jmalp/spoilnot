@@ -1,6 +1,7 @@
 // The layout for wide windows (DESIGN 18.9), on Safari on a Mac at 1440 by 900 (the desktop project): the rail in
-// place of the bottom bar from 840 px, sheets as centered dialogs, Recipes and Pantry with a pane beside the list,
-// Plan's whole week, Home's and Groceries' two columns. Below 840 px the phone layout is drawn unchanged; the iPhone
+// place of the bottom bar from 840 px with Settings at its foot, every tab's title in one place, sheets as centered
+// dialogs, Recipes and Pantry with a pane beside the list (closed with ×, the open row or card marked), Plan's whole
+// week, Home's and Groceries' two columns, wrapping filter chips, and the main actions in headers. Below 840 px the phone layout is drawn unchanged; the iPhone
 // screenshots of screens.spec.ts are its check.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
@@ -124,7 +125,7 @@ test('the bottom bar becomes a rail at 840 px, and sheets become dialogs', async
   await expect.poll(async () => (await nav.boundingBox())?.width).toBe(600);
 });
 
-test('the rail: five tabs in order, the current one marked, reachable with Tab', async ({ page }) => {
+test('the rail: five tabs in order, the current one marked, reachable with Tab, Settings last', async ({ page }) => {
   await signedIn(page);
   const nav = page.getByRole('navigation');
   await expect(nav).toMatchAriaSnapshot(`
@@ -134,6 +135,7 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab',
       - button "Plan"
       - button "Recipes"
       - button "Groceries"
+      - button "Open settings"
   `);
   await expect(tab(page, 'Home')).toHaveAttribute('aria-current', 'page');
   // Tab from the top of the page lands on the rail first, with the focus ring showing. Safari's Tab reaches only text
@@ -148,6 +150,11 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab',
   await expect(page.getByTestId('screen_pantry')).toBeVisible();
   await expect(tab(page, 'Pantry')).toHaveAttribute('aria-current', 'page');
   await expect(tab(page, 'Home')).not.toHaveAttribute('aria-current', 'page');
+  // After the last tab, Settings.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Alt+Tab');
+  await expect(tab(page, 'Groceries')).toBeFocused();
+  await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('rail_settings')).toBeFocused();
   // Every tab is at least 48 px tall, and its label is not cut.
   for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Groceries']) {
     expect((await box(tab(page, name))).height).toBeGreaterThanOrEqual(48);
@@ -156,7 +163,38 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab',
   }
 });
 
-test('Recipes: the open recipe beside the list; another replaces it, Back closes it', async ({ page }) => {
+test("Settings is at the rail's foot, and every tab's title starts in the same place", async ({ page }) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+  const settings = page.getByTestId('rail_settings');
+  await expect(settings).toHaveAccessibleName('Open settings');
+  await expect(settings).toContainText('Settings');
+  const rail = await box(page.getByRole('navigation'));
+  const button = await box(settings);
+  expect(button.y + button.height).toBeGreaterThan(rail.y + rail.height - 100);
+  const titles: number[] = [];
+  for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Groceries']) {
+    await tab(page, name).click();
+    const title = page.getByRole('heading', { level: 1 }).first();
+    await expect(title).toBeVisible();
+    titles.push(Math.round((await box(title)).x));
+    // No header has a Settings button of its own.
+    await expect(page.locator('.sn-screen-header .sn-settings-button')).toHaveCount(0);
+  }
+  expect(new Set(titles).size).toBe(1);
+  // It opens Settings on top of the current tab; pressed again, from one of Settings' screens, it goes back to
+  // Settings instead of stacking another, and one Back returns to the tab.
+  await settings.click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true, level: 1 })).toBeVisible();
+  await page.getByTestId('row_about').click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true, level: 1 })).toHaveCount(0);
+  await settings.click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByTestId('screen_groceries')).toBeVisible();
+});
+
+test('Recipes: the open recipe beside the list; another replaces it, Close (×) closes it', async ({ page }) => {
   const { hid, uid } = await signedIn(page);
   await seedKitchen(hid, uid);
   await tab(page, 'Recipes').click();
@@ -174,11 +212,16 @@ test('Recipes: the open recipe beside the list; another replaces it, Back closes
   await page.getByRole('button', { name: /^Weeknight chicken curry with rice/ }).click();
   await expect(page.getByTestId('recipe_title')).toHaveText('Weeknight chicken curry with rice');
   await expect(pancakes).not.toHaveAttribute('aria-current', 'true');
-  // Back closes the pane instead of going back to Pancakes.
-  await page.getByRole('button', { name: 'Back' }).click();
+  // The pane closes with × in its corner, as Pantry's Edit pane and the dialogs do: no Back in it.
+  const detailPane = page.getByTestId('screen_recipe_detail');
+  await expect(detailPane.getByRole('button', { name: 'Back' })).toHaveCount(0);
+  const close = detailPane.getByRole('button', { name: 'Close' });
+  const [closeBox, editBox] = [await box(close), await box(page.getByTestId('recipe_edit'))];
+  expect(closeBox.x).toBeGreaterThan(editBox.x);
+  await close.click();
   await expect(page.getByTestId('screen_recipe_detail')).toHaveCount(0);
   await expect(page.getByTestId('recipes_pane_hint')).toBeVisible();
-  // Edit takes the whole window, as on a phone; its Back returns to the two panes.
+  // Edit takes the whole window, as on a phone, with Back; its Back returns to the two panes.
   await pancakes.click();
   await page.getByTestId('recipe_edit').click();
   await expect(page.getByTestId('screen_recipe_edit')).toBeVisible();
@@ -202,15 +245,20 @@ test('Pantry: Edit item opens beside the list, which stays usable', async ({ pag
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   const [list, side] = [await box(page.getByTestId('pantry_item_rice')), await box(pane)];
   expect(side.x).toBeGreaterThan(list.x + list.width);
-  // The Add item button stays clear of the pane.
-  const fab = await box(page.getByTestId('fab_add_item'));
-  expect(fab.x + fab.width).toBeLessThanOrEqual(side.x);
+  // The row in the pane is marked, outlined and "current" to VoiceOver; opening another moves the mark.
+  const main = (id: string) => page.getByTestId(`pantry_item_${id}`).locator('.sn-pantry-row__main');
+  await expect(main('rice')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('pantry_item_rice')).toHaveClass(/sn-pantry-row--selected/);
+  await expect(page.locator('[aria-current="true"]')).toHaveCount(1);
   await page.getByTestId('pantry_item_eggs').click();
   await expect(pane.getByLabel('Name')).toHaveValue('Eggs');
+  await expect(main('eggs')).toHaveAttribute('aria-current', 'true');
+  await expect(main('rice')).not.toHaveAttribute('aria-current');
   // Escape closes it; Save saves and closes it.
   await pane.getByLabel('Name').press('Escape');
   await expect(pane).toHaveCount(0);
   await expect(page.getByTestId('pantry_pane_hint')).toBeVisible();
+  await expect(page.locator('[aria-current="true"]')).toHaveCount(0);
   await page.getByTestId('pantry_item_eggs').click();
   await pane.getByLabel('Name').fill('Free-range eggs');
   await pane.getByRole('button', { name: 'Save' }).click();
@@ -275,7 +323,7 @@ for (const dark of [false, true]) {
     await page.mouse.move(0, 899); // no hover on the row
     await shot(page, `wide_pantry_edit_${suffix}`);
     await page.keyboard.press('Escape');
-    await page.getByTestId('fab_add_item').click();
+    await page.getByTestId('button_add_item').click();
     await expect(page.getByTestId('sheet_add_item')).toBeVisible();
     await shot(page, `wide_add_item_${suffix}`);
     await page.keyboard.press('Escape');
@@ -326,3 +374,67 @@ for (const dark of [false, true]) {
     await shot(page, `wide_plan_${suffix}`, [page.getByTestId('plan_week_range'), page.locator('.sn-plan-day__title')]);
   });
 }
+
+test("Pantry's filter chips wrap onto another row instead of running off the edge", async ({ page }) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await tab(page, 'Pantry').click();
+  await page.getByTestId('pantry_item_rice').click(); // the pane leaves the list less room
+  const row = page.getByTestId('pantry_filter_fridge').locator('..');
+  // Nothing to scroll sideways, and every chip inside the row.
+  expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const rowBox = await box(row);
+  const chips = row.locator('[data-testid^="pantry_filter_"]');
+  const tops = new Set<number>();
+  for (const chip of await chips.all()) {
+    const b = await box(chip);
+    expect(b.x + b.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+    tops.add(Math.round(b.y));
+  }
+  expect(tops.size).toBeGreaterThan(1);
+  // The chips on the second row work as on the first.
+  await page.getByTestId('pantry_filter_lowStock').click();
+  await expect(page.getByTestId('pantry_filter_lowStock')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('pantry_item_eggs')).toHaveCount(0);
+});
+
+test('the main actions sit in headers: Add item beside Sort, Add to pantry beside Clear cart', async ({ page }) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+  await tab(page, 'Pantry').click();
+  await expect(page.getByTestId('pantry_item_rice')).toBeVisible();
+  // No floating button: Add item is the header's last action, after Sort and group, so Tab reaches it there.
+  await expect(page.getByTestId('fab_add_item')).toHaveCount(0);
+  const actions = page.locator('.sn-screen-header__actions');
+  await expect(actions.getByTestId('button_add_item')).toHaveText('Add item');
+  expect(
+    await actions.evaluate((el) =>
+      Array.from(el.querySelectorAll('button')).map(
+        (b) => b.getAttribute('data-testid') ?? b.getAttribute('aria-label'),
+      ),
+    ),
+  ).toEqual(['Sort and group', 'button_add_item']);
+  await page.getByTestId('button_add_item').click();
+  await expect(page.getByTestId('sheet_add_item')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('sheet_add_item')).toHaveCount(0);
+
+  await tab(page, 'Groceries').click();
+  await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
+  await expect(page.getByTestId('fab_add_to_pantry')).toHaveCount(0);
+  // In cart's header: the heading, Clear cart, then Add 1 to pantry.
+  const header = page.getByTestId('cart_header');
+  expect(
+    await header.evaluate((el) => Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim())),
+  ).toEqual(['In cart (1)', 'Clear cart', 'Add 1 to pantry']);
+  await header.getByTestId('button_add_to_pantry').click();
+  await expect(page.getByTestId('sheet_add_to_pantry')).toContainText('Bread');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('sheet_add_to_pantry')).toHaveCount(0);
+  // Ticking another item counts it; with the cart empty the button goes with the header.
+  await page.getByTestId('grocery_item_tortillas').getByRole('checkbox').click();
+  await expect(header.getByTestId('button_add_to_pantry')).toHaveText('Add 2 to pantry');
+  await header.getByTestId('button_clear_checked').click();
+  await expect(page.getByTestId('cart_header')).toHaveCount(0);
+});

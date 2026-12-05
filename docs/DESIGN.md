@@ -1592,6 +1592,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-04 | The status bar's and navigation bar's icons follow the app's Appearance setting, not the phone's dark mode (owner's report: on a light theme the clock, battery and Wi-Fi could not be seen). `MainActivity` sets the theme through `SpoilNotAppTheme`, which applies edge-to-edge again with dark icons for a light app and light icons for a dark one whenever Appearance or the phone changes; a recipe's photo gets a band of the page color behind the status bar. New `SystemBarsTest`; QA flow 88. The web app's `theme-color` already followed Appearance; nothing changes there | 6.4, 18.2, 19.12, QA, DECISIONS |
 | 2026-12-05 | Release 1.2.0 (build 16, commit `2e1c2c6`, tag `v1.2.0`) through App Distribution, with the owner's notes; the web app from the same commit to spoilnot-dev, then spoilnot-prod, each after the full test gate (499 unit, 69 browser and 7 hosting-header tests; on the prod run `csp.spec.ts`'s sign-up flow passed on its retry). It ships the wide-window web layout (#188), the keyboard leaving with a closing sheet (#187), status bar icons that follow Appearance (#190) and the dependency updates (#186). No rules changed since 1.1.1, so none were deployed; `minSupportedBuild` stays 13 and `minWebBuild` 3. | 13 |
 | 2026-12-05 | Web fix: Groceries' quick add dropped an add made before the list had loaded, which is why `csp.spec.ts`' sign-up-to-reset flow under the hosting headers failed now and then (2026-12-04 locally, 2026-12-05 in the prod web deploy, both passing on retry): the test adds Eggs about 100 ms after the household is created, while the lists listener waits for the creation to reach the server and listens again 250 ms after (9.1's `retryAfterOwnWrites`); a trace showed the Add tap during that wait, no write, no error, and the list arriving about 300 ms after the creation's ack, with "Eggs" still in the field. Reproduced with `--repeat-each=20 --retries=0`: 2 of the first 16 runs failed this way (the run's other failures came from the Mac sleeping mid-run). An add is now kept until the list and its own items have loaded, then made and checked for Already on the list against that list (right after a switch it was checked against the old list's items). New browser test in `groceries.spec.ts` (the listen channel blocked: the text stays and nothing is written, then it is added once); it fails without the fix. Afterwards the CSP test passed 20 of 20 runs (`--repeat-each=20 --retries=0`), with 499 unit, 70 browser and 7 hosting-header tests green. Android drops the add the same way (follow-up). QA flow 89 | 5.3, 18.7, DECISIONS, QA |
+| 2026-12-05 | The web app's wide layout, polished (round 1 of the owner's desktop review, approved from before and after screenshots at 1440 by 900): Settings moves from every tab's header to the foot of the navigation rail, labelled; every tab uses one column up to 1440 px, so the titles no longer move between tabs (Recipes' list and open recipe included); filter chips wrap instead of running off the edge; the Pantry row being edited is outlined and marked current, like the open recipe's card; Pantry's Add item and Groceries' Add N to pantry move from floating buttons to the header and In cart's header; the open recipe's pane closes with × in its corner, like Pantry's Edit pane. Phones and windows under 840 px are unchanged (the iPhone screenshots are). Tests: four new cases in `wide.spec.ts` and new screenshots, a `navigation.test.ts` case for `openSettings`; QA flow 87 updated | 18.9, QA, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 
@@ -1920,7 +1921,8 @@ release.
 | W6b | Notifications: Settings > Notifications, web push (the FCM web token as a `platform: web` device, the job's `webpush`) and the notification explainer of 5.4; the app tour removed | The notification flows pass on WebKit with the push APIs played by the test, the service worker's push handling and the job's `webpush` part are tested, and a push reaches an iPhone in QA (WebKit in Playwright has no Push API) |
 | W7 | Release: hosting config, `scripts/deploy-web.sh`, install help, performance check (Lighthouse), docs | The owner's iPhone QA passes; deployed to prod with the owner's OK |
 
-**18.9 Wide windows** (after v1, 2026-12-04; the owner's choices from real screenshots and mockups at 1440 by 900).
+**18.9 Wide windows** (after v1, 2026-12-04; the owner's choices from real screenshots and mockups at 1440 by 900;
+polished 2026-12-05, round 1 of the owner's desktop review, approved from before and after screenshots).
 On a computer the phone layout stretched across the window: the title at the far left, the content in a 640 px
 column in the middle and the five tabs spread along the bottom. From a window width of **840 px** (Material 3's
 *expanded* size class; `WIDE_MIN_PX` in `web/src/ui/wide.ts`) the web app lays itself out for a wide window instead.
@@ -1931,33 +1933,48 @@ below 840 px, every iPhone included, nothing changes, not a pixel (every rule is
 - **Navigation rail**: the bottom bar's five tabs, in the same order with the same icons and labels, down the left
   edge (96 px, the bar's color, the tabs from 44 px down). It comes before the screen in the page, so Tab and
   VoiceOver reach it first, as drawn. Hover and the focus ring are the kit's state layer.
-- **Headers** line up with their screen's column instead of the window's edges: the title at the column's left,
-  the actions and Settings at its right, with 24 px more air above. Pushed screens' Back and actions, a recipe's
-  buttons over its hero and Start cooking keep to the 640 px column too.
+- **Settings at the rail's foot**: the headers' Settings button (the tonal circle with a person, the owner's join
+  request badge, "Open settings" to VoiceOver) moves to the bottom of the rail with "Settings" under it, after the
+  five tabs in the page, and leaves every tab's header: one place on every tab instead of a different spot on each.
+  It opens Settings on the current tab; pressed while Settings or one of its screens is open, it goes back to
+  Settings instead of opening it twice (`openSettings` in `navigation.ts`).
+- **One column for every tab**, up to 1440 px (the width Plan's week needs): Home, Pantry with its pane, Plan,
+  Recipes with its pane and Groceries all use it, so each tab's title starts at the same place and doesn't move when
+  switching tabs. **Headers** line up with that column instead of the window's edges: the title at its left, the
+  actions at its right, with 24 px more air above. Pushed screens' Back and actions, a recipe's buttons over its hero
+  and Start cooking keep to the 640 px column.
+- **Main actions next to what they act on**, not floating: Pantry's Add item is a button at the end of its header,
+  after Sort and group; Groceries' Add N to pantry is a button in In cart's header, after Clear cart. Each comes
+  where it is drawn in the page, so Tab and VoiceOver reach it there. (On a phone both stay floating buttons.)
+- **Filter chips wrap** onto more rows (Pantry's filters, Recipes' tags) instead of running off the edge: a mouse
+  wheel can't scroll a row sideways.
 - **Sheets are centered dialogs** (560 px wide, 28 px corners, faded in): the drag handle becomes a Close (×) button
-  in the corner; Escape and a click outside close them as before. Dialogs are centered in the window. The Add item
-  button and Groceries' Add to pantry stay in the window's bottom-right corner (owner's choice), except beside
-  Pantry's pane (below).
-- **Home**: two columns of cards up to 1200 px wide: Needs attention, today's meals and Use it up on the left; Your
-  kitchen, the grocery list and Recent activity on the right; the install and join request cards across both.
+  in the corner; Escape and a click outside close them as before. Dialogs are centered in the window.
+- **Panes close with ×**: Pantry's Edit pane and the open recipe have Close (×) at their top-right corner, as the
+  dialogs do; neither has Back. The item or recipe open in a pane is outlined in primary in the list (3 px) and is
+  "current" to VoiceOver (`aria-current`).
+- **Home**: two columns of cards: Needs attention, today's meals and Use it up on the left; Your kitchen, the grocery
+  list and Recent activity on the right; the install and join request cards across both.
 - **Pantry**: Edit item opens in a pane beside the list (up to 440 px) instead of a sheet; the list stays usable, a
   click on another item opens that one (an unsaved edit is dropped, as when a sheet is closed), and Close (×) or
   Escape closes it. With nothing open the pane says "Choose an item to edit it here." Add item and the other sheets
-  stay dialogs. The Add item button sits at the list's bottom corner, clear of the pane's Save.
-- **Plan**: the whole week side by side, up to 1440 px, each day a column with its slots; the row of day buttons is
-  hidden (every day is on screen). Days wrap onto a second row where a column would be narrower than about 148 px
-  (9.25 rem, so larger text wraps sooner).
-- **Recipes**: the box on the left (40% of the window, 360 to 560 px) and the open recipe on the right, its card
-  outlined and marked current. Opening another recipe replaces it (`openInPane`), so Back closes the pane; with none
-  open the pane says "Choose a recipe to see it here." Edit and Cook mode take the whole window, as do recipes
+  stay dialogs.
+- **Plan**: the whole week side by side, each day a column with its slots; the row of day buttons is hidden (every
+  day is on screen). Days wrap onto a second row where a column would be narrower than about 148 px (9.25 rem, so
+  larger text wraps sooner).
+- **Recipes**: the box on the left (40% of the column, 360 to 560 px) and the open recipe on the right. Opening
+  another recipe replaces it (`openInPane`), so Close (or the browser's Back) closes the pane; with none open the
+  pane says "Choose a recipe to see it here." Edit and Cook mode take the whole window, with Back, as do recipes
   opened from Home or Plan.
-- **Groceries**: up to 1200 px, the aisles in two columns (in order, left to right), In cart across both.
+- **Groceries**: the aisles in two columns (in order, left to right), In cart across both.
 - Settings and its screens, Insights and sign-in keep the phone's column, with the rail and aligned headers.
 
 `wide.spec.ts` checks the switch at 839 and 840 px (bar, sheet, rail first in the page), the rail's names, order,
-current tab and Option-Tab, each screen's layout and behaviour, and screenshots of all six at 1440 by 900 in light
-and dark. The iPhone screenshots of `screens.spec.ts` and `a11y.spec.ts` are unchanged, which shows the phone layout
-is. Strings for the pane hints and Close are web-only (`strings-web.xml`).
+current tab, Option-Tab and Settings last, Settings at the rail's foot and every tab's title at the same x, each
+screen's layout and behaviour (the panes' ×, the marked row and card, the chips wrapping at 1024 px, the actions in
+the headers and their order), and screenshots of all six at 1440 by 900 in light and dark. The iPhone screenshots of
+`screens.spec.ts` and `a11y.spec.ts` are unchanged, which shows the phone layout is. Strings for the pane hints and
+Close are web-only (`strings-web.xml`).
 
 ## 19. Visual overhaul (after v1)
 

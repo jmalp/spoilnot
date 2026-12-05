@@ -84,6 +84,16 @@ export function openInPane(state: NavState, route: Route): NavState {
   return top(state).name === route.name ? replace(state, route) : navigate(state, route);
 }
 
+/**
+ * Opens Settings from the rail in a wide window (DESIGN 18.9), where its button stays on screen: on top of the current
+ * tab, or back to it when Settings or one of its screens is already open there, so it never stacks twice.
+ */
+export function openSettings(state: NavState): NavState {
+  const stack = state.stacks[state.tab];
+  const at = stack.findIndex((r) => r.name === 'settings');
+  return at < 0 ? navigate(state, { name: 'settings' }) : withStack(state, state.tab, stack.slice(0, at + 1));
+}
+
 /** Null when there is nothing left to pop, so the browser should handle Back. */
 export function goBack(state: NavState): NavState | null {
   const stack = state.stacks[state.tab];

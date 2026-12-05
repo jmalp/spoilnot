@@ -37,9 +37,12 @@ export function RecipeDetailScreen({
   onBack,
   onEdit,
   onCook,
+  inPane = false,
 }: {
   recipeId: string;
   onBack: () => void;
+  /** Beside the Recipes list in a wide window: Close (×) instead of Back (DESIGN 18.9). */
+  inPane?: boolean;
   onEdit: () => void;
   onCook: (servings: number | null) => void;
 }) {
@@ -73,6 +76,7 @@ export function RecipeDetailScreen({
     <DetailScaffold
       title=""
       onBack={onBack}
+      closes={inPane}
       testId="screen_recipe_detail"
       // The hero runs under the status bar, with Back, the star, Edit and ⋮ as round buttons over it (DESIGN 19.12).
       header="overlay"

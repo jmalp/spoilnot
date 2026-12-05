@@ -36,7 +36,7 @@ import {
   type IconName,
   type NavigationItem,
 } from './kit';
-import { EmptyState, PaneHint, TabScaffold } from './Scaffold';
+import { EmptyState, PaneHint, RailSettingsButton, TabScaffold } from './Scaffold';
 import { useWide, wideLayout } from './wide';
 import './shell.css';
 
@@ -77,7 +77,16 @@ export function AppShell() {
   const turnOnReminders = () => void turnOn(() => nav.navigate({ name: 'notifications' }));
   // In a wide window the rail comes first, so Tab reaches it before the screen, in the order it is drawn.
   const wide = useWide();
-  const tabs = <NavigationBar items={TAB_ITEMS} selected={nav.state.tab} onSelect={nav.selectTab} />;
+  const joinRequests = useJoinRequests();
+  // In a wide window Settings is at the rail's foot, one place for every tab (DESIGN 18.9).
+  const tabs = (
+    <NavigationBar
+      items={TAB_ITEMS}
+      selected={nav.state.tab}
+      onSelect={nav.selectTab}
+      footer={wide && <RailSettingsButton joinRequests={joinRequests} onClick={nav.openSettings} />}
+    />
+  );
   return (
     <div className="sn-shell">
       {wide && tabs}
@@ -87,6 +96,7 @@ export function AppShell() {
             tab={nav.state.tab}
             route={route}
             reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
+            joinRequests={joinRequests}
           />
           {reminders.ask && (
             <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
@@ -170,21 +180,11 @@ function UpdatePrompt() {
   return null;
 }
 
-function Screen({
-  tab,
-  route,
-  reminders,
-}: {
-  tab: Tab;
-  route: Route;
-  reminders: { off: boolean; turnOn: () => void };
-}) {
-  const nav = useNav();
+/** The owner's avatar carries a badge while someone waits for approval (DESIGN 5.1). */
+function useJoinRequests(): number {
   const me = useHouseholdSession();
   const { households } = useServices();
-  const wide = useWide();
-  // The owner's avatar carries a badge while someone waits for approval (DESIGN 5.1).
-  const joinRequests = useObservable(
+  return useObservable(
     useMemo(
       () =>
         me.role === 'owner'
@@ -196,6 +196,21 @@ function Screen({
     ),
     0,
   );
+}
+
+function Screen({
+  tab,
+  route,
+  reminders,
+  joinRequests,
+}: {
+  tab: Tab;
+  route: Route;
+  reminders: { off: boolean; turnOn: () => void };
+  joinRequests: number;
+}) {
+  const nav = useNav();
+  const wide = useWide();
   // The Pantry tab's search and filter live here, as its view model outlives the screen in the app.
   const [pantryQuery, setPantryQuery] = useState<PantryQuery>(() => {
     // A tapped digest opened the app at its route (DeepLink in the app).
@@ -225,11 +240,12 @@ function Screen({
   // A recipe opens on the tab it was tapped in (RecipeDetailRoute(id, currentTab) in the app).
   const openRecipe = (id: string) => nav.navigate({ name: 'recipe', id });
   const openSettings = () => nav.navigate({ name: 'settings' });
-  const recipeDetail = (id: string) => (
+  const recipeDetail = (id: string, inPane = false) => (
     <RecipeDetailScreen
       key={id}
       recipeId={id}
       onBack={nav.back}
+      inPane={inPane}
       onEdit={() => nav.navigate({ name: 'recipeEdit', id })}
       onCook={(servings) => nav.navigate({ name: 'cookMode', id, servings })}
     />
@@ -252,7 +268,7 @@ function Screen({
         <div className="sn-split__list">{recipesList(open, (id) => nav.openInPane({ name: 'recipe', id }))}</div>
         <div className="sn-split__detail">
           {open !== null ? (
-            recipeDetail(open)
+            recipeDetail(open, true)
           ) : (
             <PaneHint icon="outlined/menu_book" message={str('web_recipes_pane_hint')} testId="recipes_pane_hint" />
           )}
