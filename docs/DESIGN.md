@@ -1584,6 +1584,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-11-26 | S6's owner steps: `ignore-scripts` is on on the owner's Mac; the sign-up limit per IP stays at Firebase's 100 an hour, because the console lowers it only for up to 7 days (12.2 control 2 rewritten). Workload identity stays optional, and the jobs keep today's keys until the owner sets it up | 12.2, RUNBOOK, SECURITY_REVIEW, ROADMAP, DECISIONS |
 | 2026-11-30 | S6 done: the owner set up workload identity on 2026-11-26 (the pool and provider in spoilnot-prod, `export-job` and `restore-job`, the grants, the five repository variables). A dry run of each job and every live run since signed in with it ("Signed in with workload identity as …"). On 2026-11-30 the owner deleted the reminder job's JSON keys in both projects and the secrets `FIREBASE_SERVICE_ACCOUNT_JSON` and `…_DEV`; `EXPORT_ENCRYPTION_KEY` stays. The workflows keep the key fallback, unused | 12.1, 12.2, RUNBOOK, SECURITY_REVIEW, ROADMAP, DECISIONS |
 | 2026-12-04 | Dependencies: `npm audit fix` in `firebase/` (Firebase CLI 15.38.1, `tar` 7.5.24, `ws` 8.23.1), `web/` and `backend/reminder` (`websocket-driver` 0.8.3 and the rest within range), and Dependabot's `fast-xml-parser` 5.12.1 for the reminder job (#177). `tar` 8 in `firebase/` waits for a Firebase CLI release that allows it (owner's choice). Nothing anyone sees changes. | 12.2, RUNBOOK, SECURITY_REVIEW, DECISIONS |
+| 2026-12-04 | The web app's layout for wide windows (840 px and up, a computer's browser): a navigation rail, headers aligned with the content, sheets as centered dialogs, Home in two columns, Pantry's Edit item beside the list, Plan's whole week, Recipes beside the open recipe, Groceries' aisles in two columns. Phones are unchanged. New `desktop` Playwright project with `wide.spec.ts`; QA flow 87 | 18.1, 18.2, 18.7, 18.9, RUNBOOK, QA, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 
@@ -1616,7 +1617,8 @@ live. The Android app does not change.
   information use CLDR's lists of Sunday and Saturday regions. Since B15's web port (2026-11-12) Home listens to the
   same week as Plan, so Use it up leaves out exactly the recipes Plan shows from today to the end of that week.
 - **Installed from Safari** with Share > Add to Home Screen (iOS 16.4 or later, needed for notifications). It opens
-  full screen with the Spoil Not icon. It also works in any current browser, but it is designed and tested for iPhone.
+  full screen with the Spoil Not icon. It also works in any current browser, but it is designed and tested for iPhone;
+  in a window 840 px or wider (a computer's browser) it has the layout of 18.9.
 
 **18.2 Look and feel.** The web app copies the Android app, not iOS conventions:
 
@@ -1630,7 +1632,7 @@ live. The Android app does not change.
   so at 200% body text nearly doubles and headlines grow by about a third. Each size is a CSS variable (`--sp-16`);
   past Android's 200% (iPhone accessibility sizes) the 200% table grows with the scale. From 1.5× (`LARGE_TEXT_SCALE`, as `LARGE_TEXT_FONT_SCALE` in the app) `applyTextScale` marks the page `data-large-text`, and what sits beside a name goes under it (after v1, 2026-11-13, review A11Y-04): status chips and Low/Out badges on Home and Pantry, the join card's Review button, the recipe's servings stepper, I cooked this amounts, cook mode's Ingredients button and Insights' legend; a status chip may take two lines rather than run past its card. Tab lists leave room under the last row for the floating button as measured (`--sn-fab-space`, at least 96 px), and the button grows with the text instead of cutting it.
 - **Shapes and spacing**: the Material 3 defaults with 16 dp cards and 28 dp sheets (6.4), the 640 dp content width
-  (6.2) and 48 dp touch targets; 1 dp is 1 CSS pixel.
+  (6.2; wider in a wide window, 18.9) and 48 dp touch targets; 1 dp is 1 CSS pixel.
 - **The new look (section 19, after v1, 2026-11-16)** follows the app step by step. `theme.ts` sets the surfaces of
   19.2 as `--sn-surface-page`, `-row`, `-nested-row`, `-field` and `-tile` from the same roles in light and dark;
   `base.css` has 19.4's styles as `.t-screen-title`, `.t-row-title` and so on, with `--sp-13`, `-18`, `-30`, `-48`
@@ -1878,7 +1880,9 @@ fails by name instead of running into the test's timeout; a tap right after a re
 banner (9.5) to go, since its going moves the screen (from 2026-11-21 `expectFromServer`, which also waits out the
 banner's 2 s wait, marked by a hidden `offline_waiting`); the screenshots of 18.2; `a11y.spec.ts` (after v1, 2026-11-13) for 312% text, names, roles and headings (role
 queries and ARIA snapshots), a sheet keeping focus, and Tab order with the focus ring, using Option-Tab, which reaches
-every control as an iPhone keyboard's Full Keyboard Access does (Safari's plain Tab reaches only text fields). Development builds take a shorter cursor
+every control as an iPhone keyboard's Full Keyboard Access does (Safari's plain Tab reaches only text fields). After v1
+(2026-12-04) a second Playwright project, `desktop` (Safari on a Mac at 1440 by 900, 1x), runs only `wide.spec.ts`:
+the layout of 18.9 with its own screenshots in light and dark, and the iPhone project skips that file. Development builds take a shorter cursor
 margin for 9.8 from `localStorage` (`spoilnot.test.cursorMarginMs`, after v1), so `sync.spec.ts` waits seconds, not
 5 minutes; production builds ignore it. CI runs format, lint, type check, unit tests, the build, a check that the
 generated files are current, the Playwright tests, and the built app under the hosting headers
@@ -1901,6 +1905,45 @@ release.
 | W6a | Settings and extras: appearance (System, Light or Dark, the six themes), units, export, clear household data, About and licences, the app tour (removed in W6b, 18.1) | The settings and tour flows pass on WebKit |
 | W6b | Notifications: Settings > Notifications, web push (the FCM web token as a `platform: web` device, the job's `webpush`) and the notification explainer of 5.4; the app tour removed | The notification flows pass on WebKit with the push APIs played by the test, the service worker's push handling and the job's `webpush` part are tested, and a push reaches an iPhone in QA (WebKit in Playwright has no Push API) |
 | W7 | Release: hosting config, `scripts/deploy-web.sh`, install help, performance check (Lighthouse), docs | The owner's iPhone QA passes; deployed to prod with the owner's OK |
+
+**18.9 Wide windows** (after v1, 2026-12-04; the owner's choices from real screenshots and mockups at 1440 by 900).
+On a computer the phone layout stretched across the window: the title at the far left, the content in a 640 px
+column in the middle and the five tabs spread along the bottom. From a window width of **840 px** (Material 3's
+*expanded* size class; `WIDE_MIN_PX` in `web/src/ui/wide.ts`) the web app lays itself out for a wide window instead.
+It goes by the window's width, not the device: a narrow browser window on a computer gets the phone layout, and
+below 840 px, every iPhone included, nothing changes, not a pixel (every rule is inside one media query in
+`web/src/ui/wide.css`, checked by `wide.test.ts`; `useWide()` gives components the same answer and follows resizes).
+
+- **Navigation rail**: the bottom bar's five tabs, in the same order with the same icons and labels, down the left
+  edge (96 px, the bar's color, the tabs from 44 px down). It comes before the screen in the page, so Tab and
+  VoiceOver reach it first, as drawn. Hover and the focus ring are the kit's state layer.
+- **Headers** line up with their screen's column instead of the window's edges: the title at the column's left,
+  the actions and Settings at its right, with 24 px more air above. Pushed screens' Back and actions, a recipe's
+  buttons over its hero and Start cooking keep to the 640 px column too.
+- **Sheets are centered dialogs** (560 px wide, 28 px corners, faded in): the drag handle becomes a Close (×) button
+  in the corner; Escape and a click outside close them as before. Dialogs are centered in the window. The Add item
+  button and Groceries' Add to pantry stay in the window's bottom-right corner (owner's choice), except beside
+  Pantry's pane (below).
+- **Home**: two columns of cards up to 1200 px wide: Needs attention, today's meals and Use it up on the left; Your
+  kitchen, the grocery list and Recent activity on the right; the install and join request cards across both.
+- **Pantry**: Edit item opens in a pane beside the list (up to 440 px) instead of a sheet; the list stays usable, a
+  click on another item opens that one (an unsaved edit is dropped, as when a sheet is closed), and Close (×) or
+  Escape closes it. With nothing open the pane says "Choose an item to edit it here." Add item and the other sheets
+  stay dialogs. The Add item button sits at the list's bottom corner, clear of the pane's Save.
+- **Plan**: the whole week side by side, up to 1440 px, each day a column with its slots; the row of day buttons is
+  hidden (every day is on screen). Days wrap onto a second row where a column would be narrower than about 148 px
+  (9.25 rem, so larger text wraps sooner).
+- **Recipes**: the box on the left (40% of the window, 360 to 560 px) and the open recipe on the right, its card
+  outlined and marked current. Opening another recipe replaces it (`openInPane`), so Back closes the pane; with none
+  open the pane says "Choose a recipe to see it here." Edit and Cook mode take the whole window, as do recipes
+  opened from Home or Plan.
+- **Groceries**: up to 1200 px, the aisles in two columns (in order, left to right), In cart across both.
+- Settings and its screens, Insights and sign-in keep the phone's column, with the rail and aligned headers.
+
+`wide.spec.ts` checks the switch at 839 and 840 px (bar, sheet, rail first in the page), the rail's names, order,
+current tab and Option-Tab, each screen's layout and behaviour, and screenshots of all six at 1440 by 900 in light
+and dark. The iPhone screenshots of `screens.spec.ts` and `a11y.spec.ts` are unchanged, which shows the phone layout
+is. Strings for the pane hints and Close are web-only (`strings-web.xml`).
 
 ## 19. Visual overhaul (after v1)
 

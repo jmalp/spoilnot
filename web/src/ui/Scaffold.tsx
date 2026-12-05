@@ -32,6 +32,8 @@ export function TabScaffold({
   fab,
   joinRequests = 0,
   innerScroll = false,
+  wide = false,
+  aside,
   testId,
   children,
 }: {
@@ -44,6 +46,10 @@ export function TabScaffold({
   fab?: ReactNode;
   joinRequests?: number;
   innerScroll?: boolean;
+  /** In a wide window, a column up to 1200 px instead of 640 (Home, Plan, Groceries; DESIGN 18.9). */
+  wide?: boolean;
+  /** In a wide window, a pane beside the content under the same header (Pantry's Edit item; DESIGN 18.9). */
+  aside?: ReactNode;
   testId?: string;
   children: ReactNode;
 }) {
@@ -56,7 +62,7 @@ export function TabScaffold({
   }, [fab, snackbars]);
   return (
     <div
-      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}`}
+      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || aside ? ' sn-screen--wide' : ''}${aside ? ' sn-screen--split' : ''}`}
       data-testid={testId}
       style={fabSpace}
     >
@@ -74,7 +80,14 @@ export function TabScaffold({
           <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />
         </div>
       </header>
-      <main className="sn-screen__content">{children}</main>
+      {aside ? (
+        <div className="sn-screen__split">
+          <main className="sn-screen__content">{children}</main>
+          <aside className="sn-screen__aside">{aside}</aside>
+        </div>
+      ) : (
+        <main className="sn-screen__content">{children}</main>
+      )}
       {fab && (
         <div className="sn-screen__fab" ref={fabRef}>
           {fab}
@@ -243,6 +256,15 @@ const BOTTOM_BAR_PX = 72;
 
 /** The 2026-11 look's bar: the 56 px main button with 12 px above and below (BottomActionBar in the app). */
 const BOTTOM_BAR_LOOK_PX = 80;
+
+/** The pane beside a list in a wide window while nothing is open in it (DESIGN 18.9). */
+export function PaneHint({ icon, message, testId }: { icon: IconName; message: string; testId?: string }) {
+  return (
+    <div className="sn-pane-hint" data-testid={testId}>
+      <EmptyState icon={icon} message={message} />
+    </div>
+  );
+}
 
 /** A one-line explanation with an icon, and ways to start under it (EmptyState, DESIGN 6.7). */
 export function EmptyState({ icon, message, children }: { icon: IconName; message: string; children?: ReactNode }) {

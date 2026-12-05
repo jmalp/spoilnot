@@ -36,7 +36,8 @@ import {
   type IconName,
   type NavigationItem,
 } from './kit';
-import { EmptyState, TabScaffold } from './Scaffold';
+import { EmptyState, PaneHint, TabScaffold } from './Scaffold';
+import { useWide, wideLayout } from './wide';
 import './shell.css';
 
 /** The bottom-bar tabs in display order, with their icons (TopLevelDestination in the app). */
@@ -55,7 +56,10 @@ export const TAB_ITEMS: NavigationItem<Tab>[] = (
   selectedIcon: `round/${icon}` as IconName,
 }));
 
-/** The signed-in app (DESIGN 6.2): five tabs in a bottom navigation bar, each with its own back stack. */
+/**
+ * The signed-in app (DESIGN 6.2): five tabs in a bottom navigation bar, each with its own back stack. In a wide window
+ * the bar is a rail on the left (wide.css, DESIGN 18.9).
+ */
 export function AppShell() {
   const nav = useNav();
   const route = top(nav.state);
@@ -71,8 +75,12 @@ export function AppShell() {
   const turnOn = useTurnOnReminders();
   // When the system no longer asks, Settings > Notifications says where to turn them on.
   const turnOnReminders = () => void turnOn(() => nav.navigate({ name: 'notifications' }));
+  // In a wide window the rail comes first, so Tab reaches it before the screen, in the order it is drawn.
+  const wide = useWide();
+  const tabs = <NavigationBar items={TAB_ITEMS} selected={nav.state.tab} onSelect={nav.selectTab} />;
   return (
     <div className="sn-shell">
+      {wide && tabs}
       <div className="sn-shell__main">
         <SnackbarProvider>
           <Screen
@@ -87,7 +95,7 @@ export function AppShell() {
           <WriteRefusals />
         </SnackbarProvider>
       </div>
-      <NavigationBar items={TAB_ITEMS} selected={nav.state.tab} onSelect={nav.selectTab} />
+      {!wide && tabs}
     </div>
   );
 }
@@ -174,6 +182,7 @@ function Screen({
   const nav = useNav();
   const me = useHouseholdSession();
   const { households } = useServices();
+  const wide = useWide();
   // The owner's avatar carries a badge while someone waits for approval (DESIGN 5.1).
   const joinRequests = useObservable(
     useMemo(
@@ -216,6 +225,41 @@ function Screen({
   // A recipe opens on the tab it was tapped in (RecipeDetailRoute(id, currentTab) in the app).
   const openRecipe = (id: string) => nav.navigate({ name: 'recipe', id });
   const openSettings = () => nav.navigate({ name: 'settings' });
+  const recipeDetail = (id: string) => (
+    <RecipeDetailScreen
+      key={id}
+      recipeId={id}
+      onBack={nav.back}
+      onEdit={() => nav.navigate({ name: 'recipeEdit', id })}
+      onCook={(servings) => nav.navigate({ name: 'cookMode', id, servings })}
+    />
+  );
+  const recipesList = (selectedId: string | null, onOpen: (id: string) => void) => (
+    <RecipesScreen
+      onOpenSettings={openSettings}
+      joinRequests={joinRequests}
+      query={recipeQuery}
+      onQueryChange={setRecipeQuery}
+      onOpenRecipe={onOpen}
+      selectedId={selectedId}
+    />
+  );
+  // A wide window shows the Recipes list and the open recipe side by side (DESIGN 18.9).
+  if (wide && wideLayout(tab, route) === 'split') {
+    const open = route.name === 'recipe' ? route.id : null;
+    return (
+      <div className="sn-split" data-testid="recipes_split">
+        <div className="sn-split__list">{recipesList(open, (id) => nav.openInPane({ name: 'recipe', id }))}</div>
+        <div className="sn-split__detail">
+          {open !== null ? (
+            recipeDetail(open)
+          ) : (
+            <PaneHint icon="outlined/menu_book" message={str('web_recipes_pane_hint')} testId="recipes_pane_hint" />
+          )}
+        </div>
+      </div>
+    );
+  }
   if (route.name === 'settings') {
     return (
       <SettingsScreen
@@ -230,17 +274,7 @@ function Screen({
   if (route.name === 'householdSettings') return <HouseholdSettingsScreen onBack={nav.back} />;
   if (route.name === 'about') return <AboutScreen onBack={nav.back} />;
   if (route.name === 'insights') return <InsightsScreen onBack={nav.back} />;
-  if (route.name === 'recipe') {
-    return (
-      <RecipeDetailScreen
-        key={route.id}
-        recipeId={route.id}
-        onBack={nav.back}
-        onEdit={() => nav.navigate({ name: 'recipeEdit', id: route.id })}
-        onCook={(servings) => nav.navigate({ name: 'cookMode', id: route.id, servings })}
-      />
-    );
-  }
+  if (route.name === 'recipe') return recipeDetail(route.id);
   if (route.name === 'recipeEdit') return <RecipeEditScreen key={route.id} recipeId={route.id} onBack={nav.back} />;
   if (route.name === 'cookMode') {
     return <CookModeScreen key={route.id} recipeId={route.id} servings={route.servings} onBack={nav.back} />;
@@ -288,17 +322,7 @@ function Screen({
       />
     );
   }
-  if (tab === 'recipes') {
-    return (
-      <RecipesScreen
-        onOpenSettings={openSettings}
-        joinRequests={joinRequests}
-        query={recipeQuery}
-        onQueryChange={setRecipeQuery}
-        onOpenRecipe={openRecipe}
-      />
-    );
-  }
+  if (tab === 'recipes') return recipesList(null, openRecipe);
   if (tab === 'groceries') {
     return (
       <GroceriesScreen

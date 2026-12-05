@@ -23,6 +23,7 @@ export function RecipesScreen({
   query,
   onQueryChange,
   onOpenRecipe,
+  selectedId = null,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
@@ -30,6 +31,8 @@ export function RecipesScreen({
   query: RecipeQuery;
   onQueryChange: (query: RecipeQuery) => void;
   onOpenRecipe: (id: string) => void;
+  /** The recipe open beside the list in a wide window (DESIGN 18.9). */
+  selectedId?: string | null;
 }) {
   const me = useHouseholdSession();
   const { recipes, recipeService } = useServices();
@@ -98,6 +101,7 @@ export function RecipesScreen({
                 recipe={recipe}
                 onOpen={() => onOpenRecipe(recipe.id)}
                 onToggleFavorite={() => toggleFavorite(recipe)}
+                selected={recipe.id === selectedId}
               />
             ))}
           </div>

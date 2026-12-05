@@ -1,4 +1,16 @@
-import { useEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { str } from '../../core/i18n';
+import { useWide } from '../wide';
+import { Icon } from './Icon';
 
 /** A drag down by this share of the sheet's height dismisses it, like FormSheet's threshold in the app. */
 const DISMISS_FRACTION = 0.3;
@@ -62,21 +74,72 @@ function useFollowKeyboard(ref: RefObject<HTMLDialogElement | null>) {
   }, [ref]);
 }
 
-/**
- * A ModalBottomSheet on a native <dialog>: 28 px top corners, a drag handle (drag down or tap outside to dismiss),
- * at most 640 px wide, scrolling inside, above the on-screen keyboard. [label] names it for VoiceOver.
- */
-export function BottomSheet({
-  label,
-  children,
-  onDismiss,
-  testId,
-}: {
+type SheetProps = {
   label: string;
   children: ReactNode;
   onDismiss: () => void;
   testId?: string;
-}) {
+};
+
+/** Inside a SheetPane, a sheet is drawn in the pane beside a list instead of over the page (DESIGN 18.9). */
+const InPane = createContext(false);
+
+/**
+ * Where a wide window shows a sheet beside its list (Pantry's Edit item, DESIGN 18.9): a BottomSheet inside it is a
+ * pane with a Close button, not a modal, so the list stays usable next to it.
+ */
+export function SheetPane({ children }: { children: ReactNode }) {
+  return <InPane.Provider value={true}>{children}</InPane.Provider>;
+}
+
+/**
+ * A ModalBottomSheet on a native <dialog>: 28 px top corners, a drag handle (drag down or tap outside to dismiss),
+ * at most 640 px wide, scrolling inside, above the on-screen keyboard. [label] names it for VoiceOver. In a wide
+ * window it is a centered dialog and the handle a Close button in its corner (wide.css); in a SheetPane, a pane.
+ */
+export function BottomSheet(props: SheetProps) {
+  return useContext(InPane) ? <PaneSheet {...props} /> : <ModalSheet {...props} />;
+}
+
+/** The sheet as a pane beside a list: it takes the focus when it opens, Escape or Close closes it. */
+function PaneSheet({ label, children, onDismiss, testId }: SheetProps) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const pane = ref.current;
+    if (!pane) return;
+    const field = pane.querySelector<HTMLElement>('[data-autofocus]');
+    (field ?? pane).focus({ preventScroll: true });
+  }, []);
+  return (
+    <section
+      ref={ref}
+      className="m3-sheet-pane"
+      aria-label={label}
+      data-testid={testId}
+      tabIndex={-1}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault();
+          onDismiss();
+        }
+      }}
+    >
+      <button
+        type="button"
+        className="m3-sheet-pane__close m3-icon-button m3-state"
+        aria-label={str('web_close')}
+        title={str('web_close')}
+        onClick={onDismiss}
+      >
+        <Icon name="round/close" />
+      </button>
+      <div className="m3-sheet__content">{children}</div>
+    </section>
+  );
+}
+
+function ModalSheet({ label, children, onDismiss, testId }: SheetProps) {
+  const wide = useWide();
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ startY: number; dy: number } | null>(null);
   useEffect(() => {
@@ -125,16 +188,24 @@ export function BottomSheet({
       <button
         type="button"
         className="m3-sheet__handle"
-        aria-label={label}
+        aria-label={wide ? str('web_close') : label}
+        title={wide ? str('web_close') : undefined}
         onClick={onDismiss}
         onPointerDown={(event) => {
+          // In a wide window the handle is a Close button (wide.css): a click, not a drag.
+          if (wide) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = { startY: event.clientY, dy: 0 };
         }}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
-      />
+      >
+        {/* Shown only in a wide window, where the handle is the dialog's Close button (wide.css). */}
+        <span className="m3-sheet__close-icon">
+          <Icon name="round/close" />
+        </span>
+      </button>
       <div className="m3-sheet__content">{children}</div>
     </dialog>
   );

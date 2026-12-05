@@ -344,6 +344,10 @@ Everything is in `web/` and needs Node 24. Once: `cd web && npm install && npx p
   intended change (a line, a color) use `npx playwright test screens --update-snapshots=all` and keep only the
   images that should change. Month names on Insights are masked and the invite code is fixed, so the images do not change between runs. If the
   tests slow down after a long day of runs, stop the emulators, delete `firebase/.emulator-data` and start them again.
+- The same run includes a second project, `desktop` (Safari on a Mac at 1440 by 900), which runs only
+  `tests/e2e/wide.spec.ts`: the layout for wide windows (DESIGN 18.9) and its screenshots in
+  `tests/e2e/__screenshots__/wide.spec.ts/`. `npx playwright test --project=desktop` runs it alone. The iPhone
+  screenshots must not change with a wide-layout change: rules for it go inside the media query in `src/ui/wide.css`.
 - After changing `strings.xml`, the Android theme colors or `icons.txt`: `npm run gen` (CI fails until it is run).
   After changing the launcher icon: `npm run gen && node scripts/gen-app-icons.ts` (the PNGs come out full-colour;
   ImgBot later offers lossless palette versions, about a third of the size). `npm run gen` also rewrites

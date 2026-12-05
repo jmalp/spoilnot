@@ -704,6 +704,9 @@
   border-radius: 2px;
   background: var(--md-sys-color-on-surface-variant);
 }
+.m3-sheet__close-icon {
+  display: none; /* the handle's Close icon shows only in a wide window (wide.css) */
+}
 .m3-sheet__content {
   flex: 1;
   overflow: auto;

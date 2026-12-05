@@ -71,17 +71,21 @@ export function RecipeCard({
   recipe,
   onOpen,
   onToggleFavorite,
+  selected = false,
 }: {
   recipe: Recipe;
   onOpen: () => void;
   onToggleFavorite: () => void;
+  /** Open in the pane beside the list (a wide window, DESIGN 18.9): outlined, and "current" for VoiceOver. */
+  selected?: boolean;
 }) {
   const time = durationText(recipe.content.totalMinutes);
   return (
-    <div className="sn-recipe-card" data-testid="recipe_card">
+    <div className={`sn-recipe-card ${selected ? 'sn-recipe-card--selected' : ''}`} data-testid="recipe_card">
       <button
         type="button"
         className="sn-recipe-card__open m3-state"
+        aria-current={selected ? 'true' : undefined}
         onClick={onOpen}
         // "Spinach and feta omelette, Total 15 min": the title and the time as one sentence (after v1, review A11Y-07).
         aria-label={time ? `${recipe.content.title}, ${str('recipe_total_time', time)}` : recipe.content.title}

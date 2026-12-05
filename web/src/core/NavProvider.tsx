@@ -8,6 +8,8 @@ type Navigator = {
   showRoot: (tab: Tab) => void;
   navigate: (route: Route) => void;
   replace: (route: Route) => void;
+  /** Opens [route] beside a list in a wide window, replacing one of its kind already open (DESIGN 18.9). */
+  openInPane: (route: Route) => void;
   back: () => void;
 };
 
@@ -73,6 +75,7 @@ export function NavProvider({ children }: { children: ReactNode }) {
       showRoot: (tab) => setState((s) => nav.showRoot(s, tab)),
       navigate: (route) => setState((s) => nav.navigate(s, route)),
       replace: (route) => setState((s) => nav.replace(s, route)),
+      openInPane: (route) => setState((s) => nav.openInPane(s, route)),
       back,
     }),
     [state, back],

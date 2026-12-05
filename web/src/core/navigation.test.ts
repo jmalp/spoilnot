@@ -1,6 +1,6 @@
 // Ported from TabNavigatorTest.
 import { describe, expect, it } from 'vitest';
-import { depth, goBack, initialNav, navigate, selectTab, showRoot, top, type NavState } from './navigation';
+import { depth, goBack, initialNav, navigate, openInPane, selectTab, showRoot, top, type NavState } from './navigation';
 
 const recipe = (id: string) => ({ name: 'recipe', id }) as const;
 const settings = { name: 'settings' } as const;
@@ -64,5 +64,17 @@ describe('navigation', () => {
     expect(s.tab).toBe('home');
     s = showRoot(navigate(s, settings), 'pantry');
     expect(s.stacks.home).toEqual([{ name: 'root' }]);
+  });
+
+  it('openInPane replaces the recipe open beside the list, so Back closes the pane (DESIGN 18.9)', () => {
+    let s = selectTab(initialNav(), 'recipes');
+    s = openInPane(s, recipe('r1'));
+    s = openInPane(s, recipe('r2'));
+    expect(s.stacks.recipes).toEqual([{ name: 'root' }, recipe('r2')]);
+    s = goBack(s)!;
+    expect([s.tab, top(s)]).toEqual(['recipes', { name: 'root' }]);
+    // Anything else is pushed as usual.
+    s = openInPane(openInPane(s, recipe('r1')), { name: 'recipeEdit', id: 'r1' });
+    expect(s.stacks.recipes).toEqual([{ name: 'root' }, recipe('r1'), { name: 'recipeEdit', id: 'r1' }]);
   });
 });

@@ -7,6 +7,7 @@ DESIGN 13.1 and the M6 acceptance check, for both apps:
 - **The web app for iPhone** (DESIGN 18): an iPhone with iOS 16.4 or later, with the app added to the Home Screen from
   https://spoilnot-dev.web.app (then prod, RUNBOOK). Flows that name the iPhone or the web app run there; flows for
   both apps run on an Android phone and the iPhone in the same household.
+- **A computer** (after v1, DESIGN 18.9): Safari and Chrome with the same web app, for flow 87 (wide windows).
 
 Write the result of each step (pass, fail and what happened) in the table at the end.
 
@@ -645,6 +646,16 @@ its Home Screen, and three accounts are ready.
     code, and on the removed phone the old code says "That code doesn't work."; the new one finds the household.
     **Android sign-in** (after the release): sign out, sign in with the wrong and the right password, reset password:
     each works as before.
+87. Wide windows (web app, after v1, 2026-12-04, DESIGN 18.9), in Safari and Chrome on a computer at
+    https://spoilnot-dev.web.app, signed in to a test household: with the window wide, the five tabs are a rail on the
+    left and each screen's title lines up with its content. Home: two columns of cards. Pantry: click an item, its
+    Edit item opens on the right while the list still scrolls and clicks; change the quantity and Save: the row shows
+    it and the pane is empty again; Add item opens as a centered dialog with a Close (×). Plan: the whole week side by side,
+    add a meal to Thursday. Recipes: click two recipes in turn; Back closes the right pane; Edit fills the window.
+    Groceries: the aisles in two columns; check an item off and it moves to In cart without the other aisles jumping.
+    Narrow the window slowly: below about 840 px the bottom bar comes back and sheets slide up again, as on the iPhone;
+    widen it again. Tab (Option-Tab in Safari) from the top reaches the rail first, with a visible ring. On the iPhone,
+    nothing looks different.
 
 ## 3. Conditions
 

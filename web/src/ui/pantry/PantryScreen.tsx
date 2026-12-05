@@ -30,10 +30,12 @@ import {
   MenuItem,
   Progress,
   SearchField,
+  SheetPane,
   SpoilNotFilterChip,
   useSnackbars,
 } from '../kit';
-import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../Scaffold';
+import { useWide } from '../wide';
 import { categoryLabel, locationIcon, locationLabel } from './labels';
 import { AddItemSheet, EditItemSheet } from './ItemForm';
 import { OpenedSheet } from './OpenedSheet';
@@ -204,6 +206,47 @@ export function PantryScreen({
     [data],
   );
 
+  // In a wide window Edit item opens in a pane beside the list, which stays usable (DESIGN 18.9).
+  const wide = useWide();
+  const editSheet = editing && data && watch?.kind !== 'removed' && (
+    <EditItemSheet
+      key={editing.batch.id}
+      batch={editing.batch}
+      product={editing.product}
+      base={itemEditOf(editing)}
+      changed={watch?.kind === 'changed' ? watch.live : null}
+      changedBy={watch?.kind === 'changed' && watch.byUid !== null ? (members.get(watch.byUid) ?? null) : null}
+      onReviewed={setEditing}
+      canChangeUnit={
+        !data.batches.some(
+          (b) => b.productId === editing.batch.productId && b.id !== editing.batch.id && b.quantity > 0,
+        )
+      }
+      today={today}
+      imperialFirst={me.units === 'imperial'}
+      onDismiss={() => setEditing(null)}
+      onSave={(edit) => {
+        const base = editing;
+        act(
+          async () => {
+            const undo = await pantryService.editItem(hid, actor, base, edit, data);
+            setEditing(null);
+            return undo;
+          },
+          () => str('undo_used_up', base.batch.productName),
+        );
+      }}
+    />
+  );
+  const aside =
+    wide && data && !empty ? (
+      <SheetPane>
+        {editSheet || (
+          <PaneHint icon="outlined/kitchen" message={str('web_pantry_pane_hint')} testId="pantry_pane_hint" />
+        )}
+      </SheetPane>
+    ) : undefined;
+
   return (
     <TabScaffold
       title={str('tab_pantry')}
@@ -211,6 +254,7 @@ export function PantryScreen({
       onOpenSettings={onOpenSettings}
       joinRequests={joinRequests}
       innerScroll
+      aside={aside}
       testId="screen_pantry"
       actions={
         <SortGroupMenu
@@ -300,36 +344,7 @@ export function PantryScreen({
           }}
         />
       )}
-      {editing && data && watch?.kind !== 'removed' && (
-        <EditItemSheet
-          key={editing.batch.id}
-          batch={editing.batch}
-          product={editing.product}
-          base={itemEditOf(editing)}
-          changed={watch?.kind === 'changed' ? watch.live : null}
-          changedBy={watch?.kind === 'changed' && watch.byUid !== null ? (members.get(watch.byUid) ?? null) : null}
-          onReviewed={setEditing}
-          canChangeUnit={
-            !data.batches.some(
-              (b) => b.productId === editing.batch.productId && b.id !== editing.batch.id && b.quantity > 0,
-            )
-          }
-          today={today}
-          imperialFirst={me.units === 'imperial'}
-          onDismiss={() => setEditing(null)}
-          onSave={(edit) => {
-            const base = editing;
-            act(
-              async () => {
-                const undo = await pantryService.editItem(hid, actor, base, edit, data);
-                setEditing(null);
-                return undo;
-              },
-              () => str('undo_used_up', base.batch.productName),
-            );
-          }}
-        />
-      )}
+      {!wide && editSheet}
       {throwing && (
         <ThrowAwayDialog
           name={throwing.productName}

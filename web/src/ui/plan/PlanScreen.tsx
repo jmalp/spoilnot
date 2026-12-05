@@ -177,6 +177,7 @@ export function PlanScreen({
       joinRequests={joinRequests}
       innerScroll
       testId="screen_plan"
+      wide
       actions={
         <>
           {canShop && (
