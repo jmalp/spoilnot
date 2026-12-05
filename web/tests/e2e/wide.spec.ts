@@ -1,8 +1,10 @@
 // The layout for wide windows (DESIGN 18.9), on Safari on a Mac at 1440 by 900 (the desktop project): the rail in
 // place of the bottom bar from 840 px with Settings at its foot, every tab's title in one place, sheets as centered
-// dialogs, Recipes and Pantry with a pane beside the list (closed with ×, the open row or card marked), Plan's whole
-// week, Home's and Groceries' two columns, wrapping filter chips, and the main actions in headers. Below 840 px the phone layout is drawn unchanged; the iPhone
-// screenshots of screens.spec.ts are its check.
+// dialogs, Recipes' cards across the column until one opens beside the list, Pantry's Edit pane only while an item is
+// open (closed with ×, the open row or card marked), Plan's whole week with quiet empty slots, Home's and Groceries'
+// two columns, wrapping filter chips, the main actions in headers, the rows' swipe actions on hover, the "/" and N
+// shortcuts, and the larger secondary text. Below 840 px the phone layout is drawn unchanged; the iPhone screenshots
+// of screens.spec.ts are its check.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   createHousehold,
@@ -78,6 +80,9 @@ async function seedKitchen(hid: string, uid: string) {
     { id: 'bread', name: 'Bread', quantity: 2, category: 'bakery', checked: true },
   ]);
 }
+
+/** Nothing has the focus: a key goes to the page, as after a click on its background. */
+const blurAll = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 const tab = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name, exact: true });
 
@@ -194,20 +199,32 @@ test("Settings is at the rail's foot, and every tab's title starts in the same p
   await expect(page.getByTestId('screen_groceries')).toBeVisible();
 });
 
-test('Recipes: the open recipe beside the list; another replaces it, Close (×) closes it', async ({ page }) => {
+test('Recipes: the cards fill the column until one opens beside them; × brings the grid back', async ({ page }) => {
   const { hid, uid } = await signedIn(page);
   await seedKitchen(hid, uid);
   await tab(page, 'Recipes').click();
   await expect(page.getByTestId('recipe_card')).toHaveCount(2);
-  await expect(page.getByTestId('recipes_pane_hint')).toContainText('Choose a recipe to see it here.');
+  // Nothing open: no pane, and the grid across the column, four or more cards to a row.
+  await expect(page.getByTestId('screen_recipe_detail')).toHaveCount(0);
+  const grid = page.getByTestId('recipe_grid');
+  const columns = () => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  expect(await columns()).toBeGreaterThanOrEqual(4);
+  expect((await box(grid)).width).toBeGreaterThan(1200);
+  // A search typed in the grid stays through the switch: the list is the same one, not drawn again.
+  await page.getByTestId('recipe_search').fill('pan');
+  await expect(page.getByTestId('recipe_card')).toHaveCount(1);
+  await page.getByTestId('screen_recipes').evaluate((el) => (el.dataset.mark = 'kept'));
   const pancakes = page.getByRole('button', { name: 'Pancakes, Total 20 min', exact: true });
   await pancakes.click();
   await expect(page.getByTestId('recipe_title')).toHaveText('Pancakes');
-  // The list stays on screen, the card marked as the open one.
-  await expect(page.getByTestId('screen_recipes')).toBeVisible();
+  await expect(page.getByTestId('recipe_search')).toHaveValue('pan');
+  await expect(page.locator('[data-testid="screen_recipes"][data-mark="kept"]')).toHaveCount(1);
+  await page.getByTestId('recipe_search').fill('');
+  // The list stays on screen beside the recipe, narrower, the card marked as the open one.
   await expect(pancakes).toHaveAttribute('aria-current', 'true');
   const list = await box(page.getByTestId('screen_recipes'));
   const detail = await box(page.getByTestId('screen_recipe_detail'));
+  expect(list.width).toBeLessThanOrEqual(560);
   expect(detail.x).toBeGreaterThanOrEqual(list.x + list.width);
   await page.getByRole('button', { name: /^Weeknight chicken curry with rice/ }).click();
   await expect(page.getByTestId('recipe_title')).toHaveText('Weeknight chicken curry with rice');
@@ -220,7 +237,7 @@ test('Recipes: the open recipe beside the list; another replaces it, Close (×) 
   expect(closeBox.x).toBeGreaterThan(editBox.x);
   await close.click();
   await expect(page.getByTestId('screen_recipe_detail')).toHaveCount(0);
-  await expect(page.getByTestId('recipes_pane_hint')).toBeVisible();
+  expect((await box(grid)).width).toBeGreaterThan(1200);
   // Edit takes the whole window, as on a phone, with Back; its Back returns to the two panes.
   await pancakes.click();
   await page.getByTestId('recipe_edit').click();
@@ -236,10 +253,18 @@ test('Pantry: Edit item opens beside the list, which stays usable', async ({ pag
   await seedKitchen(hid, uid);
   await tab(page, 'Pantry').click();
   await expect(page.getByTestId('pantry_item_rice')).toBeVisible();
-  await expect(page.getByTestId('pantry_pane_hint')).toContainText('Choose an item to edit it here.');
+  // Until an item is chosen there is no pane: the list has the whole column.
+  const aside = page.locator('.sn-screen__aside');
+  await expect(aside).toHaveCount(0);
+  const header = await box(page.locator('.sn-screen-header'));
+  const wideRow = await box(page.getByTestId('pantry_item_rice'));
+  expect(wideRow.x + wideRow.width).toBeGreaterThan(header.x + header.width - 40);
+  // The list is the same one once the pane opens beside it (its scroll and search stay).
+  await page.locator('.sn-screen__content').evaluate((el) => (el.dataset.mark = 'kept'));
   await page.getByTestId('pantry_item_rice').click();
   const pane = page.getByRole('region', { name: 'Edit item' });
   await expect(pane).toBeVisible();
+  await expect(page.locator('.sn-screen__content[data-mark="kept"]')).toHaveCount(1);
   await expect(pane.getByLabel('Name')).toHaveValue('Rice');
   // Not a modal: no dialog, and the list beside it takes clicks.
   await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -257,7 +282,7 @@ test('Pantry: Edit item opens beside the list, which stays usable', async ({ pag
   // Escape closes it; Save saves and closes it.
   await pane.getByLabel('Name').press('Escape');
   await expect(pane).toHaveCount(0);
-  await expect(page.getByTestId('pantry_pane_hint')).toBeVisible();
+  await expect(aside).toHaveCount(0);
   await expect(page.locator('[aria-current="true"]')).toHaveCount(0);
   await page.getByTestId('pantry_item_eggs').click();
   await pane.getByLabel('Name').fill('Free-range eggs');
@@ -318,6 +343,10 @@ for (const dark of [false, true]) {
     await expect(page.getByTestId('pantry_item_rice')).toBeVisible();
     await expect(page.locator('[data-remote]')).toHaveCount(0);
     await shot(page, `wide_pantry_${suffix}`);
+    // The row's swipe actions on hover (the eyebrow's count and the rows are the same each run).
+    await page.getByTestId('pantry_item_milk').hover();
+    await expect(page.getByTestId('used_up_milk')).toBeVisible();
+    await shot(page, `wide_pantry_hover_${suffix}`);
     await page.getByTestId('pantry_item_rice').click();
     await expect(page.getByRole('region', { name: 'Edit item' })).toBeVisible();
     await page.mouse.move(0, 899); // no hover on the row
@@ -437,4 +466,217 @@ test('the main actions sit in headers: Add item beside Sort, Add to pantry besid
   await expect(header.getByTestId('button_add_to_pantry')).toHaveText('Add 2 to pantry');
   await header.getByTestId('button_clear_checked').click();
   await expect(page.getByTestId('cart_header')).toHaveCount(0);
+});
+
+test("Plan's week: quiet empty slots, whole meal names, the arrows by the dates, today marked", async ({ page }) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+  await tab(page, 'Plan').click();
+  await expect(page.getByTestId('plan_days')).toBeVisible();
+  await expectFromServer(page);
+  // Today is the highlight card with its Today badge, in words, not color alone.
+  const today = page.getByTestId('plan_days').locator('[data-today]');
+  await expect(today).toHaveCount(1);
+  await expect(today).toContainText('Today');
+  const date = (await today.getAttribute('data-day'))!;
+  await seedMeal(hid, uid, {
+    id: 'curry-today',
+    date,
+    slot: 'dinner',
+    title: 'Weeknight chicken curry with rice',
+    recipeId: 'curry',
+    servings: 4,
+  });
+  const meal = page.getByTestId('plan_meal_curry-today');
+  await expect(meal).toBeVisible();
+  // The whole name shows, nothing cut off with "…".
+  const title = meal.locator('.sn-plan-meal__title');
+  expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  // The slot's + sits up by the slot's name, not beside the name: the name has the card's width.
+  const add = page.getByTestId(`plan_add_${date}_dinner`);
+  expect((await box(add)).y + (await box(add)).height).toBeLessThanOrEqual((await box(title)).y + 1);
+  // An empty slot is an outline on the page, a planned meal a row on the row color.
+  const background = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const empty = page.getByTestId(`plan_add_${date}_breakfast`).locator('..');
+  expect(await background(empty)).toBe('rgba(0, 0, 0, 0)');
+  expect(await empty.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('dashed');
+  expect(await background(meal.locator('..'))).not.toBe('rgba(0, 0, 0, 0)');
+  // The week's arrows either side of its dates, not at the window's edges.
+  const [previous, range, next] = [
+    await box(page.getByTestId('plan_previous_week')),
+    await box(page.getByTestId('plan_week_range')),
+    await box(page.getByTestId('plan_next_week')),
+  ];
+  expect(range.x - (previous.x + previous.width)).toBeLessThan(24);
+  expect(next.x - (range.x + range.width)).toBeLessThan(24);
+  expect(next.x).toBeLessThan(600);
+  // On another week Go to this week follows them on the same line, and the arrows stay where they were.
+  await page.getByTestId('plan_next_week').click();
+  const thisWeek = page.getByTestId('plan_this_week');
+  await expect(thisWeek).toBeVisible();
+  expect(
+    Math.abs((await box(thisWeek)).y + (await box(thisWeek)).height / 2 - (next.y + next.height / 2)),
+  ).toBeLessThan(8);
+  expect(Math.round((await box(page.getByTestId('plan_next_week'))).x)).toBe(Math.round(next.x));
+});
+
+test("with a mouse, a row's swipe actions show on hover and on focus, named for the row, with Undo", async ({
+  page,
+}) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+  await tab(page, 'Pantry').click();
+  await expect(page.getByTestId('pantry_item_milk')).toBeVisible();
+  await expectFromServer(page);
+  const milk = page.getByTestId('pantry_item_milk');
+  const usedUp = milk.getByRole('button', { name: 'Used up: Milk', exact: true });
+  const throwAway = milk.getByRole('button', { name: 'Throw away: Milk', exact: true });
+  // Folded away is a zero-width strip that clips its buttons.
+  const shown = (button: Locator) =>
+    button.evaluate((el) => el.closest('.sn-row-actions')!.getBoundingClientRect().width > 0);
+  // Folded away until pointed at.
+  await page.mouse.move(0, 899);
+  expect(await shown(usedUp)).toBe(false);
+  await milk.hover();
+  await expect.poll(() => shown(usedUp)).toBe(true);
+  expect(await shown(throwAway)).toBe(true);
+  // Only the row pointed at.
+  expect(await shown(page.getByTestId('used_up_rice'))).toBe(false);
+  // Used up: as the right swipe, with Undo.
+  await usedUp.click();
+  await expect(milk).toHaveCount(0);
+  await page.getByRole('status').filter({ hasText: 'Milk used up' }).getByRole('button', { name: 'Undo' }).click();
+  await expect(milk).toBeVisible();
+  // Throw away: as the left swipe, it asks why.
+  await page.getByTestId('pantry_item_cheese').hover();
+  await page.getByTestId('throw_away_cheese').click();
+  await page.getByRole('dialog').getByText('Spoiled').click();
+  await expect(page.getByTestId('pantry_item_cheese')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Cheese thrown away' })).toBeVisible();
+
+  // The keyboard reaches them after the row, and they show while they have the focus.
+  await page.mouse.move(0, 899);
+  const rice = page.getByTestId('pantry_item_rice');
+  await rice.locator('.sn-pantry-row__main').focus();
+  await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('used_up_rice')).toBeFocused();
+  expect(await shown(page.getByTestId('used_up_rice'))).toBe(true);
+  await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('throw_away_rice')).toBeFocused();
+  await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('menu_rice')).toBeFocused();
+
+  // Groceries: Delete, the left swipe (the right one is the row's own click), with Undo.
+  await tab(page, 'Groceries').click();
+  const flour = page.getByTestId('grocery_item_flour');
+  await expect(flour).toBeVisible();
+  await flour.hover();
+  const del = flour.getByRole('button', { name: 'Delete Flour', exact: true });
+  await expect.poll(() => shown(del)).toBe(true);
+  await del.click();
+  await expect(flour).toHaveCount(0);
+  // Its own snackbar's Undo (Cheese's may still be showing before it).
+  await page.getByRole('status').filter({ hasText: 'Flour removed' }).getByRole('button', { name: 'Undo' }).click();
+  await expect(flour).toBeVisible();
+});
+
+test('"/" goes to the search field or quick add, N opens Add item, never while typing; listed in About', async ({
+  page,
+}) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+  await tab(page, 'Pantry').click();
+  await expect(page.getByTestId('pantry_item_rice')).toBeVisible();
+  const search = page.getByTestId('pantry_search');
+  // The controls say their keys: the tooltip, and to VoiceOver.
+  await expect(search).toHaveAttribute('aria-keyshortcuts', '/');
+  await expect(search).toHaveAttribute('title', 'Search pantry (/)');
+  await expect(page.getByTestId('button_add_item')).toHaveAttribute('aria-keyshortcuts', 'N');
+  await expect(page.getByTestId('button_add_item')).toHaveAttribute('title', 'Add item (N)');
+
+  // "/" puts the cursor in the search, without typing a "/".
+  await blurAll(page);
+  await page.keyboard.press('/');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  // Typing there types: neither "n" nor "/" is taken from a field.
+  await page.keyboard.type('n/');
+  await expect(search).toHaveValue('n/');
+  await expect(page.getByTestId('sheet_add_item')).toHaveCount(0);
+  await search.fill('');
+  await search.blur();
+  // N opens Add item; in its fields the keys type.
+  await page.keyboard.press('n');
+  const sheet = page.getByTestId('sheet_add_item');
+  await expect(sheet).toBeVisible();
+  const name = sheet.getByLabel('Name');
+  await name.focus();
+  await page.keyboard.type('Naan/');
+  await expect(name).toHaveValue('Naan/');
+  // Under the open dialog, "/" outside a field doesn't reach the page.
+  await blurAll(page);
+  await page.keyboard.press('/');
+  await expect(search).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // With Command held, N is the browser's, not Add item.
+  await blurAll(page);
+  await page.keyboard.press('Meta+n');
+  await expect(sheet).toHaveCount(0);
+
+  // Groceries: "/" is the quick add.
+  await tab(page, 'Groceries').click();
+  await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
+  await blurAll(page);
+  await page.keyboard.press('/');
+  await expect(page.getByTestId('grocery_quick_add')).toBeFocused();
+  await expect(page.getByTestId('grocery_quick_add')).toHaveAttribute('title', 'Add an item (/)');
+  // Recipes: its search, in the grid and beside an open recipe.
+  await tab(page, 'Recipes').click();
+  await expect(page.getByTestId('recipe_card')).toHaveCount(2);
+  await blurAll(page);
+  await page.keyboard.press('/');
+  await expect(page.getByTestId('recipe_search')).toBeFocused();
+  // Plan has neither: the keys do nothing there.
+  await tab(page, 'Plan').click();
+  await expect(page.getByTestId('plan_days')).toBeVisible();
+  await blurAll(page);
+  await page.keyboard.press('n');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+  // Settings > About lists them.
+  await page.getByTestId('rail_settings').click();
+  await page.getByTestId('row_about').click();
+  const card = page.getByTestId('about_shortcuts');
+  await expect(card).toContainText('Keyboard shortcuts');
+  await expect(card).toContainText('/Search Pantry or Recipes, or add to Groceries');
+  await expect(card).toContainText('NAdd an item to Pantry');
+
+  // A phone-sized window has none: no keys, no card.
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect(card).toHaveCount(0);
+});
+
+test('secondary text is a step larger and darker than on a phone', async ({ page }) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+  await tab(page, 'Pantry').click();
+  await expect(page.getByTestId('pantry_item_eggs')).toBeVisible();
+  const style = (locator: Locator) =>
+    locator.evaluate((el) => ({ size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color }));
+  const second = page.getByTestId('pantry_item_eggs').locator('.sn-pantry-row__second');
+  const eyebrow = page.getByTestId('screen_eyebrow');
+  const label = tab(page, 'Plan').locator('.m3-navigation-bar__label');
+  const wide = [await style(second), await style(eyebrow), await style(label)];
+  expect(wide.map((s) => s.size)).toEqual(['14px', '16px', '13px']);
+  await page.setViewportSize({ width: 839, height: 900 });
+  await expect.poll(async () => (await style(second)).size).toBe('13px');
+  const narrow = [await style(second), await style(eyebrow), await style(label)];
+  expect(narrow.map((s) => s.size)).toEqual(['13px', '14px', '12px']);
+  // Darker on the light theme's page: further from it, nearer onSurface.
+  const lightness = (color: string) => {
+    const [r, g, b] = color.match(/[\d.]+/g)!.map(Number);
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  for (let i = 0; i < 3; i++) expect(lightness(wide[i]!.color)).toBeLessThan(lightness(narrow[i]!.color));
 });

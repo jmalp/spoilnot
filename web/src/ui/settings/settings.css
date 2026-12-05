@@ -151,11 +151,44 @@
   min-height: 56px;
   padding: 0 12px;
 }
-.sn-about__privacy {
+.sn-about__privacy,
+.sn-about__shortcuts {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 18px;
+}
+.sn-about__shortcuts h2 {
+  margin: 0;
+}
+/* Keyboard shortcuts (wide windows, DESIGN 18.9): each key in a key cap, what it does beside it. */
+.sn-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.sn-shortcuts__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sn-shortcuts__row dt,
+.sn-shortcuts__row dd {
+  margin: 0;
+}
+.sn-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-bottom-width: 2px;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
 }
 .sn-licenses {
   display: flex;

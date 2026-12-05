@@ -8,6 +8,8 @@ import { RecipeBox, type RecipeFilter, type RecipeQuery, type RecipeSort } from 
 import type { Recipe } from '../../domain/recipes/models';
 import { Icon, IconButton, Menu, MenuItem, Progress, SearchField, SpoilNotFilterChip, useSnackbars } from '../kit';
 import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { SHORTCUTS, shortcutProps } from '../shortcuts';
+import { useWide } from '../wide';
 import { RecipeCard } from './components';
 import '../pantry/pantry.css';
 import './recipes.css';
@@ -24,6 +26,7 @@ export function RecipesScreen({
   onQueryChange,
   onOpenRecipe,
   selectedId = null,
+  wide = false,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
@@ -33,7 +36,10 @@ export function RecipesScreen({
   onOpenRecipe: (id: string) => void;
   /** The recipe open beside the list in a wide window (DESIGN 18.9). */
   selectedId?: string | null;
+  /** In a wide window with no recipe open: the cards across the tabs' column (DESIGN 18.9). */
+  wide?: boolean;
 }) {
+  const wideWindow = useWide();
   const me = useHouseholdSession();
   const { recipes, recipeService } = useServices();
   const snackbars = useSnackbars();
@@ -65,6 +71,7 @@ export function RecipesScreen({
       joinRequests={joinRequests}
       innerScroll
       testId="screen_recipes"
+      wide={wide}
       actions={
         box && box.recipes.length > 0 ? (
           <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
@@ -86,6 +93,8 @@ export function RecipesScreen({
               placeholder={str('recipe_search')}
               clearLabel={str('action_clear_search')}
               testId="recipe_search"
+              title={wideWindow ? str('web_shortcut_tooltip', str('recipe_search'), SHORTCUTS.search) : undefined}
+              {...shortcutProps(SHORTCUTS.search, wideWindow)}
             />
           </div>
           <FilterRow

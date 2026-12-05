@@ -4,6 +4,7 @@ import type { GroceryItem } from '../../domain/grocery/models';
 import { Checkbox, Icon, IconButton, LabelChip, Menu, MenuItem, type IconName } from '../kit';
 import { amountDescription, amountText } from '../pantry/labels';
 import { useSwipe } from '../swipe';
+import { useWide } from '../wide';
 import './grocery.css';
 
 /**
@@ -35,6 +36,7 @@ export const GroceryRow = memo(function GroceryRow({
   onEdit: (item: GroceryItem) => void;
 }) {
   const swipe = useSwipe((direction) => (direction === 'right' ? onToggle(item) : onDelete(item)));
+  const wide = useWide();
   // What the app did by itself says so (after v1, UX-08); Back in stock replaces it: one line, "Back in stock · Remove".
   const source =
     item.source === 'low_stock' && !backInStock
@@ -130,6 +132,18 @@ export const GroceryRow = memo(function GroceryRow({
             )}
           </span>
         </label>
+        {/* With a mouse there is no swipe: Delete, the left swipe, shows on hover or focus in a wide window (the right
+            swipe is the row's own click; DESIGN 18.9). */}
+        {wide && (
+          <span className="sn-row-actions">
+            <IconButton
+              icon="round/delete_outline"
+              label={str('web_row_delete', item.name)}
+              data-testid={`delete_${item.id}`}
+              onClick={() => onDelete(item)}
+            />
+          </span>
+        )}
         <ItemMenu item={item} onEdit={onEdit} onDelete={onDelete} />
       </div>
     </div>

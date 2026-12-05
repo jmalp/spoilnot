@@ -9,6 +9,25 @@
     --sn-wide-width: 1440px;
     /* Pantry's Edit item beside the list. */
     --sn-pane-width: clamp(340px, 32vw, 440px);
+    /* Secondary text read from further away than a phone: a step toward onSurface from onSurfaceVariant. */
+    --sn-secondary-text: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 65%, var(--md-sys-color-on-surface));
+  }
+
+  /* Readability: secondary text (a row's second line, "added by", the eyebrow over a title, the rail's labels) a step
+     larger and a little darker than on a phone; the sizes still follow the text size setting. */
+  .t-row-supporting,
+  .t-row-status {
+    font-size: var(--sp-14);
+    line-height: calc(var(--sp-14) * 1.385);
+  }
+  .t-screen-eyebrow {
+    font-size: var(--sp-16);
+    line-height: var(--sp-24);
+  }
+  .sn-screen-header__eyebrow,
+  .sn-pantry-row__second,
+  .t-row-supporting.c-on-surface-variant {
+    color: var(--sn-secondary-text);
   }
 
   /* The navigation rail: the bottom bar's five tabs, same order, icons and labels, down the left edge, on the bar's
@@ -32,7 +51,12 @@
   }
   /* The rail has room for the label at the text size's own scale (the bar caps it to fit an iPhone's fifth). */
   .sn-shell > .m3-navigation-bar .m3-navigation-bar__label {
-    font-size: min(var(--sp-12), 14.4px);
+    font-size: min(var(--sp-13), 15.6px);
+    line-height: min(var(--sp-16), 19.2px);
+    color: var(--sn-secondary-text);
+  }
+  .sn-shell > .m3-navigation-bar .m3-navigation-bar__item[aria-current='page'] .m3-navigation-bar__label {
+    color: var(--md-sys-color-on-surface);
   }
   /* Settings at the rail's foot, one place for every tab (RailSettingsButton): the header's tonal circle with
      "Settings" under it. */
@@ -132,6 +156,15 @@
     flex: none;
     width: clamp(360px, 40%, 560px);
   }
+  /* No recipe open: the cards across the whole column, no empty pane beside them. */
+  .sn-split--grid > .sn-split__list {
+    flex: 1;
+    min-width: 0;
+  }
+  .sn-split--grid .sn-recipe-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
   .sn-split__detail {
     position: relative;
     flex: 1;
@@ -153,6 +186,43 @@
     border: 3px solid var(--md-sys-color-primary);
     border-radius: inherit;
     pointer-events: none;
+  }
+
+  /* A row's swipe actions as buttons, with a mouse (PantryRow, GroceryRow): folded away until the row is pointed at
+     or has the keyboard's focus (Tab reaches them), then between the row and its ⋮. A touch screen swipes instead. */
+  .sn-row-actions {
+    display: flex;
+    flex: none;
+    width: 0;
+    overflow: hidden;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+  @media (hover: hover) {
+    .sn-pantry-row:hover .sn-row-actions,
+    .sn-grocery-row:hover .sn-row-actions {
+      width: auto;
+    }
+    /* The whole row is tinted while pointed at, buttons included, instead of the part under the pointer. */
+    .sn-pantry-row:hover > .sn-pantry-row__front,
+    .sn-grocery-row:hover > .sn-grocery-row__front {
+      background-image: linear-gradient(
+        color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent),
+        color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent)
+      );
+    }
+    .sn-pantry-row__main:hover::before,
+    .sn-grocery-row__main:hover::before {
+      opacity: 0;
+    }
+  }
+  .sn-pantry-row:focus-within .sn-row-actions,
+  .sn-grocery-row:focus-within .sn-row-actions {
+    width: auto;
+  }
+  @media (hover: none) {
+    .sn-row-actions {
+      display: none;
+    }
   }
 
   /* Filter chips wrap onto more rows instead of running off the edge: a mouse wheel can't scroll a row sideways. */
@@ -209,17 +279,6 @@
   .m3-sheet-pane .m3-sheet__content {
     padding-top: 24px;
   }
-  .sn-pane-hint {
-    flex: 1;
-    display: flex;
-    border-radius: 28px;
-    border: 1px dashed var(--md-sys-color-outline-variant);
-    color: var(--md-sys-color-on-surface-variant);
-  }
-  .sn-split__detail > .sn-pane-hint {
-    position: absolute;
-    inset: 24px;
-  }
 
   /* Home: two columns of cards (HomeScreen); the install and join request cards span both. */
   .sn-home--wide {
@@ -257,6 +316,59 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
+  }
+  /* The week's arrows beside its dates, with Go to this week after them, instead of at the window's two edges. The
+     dates keep one width so the arrows stay put from week to week. */
+  .sn-screen--wide .sn-plan-controls {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+  .sn-screen--wide .sn-week-bar {
+    flex: none;
+  }
+  .sn-screen--wide .sn-week-bar__range {
+    flex: none;
+    min-width: 11em;
+    padding-inline: 8px;
+  }
+  /* An empty slot is quieter than a planned meal: an outline instead of a row, the slot's name lighter. */
+  .sn-plan-days .sn-group > .sn-plan-slot {
+    min-height: 44px;
+    border: 1px dashed var(--md-sys-color-outline-variant);
+    background: transparent;
+  }
+  .sn-plan-days .sn-plan-slot__name {
+    font-weight: 500;
+  }
+  .sn-plan-days .sn-plan-slot .m3-icon-button {
+    width: 40px;
+    height: 40px;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+  /* A meal's name has the card's whole width (up to three lines): the slot's + sits beside the slot's name above it. */
+  .sn-plan-days .sn-plan-meal {
+    position: relative;
+    padding-right: 0;
+  }
+  .sn-plan-days .sn-plan-meal > .m3-icon-button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 40px;
+    height: 40px;
+  }
+  .sn-plan-days .sn-plan-meal__main {
+    padding-top: 2px;
+  }
+  .sn-plan-days .sn-plan-meal__main > :first-child {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    padding-right: 32px;
+  }
+  .sn-plan-days .sn-plan-meal__title {
+    -webkit-line-clamp: 3;
   }
 
   /* Groceries: the aisles in two columns, In cart across both. */

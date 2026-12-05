@@ -6,10 +6,17 @@
     <string name="web_coming_soon">This part of Spoil Not for iPhone is on its way.</string>
     <string name="web_update_ready">A new version of Spoil Not is ready</string>
     <string name="web_update_reload">Update</string>
-    <!-- The wide layout (DESIGN 18.9): a dialog's or pane's Close button, and the empty pane beside a list. -->
+    <!-- The wide layout (DESIGN 18.9): a dialog's or pane's Close button. -->
     <string name="web_close">Close</string>
-    <string name="web_pantry_pane_hint">Choose an item to edit it here.</string>
-    <string name="web_recipes_pane_hint">Choose a recipe to see it here.</string>
+    <!-- Keyboard shortcuts in a wide window (DESIGN 18.9): a control's tooltip with its key, and the list in Settings > About. %1$s is the control's name, %2$s the key. -->
+    <string name="web_shortcut_tooltip">%1$s (%2$s)</string>
+    <string name="web_shortcuts_title">Keyboard shortcuts</string>
+    <string name="web_shortcut_search">Search Pantry or Recipes, or add to Groceries</string>
+    <string name="web_shortcut_add">Add an item to Pantry</string>
+    <!-- A row's actions shown on hover in a wide window (DESIGN 18.9), the swipes' own: %1$s is the item's name. -->
+    <string name="web_row_used_up">Used up: %1$s</string>
+    <string name="web_row_throw_away">Throw away: %1$s</string>
+    <string name="web_row_delete">Delete %1$s</string>
     <!-- The date picker dialog (the app uses Material's own strings for it). -->
     <string name="web_select_date">Select date</string>
     <string name="web_previous_month">Previous month</string>

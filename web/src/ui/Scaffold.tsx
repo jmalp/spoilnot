@@ -50,7 +50,10 @@ export function TabScaffold({
   innerScroll?: boolean;
   /** In a wide window, the tabs' column (up to 1440 px) instead of 640 (Home, Plan, Groceries; DESIGN 18.9). */
   wide?: boolean;
-  /** In a wide window, a pane beside the content under the same header (Pantry's Edit item; DESIGN 18.9). */
+  /**
+   * In a wide window, a pane beside the content under the same header (Pantry's Edit item; DESIGN 18.9). null while
+   * nothing is open in it: the content has the whole column, and stays mounted (its scroll) when the pane opens.
+   */
   aside?: ReactNode;
   testId?: string;
   children: ReactNode;
@@ -59,6 +62,7 @@ export function TabScaffold({
   // In a wide window Settings is at the foot of the rail instead (AppShell, DESIGN 18.9).
   const wideWindow = useWide();
   const [fabRef, fabSpace] = useFabSpace(Boolean(fab));
+  const split = aside !== undefined;
   useEffect(() => {
     if (!fab) return;
     snackbars.setBottomInset(FAB_INSET_PX);
@@ -66,7 +70,7 @@ export function TabScaffold({
   }, [fab, snackbars]);
   return (
     <div
-      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || aside ? ' sn-screen--wide' : ''}${aside ? ' sn-screen--split' : ''}`}
+      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || split ? ' sn-screen--wide' : ''}${split ? ' sn-screen--split' : ''}`}
       data-testid={testId}
       style={fabSpace}
     >
@@ -84,10 +88,10 @@ export function TabScaffold({
           {!wideWindow && <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />}
         </div>
       </header>
-      {aside ? (
+      {split ? (
         <div className="sn-screen__split">
           <main className="sn-screen__content">{children}</main>
-          <aside className="sn-screen__aside">{aside}</aside>
+          {aside && <aside className="sn-screen__aside">{aside}</aside>}
         </div>
       ) : (
         <main className="sn-screen__content">{children}</main>
@@ -305,15 +309,6 @@ const BOTTOM_BAR_PX = 72;
 
 /** The 2026-11 look's bar: the 56 px main button with 12 px above and below (BottomActionBar in the app). */
 const BOTTOM_BAR_LOOK_PX = 80;
-
-/** The pane beside a list in a wide window while nothing is open in it (DESIGN 18.9). */
-export function PaneHint({ icon, message, testId }: { icon: IconName; message: string; testId?: string }) {
-  return (
-    <div className="sn-pane-hint" data-testid={testId}>
-      <EmptyState icon={icon} message={message} />
-    </div>
-  );
-}
 
 /** A one-line explanation with an icon, and ways to start under it (EmptyState, DESIGN 6.7). */
 export function EmptyState({ icon, message, children }: { icon: IconName; message: string; children?: ReactNode }) {

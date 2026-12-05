@@ -13,7 +13,7 @@ import './look.css';
 /**
  * A search field on a page (DESIGN 19.10; SearchField in the app): 56 px, fully round, on the row color without an
  * outline, a search icon at the start and a clear button ([clearLabel]) once something is typed. [placeholder] names
- * it for VoiceOver too.
+ * it for VoiceOver too. Other attributes go to the field (a keyboard shortcut's, DESIGN 18.9).
  */
 export function SearchField({
   value,
@@ -21,7 +21,8 @@ export function SearchField({
   placeholder,
   clearLabel,
   testId,
-}: {
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'placeholder'> & {
   value: string;
   onValueChange: (value: string) => void;
   placeholder: string;
@@ -37,6 +38,7 @@ export function SearchField({
       type="search"
       enterKeyHint="search"
       data-testid={testId}
+      {...rest}
       trailing={
         value ? (
           <IconButton icon="round/clear" label={clearLabel} onClick={() => onValueChange('')} />
