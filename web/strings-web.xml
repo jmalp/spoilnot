@@ -6,6 +6,10 @@
     <string name="web_coming_soon">This part of Spoil Not for iPhone is on its way.</string>
     <string name="web_update_ready">A new version of Spoil Not is ready</string>
     <string name="web_update_reload">Update</string>
+    <!-- The wide layout (DESIGN 18.9): a dialog's or pane's Close button, and the empty pane beside a list. -->
+    <string name="web_close">Close</string>
+    <string name="web_pantry_pane_hint">Choose an item to edit it here.</string>
+    <string name="web_recipes_pane_hint">Choose a recipe to see it here.</string>
     <!-- The date picker dialog (the app uses Material's own strings for it). -->
     <string name="web_select_date">Select date</string>
     <string name="web_previous_month">Previous month</string>

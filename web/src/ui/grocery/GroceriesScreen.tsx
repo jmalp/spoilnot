@@ -250,6 +250,7 @@ export function GroceriesScreen({
       joinRequests={joinRequests}
       innerScroll
       testId="screen_groceries"
+      wide
       fab={
         checkedCount > 0 ? (
           <Fab
@@ -426,7 +427,7 @@ function GroceryListView({
   const shown = useHeldWhileScrolling(view, scroller);
   const inCart = shown.inCart;
   return (
-    <div className="sn-pantry-list sn-pantry-list--look" data-testid="grocery_list" ref={setScroller}>
+    <div className="sn-pantry-list sn-pantry-list--look sn-grocery-list" data-testid="grocery_list" ref={setScroller}>
       {shown.aisles.map(([category, rows], index) => {
         const label = categoryLabel(category);
         return (
@@ -444,7 +445,10 @@ function GroceryListView({
         );
       })}
       {inCart.length > 0 && (
-        <section className="sn-pantry-block" aria-label={plural('grocery_in_cart', inCart.length, inCart.length)}>
+        <section
+          className="sn-pantry-block sn-cart-block"
+          aria-label={plural('grocery_in_cart', inCart.length, inCart.length)}
+        >
           <div className="sn-cart-header" data-testid="cart_header">
             {/* A heading, so VoiceOver's rotor jumps to it like the aisles, with expanded or collapsed (A11Y-09). */}
             <h2 className="sn-cart-header__heading">

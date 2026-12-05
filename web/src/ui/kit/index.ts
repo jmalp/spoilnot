@@ -1,5 +1,5 @@
 export { TopAppBar, NavigationBar, type NavigationItem } from './AppBars';
-export { BottomSheet } from './BottomSheet';
+export { BottomSheet, SheetPane } from './BottomSheet';
 export { Button, type ButtonVariant } from './Button';
 export { Card } from './Card';
 export { FilterChip } from './Chip';

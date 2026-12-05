@@ -5,6 +5,7 @@ import './ui/kit/kit.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import './ui/wide.css';
 import { ServicesProvider } from './core/services';
 import { refuseListensForTests } from './data/firestore-rx';
 import { createServices } from './data/services';

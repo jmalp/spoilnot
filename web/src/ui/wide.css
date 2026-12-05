@@ -1,0 +1,252 @@
+/* The wide layout (DESIGN 18.9): windows at least 840 px wide, Material 3's expanded size (WIDE_MIN_PX in wide.ts;
+   wide.test.ts checks they agree). Every rule is inside this one media query, so a narrower window, an iPhone among
+   them, draws exactly as before. Loaded after the other stylesheets (main.tsx), so equal selectors win here. */
+@media (min-width: 840px) {
+  :root {
+    --sn-rail-width: 96px;
+    /* Home, Plan and Groceries, and Pantry with its pane. */
+    --sn-wide-width: 1200px;
+    /* Pantry's Edit item beside the list. */
+    --sn-pane-width: clamp(340px, 32vw, 440px);
+  }
+
+  /* The navigation rail: the bottom bar's five tabs, same order, icons and labels, down the left edge, on the bar's
+     color. The tabs start under where a screen's title sits. */
+  .sn-shell {
+    flex-direction: row;
+  }
+  .sn-shell > .m3-navigation-bar {
+    flex-direction: column;
+    gap: 12px;
+    width: var(--sn-rail-width);
+    padding: calc(44px + var(--sn-safe-top)) 0 var(--sn-safe-bottom) var(--sn-safe-left);
+  }
+  .sn-shell > .m3-navigation-bar .m3-navigation-bar__item {
+    flex: none;
+    min-height: 56px;
+    padding: 0;
+  }
+  .sn-shell > .m3-navigation-bar .m3-navigation-bar__indicator {
+    width: 56px;
+  }
+  /* The rail has room for the label at the text size's own scale (the bar caps it to fit an iPhone's fifth). */
+  .sn-shell > .m3-navigation-bar .m3-navigation-bar__label {
+    font-size: min(var(--sp-12), 14.4px);
+  }
+
+  /* Headers line up with their content's column instead of the window's edges. */
+  .sn-screen-header,
+  .sn-pushed-header {
+    width: 100%;
+    max-width: var(--sn-content-width);
+    margin: 0 auto;
+  }
+  .sn-screen-header {
+    min-height: calc(88px + var(--sn-screen-top));
+    padding-top: calc(24px + var(--sn-screen-top));
+  }
+  .sn-screen--wide > .sn-screen-header,
+  .sn-screen--wide > .sn-screen__content {
+    max-width: var(--sn-wide-width);
+  }
+  /* A recipe's round buttons over its hero, at the column's corners. */
+  .sn-overlay-header__row {
+    left: max(calc(12px + var(--sn-safe-left)), calc((100% - var(--sn-content-width)) / 2 + 12px));
+    right: max(calc(12px + var(--sn-safe-right)), calc((100% - var(--sn-content-width)) / 2 + 12px));
+  }
+  /* A screen's main button (Start cooking) as wide as the column, on the page's color. */
+  .sn-bottom-bar > * {
+    max-width: calc(var(--sn-content-width) - 32px);
+    margin-inline: auto;
+  }
+  .sn-bottom-bar--look {
+    background: var(--sn-surface-page);
+  }
+
+  /* Sheets are centered dialogs: 28 px corners all round, no drag handle; the handle is a Close button in the corner
+     (BottomSheet), and Escape or a click outside closes them as before. */
+  .m3-sheet {
+    inset: 0;
+    margin: auto;
+    width: min(560px, calc(100vw - 48px));
+    height: fit-content;
+    max-height: calc(100dvh - 96px);
+    padding: 0;
+    border-radius: 28px;
+    box-shadow: var(--sn-elevation-3);
+    animation: m3-dialog-in 200ms var(--sn-motion-emphasized-decelerate);
+  }
+  .m3-sheet__handle {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    color: var(--md-sys-color-on-surface-variant);
+    cursor: pointer;
+  }
+  .m3-sheet__handle::before {
+    content: none;
+  }
+  .m3-sheet__handle:hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  }
+  .m3-sheet__content {
+    padding-top: 24px;
+  }
+  .m3-sheet__close-icon {
+    display: contents;
+  }
+
+  /* Recipes: the list on the left, the open recipe (or a hint to pick one) on the right (AppShell). */
+  .sn-split {
+    position: absolute;
+    inset: 0;
+    display: flex;
+  }
+  .sn-split__list {
+    position: relative;
+    flex: none;
+    width: clamp(360px, 40%, 560px);
+  }
+  .sn-split__detail {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    border-left: 1px solid var(--md-sys-color-outline-variant);
+    background: var(--sn-surface-page);
+  }
+  .sn-recipe-card--selected {
+    outline: 3px solid var(--md-sys-color-primary);
+    outline-offset: -3px;
+  }
+
+  /* Pantry: the list and Edit item side by side under one header (TabScaffold's aside). The Add item button stays
+     at the list's bottom corner, clear of the pane's Save. */
+  .sn-screen__split {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: var(--sn-wide-width);
+    margin: 0 auto;
+  }
+  .sn-screen__split > .sn-screen__content {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+  }
+  .sn-screen__aside {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    width: var(--sn-pane-width);
+    min-height: 0;
+    margin: 12px calc(16px + var(--sn-safe-right)) 16px 0;
+  }
+  .sn-screen--split .sn-screen__fab {
+    right: calc(max(0px, (100% - var(--sn-wide-width)) / 2) + var(--sn-pane-width) + 40px + var(--sn-safe-right));
+  }
+  .m3-sheet-pane {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 28px;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    overflow: hidden;
+    --sn-field-notch: var(--md-sys-color-surface-container);
+  }
+  .m3-sheet-pane:focus-visible {
+    outline: none; /* the pane takes focus when it opens, as a sheet does */
+  }
+  .m3-sheet-pane__close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+  }
+  .m3-sheet-pane .m3-sheet__content {
+    padding-top: 24px;
+  }
+  .sn-pane-hint {
+    flex: 1;
+    display: flex;
+    border-radius: 28px;
+    border: 1px dashed var(--md-sys-color-outline-variant);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+  .sn-split__detail > .sn-pane-hint {
+    position: absolute;
+    inset: 24px;
+  }
+
+  /* Home: two columns of cards (HomeScreen); the install and join request cards span both. */
+  .sn-home--wide {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .sn-home--wide > * {
+    grid-column: 1 / -1;
+  }
+  .sn-home--wide > .sn-home__column {
+    grid-column: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  /* Plan: the whole week side by side; the row of day buttons has nothing left to jump to. Days wrap onto a second
+     row when they would be narrower than about 148 px (a narrower window, or larger text). */
+  .sn-screen--wide:has(.sn-plan-days) {
+    --sn-wide-width: 1440px;
+  }
+  .sn-screen--wide .sn-day-row {
+    display: none;
+  }
+  .sn-plan-days {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
+    align-items: start;
+    align-content: start;
+    gap: 16px 8px;
+  }
+  .sn-plan-empty {
+    grid-column: 1 / -1;
+  }
+  .sn-plan-today__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  /* Groceries: the aisles in two columns, In cart across both. */
+  .sn-pantry-list--look.sn-grocery-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    align-content: start;
+    gap: 12px;
+  }
+  .sn-grocery-list > .sn-cart-block {
+    grid-column: 1 / -1;
+  }
+}
+@keyframes m3-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

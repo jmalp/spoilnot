@@ -76,6 +76,14 @@ export function replace(state: NavState, route: Route): NavState {
   return withStack(state, state.tab, [...(stack.length > 1 ? stack.slice(0, -1) : stack), route]);
 }
 
+/**
+ * Opens [route] in the detail pane of a wide window (DESIGN 18.9): another recipe replaces the one open beside the
+ * list, so Back closes the pane instead of stepping through every recipe looked at.
+ */
+export function openInPane(state: NavState, route: Route): NavState {
+  return top(state).name === route.name ? replace(state, route) : navigate(state, route);
+}
+
 /** Null when there is nothing left to pop, so the browser should handle Back. */
 export function goBack(state: NavState): NavState | null {
   const stack = state.stacks[state.tab];

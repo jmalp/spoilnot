@@ -35,6 +35,7 @@ import { chipText, statusIcon, statusText, tone } from '../pantry/labels';
 import { Badge } from '../pantry/PantryRow';
 import { InstallCard } from '../install/InstallHelp';
 import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { useWide } from '../wide';
 import { activityText, homeDate, relativeTime } from './labels';
 import './home.css';
 
@@ -76,6 +77,7 @@ export function HomeScreen({
 }) {
   const me = useHouseholdSession();
   const { pantry, grocery, activity, stats, recipes, mealPlan, households, clock } = useServices();
+  const wide = useWide();
   const today = useToday(clock);
   const hid = me.householdId;
   // "Couldn't load. Retry" (DESIGN 6.7): Home's listeners listen again instead of spinning (after v1, WEB-10).
@@ -144,15 +146,29 @@ export function HomeScreen({
       onOpenSettings={navigation.openSettings}
       joinRequests={joinRequests}
       testId="screen_home"
+      wide
     >
       {loadFailed ? <LoadError onRetry={() => load.retry()} /> : <OfflineBanner offline={!!data?.fromCache} />}
-      <div className="sn-home">
+      <div className={`sn-home ${wide ? 'sn-home--wide' : ''}`}>
         <InstallCard />
         {joinRequests > 0 && <JoinRequestsCard count={joinRequests} onReview={navigation.reviewJoinRequests} />}
         {summary === null ? (
-          !loadFailed && Array.from({ length: 4 }, (_, i) => <SkeletonCard key={i} />)
+          !loadFailed &&
+          (wide ? (
+            <HomeColumns
+              left={[0, 1].map((i) => (
+                <SkeletonCard key={i} />
+              ))}
+              right={[2, 3].map((i) => (
+                <SkeletonCard key={i} />
+              ))}
+            />
+          ) : (
+            Array.from({ length: 4 }, (_, i) => <SkeletonCard key={i} />)
+          ))
         ) : (
           <HomeCards
+            wide={wide}
             summary={summary}
             today={today}
             myUid={me.user.uid}
@@ -169,7 +185,26 @@ export function HomeScreen({
   );
 }
 
+/**
+ * Home's two columns in a wide window (DESIGN 18.9): what needs doing on the left (Needs attention, today's meals, Use
+ * it up), the household's state on the right (Your kitchen, the grocery list, Recent activity). Each column keeps the
+ * phone's order, and VoiceOver reads the left one first.
+ */
+function HomeColumns({ left, right }: { left: ReactNode; right: ReactNode }) {
+  return (
+    <>
+      <div className="sn-home__column" data-testid="home_column_left">
+        {left}
+      </div>
+      <div className="sn-home__column" data-testid="home_column_right">
+        {right}
+      </div>
+    </>
+  );
+}
+
 function HomeCards({
+  wide,
   summary,
   today,
   myUid,
@@ -180,6 +215,7 @@ function HomeCards({
   members,
   remindersOff,
 }: {
+  wide: boolean;
   summary: HomeSummary;
   today: LocalDate;
   myUid: string;
@@ -192,30 +228,62 @@ function HomeCards({
 }) {
   const { clock } = useServices();
   const now = useNow(clock);
+  const attention = (
+    <NeedsAttentionCard summary={summary} today={today} navigation={navigation} remindersOff={remindersOff} />
+  );
+  const todayMealsCard = todayMeals.length > 0 && (
+    <TodaySection meals={todayMeals} members={members} myUid={myUid} onOpen={navigation.openPlan} />
+  );
+  const kitchen = insights && <KitchenCard insights={insights} onOpen={navigation.openInsights} />;
+  const useItUpCard = useItUp.length > 0 && (
+    <UseItUpCard suggestions={useItUp} today={today} onOpen={navigation.openRecipe} />
+  );
+  const groceries = <GroceryCard summary={summary} onOpen={navigation.openGroceries} />;
+  const activity = (
+    <HomePlainCard
+      title={str('home_recent_activity')}
+      icon="round/history"
+      testId="card_home_activity"
+      calm={summary.recent.length === 0 ? str('home_activity_none') : undefined}
+    >
+      {summary.recent.map((event) => (
+        <div key={event.id} className="sn-activity">
+          <span className="t-body-large">{activityText(event, myUid)}</span>
+          {event.createdAt !== null && (
+            <span className="t-body-medium c-on-surface-variant">{relativeTime(event.createdAt, now)}</span>
+          )}
+        </div>
+      ))}
+    </HomePlainCard>
+  );
+  if (wide) {
+    return (
+      <HomeColumns
+        left={
+          <>
+            {attention}
+            {todayMealsCard}
+            {useItUpCard}
+          </>
+        }
+        right={
+          <>
+            {kitchen}
+            {groceries}
+            {activity}
+          </>
+        }
+      />
+    );
+  }
   return (
     <>
-      <NeedsAttentionCard summary={summary} today={today} navigation={navigation} remindersOff={remindersOff} />
-      {todayMeals.length > 0 && (
-        <TodaySection meals={todayMeals} members={members} myUid={myUid} onOpen={navigation.openPlan} />
-      )}
-      {insights && <KitchenCard insights={insights} onOpen={navigation.openInsights} />}
-      {useItUp.length > 0 && <UseItUpCard suggestions={useItUp} today={today} onOpen={navigation.openRecipe} />}
-      <GroceryCard summary={summary} onOpen={navigation.openGroceries} />
-      <HomePlainCard
-        title={str('home_recent_activity')}
-        icon="round/history"
-        testId="card_home_activity"
-        calm={summary.recent.length === 0 ? str('home_activity_none') : undefined}
-      >
-        {summary.recent.map((event) => (
-          <div key={event.id} className="sn-activity">
-            <span className="t-body-large">{activityText(event, myUid)}</span>
-            {event.createdAt !== null && (
-              <span className="t-body-medium c-on-surface-variant">{relativeTime(event.createdAt, now)}</span>
-            )}
-          </div>
-        ))}
-      </HomePlainCard>
+      {attention}
+      {todayMealsCard}
+      {kitchen}
+      {useItUpCard}
+      {groceries}
+      {activity}
     </>
   );
 }
