@@ -10,6 +10,14 @@ export function uniqueEmail(name: string): string {
 }
 
 /**
+ * A fresh household name per test, for [householdId]. The time alone isn't enough: two copies of a test started in
+ * the same millisecond (`--repeat-each` on two workers) got the same name, and one seeded the other's household.
+ */
+export function uniqueHouseholdName(name: string): string {
+  return `${name} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+}
+
+/**
  * Opens the app on a fresh phone. Home's Add to Home Screen card (the test browser is Safari on an iPhone) is put
  * away unless [installHelp], and only the first time, so a test can see it come and go.
  */
@@ -161,7 +169,8 @@ export async function readFields(path: string): Promise<Record<string, unknown> 
 
 /**
  * The id of the household named [name] (test names are unique per run). The app shows Home from its own copy
- * before the server has the household, so this waits a little for it.
+ * before the server has the household, so this waits a little for it. Two households with the name fail the test:
+ * it would seed whichever came first, maybe another test's.
  */
 export async function householdId(name: string): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -184,8 +193,9 @@ async function findHousehold(name: string): Promise<string | null> {
     }),
   });
   const rows = (await response.json()) as { document?: { name: string } }[];
-  const doc = rows.find((r) => r.document)?.document;
-  return doc ? doc.name.split('/').pop()! : null;
+  const docs = rows.flatMap((r) => (r.document ? [r.document] : []));
+  if (docs.length > 1) throw new Error(`${docs.length} households named ${name}: use uniqueHouseholdName`);
+  return docs[0]?.name.split('/').pop() ?? null;
 }
 
 /** A date [days] from today in the browser's calendar. */
