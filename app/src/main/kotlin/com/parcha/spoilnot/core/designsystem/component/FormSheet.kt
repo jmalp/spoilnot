@@ -16,12 +16,16 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 
 /**
@@ -80,7 +84,8 @@ fun rememberFormSheet(): FormSheet {
 
 /**
  * Every bottom sheet in the app (DESIGN 6.5, 6.8): Material's `ModalBottomSheet` with [SheetDragHandle], whose touch
- * target is 48 dp wide instead of Material's 32 dp (after v1, review A11Y-06).
+ * target is 48 dp wide instead of Material's 32 dp (after v1, review A11Y-06). The keyboard leaves with the sheet
+ * (after v1, [DropFocusWhenClosing]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,8 +102,32 @@ fun SpoilNotSheet(
         sheetState = sheetState,
         contentWindowInsets = contentWindowInsets,
         dragHandle = { SheetDragHandle() },
-        content = content,
-    )
+    ) {
+        DropFocusWhenClosing(sheetState)
+        content()
+    }
+}
+
+/**
+ * Takes the focus out of the sheet's fields, and so hides the keyboard, as soon as the sheet starts to close (back, a
+ * tap outside, a drag past the threshold or `hide()`). A focused field otherwise keeps the keyboard up until the sheet
+ * has slid away and left the screen, about a third of a second after the sheet started closing (owner, 2026-12-05).
+ * The focus manager and keyboard are read inside the sheet, which is its own window.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DropFocusWhenClosing(sheetState: SheetState) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(sheetState) {
+        snapshotFlow { sheetState.currentValue != SheetValue.Hidden && sheetState.targetValue == SheetValue.Hidden }
+            .collect { closing ->
+                if (closing) {
+                    keyboard?.hide()
+                    focusManager.clearFocus(force = true)
+                }
+            }
+    }
 }
 
 /**
