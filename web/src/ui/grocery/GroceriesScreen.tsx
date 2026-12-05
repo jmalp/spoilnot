@@ -183,8 +183,18 @@ export function GroceriesScreen({
       if (undo) snackbars.showUndo(message, () => void groceryService.undo(hid, actor, undo));
     }, failed);
 
+  // The list and its own items are both here: an add checks Already on the list against the list it goes to. Right
+  // after a household is created its lists listener can wait for the creation to reach the server, and right after a
+  // switch the old list's items still show (after v1, 2026-12-05).
+  const ready = list !== null && itemsListId === list.id;
+  // What was added before then, made once they are; the field keeps the text meanwhile. Before, it was dropped.
+  const pendingAdd = useRef<string | null>(null);
   const quickAdd = (value: string, addAnyway = false) => {
-    if (!list || value.trim() === '') return;
+    if (value.trim() === '') return;
+    if (!ready) {
+      pendingAdd.current = value;
+      return;
+    }
     groceryService
       .quickAdd(hid, actor, list.id, value, shown, pantryData, { addAnyway, listName: list.name })
       .then((result) => {
@@ -192,6 +202,16 @@ export function GroceriesScreen({
         else setDuplicate({ result, text: value });
       }, failed);
   };
+  const latestQuickAdd = useRef(quickAdd);
+  useEffect(() => {
+    latestQuickAdd.current = quickAdd;
+  });
+  useEffect(() => {
+    const value = pendingAdd.current;
+    if (value === null || !ready) return;
+    pendingAdd.current = null;
+    latestQuickAdd.current(value);
+  }, [ready]);
 
   const toggle = useCallback((item: GroceryItem) => {
     const { list, actor, hid, snackbars, groceryService, trip } = latest.current;

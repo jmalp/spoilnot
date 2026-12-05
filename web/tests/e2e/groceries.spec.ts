@@ -4,6 +4,7 @@ import {
   closeOtherPhones,
   createHousehold,
   defaultListId,
+  documentIds,
   highlightedRows,
   householdId,
   listIdNamed,
@@ -16,6 +17,7 @@ import {
   signUp,
   uidOf,
   uniqueEmail,
+  uniqueHouseholdName,
 } from './support';
 
 test.afterEach(closeOtherPhones);
@@ -298,4 +300,48 @@ test("Groceries' title and Settings button sit where Pantry's do (owner, 2026-11
   // The switcher is a 48 px button in the 40 px title line; it used to make the header taller.
   expect(Math.abs(groceriesTitle.y + groceriesTitle.height - (pantryTitle.y + pantryTitle.height))).toBeLessThan(1);
   expect(Math.abs(groceriesSettings.y - pantrySettings.y)).toBeLessThan(1);
+});
+
+/** Firestore's listen channel: while it is blocked no listener hears from the server; writes still go. */
+const LISTEN = /google\.firestore\.v1\.Firestore\/Listen\//;
+
+test('an item added before the list has loaded is added once it has (after v1, 2026-12-05)', async ({ page }) => {
+  // A phone with nothing of the household's lists: signed out (which clears this browser's copy) and in again, on
+  // Pantry, the tab in the address.
+  const email = uniqueEmail('Sam');
+  const household = uniqueHouseholdName('Groceries');
+  await openApp(page);
+  await signUp(page, 'Sam', email);
+  await createHousehold(page, household);
+  const hid = await householdId(household);
+  const items = `households/${hid}/groceryLists/${await defaultListId(hid)}/items`;
+  await tab(page, 'Pantry');
+  await page
+    .getByRole('button', { name: /Open settings/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByTestId('screen_pantry')).toBeVisible();
+
+  // No answer from the server yet, as right after a household is created, when its listeners wait for the creation to
+  // reach the server (the CSP preview test's flake): Groceries is still loading.
+  await page.route(LISTEN, (route) => route.abort('internetdisconnected'));
+  await tab(page, 'Groceries');
+  await expect(page.getByTestId('screen_groceries').getByRole('progressbar')).toBeVisible();
+  await page.getByTestId('grocery_quick_add').fill('Eggs');
+  await page.getByTestId('grocery_quick_add').press('Enter');
+  // Held, with the text still in the field; before, it was dropped and the field kept the text for nothing.
+  await page.waitForTimeout(1_000);
+  await expect(page.getByTestId('grocery_quick_add')).toHaveValue('Eggs');
+  expect(await documentIds(items)).toEqual([]);
+
+  // Added once the list and its items are here, once.
+  await page.unroute(LISTEN);
+  await expect(page.getByTestId('grocery_quick_add')).toHaveValue('', { timeout: 15_000 });
+  await expect(row(page, 'Eggs')).toBeVisible();
+  await expect.poll(() => documentIds(items)).toHaveLength(1);
 });

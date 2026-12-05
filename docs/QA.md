@@ -667,6 +667,10 @@ its Home Screen, and three accounts are ready.
     light at once. Put the phone in light mode with the app on Dark: light icons; on System: they follow the phone.
     Repeat with a preset theme (Contrast Pop). On the iPhone's Home Screen app, the same with the iPhone in dark mode
     and the app on Light: the status bar's text stays readable.
+89. Quick add before the list loads (web app, after v1, 2026-12-05, DESIGN 5.3): on the iPhone, create a test
+    household, then as fast as you can tap Groceries, type "Eggs" and tap +: Eggs is added once (the text may stay in
+    the field for a moment while the list loads, then it clears). Make a second list with Milk on it, switch back to
+    the Groceries list and at once add "Milk": it is added without the Already on the list prompt.
 
 ## 3. Conditions
 
