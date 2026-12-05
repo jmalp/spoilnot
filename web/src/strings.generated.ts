@@ -626,6 +626,8 @@ export const STRINGS = {
   "web_update_ready": "A new version of Spoil Not is ready",
   "web_update_reload": "Update",
   "web_close": "Close",
+  "web_pantry_pane_hint": "Choose an item to edit it here.",
+  "web_recipes_pane_hint": "Choose a recipe to see it here.",
   "web_shortcut_tooltip": "%1$s (%2$s)",
   "web_shortcuts_title": "Keyboard shortcuts",
   "web_shortcut_search": "Search Pantry or Recipes, or add to Groceries",

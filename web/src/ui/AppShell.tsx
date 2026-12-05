@@ -36,7 +36,7 @@ import {
   type IconName,
   type NavigationItem,
 } from './kit';
-import { EmptyState, RailSettingsButton, TabScaffold } from './Scaffold';
+import { EmptyState, PaneHint, RailSettingsButton, TabScaffold } from './Scaffold';
 import { useShortcuts } from './shortcuts';
 import { useWide, wideLayout } from './wide';
 import './shell.css';
@@ -253,9 +253,8 @@ function Screen({
       onCook={(servings) => nav.navigate({ name: 'cookMode', id, servings })}
     />
   );
-  const recipesList = (selectedId: string | null, onOpen: (id: string) => void, wideGrid = false) => (
+  const recipesList = (selectedId: string | null, onOpen: (id: string) => void) => (
     <RecipesScreen
-      wide={wideGrid}
       onOpenSettings={openSettings}
       joinRequests={joinRequests}
       query={recipeQuery}
@@ -264,16 +263,19 @@ function Screen({
       selectedId={selectedId}
     />
   );
-  // A wide window shows the Recipes cards across the column, and the list and the open recipe side by side once one
-  // is open (DESIGN 18.9): one tree for both, so the list (its search, its scroll) stays mounted through the switch.
-  if (wide && wideLayout(tab, route) !== 'full') {
+  // A wide window shows the Recipes list and the open recipe side by side (DESIGN 18.9).
+  if (wide && wideLayout(tab, route) === 'split') {
     const open = route.name === 'recipe' ? route.id : null;
     return (
-      <div className={`sn-split ${open === null ? 'sn-split--grid' : ''}`} data-testid="recipes_split">
-        <div className="sn-split__list">
-          {recipesList(open, (id) => nav.openInPane({ name: 'recipe', id }), open === null)}
+      <div className="sn-split" data-testid="recipes_split">
+        <div className="sn-split__list">{recipesList(open, (id) => nav.openInPane({ name: 'recipe', id }))}</div>
+        <div className="sn-split__detail">
+          {open !== null ? (
+            recipeDetail(open, true)
+          ) : (
+            <PaneHint icon="outlined/menu_book" message={str('web_recipes_pane_hint')} testId="recipes_pane_hint" />
+          )}
         </div>
-        {open !== null && <div className="sn-split__detail">{recipeDetail(open, true)}</div>}
       </div>
     );
   }

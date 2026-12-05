@@ -26,7 +26,6 @@ export function RecipesScreen({
   onQueryChange,
   onOpenRecipe,
   selectedId = null,
-  wide = false,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
@@ -36,8 +35,6 @@ export function RecipesScreen({
   onOpenRecipe: (id: string) => void;
   /** The recipe open beside the list in a wide window (DESIGN 18.9). */
   selectedId?: string | null;
-  /** In a wide window with no recipe open: the cards across the tabs' column (DESIGN 18.9). */
-  wide?: boolean;
 }) {
   const wideWindow = useWide();
   const me = useHouseholdSession();
@@ -71,7 +68,6 @@ export function RecipesScreen({
       joinRequests={joinRequests}
       innerScroll
       testId="screen_recipes"
-      wide={wide}
       actions={
         box && box.recipes.length > 0 ? (
           <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
