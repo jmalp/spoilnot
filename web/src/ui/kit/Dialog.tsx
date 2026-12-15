@@ -6,12 +6,15 @@ import { useEffect, useRef, type ReactNode } from 'react';
  */
 export function Dialog({
   title,
+  ariaLabel,
   children,
   actions,
   onDismiss,
   titleClassName = 't-headline-small',
 }: {
   title?: string;
+  /** Accessible name when the dialog renders its own heading inside [children] instead of [title]. */
+  ariaLabel?: string;
   children?: ReactNode;
   actions: ReactNode;
   onDismiss: () => void;
@@ -28,7 +31,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className="m3-dialog"
-      aria-label={title}
+      aria-label={ariaLabel ?? title}
       onCancel={(event) => {
         event.preventDefault();
         onDismiss();

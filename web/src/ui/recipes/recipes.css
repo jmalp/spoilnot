@@ -193,7 +193,7 @@
   gap: 8px;
   padding-left: 4px;
 }
-.sn-recipe-section h2 {
+.sn-recipe-section__title {
   flex: 1;
 }
 /* From 1.5x text the servings stepper goes under "Ingredients" (after v1, review A11Y-04). */

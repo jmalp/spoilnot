@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { str, type StringId } from '../../core/i18n';
+import { isIos } from '../../core/install';
 import { pushStatus, showTestNotification, type PushStatus } from '../../core/push';
 import { useHouseholdSession, useServices } from '../../core/services';
 import { EXPIRED_MODES, NotificationRules, type NotificationPrefs } from '../../domain/notifications';
@@ -137,7 +138,13 @@ export function NotificationSettingsScreen({ onBack }: { onBack: () => void }) {
  */
 function PushBanner({ status, onTurnOn }: { status: PushStatus; onTurnOn: () => void }) {
   const help: StringId | null =
-    status === 'denied' ? 'web_notif_denied' : status === 'install' ? 'web_notif_install' : null;
+    status === 'denied'
+      ? isIos()
+        ? 'web_notif_denied'
+        : 'web_notif_denied_web'
+      : status === 'install'
+        ? 'web_notif_install'
+        : null;
   return (
     <div className="sn-notifications__banner" data-testid="notifications_banner">
       <p className="t-body-large">{str(status === 'unsupported' ? 'web_notif_unsupported' : 'notif_blocked')}</p>

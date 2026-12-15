@@ -57,7 +57,7 @@ export function NavigationBar<T extends string>({
   footer,
 }: {
   items: NavigationItem<T>[];
-  selected: T;
+  selected: T | null;
   onSelect: (id: T) => void;
   /** After the tabs: the rail's Settings button in a wide window (DESIGN 18.9). */
   footer?: ReactNode;

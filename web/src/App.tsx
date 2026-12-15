@@ -33,9 +33,25 @@ function RootScreen() {
     manager.session,
   );
   // A sheet's draft kept through a reload (core/drafts.ts) belongs to the household it was typed in.
+  // When leaving a signed-in session (sign-out or removed from household), clear its history.state and strip
+  // Settings or household-specific sub-routes from the URL while preserving cold deep links opened before sign-in.
   const outside = session.kind === 'signedOut' || session.kind === 'noHousehold';
   useEffect(() => {
-    if (outside) drafts.clear();
+    if (!outside) return;
+    drafts.clear();
+    const prev = history.state as { sn?: unknown; state?: { tab?: string } } | null;
+    if (prev?.sn === true) {
+      const tab = prev.state?.tab;
+      const target =
+        location.pathname.startsWith('/settings') &&
+        tab &&
+        ['home', 'pantry', 'plan', 'recipes', 'groceries'].includes(tab)
+          ? `/${tab}`
+          : location.pathname.startsWith('/recipes/') || location.pathname === '/insights'
+            ? '/home'
+            : location.pathname;
+      history.replaceState(null, '', target);
+    }
   }, [outside]);
   switch (session.kind) {
     case 'loading':

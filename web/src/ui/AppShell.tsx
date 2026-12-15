@@ -4,7 +4,7 @@ import { errorText } from '../core/errors';
 import { useObservable } from '../core/hooks';
 import { str, type StringId } from '../core/i18n';
 import { useNav } from '../core/NavProvider';
-import { useHouseholdSession, useServices } from '../core/services';
+import { useHouseholdSession, usePreferences, useServices } from '../core/services';
 import { DeepLinks, OPEN_ROUTE_MESSAGE } from '../core/deepLinks';
 import { onUpdateReady, setUpdateRequired } from '../core/updates';
 import { WEB_BUILD } from '../core/version';
@@ -26,7 +26,7 @@ import { NotificationSettingsScreen } from './notifications/NotificationSettings
 import { useReminders, useTurnOnReminders } from './notifications/reminders';
 import { AboutScreen } from './settings/AboutScreen';
 import { SettingsScreen } from './settings/SettingsScreen';
-import { top, type Route, type Tab } from '../core/navigation';
+import { closesOnLeave, top, type Route, type Tab } from '../core/navigation';
 import {
   INDEFINITE,
   LONG_MS,
@@ -78,16 +78,20 @@ export function AppShell() {
   const turnOnReminders = () => void turnOn(() => nav.navigate({ name: 'notifications' }));
   // In a wide window the rail comes first, so Tab reaches it before the screen, in the order it is drawn.
   const wide = useWide();
-  // "/" and N (DESIGN 18.9).
-  useShortcuts(wide);
+  const { keyboardShortcuts } = usePreferences();
+  // "/" and N (DESIGN 18.9), opt-out in Settings for WCAG 2.1.4.
+  useShortcuts(wide && keyboardShortcuts);
   const joinRequests = useJoinRequests();
+  const settingsOpen = closesOnLeave(route);
   // In a wide window Settings is at the rail's foot, one place for every tab (DESIGN 18.9).
   const tabs = (
     <NavigationBar
       items={TAB_ITEMS}
-      selected={nav.state.tab}
+      selected={wide && settingsOpen ? null : nav.state.tab}
       onSelect={nav.selectTab}
-      footer={wide && <RailSettingsButton joinRequests={joinRequests} onClick={nav.openSettings} />}
+      footer={
+        wide && <RailSettingsButton joinRequests={joinRequests} selected={settingsOpen} onClick={nav.openSettings} />
+      }
     />
   );
   return (
@@ -213,17 +217,31 @@ function Screen({
   joinRequests: number;
 }) {
   const nav = useNav();
+  const { showRoot } = nav;
   const wide = useWide();
+  const { recipes } = useServices();
+  // Observe the box only when on the Recipes tab in a wide window so an empty box hides the "Choose a recipe" card
+  // without starting extra listeners on other tabs.
+  const splitCandidate = wide && wideLayout(tab, route) === 'split';
+  const recipeBox = useObservable(
+    useMemo(() => (splitCandidate ? recipes.box$ : of(null)), [splitCandidate, recipes]),
+    null,
+  );
   // The Pantry tab's search and filter live here, as its view model outlives the screen in the app.
   const [pantryQuery, setPantryQuery] = useState<PantryQuery>(() => {
     // A tapped digest opened the app at its route (DeepLink in the app).
     const link = DeepLinks.parse(location.pathname + location.search);
     return link?.tab === 'pantry' ? { ...DEFAULT_QUERY, filter: link.filter } : DEFAULT_QUERY;
   });
+  // Strip a consumed notification deep-link query once on mount so reload doesn't re-apply it, without touching
+  // sub-route query params like cook mode's ?servings=.
+  useEffect(() => {
+    if (location.search && DeepLinks.parse(location.pathname + location.search)) {
+      history.replaceState(history.state, '', location.pathname);
+    }
+  }, []);
   // A digest tapped while the app is open: the service worker passes its route on (DESIGN 18.4).
   useEffect(() => {
-    // The address keeps no query, so a reload does not apply the link again.
-    if (location.search) history.replaceState(history.state, '', location.pathname);
     const worker = navigator.serviceWorker;
     if (!worker) return;
     const onMessage = (event: MessageEvent) => {
@@ -232,22 +250,34 @@ function Screen({
       const link = DeepLinks.parse(typeof message.route === 'string' ? message.route : null);
       if (!link) return;
       if (link.tab === 'pantry') setPantryQuery((q) => ({ ...q, filter: link.filter }));
-      nav.showRoot(link.tab);
+      showRoot(link.tab);
     };
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
-  }, [nav]);
+  }, [showRoot]);
   const [groceryListId, setGroceryListId] = useState<string | null>(null);
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [planWeek, setPlanWeek] = useState(0);
   // A recipe opens on the tab it was tapped in (RecipeDetailRoute(id, currentTab) in the app).
   const openRecipe = (id: string) => nav.navigate({ name: 'recipe', id });
   const openSettings = () => nav.navigate({ name: 'settings' });
+  const closeRecipePane = (id: string) => {
+    nav.back();
+    requestAnimationFrame(() => {
+      const cards = document.querySelectorAll<HTMLElement>('[data-recipe-id]');
+      for (const card of cards) {
+        if (card.dataset.recipeId === id) {
+          card.focus();
+          break;
+        }
+      }
+    });
+  };
   const recipeDetail = (id: string, inPane = false) => (
     <RecipeDetailScreen
       key={id}
       recipeId={id}
-      onBack={nav.back}
+      onBack={inPane ? () => closeRecipePane(id) : nav.back}
       inPane={inPane}
       onEdit={() => nav.navigate({ name: 'recipeEdit', id })}
       onCook={(servings) => nav.navigate({ name: 'cookMode', id, servings })}
@@ -263,8 +293,10 @@ function Screen({
       selectedId={selectedId}
     />
   );
-  // A wide window shows the Recipes list and the open recipe side by side (DESIGN 18.9).
-  if (wide && wideLayout(tab, route) === 'split') {
+  // A wide window shows the Recipes list and the open recipe side by side (DESIGN 18.9), except when the box is
+  // completely empty (hide the "Choose a recipe" card when there are none to choose).
+  const recipesEmpty = recipeBox !== null && recipeBox.recipes.length === 0;
+  if (splitCandidate && !(recipesEmpty && route.name === 'root')) {
     const open = route.name === 'recipe' ? route.id : null;
     return (
       <div className="sn-split" data-testid="recipes_split">

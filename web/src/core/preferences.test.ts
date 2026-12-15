@@ -10,6 +10,7 @@ describe('AppPreferences', () => {
       notificationExplainerShown: false,
       installHelpDismissed: false,
       aisleHintDone: false,
+      keyboardShortcuts: true,
     });
   });
 
@@ -23,9 +24,10 @@ describe('AppPreferences', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(prefs.get()).not.toBe(before);
     expect(localStorage.getItem(PREFERENCE_KEYS.colorTheme)).toBe('fiery');
-    prefs.set({ notificationExplainerShown: true, weekStart: 'monday', aisleHintDone: true });
+    prefs.set({ notificationExplainerShown: true, weekStart: 'monday', aisleHintDone: true, keyboardShortcuts: false });
     expect(localStorage.getItem(PREFERENCE_KEYS.aisleHintDone)).toBe('true');
     expect(localStorage.getItem(PREFERENCE_KEYS.weekStart)).toBe('monday');
+    expect(localStorage.getItem(PREFERENCE_KEYS.keyboardShortcuts)).toBe('false');
     expect(new AppPreferences(localStorage).get()).toEqual({
       themeMode: 'dark',
       colorTheme: 'fiery',
@@ -33,6 +35,7 @@ describe('AppPreferences', () => {
       notificationExplainerShown: true,
       installHelpDismissed: false,
       aisleHintDone: true,
+      keyboardShortcuts: false,
     });
   });
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { combineLatest, distinctUntilChanged, map, of, switchMap, type Observable } from 'rxjs';
 import { useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
@@ -74,6 +74,8 @@ export function InsightsContent({ summary }: { summary: InsightsSummary }) {
   const thisMonth = summary.current.month;
   // The latest month is selected first; tapping another shows its details (after v1).
   const [selected, setSelected] = useState(summary.months.length - 1);
+  const tabIdPrefix = useId();
+  const panelId = useId();
   const best = summary.bestMonth;
   return (
     <div className="sn-insights">
@@ -98,12 +100,22 @@ export function InsightsContent({ summary }: { summary: InsightsSummary }) {
               }))}
               selected={selected}
               onSelect={setSelected}
+              tabIdPrefix={tabIdPrefix}
+              panelId={panelId}
+              label={str('insights_section_months')}
             />
             <div className="sn-insights__legend-row sn-insights-card__inset">
               <LegendItem text={str('insights_legend_used')} thrown={false} />
               <LegendItem text={str('insights_legend_thrown')} thrown />
             </div>
-            {summary.months[selected] && <MonthDetails stats={summary.months[selected]} thisMonth={thisMonth} />}
+            {summary.months[selected] && (
+              <MonthDetails
+                stats={summary.months[selected]}
+                thisMonth={thisMonth}
+                panelId={panelId}
+                labelledBy={`${tabIdPrefix}-${selected}`}
+              />
+            )}
           </>
         )}
         {best && (
@@ -177,13 +189,30 @@ function MonthCard({ summary }: { summary: InsightsSummary }) {
  * The tapped month in a box of the page's color: its counts, the share used and why things were thrown away (after
  * v1). It is a polite live region, so VoiceOver reads the new month when another is tapped.
  */
-function MonthDetails({ stats, thisMonth }: { stats: MonthStats; thisMonth: YearMonth }) {
+function MonthDetails({
+  stats,
+  thisMonth,
+  panelId,
+  labelledBy,
+}: {
+  stats: MonthStats;
+  thisMonth: YearMonth;
+  panelId: string;
+  labelledBy: string;
+}) {
   const total = MonthTotals.total(stats);
   const reasons = DISCARD_REASONS.map((r) => [r, stats.thrown[r] ?? 0] as const)
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1]);
   return (
-    <div className="sn-insights__month-details" aria-live="polite" data-testid="insights_month_details">
+    <div
+      id={panelId}
+      role="tabpanel"
+      aria-labelledby={labelledBy}
+      className="sn-insights__month-details"
+      aria-live="polite"
+      data-testid="insights_month_details"
+    >
       <span className="t-row-title sn-insights__month-name">{monthName(stats.month, 'long', thisMonth)}</span>
       <span className="t-body-large">
         {total === 0

@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { str } from '../../core/i18n';
 import { useWide } from '../wide';
 import { Icon } from './Icon';
@@ -79,6 +80,8 @@ type SheetProps = {
   children: ReactNode;
   onDismiss: () => void;
   testId?: string;
+  /** When set, portals the sheet as a non-modal side pane into this host without unmounting callers across resizes. */
+  paneHost?: HTMLElement | null;
 };
 
 /** Inside a SheetPane, a sheet is drawn in the pane beside a list instead of over the page (DESIGN 18.9). */
@@ -95,10 +98,13 @@ export function SheetPane({ children }: { children: ReactNode }) {
 /**
  * A ModalBottomSheet on a native <dialog>: 28 px top corners, a drag handle (drag down or tap outside to dismiss),
  * at most 640 px wide, scrolling inside, above the on-screen keyboard. [label] names it for VoiceOver. In a wide
- * window it is a centered dialog and the handle a Close button in its corner (wide.css); in a SheetPane, a pane.
+ * window it is a centered dialog and the handle a Close button in its corner (wide.css); in a SheetPane or with
+ * [paneHost], a non-modal pane beside the list.
  */
 export function BottomSheet(props: SheetProps) {
-  return useContext(InPane) ? <PaneSheet {...props} /> : <ModalSheet {...props} />;
+  const inPane = useContext(InPane);
+  if (props.paneHost) return createPortal(<PaneSheet {...props} />, props.paneHost);
+  return inPane ? <PaneSheet {...props} /> : <ModalSheet {...props} />;
 }
 
 /** The sheet as a pane beside a list: it takes the focus when it opens, Escape or Close closes it. */

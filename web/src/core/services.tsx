@@ -71,6 +71,18 @@ export function usePreferences(): Preferences {
   return useSyncExternalStore(preferences.subscribe, preferences.get);
 }
 
+const NOOP_SUBSCRIBE = () => () => undefined;
+const NO_PREFERENCES = () => null;
+
+/** Preferences when rendered inside ServicesProvider, or null in isolated kit tests. */
+export function useOptionalPreferences(): Preferences | null {
+  const services = useContext(Context);
+  return useSyncExternalStore(
+    services ? services.preferences.subscribe : NOOP_SUBSCRIBE,
+    services ? services.preferences.get : NO_PREFERENCES,
+  );
+}
+
 export type InHousehold = Extract<Session, { kind: 'inHousehold' }>;
 
 const HouseholdSession = createContext<InHousehold | null>(null);

@@ -63,17 +63,28 @@
   .sn-rail-settings {
     margin-top: auto;
   }
+  .sn-rail-settings[aria-current='page'] .sn-rail-settings__circle {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
   .sn-rail-settings__circle {
     width: 48px;
     height: 48px;
   }
 
   /* Headers line up with their content's column instead of the window's edges: a tab's with the tabs' one column, so
-     its title stays put from tab to tab, a pushed screen's with its own. */
-  .sn-pushed-header {
+     its title stays put from tab to tab, a pushed screen's and the household gate's with their own. */
+  .sn-pushed-header,
+  .sn-gate > .sn-screen-header {
     width: 100%;
     max-width: var(--sn-content-width);
     margin: 0 auto;
+  }
+  /* Cook mode stays at a readable line length on wide monitors. */
+  .sn-cook {
+    width: 100%;
+    max-width: var(--sn-content-width);
+    margin-inline: auto;
   }
   .sn-screen-header {
     width: 100%;
@@ -88,7 +99,7 @@
     min-height: calc(88px + var(--sn-screen-top));
     padding-top: calc(24px + var(--sn-screen-top));
   }
-  .sn-screen--wide > .sn-screen__content {
+  .sn-screen--wide .sn-screen__body > .sn-screen__content {
     max-width: var(--sn-wide-width);
   }
   /* A recipe's round buttons over its hero, at the column's corners. */
@@ -179,19 +190,32 @@
     pointer-events: none;
   }
 
-  /* A row's swipe actions as buttons, with a mouse (PantryRow, GroceryRow): folded away until the row is pointed at
-     or has the keyboard's focus (Tab reaches them), then between the row and its ⋮. A touch screen swipes instead. */
+  /* A row's swipe actions as buttons, with a mouse (PantryRow, GroceryRow): overlaid beside ⋮ on hover or keyboard
+     focus so row text never shifts horizontally by 96 px. A touch screen swipes instead. */
   .sn-row-actions {
+    position: absolute;
+    right: 52px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
     display: flex;
-    flex: none;
+    align-items: center;
     width: 0;
     overflow: hidden;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--sn-surface-row));
     color: var(--md-sys-color-on-surface-variant);
+  }
+  .sn-grocery-row--cart .sn-row-actions {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-high));
   }
   @media (hover: hover) {
     .sn-pantry-row:hover .sn-row-actions,
     .sn-grocery-row:hover .sn-row-actions {
       width: auto;
+    }
+    .sn-pantry-row:hover .sn-pantry-row__amount {
+      opacity: 0;
     }
     /* The whole row is tinted while pointed at, buttons included, instead of the part under the pointer. */
     .sn-pantry-row:hover > .sn-pantry-row__front,
@@ -209,6 +233,9 @@
   .sn-pantry-row:focus-within .sn-row-actions,
   .sn-grocery-row:focus-within .sn-row-actions {
     width: auto;
+  }
+  .sn-pantry-row:focus-within .sn-pantry-row__amount {
+    opacity: 0;
   }
   @media (hover: none) {
     .sn-row-actions {
@@ -245,6 +272,12 @@
     width: var(--sn-pane-width);
     min-height: 0;
     margin: 12px calc(16px + var(--sn-safe-right)) 16px 0;
+  }
+  .sn-aside-slot {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
   .m3-sheet-pane {
     position: relative;
@@ -340,6 +373,10 @@
     min-height: 44px;
     border: 1px dashed var(--md-sys-color-outline-variant);
     background: transparent;
+  }
+  /* Today sits on primaryContainer, where outlineVariant blends in (~1:1): draw its dashed outline from onPrimaryContainer. */
+  .sn-plan-days .sn-plan-today .sn-group > .sn-plan-slot {
+    border-color: color-mix(in srgb, var(--md-sys-color-on-primary-container) 45%, transparent);
   }
   .sn-plan-days .sn-plan-slot__name {
     font-weight: 500;

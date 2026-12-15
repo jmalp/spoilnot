@@ -1,6 +1,7 @@
 // The Settings sections (SettingsSections.kt and ColorThemePicker.kt in the app).
 import { useSyncExternalStore, type CSSProperties } from 'react';
 import { str, type StringId } from '../../core/i18n';
+import { isIos } from '../../core/install';
 import { THEME_MODES, type ThemeMode } from '../../core/preferences';
 import { usePreferences } from '../../core/services';
 import type { Units } from '../../domain/account';
@@ -97,7 +98,7 @@ export function AppearanceCard({
           options={WEEK_STARTS}
           optionLabel={weekStartLabel}
           onPick={onWeekStart}
-          supportingText={str('web_week_start_help')}
+          supportingText={str(isIos() ? 'web_week_start_help' : 'web_week_start_help_web')}
           testId="week_start"
         />
       </PlainCard>

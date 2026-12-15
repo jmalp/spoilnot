@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { str } from '../../core/i18n';
+import { useOptionalPreferences } from '../../core/services';
+import { weekFirstDay, type WeekStart } from '../../domain/plan/week';
 import { addDays, epochDay, fromEpochDay, type LocalDate } from '../../domain/time';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { IconButton } from './IconButton';
 
-const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const headline = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'narrow', timeZone: 'UTC' });
-const fullDay = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
 const utc = (date: LocalDate) => new Date(`${date}T00:00:00Z`);
+
+/** A known Sunday in UTC (`2026-10-25`) so adding `jsDay` (`0..6`) gives any weekday cleanly. */
+const BASE_SUNDAY: LocalDate = '2026-10-25';
 
 /** The first day of the month after (or before) [date]'s month. */
 function shiftMonth(first: LocalDate, by: number): LocalDate {
@@ -20,30 +21,57 @@ function shiftMonth(first: LocalDate, by: number): LocalDate {
 
 /**
  * The Material 3 date picker dialog (DatePickerDialog in the app): "Select date", the chosen date as a headline, a
- * month grid starting on Sunday with today outlined and the choice filled, and Cancel and OK.
+ * month grid following Settings > Appearance > Week starts on and the browser locale, with today outlined and the
+ * choice filled, and Cancel and OK.
  */
 export function DatePickerDialog({
   value,
   today,
   onPick,
   onDismiss,
+  weekStart: weekStartOverride,
+  locale: localeOverride,
 }: {
   value: LocalDate | null;
   today: LocalDate;
   onPick: (date: LocalDate) => void;
   onDismiss: () => void;
+  weekStart?: WeekStart;
+  locale?: string;
 }) {
+  const prefs = useOptionalPreferences();
+  const locale =
+    localeOverride ?? (typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'en-US');
+  const weekStart = weekStartOverride ?? prefs?.weekStart ?? 'auto';
+  const formatters = useMemo(
+    () => ({
+      monthTitle: new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      headline: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+      weekdayShort: new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' }),
+      weekdayLong: new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }),
+      fullDay: new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }),
+    }),
+    [locale],
+  );
   const [selected, setSelected] = useState<LocalDate | null>(value);
   const [month, setMonth] = useState(`${(value ?? today).slice(0, 7)}-01`);
   const first = epochDay(month);
-  const startOffset = utc(month).getUTCDay(); // Sunday first, as in the app
+  // weekFirstDay returns 1=Mon..7=Sun; getUTCDay() is 0=Sun..6=Sat.
+  const firstJsDay = weekFirstDay(weekStart, locale) % 7;
+  const startOffset = (utc(month).getUTCDay() - firstJsDay + 7) % 7;
   const daysInMonth = epochDay(shiftMonth(month, 1)) - first;
-  const cells = [
+  const cells: (LocalDate | null)[] = [
     ...Array.from({ length: startOffset }, () => null),
     ...Array.from({ length: daysInMonth }, (_, i) => fromEpochDay(first + i)),
   ];
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (LocalDate | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const monthLabel = formatters.monthTitle.format(utc(month));
+
   return (
     <Dialog
+      ariaLabel={str('web_select_date')}
       onDismiss={onDismiss}
       actions={
         <>
@@ -64,11 +92,11 @@ export function DatePickerDialog({
       <div className="m3-date-picker">
         <p className="t-label-large">{str('web_select_date')}</p>
         <p className="t-headline-large m3-date-picker__headline">
-          {selected ? headline.format(utc(selected)) : str('web_select_date')}
+          {selected ? formatters.headline.format(utc(selected)) : str('web_select_date')}
         </p>
         <hr className="sn-divider m3-date-picker__divider" />
         <div className="m3-date-picker__month">
-          <span className="t-title-small">{monthTitle.format(utc(month))}</span>
+          <span className="t-title-small">{monthLabel}</span>
           <span>
             <IconButton
               icon="round/chevron_left"
@@ -82,28 +110,43 @@ export function DatePickerDialog({
             />
           </span>
         </div>
-        <div className="m3-date-picker__grid" role="grid">
-          {Array.from({ length: 7 }, (_, i) => (
-            <span key={`w${i}`} className="m3-date-picker__weekday t-body-small" aria-hidden>
-              {weekday.format(utc(addDays('2026-10-25', i)))}
-            </span>
+        <div className="m3-date-picker__grid" role="grid" aria-label={monthLabel}>
+          <div className="m3-date-picker__row" role="row">
+            {Array.from({ length: 7 }, (_, i) => {
+              const refDay = utc(addDays(BASE_SUNDAY, (firstJsDay + i) % 7));
+              return (
+                <span
+                  key={`w${i}`}
+                  role="columnheader"
+                  aria-label={formatters.weekdayLong.format(refDay)}
+                  className="m3-date-picker__weekday t-body-small"
+                >
+                  {formatters.weekdayShort.format(refDay)}
+                </span>
+              );
+            })}
+          </div>
+          {weeks.map((week, w) => (
+            <div key={`r${w}`} className="m3-date-picker__row" role="row">
+              {week.map((date, d) =>
+                date === null ? (
+                  <span key={`e${w}-${d}`} role="gridcell" aria-disabled="true" />
+                ) : (
+                  <span key={date} role="gridcell">
+                    <button
+                      type="button"
+                      className={`m3-date-picker__day t-body-large ${date === selected ? 'm3-date-picker__day--selected' : ''} ${date === today ? 'm3-date-picker__day--today' : ''}`}
+                      aria-label={formatters.fullDay.format(utc(date))}
+                      aria-pressed={date === selected}
+                      onClick={() => setSelected(date)}
+                    >
+                      {Number(date.slice(8, 10))}
+                    </button>
+                  </span>
+                ),
+              )}
+            </div>
           ))}
-          {cells.map((date, i) =>
-            date === null ? (
-              <span key={`e${i}`} />
-            ) : (
-              <button
-                key={date}
-                type="button"
-                className={`m3-date-picker__day t-body-large ${date === selected ? 'm3-date-picker__day--selected' : ''} ${date === today ? 'm3-date-picker__day--today' : ''}`}
-                aria-label={fullDay.format(utc(date))}
-                aria-pressed={date === selected}
-                onClick={() => setSelected(date)}
-              >
-                {Number(date.slice(8, 10))}
-              </button>
-            ),
-          )}
         </div>
       </div>
     </Dialog>

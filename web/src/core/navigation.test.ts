@@ -4,9 +4,12 @@ import {
   depth,
   goBack,
   initialNav,
+  navEqual,
+  navFromPath,
   navigate,
   openInPane,
   openSettings,
+  routeToPath,
   selectTab,
   showRoot,
   top,
@@ -96,5 +99,33 @@ describe('navigation', () => {
     expect(openSettings(s)).toEqual(s);
     s = openSettings(navigate(s, householdSettings));
     expect(s.stacks.recipes).toEqual([{ name: 'root' }, recipe('r1'), settings]);
+  });
+
+  it('encodes and parses sub-route URLs so reloads and shared links restore the screen', () => {
+    const cases: [NavState, string][] = [
+      [initialNav('pantry'), '/pantry'],
+      [navigate(initialNav('home'), { name: 'insights' }), '/insights'],
+      [navigate(initialNav('home'), settings), '/settings'],
+      [navigate(navigate(initialNav('home'), settings), householdSettings), '/settings/household'],
+      [navigate(navigate(initialNav('home'), settings), { name: 'notifications' }), '/settings/notifications'],
+      [navigate(navigate(initialNav('home'), settings), { name: 'about' }), '/settings/about'],
+      [navigate(initialNav('recipes'), recipe('r1')), '/recipes/r1'],
+      [navigate(navigate(initialNav('recipes'), recipe('r1')), { name: 'recipeEdit', id: 'r1' }), '/recipes/r1/edit'],
+      [
+        navigate(navigate(initialNav('recipes'), recipe('r1')), { name: 'cookMode', id: 'r1', servings: 6 }),
+        '/recipes/r1/cook?servings=6',
+      ],
+      [
+        navigate(navigate(initialNav('recipes'), recipe('r1')), { name: 'cookMode', id: 'r1', servings: null }),
+        '/recipes/r1/cook',
+      ],
+    ];
+    for (const [state, path] of cases) {
+      expect(routeToPath(state)).toBe(path);
+      const [pathname, search] = path.split('?');
+      const parsed = navFromPath(pathname!, search ? `?${search}` : '');
+      expect(navEqual(parsed, state)).toBe(true);
+    }
+    expect(navEqual(navFromPath('/unknown'), initialNav('home'))).toBe(true);
   });
 });

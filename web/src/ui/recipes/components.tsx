@@ -47,13 +47,14 @@ export function RecipeImage({
   className?: string;
   size?: 'card' | 'header';
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = url !== null && failedUrl === url;
   const initial = [...(title?.trim() ?? '')].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? null;
   const tone = initial === null ? 'none' : TONES[((hashCode(NameKey.of(title!)) % 3) + 3) % 3];
   return (
     <div className={`sn-recipe-image sn-recipe-image--${tone} sn-recipe-image--${size} ${className ?? ''}`} aria-hidden>
       {url && !failed && SourceUrl.isWebUrl(url) ? (
-        <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedUrl(url)} />
       ) : initial !== null ? (
         <span className="sn-recipe-leaf">{initial}</span>
       ) : (
@@ -86,6 +87,7 @@ export function RecipeCard({
         type="button"
         className="sn-recipe-card__open m3-state"
         aria-current={selected ? 'true' : undefined}
+        data-recipe-id={recipe.id}
         onClick={onOpen}
         // "Spinach and feta omelette, Total 15 min": the title and the time as one sentence (after v1, review A11Y-07).
         aria-label={time ? `${recipe.content.title}, ${str('recipe_total_time', time)}` : recipe.content.title}
@@ -238,10 +240,20 @@ export function InfoPill({ label, icon }: { label: string; icon: IconName }) {
 }
 
 /** A section's heading on a recipe (Ingredients, Steps, Notes), with what sits beside it ([children]). */
-export function SectionTitle({ text, children }: { text: string; children?: React.ReactNode }) {
+export function SectionTitle({
+  text,
+  level = 2,
+  children,
+}: {
+  text: string;
+  /** In a split pane the recipe title is an h2, so its sections are h3 for a clean heading outline. */
+  level?: 2 | 3;
+  children?: React.ReactNode;
+}) {
+  const Heading = level === 3 ? 'h3' : 'h2';
   return (
     <div className="sn-recipe-section">
-      <h2 className="t-section-title">{text}</h2>
+      <Heading className="t-section-title sn-recipe-section__title">{text}</Heading>
       {children}
     </div>
   );

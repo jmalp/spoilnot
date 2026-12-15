@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyTextScale } from '../../theme/textScale';
 import {
   ConnectedButtonGroup,
+  DatePickerDialog,
   Dialog,
   FilterChip,
   IconButton,
@@ -375,5 +376,29 @@ describe('useSwipe', () => {
     } finally {
       HTMLElement.prototype.setPointerCapture = capture;
     }
+  });
+});
+
+describe('DatePickerDialog', () => {
+  afterEach(cleanup);
+
+  it('respects weekStart and uses valid ARIA row/columnheader/gridcell roles', () => {
+    render(
+      <DatePickerDialog
+        value="2026-10-15"
+        today="2026-10-15"
+        weekStart="monday"
+        locale="en-US"
+        onPick={() => {}}
+        onDismiss={() => {}}
+      />,
+    );
+    expect(screen.getByRole('dialog', { name: 'Select date' })).toBeInTheDocument();
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers).toHaveLength(7);
+    expect(headers[0]).toHaveAccessibleName('Monday');
+    expect(headers[6]).toHaveAccessibleName('Sunday');
+    expect(screen.getAllByRole('row').length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByRole('gridcell').length).toBeGreaterThanOrEqual(28);
   });
 });

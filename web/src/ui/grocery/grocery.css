@@ -146,7 +146,9 @@
 /* "In cart (1)" with Clear cart (DESIGN 19.5): a heading in onSurfaceVariant that folds the cart. */
 .sn-cart-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 4px 8px;
   padding-bottom: 6px;
 }
 .sn-cart-header__heading {

@@ -679,3 +679,71 @@ test('secondary text is a step larger and darker than on a phone', async ({ page
   };
   for (let i = 0; i < 3; i++) expect(lightness(wide[i]!.color)).toBeLessThan(lightness(narrow[i]!.color));
 });
+
+test('wide accessibility, sub-route URLs, Forward/Back, resize draft preservation and shortcuts opt-out', async ({
+  page,
+}) => {
+  const { hid, uid } = await signedIn(page);
+  // Empty Recipes hides the "Choose a recipe" side card.
+  await tab(page, 'Recipes').click();
+  await expect(page.getByTestId('recipes_pane_hint')).toHaveCount(0);
+
+  await seedKitchen(hid, uid);
+  await expect(page.getByTestId('recipe_card')).toHaveCount(2);
+  const pancakes = page.getByRole('button', { name: 'Pancakes, Total 20 min', exact: true });
+  await pancakes.click();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Pancakes');
+  // Split view has exactly one <main> and one <h1> (no duplicate landmarks/headings).
+  await expect(page.locator('main')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/recipes\/pancakes$/);
+
+  // Reloading on a sub-route preserves the open recipe, and Back/Forward work in both directions.
+  await page.reload();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Pancakes');
+  await expect(page).toHaveURL(/\/recipes\/pancakes$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('screen_recipe_detail')).toHaveCount(0);
+  await expect(pancakes).toBeFocused();
+  await expect(page).toHaveURL(/\/recipes$/);
+  await page.goBack();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Pancakes');
+  await page.goForward();
+  await expect(page.getByTestId('screen_recipe_detail')).toHaveCount(0);
+
+  // Cook mode supports Left/Right Arrow key step navigation.
+  await pancakes.click();
+  await page.getByTestId('recipe_cook').click();
+  await expect(page.getByTestId('cook_step')).toContainText('Whisk the eggs.');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('cook_step')).toContainText('Fry in a hot pan.');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('cook_step')).toContainText('Whisk the eggs.');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+  // Pantry Edit preserves unsaved draft across a window resize past 840 px.
+  await tab(page, 'Pantry').click();
+  await page.getByTestId('pantry_item_rice').click();
+  const pane = page.getByRole('region', { name: 'Edit item' });
+  await pane.getByLabel('Name').fill('Jasmine rice');
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect(page.getByTestId('sheet_edit_item').getByLabel('Name')).toHaveValue('Jasmine rice');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole('region', { name: 'Edit item' }).getByLabel('Name')).toHaveValue('Jasmine rice');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('pantry_item_rice').locator('.sn-pantry-row__main')).toBeFocused();
+
+  // Settings in the rail shows aria-current="page", desktop About says Spoil Not Web, and shortcuts can be toggled off.
+  const railSettings = page.getByTestId('rail_settings');
+  await railSettings.click();
+  await expect(railSettings).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByTestId('row_about').click();
+  await expect(page.getByTestId('about_version')).toContainText('Spoil Not Web, build');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByTestId('switch_keyboard_shortcuts').click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await blurAll(page);
+  await page.keyboard.press('n');
+  await expect(page.getByTestId('sheet_add_item')).toHaveCount(0);
+});

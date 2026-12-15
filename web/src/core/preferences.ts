@@ -20,6 +20,8 @@ export type Preferences = {
   installHelpDismissed: boolean;
   /** Groceries' "Aisles follow the order you shop in" was answered Got it (after v1, UX-08; aisle_hint_done). */
   aisleHintDone: boolean;
+  /** Single-key shortcuts ("/" and "N") in a wide window (WCAG 2.1.4; on by default). */
+  keyboardShortcuts: boolean;
 };
 
 export const PREFERENCE_KEYS = {
@@ -29,6 +31,7 @@ export const PREFERENCE_KEYS = {
   notificationExplainerShown: 'spoilnot.notificationExplainerShown',
   installHelpDismissed: 'spoilnot.installHelpDismissed',
   aisleHintDone: 'spoilnot.aisleHintDone',
+  keyboardShortcuts: 'spoilnot.keyboardShortcuts',
 } as const;
 
 function defaultStorage(): Storage | null {
@@ -63,6 +66,7 @@ export class AppPreferences {
       notificationExplainerShown: read(PREFERENCE_KEYS.notificationExplainerShown) === 'true',
       installHelpDismissed: read(PREFERENCE_KEYS.installHelpDismissed) === 'true',
       aisleHintDone: read(PREFERENCE_KEYS.aisleHintDone) === 'true',
+      keyboardShortcuts: read(PREFERENCE_KEYS.keyboardShortcuts) !== 'false',
     };
   }
 

@@ -55,7 +55,8 @@ test('theme, colors and units: chosen in Settings, kept after the app opens agai
 
   await page.reload();
   await expect(root).toHaveAttribute('data-mode', 'dark');
-  await openSettings(page);
+  // Reloading on /settings preserves the Settings screen (sub-route URL routing).
+  await expect(page.getByTestId('screen_settings')).toBeVisible();
   await expect(appearance.getByRole('radio', { name: 'Fiery Palette' })).toHaveAttribute('aria-checked', 'true');
   // Units are on the profile, so every phone of the user has them.
   await expect(appearance.getByRole('radio', { name: 'Metric' })).toHaveAttribute('aria-checked', 'true');

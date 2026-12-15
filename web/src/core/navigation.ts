@@ -101,3 +101,81 @@ export function goBack(state: NavState): NavState | null {
   if (state.tab !== START) return { ...leave(state, state.tab), tab: START };
   return null;
 }
+
+/** Structural equality for two navigation states (used to avoid redundant history pushes and match back entries). */
+export function navEqual(a: NavState, b: NavState): boolean {
+  if (a.tab !== b.tab) return false;
+  for (const tab of TABS) {
+    const sa = a.stacks[tab];
+    const sb = b.stacks[tab];
+    if (sa.length !== sb.length) return false;
+    for (let i = 0; i < sa.length; i++) {
+      const ra = sa[i]!;
+      const rb = sb[i]!;
+      if (ra.name !== rb.name) return false;
+      if ('id' in ra && 'id' in rb && ra.id !== rb.id) return false;
+      if (ra.name === 'cookMode' && rb.name === 'cookMode' && ra.servings !== rb.servings) return false;
+    }
+  }
+  return true;
+}
+
+/** Encodes the top screen of [state] as a shareable, reload-safe URL path (plus query for cook-mode servings). */
+export function routeToPath(state: NavState): string {
+  const route = top(state);
+  switch (route.name) {
+    case 'root':
+      return `/${state.tab}`;
+    case 'settings':
+      return '/settings';
+    case 'householdSettings':
+      return '/settings/household';
+    case 'notifications':
+      return '/settings/notifications';
+    case 'about':
+      return '/settings/about';
+    case 'insights':
+      return '/insights';
+    case 'recipe':
+      return `/recipes/${encodeURIComponent(route.id)}`;
+    case 'recipeEdit':
+      return `/recipes/${encodeURIComponent(route.id)}/edit`;
+    case 'cookMode': {
+      const base = `/recipes/${encodeURIComponent(route.id)}/cook`;
+      return route.servings !== null ? `${base}?servings=${route.servings}` : base;
+    }
+  }
+}
+
+/** Parses a URL path (and optional search string) into an initial navigation state so reloads and links preserve the screen. */
+export function navFromPath(pathname: string, search = ''): NavState {
+  const parts = pathname.split('/').filter(Boolean);
+  const first = parts[0] ?? '';
+  if (first === 'settings') {
+    const base = navigate(initialNav(START), { name: 'settings' });
+    if (parts[1] === 'household') return navigate(base, { name: 'householdSettings' });
+    if (parts[1] === 'notifications') return navigate(base, { name: 'notifications' });
+    if (parts[1] === 'about') return navigate(base, { name: 'about' });
+    return base;
+  }
+  if (first === 'insights') return navigate(initialNav(START), { name: 'insights' });
+  if (first === 'recipes' && parts[1]) {
+    let id = parts[1];
+    try {
+      id = decodeURIComponent(parts[1]);
+    } catch {
+      // Keep raw segment if percent-encoding is malformed.
+    }
+    const base = navigate(initialNav('recipes'), { name: 'recipe', id });
+    if (parts[2] === 'edit') return navigate(base, { name: 'recipeEdit', id });
+    if (parts[2] === 'cook') {
+      const raw = new URLSearchParams(search).get('servings');
+      const parsed = raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
+      const servings = parsed !== null && parsed >= 1 && parsed <= 1000 ? parsed : null;
+      return navigate(base, { name: 'cookMode', id, servings });
+    }
+    return base;
+  }
+  if ((TABS as readonly string[]).includes(first)) return initialNav(first as Tab);
+  return initialNav(START);
+}

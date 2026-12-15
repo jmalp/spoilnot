@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { distinctUntilChanged, of, switchMap } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useObservable } from '../../core/hooks';
@@ -63,6 +63,19 @@ export function RecipeDetailScreen({
   const servings =
     servingsState.base === recipe?.content.servings ? servingsState.value : (recipe?.content.servings ?? null);
 
+  // In a wide split view, Escape closes the recipe pane just like Pantry's Edit pane.
+  useEffect(() => {
+    if (!inPane) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('dialog[open], [role="menu"]')) return;
+      event.preventDefault();
+      onBack();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [inPane, onBack]);
+
   const failed = (e: unknown) => snackbars.show(str(messageId(e)));
   const share = (r: Recipe) => void shareRecipe(r).then((copied) => copied && snackbars.show(str('web_recipe_copied')));
   // Undo, no dialog (after v1, R13 and DESIGN 6.1): it leaves the screen and offers Undo where the user lands.
@@ -77,6 +90,8 @@ export function RecipeDetailScreen({
       title=""
       onBack={onBack}
       closes={inPane}
+      inPane={inPane}
+      paneLabel={recipe?.content.title}
       testId="screen_recipe_detail"
       // The hero runs under the status bar, with Back, the star, Edit and ⋮ as round buttons over it (DESIGN 19.12).
       header="overlay"
@@ -113,6 +128,7 @@ export function RecipeDetailScreen({
         <RecipeBody
           recipe={recipe}
           servings={servings}
+          inPane={inPane}
           onServings={(value) => setServings({ base: recipe.content.servings, value })}
           onAddToList={() => setAddingToList(true)}
           onCooked={setCookFactor}
@@ -159,12 +175,14 @@ export function RecipeDetailScreen({
 function RecipeBody({
   recipe,
   servings,
+  inPane,
   onServings,
   onAddToList,
   onCooked,
 }: {
   recipe: Recipe;
   servings: number | null;
+  inPane: boolean;
   onServings: (servings: number) => void;
   onAddToList: () => void;
   onCooked: (factor: number) => void;
@@ -179,14 +197,16 @@ function RecipeBody({
   // Only http(s) links open (DESIGN 12.2): a stored link is data another phone wrote.
   const link = SourceUrl.isWebUrl(c.sourceUrl) ? c.sourceUrl : null;
   const site = SourceUrl.siteName(link);
+  const TitleHeading = inPane ? 'h2' : 'h1';
+  const sectionLevel = inPane ? 3 : 2;
   return (
     <div className="sn-recipe-detail">
       <RecipeImage url={c.imageUrl} title={c.title} size="header" className="sn-recipe-detail__hero" />
       <div className="sn-recipe-detail__page">
         <div className="sn-recipe-detail__head">
-          <h1 className="t-screen-title" data-testid="recipe_title">
+          <TitleHeading className="t-screen-title" data-testid="recipe_title">
             {c.title}
-          </h1>
+          </TitleHeading>
           <div className="sn-info-pills">
             {time && <InfoPill label={str('recipe_total_time', time)} icon="round/schedule" />}
             {people && <InfoPill label={people} icon="round/people" />}
@@ -210,7 +230,7 @@ function RecipeBody({
         </div>
         {c.ingredients.length > 0 && (
           <section className="sn-recipe-block">
-            <SectionTitle text={str('recipe_ingredients')}>
+            <SectionTitle text={str('recipe_ingredients')} level={sectionLevel}>
               {stepper && (
                 <div className="sn-servings-stepper">
                   {/* The servings beside Ingredients (DESIGN 19.9), announced as they change. */}
@@ -265,13 +285,13 @@ function RecipeBody({
         )}
         {c.steps.length > 0 && (
           <section className="sn-recipe-block">
-            <SectionTitle text={str('recipe_steps')} />
+            <SectionTitle text={str('recipe_steps')} level={sectionLevel} />
             <StepList steps={c.steps.map((step) => [step.group, step.text])} />
           </section>
         )}
         {c.notes && (
           <section className="sn-recipe-block">
-            <SectionTitle text={str('recipe_notes')} />
+            <SectionTitle text={str('recipe_notes')} level={sectionLevel} />
             <p className="t-body-large sn-recipe-notes">{c.notes}</p>
           </section>
         )}
@@ -340,7 +360,7 @@ function CookedSheetFor({
   const me = useHouseholdSession();
   const { pantry } = useServices();
   const data = useObservable<PantryData | null>(
-    useMemo(() => pantry.observe(me.householdId), [pantry, me.householdId]),
+    useMemo(() => pantry.observe(me.householdId).pipe(retryLoading(undefined, NO_PANTRY)), [pantry, me.householdId]),
     null,
   );
   if (data === null) return null;

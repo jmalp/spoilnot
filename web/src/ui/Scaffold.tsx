@@ -84,14 +84,11 @@ export function TabScaffold({
           {!wideWindow && <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />}
         </div>
       </header>
-      {aside ? (
-        <div className="sn-screen__split">
-          <main className="sn-screen__content">{children}</main>
-          <aside className="sn-screen__aside">{aside}</aside>
-        </div>
-      ) : (
+      {/* Keep one stable wrapper div around <main> so toggling [aside] across 840 px never remounts screen children. */}
+      <div className={aside ? 'sn-screen__split' : 'sn-screen__body'}>
         <main className="sn-screen__content">{children}</main>
-      )}
+        {aside && <aside className="sn-screen__aside">{aside}</aside>}
+      </div>
       {fab && (
         <div className="sn-screen__fab" ref={fabRef}>
           {fab}
@@ -135,13 +132,22 @@ const settingsLabel = (joinRequests: number) =>
  * Settings button: the same tonal circle with a person and the join request badge, in a rail item's place with
  * "Settings" under it, named as the header's button is.
  */
-export function RailSettingsButton({ joinRequests, onClick }: { joinRequests: number; onClick: () => void }) {
+export function RailSettingsButton({
+  joinRequests,
+  onClick,
+  selected = false,
+}: {
+  joinRequests: number;
+  onClick: () => void;
+  selected?: boolean;
+}) {
   const label = settingsLabel(joinRequests);
   return (
     <button
       type="button"
       className="m3-navigation-bar__item sn-rail-settings"
       aria-label={label}
+      aria-current={selected ? 'page' : undefined}
       title={label}
       data-testid="rail_settings"
       onClick={onClick}
@@ -206,6 +212,8 @@ export function DetailScaffold({
   header = 'bar',
   eyebrow,
   closes = false,
+  inPane = closes,
+  paneLabel,
   children,
 }: {
   title: string;
@@ -215,6 +223,10 @@ export function DetailScaffold({
    * Pantry's Edit pane and the dialogs, in place of Back at the start. With header 'pushed' or 'overlay'.
    */
   closes?: boolean;
+  /** When rendered beside a list in a split view, uses a <section> and h2 instead of a duplicate <main> and h1. */
+  inPane?: boolean;
+  /** Accessible name for the split-view <section> when [title] is rendered inside the body (header 'overlay'). */
+  paneLabel?: string;
   actions?: ReactNode;
   /** Stays in place while the content scrolls under it. */
   fab?: ReactNode;
@@ -239,6 +251,7 @@ export function DetailScaffold({
   const close = closes ? (
     <RoundIconButton icon="round/close" label={str('web_close')} onClick={onBack} data-testid="pane_close" />
   ) : null;
+  const TitleHeading = inPane ? 'h2' : 'h1';
   const top =
     header === 'pushed' ? (
       <header className="sn-pushed-header">
@@ -254,9 +267,11 @@ export function DetailScaffold({
           </p>
         )}
         {title && (
-          <h1 className={`t-screen-title sn-pushed-header__title ${eyebrow ? 'sn-pushed-header__title--under' : ''}`}>
+          <TitleHeading
+            className={`t-screen-title sn-pushed-header__title ${eyebrow ? 'sn-pushed-header__title--under' : ''}`}
+          >
             {title}
-          </h1>
+          </TitleHeading>
         )}
       </header>
     ) : header === 'overlay' ? (
@@ -280,7 +295,13 @@ export function DetailScaffold({
   const screen = (
     <div className="sn-screen sn-screen--page" data-testid={testId}>
       {top}
-      <main className="sn-screen__content">{children}</main>
+      {inPane ? (
+        <section className="sn-screen__content" aria-label={paneLabel ?? (title || undefined)}>
+          {children}
+        </section>
+      ) : (
+        <main className="sn-screen__content">{children}</main>
+      )}
     </div>
   );
   if (bottomBar) {

@@ -46,7 +46,7 @@ test('the licenses and other scripts’ fonts are cached when used, not at insta
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible({ timeout: 15_000 });
-  await openAbout(page);
+  // Reloading on /settings/about restores About directly and reads the cached licenses offline.
+  await expect(page.getByTestId('licenses')).toContainText('react', { timeout: 15_000 });
   await context.setOffline(false);
 });

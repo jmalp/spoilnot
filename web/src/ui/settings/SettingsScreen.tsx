@@ -7,9 +7,20 @@ import { useHouseholdSession, usePreferences, useServices } from '../../core/ser
 import { NotificationPrompt, NotificationRules } from '../../domain/notifications';
 import { ExportFormat } from '../../domain/settings/export';
 import { today } from '../../domain/time';
-import { ActionRow, Button, Dialog, ErrorText, HighlightCard, LeafBadge, ListGroup, useSnackbars } from '../kit';
+import {
+  ActionRow,
+  Button,
+  Dialog,
+  ErrorText,
+  HighlightCard,
+  LeafBadge,
+  ListGroup,
+  SwitchRow,
+  useSnackbars,
+} from '../kit';
 import { PasswordField } from '../forms';
 import { DetailScaffold } from '../Scaffold';
+import { useWide } from '../wide';
 import { formatHour, useNotificationPrefs, usePushStatus } from '../notifications/reminders';
 import { AboutGroup, AppearanceCard, DataSection } from './SettingsSections';
 import { useDeleteAccount } from './DeleteAccount';
@@ -50,7 +61,8 @@ export function SettingsScreen({
 }) {
   const me = useHouseholdSession();
   const { session, auth, users, households, exporter, preferences, clock } = useServices();
-  const { themeMode, colorTheme, weekStart } = usePreferences();
+  const { themeMode, colorTheme, weekStart, keyboardShortcuts } = usePreferences();
+  const wide = useWide();
   const snackbars = useSnackbars();
   const action = useAction();
   const [verified, setVerified] = useState(me.user.emailVerified);
@@ -160,6 +172,18 @@ export function SettingsScreen({
             })
           }
         />
+        {wide && (
+          <ListGroup>
+            <SwitchRow
+              icon="round/keyboard"
+              title={str('web_shortcuts_toggle')}
+              summary={str('web_shortcuts_toggle_help')}
+              checked={keyboardShortcuts}
+              onCheckedChange={(on) => preferences.set({ keyboardShortcuts: on })}
+              testId="switch_keyboard_shortcuts"
+            />
+          </ListGroup>
+        )}
         <AboutGroup onOpenAbout={onOpenAbout} />
         <Button
           variant="tonal"

@@ -632,6 +632,9 @@ export const STRINGS = {
   "web_shortcuts_title": "Keyboard shortcuts",
   "web_shortcut_search": "Search Pantry or Recipes, or add to Groceries",
   "web_shortcut_add": "Add an item to Pantry",
+  "web_shortcut_cook_steps": "Previous or next step in Cook mode",
+  "web_shortcuts_toggle": "Single-key shortcuts",
+  "web_shortcuts_toggle_help": "Use / to search and N to add an item",
   "web_row_used_up": "Used up: %1$s",
   "web_row_throw_away": "Throw away: %1$s",
   "web_row_delete": "Delete %1$s",
@@ -642,10 +645,13 @@ export const STRINGS = {
   "web_recipe_copied": "Recipe copied",
   "web_plan_no_recipes": "No saved recipes yet. Save some in the Android app, or plan something else above.",
   "web_about_version": "Spoil Not for iPhone, build %1$s",
+  "web_about_version_web": "Spoil Not Web, build %1$s",
   "web_about_privacy_body": "Spoil Not keeps only what it needs: your email and display name, your household's pantry, lists and recipes, this phone's notification token and time zone. Only members of your household can see household data. There are no ads, no analytics and no crash reports. You can export your data or delete your account at any time in Settings.",
+  "web_about_privacy_body_web": "Spoil Not keeps only what it needs: your email and display name, your household's pantry, lists and recipes, this browser's notification token and time zone. Only members of your household can see household data. There are no ads, no analytics and no crash reports. You can export your data or delete your account at any time in Settings.",
   "web_license_link": "Project page",
   "web_notif_install": "To get reminders on iPhone, add Spoil Not to your Home Screen: tap Share, then Add to Home Screen, and open it from there.",
   "web_notif_denied": "Turn them on in the iPhone's Settings, under Notifications, then Spoil Not.",
+  "web_notif_denied_web": "Turn them on in your browser's site settings for Spoil Not.",
   "web_notif_unsupported": "This browser cannot show Spoil Not's reminders. On iPhone, add Spoil Not to the Home Screen from Safari.",
   "web_install_welcome": "On iPhone, add Spoil Not to your Home Screen: tap Share, then Add to Home Screen.",
   "web_install_title": "Add Spoil Not to your Home Screen",
@@ -653,7 +659,8 @@ export const STRINGS = {
   "web_install_later": "Not now",
   "web_week_start": "Week starts on",
   "web_week_start_auto": "Automatic (%1$s)",
-  "web_week_start_help": "The first day of each week in Plan. Automatic follows this phone's region."
+  "web_week_start_help": "The first day of each week in Plan. Automatic follows this phone's region.",
+  "web_week_start_help_web": "The first day of each week in Plan. Automatic follows this browser's region."
 } as const;
 
 export const PLURALS = {

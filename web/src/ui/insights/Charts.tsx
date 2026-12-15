@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { str } from '../../core/i18n';
 import './insights.css';
 
@@ -174,25 +174,64 @@ export function MonthBars({
   selected,
   onSelect,
   height = 132,
+  tabIdPrefix,
+  panelId,
+  label,
 }: {
   bars: MonthBar[];
   selected: number;
   onSelect: (index: number) => void;
   height?: number;
+  tabIdPrefix?: string;
+  panelId?: string;
+  label?: string;
 }) {
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
   const max = Math.max(1, ...bars.map((b) => Math.max(b.used, b.thrown)));
   const barHeight = (value: number) => Math.max(2, height * (value / max));
+  const moveTo = (index: number) => {
+    onSelect(index);
+    tabsRef.current[index]?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (bars.length === 0) return;
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      moveTo((selected + 1) % bars.length);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      moveTo((selected - 1 + bars.length) % bars.length);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      moveTo(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      moveTo(bars.length - 1);
+    }
+  };
   return (
     // Keyed on the counts, so new counts grow in again.
-    <div className="sn-month-bars" role="tablist" key={bars.map((b) => `${b.used}/${b.thrown}`).join(',')}>
+    <div
+      className="sn-month-bars"
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      key={bars.map((b) => `${b.used}/${b.thrown}`).join(',')}
+    >
       {bars.map((bar, index) => {
         const isSelected = index === selected;
         return (
           <button
+            ref={(el) => {
+              tabsRef.current[index] = el;
+            }}
             key={bar.label + index}
+            id={tabIdPrefix ? `${tabIdPrefix}-${index}` : undefined}
             type="button"
             role="tab"
+            tabIndex={isSelected ? 0 : -1}
             aria-selected={isSelected}
+            aria-controls={panelId}
             aria-label={bar.description}
             className={`sn-month-bar m3-state ${isSelected ? 'sn-month-bar--selected' : ''}`}
             data-testid={`month_bar_${index}`}

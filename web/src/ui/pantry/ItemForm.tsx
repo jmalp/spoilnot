@@ -197,6 +197,7 @@ export function EditItemSheet({
   changed = null,
   changedBy = null,
   onReviewed = () => undefined,
+  paneHost = null,
 }: {
   batch: StockBatch;
   product: Product | null;
@@ -209,6 +210,7 @@ export function EditItemSheet({
   changed?: ItemEditBase | null;
   changedBy?: string | null;
   onReviewed?: (live: ItemEditBase) => void;
+  paneHost?: HTMLElement | null;
 }) {
   const [form, setForm] = useState<FormState>({
     name: product?.name ?? batch.productName,
@@ -239,7 +241,7 @@ export function EditItemSheet({
     });
   };
   return (
-    <BottomSheet label={str('edit_item_title')} onDismiss={onDismiss} testId="sheet_edit_item">
+    <BottomSheet label={str('edit_item_title')} onDismiss={onDismiss} testId="sheet_edit_item" paneHost={paneHost}>
       <FormSheetColumn
         look
         title={str('edit_item_title')}

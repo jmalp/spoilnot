@@ -52,10 +52,17 @@ export function useRemoteChanges<T>(
   const [tracker] = useState(() => new RemoteChangeTracker(id, pending, content));
   const [active, setActive] = useState<ReadonlySet<string>>(new Set());
   const timers = useRef(new Map<string, number>());
+  const showTimers = useRef(new Set<number>());
   useEffect(() => {
     const changed = tracker.update(items, scope);
     if (changed.size === 0) return;
-    const show = window.setTimeout(() => setActive((now) => new Set([...now, ...changed])));
+    // Keep each snapshot's show timer alive across subsequent snapshots (cancelled only on unmount) so a rapid second
+    // snapshot cannot cancel the first snapshot's highlight before it renders.
+    const show = window.setTimeout(() => {
+      showTimers.current.delete(show);
+      setActive((now) => new Set([...now, ...changed]));
+    });
+    showTimers.current.add(show);
     for (const key of changed) {
       window.clearTimeout(timers.current.get(key));
       timers.current.set(
@@ -66,11 +73,16 @@ export function useRemoteChanges<T>(
         }, REMOTE_HIGHLIGHT_MS),
       );
     }
-    return () => window.clearTimeout(show);
   }, [items, scope, tracker]);
   useEffect(() => {
     const pendingTimers = timers.current;
-    return () => pendingTimers.forEach((t) => window.clearTimeout(t));
+    const pendingShows = showTimers.current;
+    return () => {
+      pendingShows.forEach((t) => window.clearTimeout(t));
+      pendingShows.clear();
+      pendingTimers.forEach((t) => window.clearTimeout(t));
+      pendingTimers.clear();
+    };
   }, []);
   return active as Set<string>;
 }

@@ -5,6 +5,7 @@ import { useServices } from '../../core/services';
 import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
 import { BottomSheet, Icon, Progress, RoundIconButton } from '../kit';
+import { isTyping } from '../shortcuts';
 import { IngredientChecklist, StepLeaf } from './components';
 import '../pantry/form.css';
 import './recipes.css';
@@ -87,6 +88,22 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
   const current = Math.min(page, steps.length - 1);
   const step = steps[current];
   const go = (to: number) => setPage(Math.max(0, Math.min(steps.length - 1, to)));
+  // Arrow keys step through directions on a computer keyboard when no dialog/sheet is open.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTyping(event.target) || document.querySelector('dialog[open], [role="menu"]')) return;
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        setPage((p) => Math.min(steps.length - 1, p + 1));
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setPage((p) => Math.max(0, p - 1));
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [steps.length]);
   // A sideways swipe turns the page, like the app's pager.
   const down = (e: PointerEvent) => (start.current = { x: e.clientX, y: e.clientY });
   const up = (e: PointerEvent) => {

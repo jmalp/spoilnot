@@ -35,8 +35,9 @@ export function useShortcuts(enabled: boolean) {
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       const key = shortcutOf(event);
       if (!key || isTyping(event.target)) return;
-      // A dialog or sheet is modal: its own keys only.
-      if (document.querySelector('dialog[open]')) return;
+      // A dialog, sheet, menu, or focused side-pane handles its own keys.
+      if (document.querySelector('dialog[open], [role="menu"]')) return;
+      if (event.target instanceof HTMLElement && event.target.closest('.m3-sheet-pane')) return;
       const control = document.querySelector<HTMLElement>(`[data-shortcut="${key}"]`);
       if (!control) return;
       event.preventDefault();

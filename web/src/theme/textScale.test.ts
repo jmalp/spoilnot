@@ -30,4 +30,12 @@ describe('text scale (FontScaleConverterFactory)', () => {
     expect(root.getPropertyValue('--sp-28')).toBe('37.33px');
     expect(root.fontSize).toBe('32px');
   });
+
+  it('at 1x leaves root font-size unset and uses rem so browser text zoom works', () => {
+    applyTextScale(1);
+    const root = document.documentElement.style;
+    expect(root.fontSize).toBe('');
+    expect(root.getPropertyValue('--sp-16')).toBe('1rem');
+    expect(root.getPropertyValue('--sp-14')).toBe('0.875rem');
+  });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { str } from '../../core/i18n';
+import { isIos } from '../../core/install';
 import { APP_BUILD, WEB_BUILD } from '../../core/version';
 import { Button, Dialog, GroupHeading, IconTile, ListGroup, ListItem, PlainCard, Progress } from '../kit';
 import { DetailScaffold } from '../Scaffold';
@@ -41,13 +42,13 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
           <div className="sn-segment sn-about__version">
             <IconTile icon="round/info" />
             <span className="t-row-title" data-testid="about_version">
-              {str('web_about_version', `${WEB_BUILD} (${APP_BUILD})`)}
+              {str(isIos() ? 'web_about_version' : 'web_about_version_web', `${WEB_BUILD} (${APP_BUILD})`)}
             </span>
           </div>
         </ListGroup>
         <PlainCard className="sn-about__privacy">
           <h2 className="t-section-title">{str('about_privacy_title')}</h2>
-          <p className="t-body-large">{str('web_about_privacy_body')}</p>
+          <p className="t-body-large">{str(isIos() ? 'web_about_privacy_body' : 'web_about_privacy_body_web')}</p>
         </PlainCard>
         {/* The keyboard shortcuts of a wide window (DESIGN 18.9), listed where a computer user looks for them. */}
         {wide && (
@@ -58,6 +59,7 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
                 [
                   [SHORTCUTS.search, str('web_shortcut_search')],
                   [SHORTCUTS.add, str('web_shortcut_add')],
+                  ['← / →', str('web_shortcut_cook_steps')],
                 ] as const
               ).map(([key, what]) => (
                 <div key={key} className="sn-shortcuts__row">

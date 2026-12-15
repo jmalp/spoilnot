@@ -30,7 +30,6 @@ import {
   MenuItem,
   Progress,
   SearchField,
-  SheetPane,
   SpoilNotFilterChip,
   useSnackbars,
 } from '../kit';
@@ -207,9 +206,21 @@ export function PantryScreen({
     [data],
   );
 
-  // In a wide window Edit item opens in a pane beside the list, which stays usable (DESIGN 18.9).
+  // In a wide window Edit item opens in a pane beside the list, which stays usable (DESIGN 18.9). Portaling it into
+  // asideHost keeps EditItemSheet mounted (preserving unsaved edits) if the window resizes across 840 px.
   const wide = useWide();
-  const editSheet = editing && data && watch?.kind !== 'removed' && (
+  const [asideHost, setAsideHost] = useState<HTMLDivElement | null>(null);
+  const showingEdit = Boolean(editing && data && watch?.kind !== 'removed');
+  const dismissEdit = () => {
+    const id = editing?.batch.id;
+    setEditing(null);
+    if (wide && id) {
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>(`[data-testid="pantry_item_${id}"] .sn-pantry-row__main`)?.focus();
+      });
+    }
+  };
+  const editSheet = showingEdit && editing && data && (
     <EditItemSheet
       key={editing.batch.id}
       batch={editing.batch}
@@ -225,7 +236,8 @@ export function PantryScreen({
       }
       today={today}
       imperialFirst={me.units === 'imperial'}
-      onDismiss={() => setEditing(null)}
+      paneHost={wide && !empty ? asideHost : null}
+      onDismiss={dismissEdit}
       onSave={(edit) => {
         const base = editing;
         act(
@@ -241,11 +253,11 @@ export function PantryScreen({
   );
   const aside =
     wide && data && !empty ? (
-      <SheetPane>
-        {editSheet || (
+      <div className="sn-aside-slot" ref={setAsideHost}>
+        {!showingEdit && (
           <PaneHint icon="outlined/kitchen" message={str('web_pantry_pane_hint')} testId="pantry_pane_hint" />
         )}
-      </SheetPane>
+      </div>
     ) : undefined;
 
   return (
@@ -300,7 +312,13 @@ export function PantryScreen({
             <Icon name="outlined/kitchen" />
           </span>
           <p>{str('pantry_empty_body')}</p>
-          <Button primary data-testid="button_add_first_item" onClick={() => setAdding({ prefill: null })}>
+          <Button
+            primary
+            data-testid="button_add_first_item"
+            title={wide ? str('web_shortcut_tooltip', str('action_add_first_item'), SHORTCUTS.add) : undefined}
+            {...shortcutProps(SHORTCUTS.add, wide)}
+            onClick={() => setAdding({ prefill: null })}
+          >
             {str('action_add_first_item')}
           </Button>
         </div>
@@ -363,7 +381,7 @@ export function PantryScreen({
           }}
         />
       )}
-      {!wide && editSheet}
+      {editSheet}
       {throwing && (
         <ThrowAwayDialog
           name={throwing.productName}

@@ -102,3 +102,4 @@ round/swap_vert
 # The new look, step 7 (Settings and Notifications)
 round/logout
 round/notifications_active
+round/keyboard

@@ -100,6 +100,27 @@ describe('keyboard shortcuts (DESIGN 18.9)', () => {
     press('/');
     expect(onAdd).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
+    dialog.remove();
+
+    // Open popup menu blocks single-key shortcuts.
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    document.body.append(menu);
+    press('n');
+    expect(onAdd).not.toHaveBeenCalled();
+    menu.remove();
+
+    // Focus inside Pantry's side Edit pane blocks page-level shortcuts.
+    const pane = document.createElement('section');
+    pane.className = 'm3-sheet-pane';
+    const paneBtn = document.createElement('button');
+    pane.append(paneBtn);
+    document.body.append(pane);
+    paneBtn.focus();
+    press('n', {}, paneBtn);
+    press('/', {}, paneBtn);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(paneBtn);
   });
 
   it('does nothing in a narrow window, or on a screen without the control', () => {

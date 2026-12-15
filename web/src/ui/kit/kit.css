@@ -931,6 +931,10 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 .m3-date-picker__grid {
+  display: flex;
+  flex-direction: column;
+}
+.m3-date-picker__row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   justify-items: center;

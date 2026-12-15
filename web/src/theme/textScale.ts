@@ -84,7 +84,15 @@ export const isLargeText = (): boolean => applied >= LARGE_TEXT_SCALE;
 export function applyTextScale(scale = textScale()): void {
   applied = scale;
   const root = document.documentElement.style;
-  root.fontSize = `${BASE_PX * scale}px`;
   document.documentElement.toggleAttribute('data-large-text', scale >= LARGE_TEXT_SCALE);
+  // At 1x (desktop browsers and default iOS), avoid pinning root font-size to 16px and express --sp-* in rem so
+  // browser font-size preferences and Zoom Text Only work natively. When iOS Dynamic Type or a forced scale is active,
+  // apply Android's non-linear sp-to-dp tables directly.
+  if (Math.abs(scale - 1) < 1e-4) {
+    root.removeProperty('font-size');
+    for (const sp of SP_SIZES) root.setProperty(`--sp-${sp}`, `${sp / BASE_PX}rem`);
+    return;
+  }
+  root.fontSize = `${BASE_PX * scale}px`;
   for (const sp of SP_SIZES) root.setProperty(`--sp-${sp}`, `${Math.round(scaledSp(sp, scale) * 100) / 100}px`);
 }
