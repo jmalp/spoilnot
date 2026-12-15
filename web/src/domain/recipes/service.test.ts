@@ -1,4 +1,4 @@
-// Ported from RecipeServiceTest (saving new recipes stays on Android).
+// Ported from RecipeServiceTest.
 import { EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GroceryChange, GroceryItem } from '../grocery/models';
@@ -211,6 +211,59 @@ describe('RecipeService', () => {
     expect(merged).toHaveLength(1);
     expect(merged[0]!.quantity).toBe(2);
     expect(merged[0]!.note).toBe('Soup: 1 onion, diced; Soup: 1 onion, sliced');
+  });
+
+  it('save creates the recipe and logs a recipe_saved event', async () => {
+    const res = await service.save(
+      'h1',
+      actor,
+      content('Tacos', { sourceUrl: 'https://EXAMPLE.com/tacos?utm_source=x' }),
+      [],
+    );
+    expect(res).toEqual({ kind: 'saved', recipeId: 'id0' });
+    expect(writer.applied).toEqual([
+      [
+        {
+          type: 'recipe.create',
+          recipe: {
+            id: 'id0',
+            content: content('Tacos', { sourceUrl: 'https://example.com/tacos' }),
+            favorite: false,
+            rating: null,
+            createdBy: 'u1',
+            createdAt: null,
+          },
+        },
+        {
+          type: 'recipe.logSaved',
+          eventId: 'id1',
+          recipeId: 'id0',
+          title: 'Tacos',
+        },
+      ],
+    ]);
+  });
+
+  it('save detects duplicate source URLs unless saveCopy is set', async () => {
+    const existing = [recipe('r1', { title: 'Saved Tacos', sourceUrl: 'https://example.com/tacos' })];
+    const dup = await service.save(
+      'h1',
+      actor,
+      content('Tacos', { sourceUrl: 'https://EXAMPLE.com/tacos?utm_medium=social' }),
+      existing,
+    );
+    expect(dup).toEqual({ kind: 'alreadySaved', existing: existing[0] });
+    expect(writer.applied).toHaveLength(0);
+
+    const copy = await service.save(
+      'h1',
+      actor,
+      content('Tacos', { sourceUrl: 'https://EXAMPLE.com/tacos?utm_medium=social' }),
+      existing,
+      true,
+    );
+    expect(copy).toEqual({ kind: 'saved', recipeId: 'id0' });
+    expect(writer.applied).toHaveLength(1);
   });
 
   it('cooking logs an event that Undo removes', () => {

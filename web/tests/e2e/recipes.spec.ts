@@ -1,5 +1,5 @@
-// Recipes on an iPhone, view only (DESIGN 5.5, 18.1, 18.8 W4), against the emulators. Recipes are seeded as the
-// Android app saves them: the web does not add recipes.
+// Recipes on an iPhone (DESIGN 5.5, 18.1, 18.8 W4), against the emulators: manual creation, paste text/JSON-LD,
+// viewing, scaling, Add to grocery list, I cooked this, cook mode, edit and delete with Undo.
 import { expect, test, type Page } from '@playwright/test';
 import {
   createHousehold,
@@ -203,4 +203,80 @@ test('only web links open: a stored javascript: link shows no Open original', as
   await page.getByRole('button', { name: 'Good link', exact: true }).click();
   await expect(page.getByTestId('recipe_open_original')).toHaveAttribute('href', 'https://example.com/pie');
   await expect(page.getByRole('link', { name: 'example.com' })).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+test('create a recipe manually, paste plain text and JSON-LD, and handle duplicate links', async ({ page }) => {
+  const email = uniqueEmail('Sam');
+  const household = `CreateRecipes ${Date.now()}`;
+  await openApp(page);
+  await signUp(page, 'Sam', email);
+  await createHousehold(page, household);
+
+  // Empty Recipes offers Create manually and Paste recipe.
+  await tab(page, 'Recipes');
+  await expect(page.getByTestId('button_create_recipe')).toBeVisible();
+  await expect(page.getByTestId('button_paste_recipe')).toBeVisible();
+  await page.getByTestId('button_create_recipe').click();
+  await expect(page.getByTestId('screen_recipe_create')).toBeVisible();
+  await page.getByTestId('recipe_field_title').fill('Garlic toast');
+  await page.getByTestId('recipe_field_servings').fill('2');
+  await page.getByTestId('recipe_field_ingredients').fill('2 slices bread\n1 tbsp butter\n1 clove garlic');
+  await page.getByTestId('recipe_field_steps').fill('Toast the bread.\nRub with garlic and butter.');
+  await page.getByTestId('recipe_save').click();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Garlic toast');
+  await expect(page.locator('.sn-checklist__line')).toHaveCount(3);
+  await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
+  await expect(cards(page)).toHaveCount(1);
+
+  // FAB opens Add recipe choices -> Paste recipe text or JSON-LD (plain text).
+  await page.getByTestId('fab_add_recipe').click();
+  await page.getByTestId('add_recipe_paste').click();
+  await page
+    .getByTestId('paste_recipe_field')
+    .fill(
+      [
+        'Tomato Soup',
+        'Source: https://kitchen.example/tomato-soup',
+        'Servings: 4',
+        'Prep time: 10 mins',
+        'Cook time: 20 mins',
+        'Ingredients:',
+        '- 2 cans tomatoes',
+        '- 1 onion, diced',
+        'Steps:',
+        '1. Sauté onion until soft.',
+        '2. Simmer with tomatoes and blend.',
+      ].join('\n'),
+    );
+  await page.getByTestId('paste_recipe_submit').click();
+  await expect(page.getByTestId('recipe_field_title')).toHaveValue('Tomato Soup');
+  await expect(page.getByTestId('recipe_field_source_url')).toHaveValue('https://kitchen.example/tomato-soup');
+  await expect(page.getByTestId('recipe_field_servings')).toHaveValue('4');
+  await page.getByTestId('recipe_save').click();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Tomato Soup');
+  await expect(page.getByRole('link', { name: 'kitchen.example' })).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
+  await expect(cards(page)).toHaveCount(2);
+
+  // Paste JSON-LD with the same canonical link triggers duplicate warning; Save a copy stores both.
+  await page.getByTestId('fab_add_recipe').click();
+  await page.getByTestId('add_recipe_paste').click();
+  await page.getByTestId('paste_recipe_field').fill(
+    JSON.stringify({
+      '@type': 'Recipe',
+      name: 'Tomato Soup v2',
+      url: 'https://KITCHEN.example/tomato-soup?utm_source=share',
+      recipeYield: '4',
+      recipeIngredient: ['2 cans tomatoes', '1 tbsp basil'],
+      recipeInstructions: [{ '@type': 'HowToStep', text: 'Simmer and serve.' }],
+    }),
+  );
+  await page.getByTestId('paste_recipe_submit').click();
+  await expect(page.getByTestId('recipe_field_title')).toHaveValue('Tomato Soup v2');
+  await page.getByTestId('recipe_save').click();
+  await expect(page.getByRole('dialog')).toContainText('Already saved');
+  await page.getByTestId('recipe_save_copy').click();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Tomato Soup v2');
+  await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
+  await expect(cards(page)).toHaveCount(3);
 });

@@ -5,6 +5,7 @@ import { SourceUrl } from './text';
 
 export type RecipeForm = {
   title: string;
+  sourceUrl: string;
   imageUrl: string;
   servings: string;
   prepMinutes: string;
@@ -16,7 +17,7 @@ export type RecipeForm = {
   tags: string;
 };
 
-export type FormProblem = 'titleMissing' | 'titleTooLong' | 'imageUrl' | 'number';
+export type FormProblem = 'titleMissing' | 'titleTooLong' | 'sourceUrl' | 'imageUrl' | 'number';
 
 /** A whole number from 1 to 10,000, or null. */
 export function formNumber(text: string): number | null {
@@ -29,6 +30,7 @@ export function formNumber(text: string): number | null {
 export const RecipeForms = {
   empty: (): RecipeForm => ({
     title: '',
+    sourceUrl: '',
     imageUrl: '',
     servings: '',
     prepMinutes: '',
@@ -45,13 +47,14 @@ export const RecipeForms = {
     const t = form.title.trim();
     if (t === '') problems.add('titleMissing');
     if (t.length > RecipeLimits.TITLE) problems.add('titleTooLong');
+    if (form.sourceUrl.trim() !== '' && !SourceUrl.isWebUrl(form.sourceUrl.trim())) problems.add('sourceUrl');
     if (form.imageUrl.trim() !== '' && !SourceUrl.isWebUrl(form.imageUrl.trim())) problems.add('imageUrl');
     const numbers = [form.servings, form.prepMinutes, form.cookMinutes, form.totalMinutes];
     if (numbers.some((n) => n.trim() !== '' && formNumber(n) === null)) problems.add('number');
     return problems;
   },
 
-  /** The content to save; [base] keeps what the form does not show (link, source, description, import method). */
+  /** The content to save; [base] keeps what the form does not show (source name, description, import method). */
   toContent(form: RecipeForm, base: RecipeContent | null): RecipeContent {
     const prep = formNumber(form.prepMinutes);
     const cook = formNumber(form.cookMinutes);
@@ -61,6 +64,7 @@ export const RecipeForms = {
     return {
       ...(base ?? emptyContent('')),
       title: form.title.trim(),
+      sourceUrl: SourceUrl.canonical(form.sourceUrl) ?? null,
       imageUrl: form.imageUrl.trim() || null,
       servings,
       servingsText: keepServingsText ? (base?.servingsText ?? null) : null,
@@ -76,6 +80,7 @@ export const RecipeForms = {
 
   from: (c: RecipeContent): RecipeForm => ({
     title: c.title,
+    sourceUrl: c.sourceUrl ?? '',
     imageUrl: c.imageUrl ?? '',
     servings: c.servings?.toString() ?? '',
     prepMinutes: c.prepMinutes?.toString() ?? '',

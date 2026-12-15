@@ -39,6 +39,13 @@ describe('RecipeBox', () => {
   it('tags for chips, most used first', () => {
     expect(RecipeBox.tags(recipes)).toEqual(['Baking', 'Dessert', 'Dinner']);
   });
+
+  it('finds a duplicate recipe by canonical source URL', () => {
+    const withUrl = [recipe('u', { title: 'Pie', sourceUrl: 'https://example.com/pie' })];
+    expect(RecipeBox.duplicateOf('https://EXAMPLE.com/pie?utm_source=x#top', withUrl)?.id).toBe('u');
+    expect(RecipeBox.duplicateOf('https://example.com/other', withUrl)).toBeNull();
+    expect(RecipeBox.duplicateOf(null, withUrl)).toBeNull();
+  });
 });
 
 describe('PantryMatch', () => {
@@ -91,23 +98,38 @@ describe('RecipeLines', () => {
 describe('RecipeForm', () => {
   const form = (rest: Partial<ReturnType<typeof RecipeForms.empty>>) => ({ ...RecipeForms.empty(), ...rest });
 
-  it('problems with the title, image link and numbers', () => {
+  it('problems with the title, links and numbers', () => {
     expect(RecipeForms.problems(RecipeForms.empty())).toEqual(new Set(['titleMissing']));
-    expect(RecipeForms.problems(form({ title: 'Pie', imageUrl: 'file:///x.jpg', servings: 'four' }))).toEqual(
-      new Set(['imageUrl', 'number']),
+    expect(
+      RecipeForms.problems(
+        form({ title: 'Pie', sourceUrl: 'javascript:alert(1)', imageUrl: 'file:///x.jpg', servings: 'four' }),
+      ),
+    ).toEqual(new Set(['sourceUrl', 'imageUrl', 'number']));
+    expect(RecipeForms.problems(form({ title: 'Pie', sourceUrl: 'https://example.com/pie', servings: '4' }))).toEqual(
+      new Set(),
     );
-    expect(RecipeForms.problems(form({ title: 'Pie', servings: '4' }))).toEqual(new Set());
   });
 
   it('total is prep plus cook when left blank, and hidden fields are kept', () => {
-    const base = content('Old', { sourceUrl: 'https://example.com/pie', importMethod: 'web' });
+    const base = content('Old', {
+      sourceUrl: 'https://example.com/pie',
+      sourceName: 'Example Kitchen',
+      importMethod: 'web',
+    });
     const c = RecipeForms.toContent(
-      form({ title: ' Pie ', prepMinutes: '10', cookMinutes: '35', ingredients: '1 cup sugar' }),
+      form({
+        title: ' Pie ',
+        sourceUrl: 'https://EXAMPLE.com/pie?utm_source=x',
+        prepMinutes: '10',
+        cookMinutes: '35',
+        ingredients: '1 cup sugar',
+      }),
       base,
     );
     expect(c.title).toBe('Pie');
     expect(c.totalMinutes).toBe(45);
     expect(c.sourceUrl).toBe('https://example.com/pie');
+    expect(c.sourceName).toBe('Example Kitchen');
     expect(c.importMethod).toBe('web');
     expect(c.ingredients[0]!.unit).toBe('cup');
   });

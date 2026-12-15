@@ -77,11 +77,14 @@ export type Recipe = {
 
 /** One write in a recipe plan, applied by the HouseholdWriter (together with grocery changes when needed). */
 export type RecipeChange =
+  | { type: 'recipe.create'; recipe: Recipe }
   | { type: 'recipe.update'; recipeId: string; content: RecipeContent }
   | { type: 'recipe.setFavorite'; recipeId: string; favorite: boolean }
   | { type: 'recipe.delete'; recipeId: string }
   /** Puts a deleted recipe back under its old id (Undo). */
   | { type: 'recipe.restore'; recipe: Recipe }
+  /** "Sam saved the recipe Chili" in Recent activity (DESIGN 5.6). */
+  | { type: 'recipe.logSaved'; eventId: string; recipeId: string; title: string }
   /** "Sam cooked Green curry" in Recent activity (after v1). */
   | { type: 'recipe.logCooked'; eventId: string; recipeId: string; title: string };
 

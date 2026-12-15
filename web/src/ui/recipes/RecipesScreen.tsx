@@ -5,19 +5,31 @@ import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
 import { NameKey } from '../../domain/pantry/rules';
 import { RecipeBox, type RecipeFilter, type RecipeQuery, type RecipeSort } from '../../domain/recipes/box';
-import type { Recipe } from '../../domain/recipes/models';
-import { Icon, IconButton, Menu, MenuItem, Progress, SearchField, SpoilNotFilterChip, useSnackbars } from '../kit';
+import type { Recipe, RecipeContent } from '../../domain/recipes/models';
+import {
+  Button,
+  Fab,
+  Icon,
+  IconButton,
+  Menu,
+  MenuItem,
+  Progress,
+  SearchField,
+  SpoilNotFilterChip,
+  useSnackbars,
+} from '../kit';
 import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
+import { AddRecipeSheet, PasteRecipeSheet } from './AddRecipeSheets';
 import { RecipeCard } from './components';
 import '../pantry/pantry.css';
 import './recipes.css';
 
 /**
  * The recipe box (DESIGN 5.5) in the 2026-11 look (19.7, 19.12): how many recipes above the title, the round search
- * field, Favorites and tag chips, sort, and the cards with the letter in a leaf. Recipes are added in the Android app
- * (DESIGN 18.1), so there is no Add recipe button.
+ * field, Favorites and tag chips, sort, the cards with the letter in a leaf, and Add recipe (manual entry or pasting
+ * recipe text / JSON-LD).
  */
 export function RecipesScreen({
   onOpenSettings,
@@ -25,6 +37,7 @@ export function RecipesScreen({
   query,
   onQueryChange,
   onOpenRecipe,
+  onCreateRecipe,
   selectedId = null,
 }: {
   onOpenSettings: () => void;
@@ -33,6 +46,8 @@ export function RecipesScreen({
   query: RecipeQuery;
   onQueryChange: (query: RecipeQuery) => void;
   onOpenRecipe: (id: string) => void;
+  /** Opens the recipe creation form, optionally prefilled from pasted text or JSON-LD. */
+  onCreateRecipe: (prefill?: RecipeContent) => void;
   /** The recipe open beside the list in a wide window (DESIGN 18.9). */
   selectedId?: string | null;
 }) {
@@ -42,6 +57,7 @@ export function RecipesScreen({
   const snackbars = useSnackbars();
   const box = useObservable(recipes.box$, null);
   const loadFailed = useObservable(recipes.load.failed$, false);
+  const [addSheet, setAddSheet] = useState<'none' | 'choose' | 'paste'>('none');
   const actor = { uid: me.user.uid, name: me.displayName };
 
   const tags = box ? RecipeBox.tags(box.recipes) : [];
@@ -70,7 +86,31 @@ export function RecipesScreen({
       testId="screen_recipes"
       actions={
         box && box.recipes.length > 0 ? (
-          <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
+          <>
+            <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
+            {wideWindow && (
+              <Button
+                icon="round/add"
+                className="sn-header-action"
+                data-testid="button_add_recipe"
+                title={str('web_shortcut_tooltip', str('recipe_add'), SHORTCUTS.add)}
+                {...shortcutProps(SHORTCUTS.add, true)}
+                onClick={() => setAddSheet('choose')}
+              >
+                {str('recipe_add')}
+              </Button>
+            )}
+          </>
+        ) : undefined
+      }
+      fab={
+        !wideWindow && box && box.recipes.length > 0 ? (
+          <Fab
+            icon="round/add"
+            label={str('recipe_add')}
+            data-testid="fab_add_recipe"
+            onClick={() => setAddSheet('choose')}
+          />
         ) : undefined
       }
     >
@@ -78,7 +118,28 @@ export function RecipesScreen({
       {box === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
       ) : box.recipes.length === 0 ? (
-        <EmptyState icon="outlined/menu_book" message={str('web_recipes_empty')} />
+        <EmptyState icon="outlined/menu_book" message={str('web_recipes_empty')}>
+          <Button
+            primary
+            data-testid="button_create_recipe"
+            title={wideWindow ? str('web_shortcut_tooltip', str('recipe_add_manual'), SHORTCUTS.add) : undefined}
+            {...shortcutProps(SHORTCUTS.add, wideWindow)}
+            onClick={() => onCreateRecipe()}
+          >
+            {str('recipe_add_manual')}
+          </Button>
+          <Button
+            variant="tonal"
+            full
+            large
+            icon="round/content_paste"
+            className="t-button-medium"
+            data-testid="button_paste_recipe"
+            onClick={() => setAddSheet('paste')}
+          >
+            {str('web_recipe_paste_title')}
+          </Button>
+        </EmptyState>
       ) : (
         <>
           {/* The page's round search field and the chips on the page (DESIGN 19.10), as on Pantry. */}
@@ -111,6 +172,25 @@ export function RecipesScreen({
             ))}
           </div>
         </>
+      )}
+      {addSheet === 'choose' && (
+        <AddRecipeSheet
+          onManual={() => {
+            setAddSheet('none');
+            onCreateRecipe();
+          }}
+          onPaste={() => setAddSheet('paste')}
+          onDismiss={() => setAddSheet('none')}
+        />
+      )}
+      {addSheet === 'paste' && (
+        <PasteRecipeSheet
+          onParsed={(parsed) => {
+            setAddSheet('none');
+            onCreateRecipe(parsed);
+          }}
+          onDismiss={() => setAddSheet('none')}
+        />
       )}
     </TabScaffold>
   );

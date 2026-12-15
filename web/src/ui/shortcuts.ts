@@ -1,7 +1,7 @@
 // Keyboard shortcuts in a wide window (DESIGN 18.9): "/" puts the cursor in the screen's search field (Pantry,
-// Recipes) or Groceries' quick add, "N" opens Add item on Pantry. A control takes its key with data-shortcut (and says
-// so with aria-keyshortcuts and its tooltip); a key does nothing while the user types in a field, holds a modifier, or
-// has a dialog or sheet open, and nothing on a screen without its control.
+// Recipes) or Groceries' quick add, "N" opens Add item on Pantry or Add recipe on Recipes. A control takes its key
+// with data-shortcut (and says so with aria-keyshortcuts and its tooltip); a key does nothing while the user types in
+// a field, holds a modifier, or has a dialog or sheet open, and nothing on a screen without its control.
 import { useEffect } from 'react';
 
 /** The keys, as data-shortcut holds them and aria-keyshortcuts names them. */

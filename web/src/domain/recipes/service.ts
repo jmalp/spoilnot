@@ -5,7 +5,7 @@ import { PantryLimits, type PantryChange, type PantryData, type Product, type Qu
 import { NameCase } from '../pantry/nameCase';
 import { NameKey } from '../pantry/rules';
 import type { Actor, HouseholdChange, HouseholdWriter, Undo } from '../write';
-import { PantryMatch } from './box';
+import { PantryMatch, RecipeBox } from './box';
 import {
   RecipeLimits,
   type Ingredient,
@@ -159,12 +159,43 @@ export const RecipeGrocery = {
 
 type Change = RecipeChange | GroceryChange | PantryChange;
 
+export type SaveResult = { kind: 'saved'; recipeId: string } | { kind: 'alreadySaved'; existing: Recipe };
+
 /** Recipe box rules. Plans go to the HouseholdWriter. */
 export class RecipeService {
   constructor(private readonly writer: HouseholdWriter) {}
 
   private write(householdId: string, actor: Actor, changes: Change[]): Promise<void> {
     return this.writer.apply(householdId, actor, changes);
+  }
+
+  /** Saves a new recipe and logs recipe_saved in one write; warns if the canonical link is already in [existing]. */
+  async save(
+    householdId: string,
+    actor: Actor,
+    content: RecipeContent,
+    existing: Recipe[],
+    saveCopy = false,
+  ): Promise<SaveResult> {
+    const clean = this.validated(content);
+    if (!saveCopy) {
+      const duplicate = RecipeBox.duplicateOf(clean.sourceUrl, existing);
+      if (duplicate) return { kind: 'alreadySaved', existing: duplicate };
+    }
+    const recipeId = this.writer.newId();
+    const recipe: Recipe = {
+      id: recipeId,
+      content: clean,
+      favorite: false,
+      rating: null,
+      createdAt: null,
+      createdBy: actor.uid,
+    };
+    await this.write(householdId, actor, [
+      { type: 'recipe.create', recipe },
+      { type: 'recipe.logSaved', eventId: this.writer.newId(), recipeId, title: clean.title },
+    ]);
+    return { kind: 'saved', recipeId };
   }
 
   update(householdId: string, actor: Actor, recipeId: string, content: RecipeContent) {

@@ -103,3 +103,4 @@ round/swap_vert
 round/logout
 round/notifications_active
 round/keyboard
+round/content_paste

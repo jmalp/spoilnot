@@ -26,12 +26,20 @@
     <string name="web_select_date">Select date</string>
     <string name="web_previous_month">Previous month</string>
     <string name="web_next_month">Next month</string>
-    <!-- Recipes are added in the Android app (DESIGN 18.1). -->
-    <string name="web_recipes_empty">Recipes your household saves in the Android app show up here, ready to cook, plan and shop from.</string>
+    <!-- Recipes creation on the web: manual editor and client-side paste (text or JSON-LD). -->
+    <string name="web_recipes_empty">No saved recipes yet. Create one manually or paste recipe text or JSON-LD to cook, plan and shop from.</string>
+    <string name="web_recipe_add_paste">Paste recipe text or JSON-LD</string>
+    <string name="web_recipe_add_paste_hint">Paste ingredients and steps, or a site\'s JSON-LD</string>
+    <string name="web_recipe_add_manual_hint">Type in your own recipe from scratch</string>
+    <string name="web_recipe_paste_title">Paste recipe</string>
+    <string name="web_recipe_paste_field">Recipe text or JSON-LD</string>
+    <string name="web_recipe_paste_placeholder">Paste a recipe (title, ingredients, steps) or JSON-LD markup here</string>
+    <string name="web_recipe_paste_parse">Fill in form</string>
+    <string name="web_recipe_paste_empty">Paste a recipe first.</string>
     <!-- Share without the share sheet (a browser without one): the recipe goes to the clipboard. -->
     <string name="web_recipe_copied">Recipe copied</string>
-    <!-- The meal planner's recipe picker with no recipes: they are saved in the Android app. -->
-    <string name="web_plan_no_recipes">No saved recipes yet. Save some in the Android app, or plan something else above.</string>
+    <!-- The meal planner's recipe picker with no recipes. -->
+    <string name="web_plan_no_recipes">No saved recipes yet. Add one on the Recipes tab, or plan something else above.</string>
     <!-- Settings > About (DESIGN 18.1): the web build, and the privacy summary without crash reports. -->
     <string name="web_about_version">Spoil Not for iPhone, build %1$s</string>
     <string name="web_about_version_web">Spoil Not Web, build %1$s</string>

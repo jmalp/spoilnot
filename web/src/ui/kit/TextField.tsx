@@ -100,6 +100,7 @@ export function TextArea({
   value,
   onValueChange,
   supportingText,
+  error,
   rows = 4,
   ...rest
 }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value'> & {
@@ -107,10 +108,14 @@ export function TextArea({
   value: string;
   onValueChange: (value: string) => void;
   supportingText?: string;
+  error?: string;
 }) {
   const id = useId();
+  const describedBy = error || supportingText ? `${id}-supporting` : undefined;
   return (
-    <div className="m3-text-field m3-text-field--look m3-text-field--multiline">
+    <div
+      className={`m3-text-field m3-text-field--look m3-text-field--multiline${error ? ' m3-text-field--error' : ''}`}
+    >
       <label className="m3-text-field__label-above t-field-label" htmlFor={id}>
         {label}
       </label>
@@ -121,15 +126,12 @@ export function TextArea({
           value={value}
           rows={rows}
           onChange={(event) => onValueChange(event.target.value)}
-          aria-describedby={supportingText ? `${id}-supporting` : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
           {...rest}
         />
       </div>
-      {supportingText && (
-        <div id={`${id}-supporting`} className="m3-text-field__supporting">
-          {supportingText}
-        </div>
-      )}
+      <FieldMessage id={describedBy} error={error} helper={supportingText} />
     </div>
   );
 }

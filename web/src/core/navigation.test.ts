@@ -109,6 +109,7 @@ describe('navigation', () => {
       [navigate(navigate(initialNav('home'), settings), householdSettings), '/settings/household'],
       [navigate(navigate(initialNav('home'), settings), { name: 'notifications' }), '/settings/notifications'],
       [navigate(navigate(initialNav('home'), settings), { name: 'about' }), '/settings/about'],
+      [navigate(initialNav('recipes'), { name: 'recipeCreate' }), '/recipes/new'],
       [navigate(initialNav('recipes'), recipe('r1')), '/recipes/r1'],
       [navigate(navigate(initialNav('recipes'), recipe('r1')), { name: 'recipeEdit', id: 'r1' }), '/recipes/r1/edit'],
       [

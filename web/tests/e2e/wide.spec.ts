@@ -630,12 +630,18 @@ test('"/" goes to the search field or quick add, N opens Add item, never while t
   await page.keyboard.press('/');
   await expect(page.getByTestId('grocery_quick_add')).toBeFocused();
   await expect(page.getByTestId('grocery_quick_add')).toHaveAttribute('title', 'Add an item (/)');
-  // Recipes: its search, in the list beside the pane.
+  // Recipes: its search, and N opens Add recipe in the header beside the pane.
   await tab(page, 'Recipes').click();
   await expect(page.getByTestId('recipe_card')).toHaveCount(2);
+  await expect(page.getByTestId('button_add_recipe')).toBeVisible();
   await blurAll(page);
   await page.keyboard.press('/');
   await expect(page.getByTestId('recipe_search')).toBeFocused();
+  await blurAll(page);
+  await page.keyboard.press('n');
+  await expect(page.getByTestId('sheet_add_recipe')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('sheet_add_recipe')).toHaveCount(0);
   // Plan has neither: the keys do nothing there.
   await tab(page, 'Plan').click();
   await expect(page.getByTestId('plan_days')).toBeVisible();

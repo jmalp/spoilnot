@@ -4,7 +4,7 @@ import { NameKey, naturalOrder } from '../pantry/rules';
 import { sortedWith } from '../time';
 import { RecipeLimits, type Ingredient, type Recipe, type Step } from './models';
 import { IngredientParser } from './parser';
-import { RecipeText } from './text';
+import { RecipeText, SourceUrl } from './text';
 
 export type RecipeFilter = { kind: 'all' } | { kind: 'favorites' } | { kind: 'tag'; tag: string };
 export type RecipeSort = 'recent' | 'aToZ';
@@ -51,6 +51,13 @@ export const RecipeBox = {
     return [...groups.entries()]
       .sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
       .map(([, spellings]) => spellings[0]!);
+  },
+
+  /** An existing recipe with the same canonical source link (DESIGN 5.5), or null. */
+  duplicateOf(sourceUrl: string | null, recipes: Recipe[]): Recipe | null {
+    const key = SourceUrl.canonical(sourceUrl);
+    if (!key) return null;
+    return recipes.find((r) => SourceUrl.canonical(r.content.sourceUrl) === key) ?? null;
   },
 };
 

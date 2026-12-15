@@ -14,6 +14,7 @@ export type Route =
   | { name: 'notifications' }
   | { name: 'insights' }
   | { name: 'recipe'; id: string }
+  | { name: 'recipeCreate' }
   | { name: 'recipeEdit'; id: string }
   | { name: 'cookMode'; id: string; servings: number | null };
 
@@ -138,6 +139,8 @@ export function routeToPath(state: NavState): string {
       return '/insights';
     case 'recipe':
       return `/recipes/${encodeURIComponent(route.id)}`;
+    case 'recipeCreate':
+      return '/recipes/new';
     case 'recipeEdit':
       return `/recipes/${encodeURIComponent(route.id)}/edit`;
     case 'cookMode': {
@@ -160,6 +163,7 @@ export function navFromPath(pathname: string, search = ''): NavState {
   }
   if (first === 'insights') return navigate(initialNav(START), { name: 'insights' });
   if (first === 'recipes' && parts[1]) {
+    if (parts[1] === 'new') return navigate(initialNav('recipes'), { name: 'recipeCreate' });
     let id = parts[1];
     try {
       id = decodeURIComponent(parts[1]);

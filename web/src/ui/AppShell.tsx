@@ -10,6 +10,7 @@ import { onUpdateReady, setUpdateRequired } from '../core/updates';
 import { WEB_BUILD } from '../core/version';
 import { DEFAULT_QUERY, type PantryQuery } from '../domain/pantry/items';
 import { DEFAULT_RECIPE_QUERY, type RecipeQuery } from '../domain/recipes/box';
+import type { RecipeContent } from '../domain/recipes/models';
 import { nextPrompt, updateRequired, type UpdatePrompt as Prompt } from '../domain/updates';
 import { GroceriesScreen } from './grocery/GroceriesScreen';
 import { HomeScreen } from './home/HomeScreen';
@@ -257,9 +258,14 @@ function Screen({
   }, [showRoot]);
   const [groceryListId, setGroceryListId] = useState<string | null>(null);
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
+  const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);
   const [planWeek, setPlanWeek] = useState(0);
   // A recipe opens on the tab it was tapped in (RecipeDetailRoute(id, currentTab) in the app).
   const openRecipe = (id: string) => nav.navigate({ name: 'recipe', id });
+  const createRecipe = (prefill?: RecipeContent) => {
+    setRecipeDraft(prefill ?? null);
+    nav.navigate({ name: 'recipeCreate' });
+  };
   const openSettings = () => nav.navigate({ name: 'settings' });
   const closeRecipePane = (id: string) => {
     nav.back();
@@ -290,6 +296,7 @@ function Screen({
       query={recipeQuery}
       onQueryChange={setRecipeQuery}
       onOpenRecipe={onOpen}
+      onCreateRecipe={createRecipe}
       selectedId={selectedId}
     />
   );
@@ -326,6 +333,26 @@ function Screen({
   if (route.name === 'about') return <AboutScreen onBack={nav.back} />;
   if (route.name === 'insights') return <InsightsScreen onBack={nav.back} />;
   if (route.name === 'recipe') return recipeDetail(route.id);
+  if (route.name === 'recipeCreate') {
+    return (
+      <RecipeEditScreen
+        recipeId={null}
+        initialContent={recipeDraft}
+        onBack={() => {
+          setRecipeDraft(null);
+          nav.back();
+        }}
+        onCreated={(id) => {
+          setRecipeDraft(null);
+          nav.replace({ name: 'recipe', id });
+        }}
+        onOpenExisting={(id) => {
+          setRecipeDraft(null);
+          nav.replace({ name: 'recipe', id });
+        }}
+      />
+    );
+  }
   if (route.name === 'recipeEdit') return <RecipeEditScreen key={route.id} recipeId={route.id} onBack={nav.back} />;
   if (route.name === 'cookMode') {
     return <CookModeScreen key={route.id} recipeId={route.id} servings={route.servings} onBack={nav.back} />;

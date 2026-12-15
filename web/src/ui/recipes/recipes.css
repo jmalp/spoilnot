@@ -527,3 +527,6 @@
 .sn-cook__sheet {
   padding-bottom: 24px;
 }
+.sn-paste-field textarea {
+  min-height: 180px;
+}

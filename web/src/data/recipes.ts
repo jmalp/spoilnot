@@ -106,6 +106,15 @@ export const recipeMapper: ChangeMapper = {
     const recipe = (id: string) => doc(db, recipes(hid), id);
     const stamp = Stamps.updated(actor);
     switch (change.type) {
+      case 'recipe.create':
+        batch.set(recipe(change.recipe.id), {
+          ...contentFields(change.recipe.content),
+          favorite: change.recipe.favorite,
+          rating: null,
+          ...Stamps.created(actor),
+          ...stamp,
+        });
+        break;
       // Undo removes the tombstone and nothing else (DESIGN 8.6).
       case 'recipe.restore':
         batch.set(recipe(change.recipe.id), Tombstones.restore(actor), { merge: true });
@@ -119,6 +128,16 @@ export const recipeMapper: ChangeMapper = {
       // A tombstone, so other phones' change listeners see the deletion (DESIGN 9.8).
       case 'recipe.delete':
         batch.set(recipe(change.recipeId), Tombstones.fields(actor), { merge: true });
+        break;
+      case 'recipe.logSaved':
+        batch.set(doc(db, activity(hid), change.eventId), {
+          type: 'recipe_saved',
+          actorUid: actor.uid,
+          actorName: actor.name,
+          recipeId: change.recipeId,
+          params: { name: change.title },
+          createdAt: serverTimestamp(),
+        });
         break;
       case 'recipe.logCooked':
         batch.set(doc(db, activity(hid), change.eventId), {
