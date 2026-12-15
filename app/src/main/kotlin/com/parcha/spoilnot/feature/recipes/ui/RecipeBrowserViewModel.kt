@@ -52,13 +52,15 @@ class RecipeBrowserViewModel @AssistedInject constructor(
 
     /** Checks of the current page; a new page cancels them. */
     private val extractions = mutableListOf<Job>()
+    private var currentGeneration = 0L
 
     init {
         store.box.launchIn(viewModelScope)
     }
 
     /** A new page started loading: whatever was found belongs to the old one. */
-    fun onNavigate(url: String) {
+    fun onNavigate(url: String, generation: Long = currentGeneration + 1) {
+        currentGeneration = generation
         extractions.forEach { it.cancel() }
         extractions.clear()
         _state.update { it.copy(url = url, found = null, notFound = null) }
@@ -68,12 +70,14 @@ class RecipeBrowserViewModel @AssistedInject constructor(
      * The script's result for the current page. [final] is the last check after the page settled; only then may a
      * page without a recipe count as not found.
      */
-    fun onPage(result: String?, final: Boolean) {
+    fun onPage(generation: Long, result: String?, final: Boolean) {
+        if (generation != currentGeneration) return
         extractions += viewModelScope.launch {
             // Both off the main thread: the result can be megabytes (BrowserScript.MAX_RESULT).
             val extracted = withContext(Dispatchers.Default) {
                 BrowserScript.parse(result)?.let(RecipeExtractor::fromPage)
             } ?: return@launch
+            if (generation != currentGeneration) return@launch
             _state.update { s ->
                 when {
                     extracted is Extraction.Found -> s.copy(found = extracted, notFound = null)

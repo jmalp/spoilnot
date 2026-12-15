@@ -451,28 +451,49 @@ describe('reminder job against the emulator', () => {
     assert.equal(first.usersRead, 4, 'alice, bob, erin and frank; not carol (off) or gina');
     const next = async (uid: string) => ((await db.doc(`users/${uid}`).get()).get('nextDigestAt') as Timestamp | undefined)
       ?.toDate().toISOString();
-    // Sent, or nothing to report: tomorrow's 9:00 in New York. No devices: still due. Too late in Tokyo: tomorrow 9:00.
+    // Sent, nothing to report, or no devices: tomorrow's 9:00 in New York. Too late in Tokyo: tomorrow 9:00.
     assert.equal(await next('alice'), '2026-10-13T13:00:00.000Z');
     assert.equal(await next('frank'), '2026-10-13T13:00:00.000Z');
-    assert.equal(await next('bob'), NOW.toISOString());
+    assert.equal(await next('bob'), '2026-10-13T13:00:00.000Z');
     assert.equal(await next('erin'), '2026-10-13T00:00:00.000Z');
     assert.equal(await next('carol'), undefined);
     const state = (await db.doc(STATE_DOC).get()).data()!;
     assert.equal(state.lastUsersReadDate, '2026-10-12');
     assert.ok(state.usersCursor instanceof Timestamp);
 
-    // Later the same day: only bob is due; nobody changed.
+    // Later the same day: nobody is due (bob backed off until tomorrow so device-less users aren't polled every 15 min).
     const second = await runJob(db, new RecordingSender(), { now: new Date('2026-10-12T13:22:00Z'), prune: false });
     assert.equal(second.fullRead, false);
-    assert.equal(second.usersRead, 1);
-    assert.equal(second.skippedNoDevices, 1);
-    assert.equal(second.rescheduled, 0, 'bob keeps his time');
+    assert.equal(second.usersRead, 0);
+    assert.equal(second.skippedNoDevices, 0);
+    assert.equal(second.rescheduled, 0);
 
     // The first run of the next UTC day reads everyone again, and finds nothing to change.
     const nextDay = await runJob(db, new RecordingSender(), { now: new Date('2026-10-13T00:07:00Z'), prune: false });
     assert.equal(nextDay.fullRead, true);
     assert.equal(nextDay.usersRead, 4);
     assert.equal(nextDay.rescheduled, 0);
+  });
+
+  it('a device-less user backs off until tomorrow, and gets today\'s digest once a device registers', async () => {
+    const first = await runJob(db, new RecordingSender(), { now: NOW, prune: false });
+    assert.equal(first.skippedNoDevices, 1);
+    assert.equal((await db.doc('users/bob').get()).get('lastDigestDate'), null);
+
+    // Next run: bob is not polled again.
+    const second = await runJob(db, new RecordingSender(), { now: new Date('2026-10-12T13:22:00Z'), prune: false });
+    assert.equal(second.usersRead, 0);
+
+    // Bob registers a device later today and his app stamps users/{uid}.updatedAt: the next run delivers today's digest.
+    await db.doc('users/bob/devices/phone').set({
+      token: 'bob-token-1234567890', platform: 'android', updatedAt: FieldValue.serverTimestamp(),
+    });
+    await db.doc('users/bob').update({ updatedAt: FieldValue.serverTimestamp() });
+    const sender = new RecordingSender();
+    const third = await runJob(db, sender, { now: new Date('2026-10-12T13:37:00Z'), prune: false });
+    assert.equal(third.fullRead, false);
+    assert.ok(sender.sent.some((m) => m.token === 'bob-token-1234567890'));
+    assert.equal((await db.doc('users/bob').get()).get('lastDigestDate'), '2026-10-12');
   });
 
   it('a user whose app changes the time, the time zone or reminders between runs is read the next run', async () => {
@@ -499,18 +520,18 @@ describe('reminder job against the emulator', () => {
     // Alice turns reminders off: she is no longer read at all.
     await db.doc('users/alice').update({ notificationPrefs: { ...prefs, enabled: false }, updatedAt: FieldValue.serverTimestamp() });
     const third = await runJob(db, new RecordingSender(), { now: new Date('2026-10-12T13:37:00Z'), prune: false });
-    // Bob (due, no devices), and the changed ones: frank, alice and ivy (her digest, within the cursor's margin).
-    assert.equal(third.usersRead, 4);
+    // Changed ones: frank, alice and ivy (her digest, within the cursor's margin); bob already backed off to tomorrow.
+    assert.equal(third.usersRead, 3);
     assert.equal(third.sent, 0);
     assert.equal(((await db.doc('users/frank').get()).get('nextDigestAt') as Timestamp).toDate().toISOString(), '2026-10-13T00:00:00.000Z');
     assert.equal((await db.doc('users/alice').get()).get('nextDigestAt'), undefined);
 
-    // Carol turns reminders on (still no phone registered): due straight away, so read and tried at the next run.
+    // Carol turns reminders on (still no phone registered): tried once and backed off to tomorrow (lastDigestDate stays null).
     await db.doc('users/carol').update({ notificationPrefs: prefs, updatedAt: FieldValue.serverTimestamp() });
     const fourth = await runJob(db, new RecordingSender(), { now: new Date('2026-10-12T13:52:00Z'), prune: false });
     assert.equal(fourth.fullRead, false);
-    assert.equal(fourth.skippedNoDevices, 2, 'bob and carol');
-    assert.equal(((await db.doc('users/carol').get()).get('nextDigestAt') as Timestamp).toDate().toISOString(), '2026-10-12T13:52:00.000Z');
+    assert.equal(fourth.skippedNoDevices, 1, 'carol only; bob backed off');
+    assert.equal(((await db.doc('users/carol').get()).get('nextDigestAt') as Timestamp).toDate().toISOString(), '2026-10-13T13:00:00.000Z');
   });
 
   it('a profile deleted before its next time is stored is not brought back', async () => {

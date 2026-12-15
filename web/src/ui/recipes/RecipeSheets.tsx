@@ -56,6 +56,7 @@ export function CookedSheet({
         button={
           <Button
             primary
+            disabled={use.size === 0 && !markCooked}
             data-testid="recipe_cooked_use"
             onClick={() => {
               if (use.size > 0 || markCooked) onUse(use);

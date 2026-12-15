@@ -34,6 +34,7 @@ import com.parcha.spoilnot.feature.pantry.ui.todayFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +108,9 @@ class GroceriesViewModel @Inject constructor(
 
         /** Items still to buy, for the line above the title (DESIGN 19.7). */
         val toBuy: Int get() = items.count { !it.checked }
+
+        /** The open list and its own items are both here (after v1, 2026-12-05). */
+        val ready: Boolean get() = list != null && itemsListId == list.id
     }
 
     /** "Couldn't load. Retry" (DESIGN 6.7): the lists, items and pantry listen again instead of ending (REL-04). */
@@ -176,6 +180,7 @@ class GroceriesViewModel @Inject constructor(
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
         .onStart { known = null }
         .onEach(::announceOthersAdditions)
+        .onEach(::flushPendingQuickAdd)
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LIST_LINGER_MS), UiState())
 
@@ -220,17 +225,44 @@ class GroceriesViewModel @Inject constructor(
 
     fun selectList(list: GroceryList) = selectedListId.update { list.id }
 
+    /** A quick add typed before the list and its own items loaded, flushed once ready (parity with web #192). */
+    private val pendingQuickAdd = AtomicReference<Pair<String, () -> Unit>?>(null)
+
     /** Returns through [onAdded] so the field is cleared only when the item was added. */
-    fun quickAdd(text: String, addAnyway: Boolean = false, onAdded: () -> Unit) = act { hid, actor ->
-        val list = state.value.list ?: return@act
+    fun quickAdd(text: String, addAnyway: Boolean = false, onAdded: () -> Unit) {
+        if (text.isBlank()) return
+        val s = state.value
+        if (!s.ready) {
+            pendingQuickAdd.set(text to onAdded)
+            return
+        }
+        val list = s.list ?: return
+        runQuickAdd(list, s.items, s.pantry, text, addAnyway, onAdded)
+    }
+
+    private fun flushPendingQuickAdd(s: UiState) {
+        val list = s.list ?: return
+        if (!s.ready) return
+        val (text, onAdded) = pendingQuickAdd.getAndSet(null) ?: return
+        runQuickAdd(list, s.items, s.pantry, text, addAnyway = false, onAdded = onAdded)
+    }
+
+    private fun runQuickAdd(
+        list: GroceryList,
+        items: List<GroceryItem>,
+        pantryData: PantryData,
+        text: String,
+        addAnyway: Boolean,
+        onAdded: () -> Unit,
+    ) = act { hid, actor ->
         when (
             val result = service.quickAdd(
                 hid,
                 actor,
                 list.id,
                 text,
-                state.value.items,
-                state.value.pantry,
+                items,
+                pantryData,
                 addAnyway,
                 list.name,
             )
@@ -264,9 +296,10 @@ class GroceriesViewModel @Inject constructor(
     }
 
     fun toggle(item: GroceryItem) = act { hid, actor ->
-        service.setChecked(hid, actor, listId(), item, !item.checked)
+        val id = activeItemsListId() ?: return@act
+        service.setChecked(hid, actor, id, item, !item.checked)
         // Learn the store's aisle order from the order things go into the cart (DESIGN 5.3).
-        val list = state.value.list ?: return@act
+        val list = state.value.lists.firstOrNull { it.id == id } ?: return@act
         if (!item.checked) {
             val aisle = item.category ?: Category.Other
             val before = trip.checked(list.id, aisle)
@@ -275,11 +308,13 @@ class GroceriesViewModel @Inject constructor(
     }
 
     fun delete(item: GroceryItem) = act { hid, actor ->
-        _messages.send(UiMessage(R.string.grocery_deleted, item.name, service.delete(hid, actor, listId(), item)))
+        val id = activeItemsListId() ?: return@act
+        _messages.send(UiMessage(R.string.grocery_deleted, item.name, service.delete(hid, actor, id, item)))
     }
 
     fun clearChecked() = act { hid, actor ->
-        service.clearChecked(hid, actor, listId(), state.value.items)?.let {
+        val id = activeItemsListId() ?: return@act
+        service.clearChecked(hid, actor, id, state.value.items)?.let {
             _messages.send(UiMessage(R.string.grocery_cleared, null, it))
         }
     }
@@ -292,7 +327,8 @@ class GroceriesViewModel @Inject constructor(
         category: Category?,
         name: String? = null,
     ) = act { hid, actor ->
-        service.edit(hid, actor, listId(), item, quantity, unit, note, category, name, state.value.pantry.products)
+        val id = activeItemsListId() ?: return@act
+        service.edit(hid, actor, id, item, quantity, unit, note, category, name, state.value.pantry.products)
     }
 
     fun createList(name: String) = act { hid, actor -> selectedListId.value = service.createList(hid, actor, name) }
@@ -309,7 +345,8 @@ class GroceriesViewModel @Inject constructor(
 
     /** Done shopping; the snackbar offers Undo (after v1, LOGIC-10). */
     fun addToPantry(entries: List<PantryEntry>, skipped: List<GroceryItem>, onDone: () -> Unit) = act { hid, actor ->
-        val undo = service.addToPantry(hid, actor, listId(), entries, skipped, state.value.pantry)
+        val id = activeItemsListId() ?: return@act
+        val undo = service.addToPantry(hid, actor, id, entries, skipped, state.value.pantry)
         pantryDrafts.clear()
         onDone()
         val text = if (entries.isNotEmpty()) R.string.grocery_added_to_pantry else R.string.grocery_skipped_removed
@@ -343,7 +380,8 @@ class GroceriesViewModel @Inject constructor(
         knownList = s.itemsListId
     }
 
-    private fun listId(): String = checkNotNull(state.value.list).id
+    /** The list the currently rendered items actually belong to, avoiding cross-list writes right after switching. */
+    private fun activeItemsListId(): String? = state.value.itemsListId ?: state.value.list?.id
 
     private fun act(block: suspend (String, Actor) -> Unit) {
         val s = me.value ?: return

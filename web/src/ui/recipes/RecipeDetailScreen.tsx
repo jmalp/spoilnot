@@ -137,6 +137,7 @@ export function RecipeDetailScreen({
       {addingToList && recipe && (
         <AddToListFor
           recipe={recipe}
+          factor={Scaling.factor(recipe.content.servings, servings)}
           onDismiss={() => setAddingToList(false)}
           onAdd={(list, chosen, pantry) =>
             void recipeService.addToGrocery(hid, actor, list.id, recipe, chosen, pantry, list.name).then((count) => {
@@ -355,10 +356,12 @@ function CookedSheetFor({
 /** The Add to grocery list sheet with the lists, items and pantry it reads while open (DESIGN 9.1). */
 function AddToListFor({
   recipe,
+  factor,
   onDismiss,
   onAdd,
 }: {
   recipe: Recipe;
+  factor: number;
   onDismiss: () => void;
   onAdd: (list: GroceryList, chosen: GroceryCandidate[], pantry: PantryData) => void;
 }) {
@@ -393,7 +396,7 @@ function AddToListFor({
     <AddToGrocerySheet
       lists={lists ?? []}
       listId={listId}
-      candidates={loading ? [] : RecipeGrocery.candidates(recipe, pantryData, items, recipeWords())}
+      candidates={loading ? [] : RecipeGrocery.candidates(recipe, pantryData, items, recipeWords(), factor)}
       products={pantryData?.products ?? []}
       loading={loading}
       onChooseList={setChosenList}

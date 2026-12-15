@@ -35,8 +35,10 @@ export const GroceryRow = memo(function GroceryRow({
   onDelete: (item: GroceryItem) => void;
   onEdit: (item: GroceryItem) => void;
 }) {
-  const swipe = useSwipe((direction) => (direction === 'right' ? onToggle(item) : onDelete(item)));
   const wide = useWide();
+  const swipe = useSwipe((direction) => (direction === 'right' ? onToggle(item) : onDelete(item)), {
+    mouse: !wide,
+  });
   // What the app did by itself says so (after v1, UX-08); Back in stock replaces it: one line, "Back in stock · Remove".
   const source =
     item.source === 'low_stock' && !backInStock

@@ -775,7 +775,7 @@ private fun QuickAddField(text: String, onText: (String) -> Unit, suggestions: L
         PillField(
             value = text,
             onValueChange = {
-                onText(it)
+                onText(it.take(GroceryRules.MAX_NAME_LENGTH))
                 open = true
             },
             placeholder = stringResource(R.string.grocery_quick_add),

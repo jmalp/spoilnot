@@ -157,7 +157,8 @@ export class FcmDeviceRegistry implements DeviceRegistry {
       if (!token) return;
       const device: DocumentReference = doc(db, `${UserFields.path(uid)}/devices/${this.push.installId()}`);
       const current = await mapped(getDoc(device));
-      if (current.get('token') !== token || current.get('appVersion') !== this.appVersion) {
+      const tokenChanged = current.get('token') !== token;
+      if (tokenChanged || current.get('appVersion') !== this.appVersion) {
         await mapped(
           setDoc(
             device,
@@ -165,6 +166,12 @@ export class FcmDeviceRegistry implements DeviceRegistry {
             { merge: true },
           ),
         );
+        // Touch the profile when a new token registers so the reminder job picks up a previously device-less user.
+        if (tokenChanged) {
+          const batch = writeBatch(db);
+          batch.update(user, { [UserFields.UPDATED_AT]: serverTimestamp() });
+          await commitQueued(batch);
+        }
       }
     } catch {
       // Offline, or push unavailable here; the next start tries again.

@@ -33,11 +33,6 @@
 .sn-anchor.sn-name-field {
   display: block;
 }
-.sn-name-field .m3-menu {
-  left: 0;
-  right: auto;
-  min-width: 200px;
-}
 .sn-form-row {
   display: flex;
   align-items: flex-start;

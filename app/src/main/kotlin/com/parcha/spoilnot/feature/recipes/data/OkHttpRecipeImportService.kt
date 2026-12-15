@@ -8,6 +8,7 @@ import com.parcha.spoilnot.feature.recipes.domain.RecipeImportService
 import com.parcha.spoilnot.feature.recipes.domain.SourceUrl
 import java.io.IOException
 import java.net.ConnectException
+import java.net.NoRouteToHostException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -59,20 +60,26 @@ class OkHttpRecipeImportService internal constructor(
                     val source = response.body.source()
                     source.request(MAX_BYTES)
                     val bytes = source.buffer.readByteArray(minOf(source.buffer.size, MAX_BYTES))
-                    finalUrl to String(bytes, type?.charset() ?: Charsets.UTF_8)
+                    Triple(finalUrl, bytes, type?.charset()?.name())
                 }
             }
         } catch (e: UnknownHostException) {
             return ImportResult.Offline
         } catch (e: ConnectException) {
             return ImportResult.Offline
+        } catch (e: NoRouteToHostException) {
+            return ImportResult.Offline
         } catch (e: IOException) {
             // Timeouts, resets and TLS problems: the live page may still work.
             return fallback
         }
-        val (finalUrl, html) = page
-        if (html.isBlank()) return fallback
-        return when (val extraction = withContext(Dispatchers.Default) { RecipeExtractor.fromHtml(finalUrl, html) }) {
+        val (finalUrl, bytes, charsetName) = page
+        if (bytes.isEmpty()) return fallback
+        return when (
+            val extraction = withContext(Dispatchers.Default) {
+                RecipeExtractor.fromHtmlBytes(finalUrl, bytes, charsetName)
+            }
+        ) {
             is Extraction.Found -> ImportResult.Found(extraction.content, extraction.method)
             is Extraction.NotFound -> ImportResult.TryBrowser(finalUrl, extraction.prefill)
         }

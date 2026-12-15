@@ -235,6 +235,27 @@ class RecipeExtractorTest {
         assertNull(BrowserScript.parse("null"))
         assertNull(BrowserScript.parse("\"not json\""))
     }
+
+    @Test
+    fun `fromHtmlBytes honours meta charset when Content-Type omits charset`() {
+        val html = """<html><head><meta charset="iso-8859-1"><script type="application/ld+json">
+            {"@type":"Recipe","name":"Crème Brûlée","recipeIngredient":["2 cups cream"],"recipeInstructions":"Bake."}
+            </script></head></html>"""
+        val bytes = html.toByteArray(Charsets.ISO_8859_1)
+        val result = RecipeExtractor.fromHtmlBytes("https://example.com/creme", bytes, charsetName = null)
+        assertTrue("$result", result is Extraction.Found)
+        assertEquals("Crème Brûlée", (result as Extraction.Found).content.title)
+    }
+
+    @Test
+    fun `browser script checks @type Recipe rather than matching BreadcrumbList Recipes`() {
+        val regex = Regex(""""@type"\s*:\s*(\[[^\]]*)?"(https?://schema\.org/)?Recipe"""", RegexOption.IGNORE_CASE)
+        assertTrue(BrowserScript.SOURCE.contains(""""@type"\s*:\s*(\[[^\]]*)?"(https?:\/\/schema\.org\/)?Recipe""""))
+        assertTrue(regex.containsMatchIn("""{"@type":"Recipe","name":"Soup"}"""))
+        assertTrue(regex.containsMatchIn("""{"@type":["Thing","https://schema.org/Recipe"],"name":"Soup"}"""))
+        assertTrue(!regex.containsMatchIn("""{"@type":"BreadcrumbList","itemListElement":[{"name":"Recipes"}]}"""))
+        assertTrue(BrowserScript.SOURCE.contains("""m.getAttribute('name') === 'og:image'"""))
+    }
 }
 
 /**

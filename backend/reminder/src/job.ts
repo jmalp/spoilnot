@@ -396,13 +396,26 @@ async function household(db: Firestore, sender: Sender, householdId: string, ent
     try {
       const tokens = await devicesOf(db, entry.user.uid);
       if (tokens.length === 0) {
-        // Try again next run (DESIGN 10.3).
+        // Back off nextDigestAt to tomorrow's window so device-less users aren't re-read every 15 minutes all day;
+        // lastDigestDate stays untouched so registering a device later today (which stamps updatedAt) still delivers.
         summary.skippedNoDevices++;
+        if (!dryRun) {
+          const target = nextDigestAt({ ...entry.user, lastDigestDate: entry.local.date }, ctx.now);
+          if (scheduleChanged(entry.profile.get('nextDigestAt'), target, ctx.now)) {
+            await entry.profile.ref.update({ nextDigestAt: scheduleValue(target) });
+          }
+          ctx.settled.add(entry.user.uid);
+        }
         continue;
       }
       ready.push({ ...entry, tokens });
     } catch (error) {
-      ctx.failed('a device read', error);
+      if (isNotFound(error)) {
+        summary.skippedDeleted++;
+        ctx.settled.add(entry.user.uid);
+      } else {
+        ctx.failed('a device read', error);
+      }
     }
   }
   if (ready.length === 0) return;

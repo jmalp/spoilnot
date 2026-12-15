@@ -32,7 +32,7 @@ export function swipeDirection(dx: number, width: number): 'right' | 'left' | nu
  * move later than it handles the release, so on a busy phone a quick swipe let go before that render was judged on
  * an earlier, shorter distance and sprang back (after v1, 2026-11-21).
  */
-export function useSwipe(onSwipe: (direction: 'right' | 'left') => void) {
+export function useSwipe(onSwipe: (direction: 'right' | 'left') => void, { mouse = true }: { mouse?: boolean } = {}) {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; horizontal: boolean | null; width: number; dx: number } | null>(null);
@@ -40,7 +40,7 @@ export function useSwipe(onSwipe: (direction: 'right' | 'left') => void) {
 
   const handlers = {
     onPointerDown(e: PointerEvent<HTMLElement>) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType === 'mouse' && (!mouse || e.button !== 0)) return;
       if (isSafariEdge(e.clientX, isStandalone())) {
         drag.current = null;
         return;
@@ -74,7 +74,10 @@ export function useSwipe(onSwipe: (direction: 'right' | 'left') => void) {
       setDx(0);
     },
     onPointerCancel() {
-      handlers.onPointerUp();
+      // An interrupted touch gesture must never execute a destructive swipe action; spring back cleanly.
+      drag.current = null;
+      setDragging(false);
+      setDx(0);
     },
   };
 

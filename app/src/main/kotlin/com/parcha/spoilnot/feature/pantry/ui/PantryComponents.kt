@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -418,7 +420,10 @@ private fun <T> ChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = SpoilNotText.DialogTitle) },
         text = {
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(ListGroupGap),
+            ) {
                 options.forEachIndexed { index, option ->
                     val shape = segmentShape(segmentPosition(index, options.size), outer = SpoilNotCorners.NestedOuter)
                     Row(

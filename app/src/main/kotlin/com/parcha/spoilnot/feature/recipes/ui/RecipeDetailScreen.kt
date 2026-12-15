@@ -122,7 +122,6 @@ fun RecipeDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var addingToList by rememberSaveable { mutableStateOf(false) }
     val recipe = state.recipe
     var servings by rememberSaveable(recipe?.content?.servings) { mutableStateOf(recipe?.content?.servings) }
     val context = LocalContext.current
@@ -158,8 +157,7 @@ fun RecipeDetailScreen(
                         servings = servings,
                         onServings = { servings = it },
                         onAddToList = {
-                            addingToList = true
-                            viewModel.openGrocerySheet(true)
+                            viewModel.openGrocerySheet(Scaling.factor(recipe.content.servings, servings))
                         },
                         onCooked = { factor -> viewModel.openCookSheet(factor) },
                         onOpenOriginal = { url -> openOriginal(context, url) },
@@ -209,16 +207,13 @@ fun RecipeDetailScreen(
             onDismiss = { viewModel.openCookSheet(null) },
         )
     }
-    if (addingToList && recipe != null) {
-        val grocery by viewModel.grocery.collectAsStateWithLifecycle()
+    val grocery by viewModel.grocery.collectAsStateWithLifecycle()
+    if (grocery.open && recipe != null) {
         AddToGrocerySheet(
             state = grocery,
             onChooseList = viewModel::chooseList,
             onAdd = { chosen -> viewModel.addToGrocery(chosen) },
-            onDismiss = {
-                addingToList = false
-                viewModel.openGrocerySheet(false)
-            },
+            onDismiss = { viewModel.openGrocerySheet(null) },
         )
     }
 }

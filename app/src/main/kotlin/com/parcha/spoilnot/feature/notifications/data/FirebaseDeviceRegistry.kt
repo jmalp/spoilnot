@@ -32,7 +32,8 @@ class FirebaseDeviceRegistry @Inject constructor(
             val token = push.token()
             val device = db.document("users/$uid/devices/${push.installId()}")
             val current = device.get().awaitMapped()
-            if (current.string("token") != token || current.string("appVersion") != BuildConfig.VERSION_NAME) {
+            val tokenChanged = current.string("token") != token
+            if (tokenChanged || current.string("appVersion") != BuildConfig.VERSION_NAME) {
                 device.set(
                     mapOf(
                         "token" to token,
@@ -42,6 +43,10 @@ class FirebaseDeviceRegistry @Inject constructor(
                     ),
                     SetOptions.merge(),
                 )
+                // Touch the profile when a new token registers so the reminder job picks up a previously device-less user.
+                if (tokenChanged) {
+                    user.update(mapOf("updatedAt" to FieldValue.serverTimestamp()))
+                }
             }
         } catch (e: CancellationException) {
             throw e

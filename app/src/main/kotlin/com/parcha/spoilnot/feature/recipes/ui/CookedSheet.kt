@@ -110,6 +110,7 @@ fun CookedSheet(
                 } else {
                     pluralStringResource(R.plurals.recipe_cooked_use, use.size, use.size)
                 },
+                enabled = use.isNotEmpty() || markCooked,
                 onClick = { if (use.isNotEmpty() || markCooked) onUse(use) },
                 modifier = Modifier.padding(top = 16.dp).testTag("recipe_cooked_use"),
             )

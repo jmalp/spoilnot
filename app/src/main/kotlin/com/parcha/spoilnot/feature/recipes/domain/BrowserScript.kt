@@ -28,8 +28,12 @@ object BrowserScript {
     ld.push(t);
   }
   var og = Array.prototype.slice.call(document.getElementsByTagName('meta'))
-    .find(function (m) { return m.getAttribute('property') === 'og:image'; });
-  var hasRecipe = ld.some(function (t) { return t.indexOf('Recipe') >= 0; });
+    .find(function (m) {
+      return m.getAttribute('property') === 'og:image' || m.getAttribute('name') === 'og:image';
+    });
+  var hasRecipe = ld.some(function (t) {
+    return /"@type"\s*:\s*(\[[^\]]*)?"(https?:\/\/schema\.org\/)?Recipe"/i.test(t);
+  });
   return JSON.stringify({
     url: location.href,
     title: document.title,

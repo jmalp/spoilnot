@@ -19,7 +19,7 @@ Version 1.2 · October 8, 2026, kept current since (section 17) · Android, and 
 
 **What it costs.** Nothing to run at this size.
 
-**Not in the first version.** Barcode scanning, camera reading of expiry dates, a meal planner and an iPhone version. The meal planner and the iPhone web app came after it (sections 5.9 and 18); section 16 has what is still to come.
+**Not in the first version.** A meal planner and an iPhone version came after it (sections 5.9 and 18). Camera features (barcode scanning, reading expiry dates with the camera, and receipt scanning) and Android home-screen widgets were permanently dropped; section 16 has what is still to come.
 
 **How to read the rest.** The rest of the document is technical and written for Claude Code, the AI that will build the app. Sections 1 to 5 describe the product in plain terms, and section 15 lists the decisions that have been made.
 
@@ -63,7 +63,7 @@ This is the single source of truth for building Spoil Not v1. It is written for 
 **Non-goals for v1**
 
 - Public store release, ads, in-app purchases, or an iPhone version (v1 is Android only; after v1 the web app for iPhone was added, *Platforms* above).
-- Barcode scanning, camera reading of expiry dates, meal planner, receipt scanning (you chose core only; see the roadmap in section 16; the meal planner came after v1, 5.9).
+- Meal planner (came after v1, 5.9). Camera features (barcode scanning, camera expiry-date reading, receipt scanning) are permanently out of scope (section 16).
 - Push notifications about household activity (live in-app updates only).
 - More than one household per user, a web app (after v1 the web app for iPhone, 18), voice assistants, nutrition tracking.
 
@@ -873,7 +873,7 @@ in v1) -> reminder job (Node.js + firebase-admin)
 **10.2 Client responsibilities**
 
 - When a household opens with dated food on the phone, or reaches its third dated item (after v1, 2026-11-13; 5.4), or from Settings, show a short explanation, then request the notification permission (`POST_NOTIFICATIONS`, a runtime permission on Android 13 and later). After v1 Home and Settings say when the phone blocks them, and a Turn on that works shows the local "You're set" notification (5.4).
-- Get the FCM token and write `users/{uid}/devices/{installId}` (token, platform, appVersion). Refresh in `FirebaseMessagingService.onNewToken` and at app start, writing only when it changed. Delete the device document on sign-out. After v1, the phone also deletes its FCM token whenever nobody is signed in: after a sign-out or an account deletion, and at every app start without a signed-in user. A device document that a sign-out could not delete (for example offline) then holds a token FCM rejects, and the job deletes it (10.3). The web app (18.4, 2026-11-08) deletes its token when a user leaves the phone and keeps a "token to delete" flag in `localStorage` until FCM confirms it, so a phone signed out offline deletes it at its next start, before anyone registers.
+- Get the FCM token and write `users/{uid}/devices/{installId}` (token, platform, appVersion). Refresh in `FirebaseMessagingService.onNewToken` and at app start, writing only when it changed; when the token is newly written or changed, also stamp `users/{uid}.updatedAt` so the reminder job picks up the device on its next run (after v1, 2026-12-15). Delete the device document on sign-out. After v1, the phone also deletes its FCM token whenever nobody is signed in: after a sign-out or an account deletion, and at every app start without a signed-in user. A device document that a sign-out could not delete (for example offline) then holds a token FCM rejects, and the job deletes it (10.3). The web app (18.4, 2026-11-08) deletes its token when a user leaves the phone and keeps a "token to delete" flag in `localStorage` until FCM confirms it, so a phone signed out offline deletes it at its next start, before anyone registers.
 - Write the IANA `timezone` (from `ZoneId.systemDefault()`) to `users/{uid}` at app start when it changes.
 - Create the notification channel `expiry` (importance high, name Expiry reminders) at startup.
 - Tapping the notification starts `MainActivity` with the message data as intent extras; read `route` (`/pantry?filter=expiring`) in `onCreate` and `onNewIntent`. In the foreground do not show a system notification; the Home card is already live.
@@ -908,7 +908,8 @@ for each household:
   # after v1: devices first, so a user with none costs no stock read
   for each kept user u:
     tokens = users/{u}/devices, the 10 most recently updated              # at most 10 a user
-    if tokens is empty: skippedNoDevices += 1; drop u                     # try again next run
+    if tokens is empty: skippedNoDevices += 1; set nextDigestAt to tomorrow (keep lastDigestDate); drop u
+      # after v1 (2026-12-15): avoids re-reading every 15 min; registering a device later today stamps updatedAt and delivers today's digest on the next run
   if none remain: continue
   lo = min(local.date of its due users) - 14 days
   hi = max(local.date of its due users) + 3 days
@@ -1441,9 +1442,8 @@ Each milestone ends with its acceptance checks passing and a short summary to th
 ## 16. Roadmap after v1
 
 - **Done after v1** (from the owner's order of October 18, 2026, and later requests; section 17 has each one's date): a baseline profile for a faster first start and scroll (13.1), waste statistics with charts on Home and an Insights screen (5.7), preset color themes (6.4), cheaper syncing that reads only what changed (9.8), "use it up" recipe suggestions (5.6), opened-package tracking (5.2), the app tour (5.8), the meal planner (5.9), the web app for iPhone (section 18; released October 31, 2026, at https://spoilnot-prod.web.app for testers after the owner's iPhone QA on https://spoilnot-dev.web.app), and the new look (section 19).
-- **Next:** barcode scanning with the free Open Food Facts database, on-device camera reading of expiry dates.
-- **Dropped:** a push notification for the owner when someone asks to join (the owner decided it is not useful enough, October 18, 2026). After v1 (2026-11-10) the waiting screen tells the joiner so, and asks them to let the owner know. Also dropped after v1 (2026-11-13, review R12): Pause joining, since the owner approves every request and New code replaces a leaked code.
-- **Later:** home-screen widgets (Jetpack Glance), receipt scanning, recipe photo upload (needs file storage), custom storage locations, import from Paprika export files.
+- **Dropped:** a push notification for the owner when someone asks to join (the owner decided it is not useful enough, October 18, 2026). After v1 (2026-11-10) the waiting screen tells the joiner so, and asks them to let the owner know. Also dropped after v1 (2026-11-13, review R12): Pause joining, since the owner approves every request and New code replaces a leaked code. Also permanently dropped (2026-12-15, owner's choice): all camera scanning (barcode scanning with Open Food Facts, on-device camera expiry-date reading, receipt scanning) and Android home-screen widgets (Jetpack Glance).
+- **Later:** recipe photo upload (needs file storage), custom storage locations, import from Paprika export files.
 - **Maybe:** Google sign-in (Credential Manager), multiple households, biometric app lock, push notifications for household activity (needs Cloud Functions on the Blaze plan), voice add.
 
 ## 17. Changes after v1
@@ -1597,6 +1597,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-05 | The web app's wide layout: the side cards are back on Pantry and Recipes (the owner's request after round 2, approved from before and after screenshots at 1440 by 900). In a wide window Pantry's Edit pane and Recipes' recipe pane are always beside the list; with nothing open each is the dashed card with the tab's icon ("Choose an item to edit it here.", "Choose a recipe to see it here."), as after round 1, so Recipes' cards no longer spread across the column. The rest of round 2 stays (Plan, the hover actions, "/" and N, the larger secondary text, the panes' × and the outlined open row or card). Phones and windows under 840 px are unchanged (the iPhone screenshots are). Tests: the Recipes and Pantry cases of `wide.spec.ts` (the side card, dashed, beside the list; the list kept when a pane opens), eight wide screenshots re-recorded (Pantry, its hover, Add item over it, Recipes; light and dark), `wide.test.ts`; QA flow 87 updated | 18.9, QA, DECISIONS |
 | 2026-12-08 | Dependencies (Dependabot #197–#200, #202, #203): Compose BOM 2026.12.00, Hilt 2.61, MockK 1.14.13, Roborazzi 1.81.0, Gradle 9.9.3, `actions/setup-node` 7.2.0 and the web tools (Vite 8.4.1, Playwright 1.65.2, ESLint, Prettier); the screenshots match the references unchanged. The baseline profile was regenerated for the new Compose and Hilt (17,789 → 17,652 rules). Kotlin 2.5.0 (#201) waits for a Hilt that reads Kotlin 2.5 (DECISIONS 2026-12-08) | 13.1 |
 | 2026-12-10 | README brought up to date: the web app on computers (18.9), opened packages, recipe suggestions, the November review with a link to `docs/reviews`, and the scheduled jobs' sign-in without stored keys. It no longer names a version, so a release can't make it stale | README |
+| 2026-12-15 | Critical bug fixes across Web, Android and Reminder job, and roadmap cleanup: permanently dropped all camera scanning (barcode, expiry OCR, receipt scanning) and Android home-screen widgets (16). **Web:** `Menu` renders via a fixed portal (into the nearest `<dialog>` or `document.body`) with viewport-edge clamping and keyboard navigation so `⋮` menus are no longer clipped inside `overflow: hidden` rows; `BottomSheet` and `useSwipe` abort on `pointercancel`, and mouse-drag swipes are disabled on wide desktop viewports; `Add to grocery list` scales ingredient quantities by chosen servings; `CookedSheet` disables Done when nothing is selected; `isStandalone()` guards missing `matchMedia`. **Android:** `RecipeDetailViewModel` unifies grocery sheet visibility with `groceryFactor` (fixing the infinite spinner after adding and passing scaled servings); `CookedSheet` disables Done when nothing is selected; `GroceriesViewModel` queues quick-adds until list/items load (parity with web #192), caps quick-add input to `MAX_NAME_LENGTH`, and targets `activeItemsListId()` right after switching lists; `EditItemSheet`, `OpenedSheet`, `EmptyPantry` and `ChoiceDialog` scroll vertically for landscape and 2× text; `RecipeBrowserScreen`/`ViewModel` guard HTTPS upgrades to main-frame navigations, ignore stale script results across navigations with a generation id, honour Remove animations, match `@type: Recipe` in `BrowserScript` instead of substring `Recipe`, read `meta[name="og:image"]`, parse HTML bytes with Jsoup `<meta charset>` detection, and map `NoRouteToHostException` to `Offline`. **Reminder job:** `skippedNoDevices` advances `nextDigestAt` to tomorrow (leaving `lastDigestDate` untouched) instead of polling every 15 minutes, while registering a new/changed device stamps `users/{uid}.updatedAt` on both apps so today's digest still delivers on the next run | Summary, 1, 10.2, 10.3, 16, 17, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 

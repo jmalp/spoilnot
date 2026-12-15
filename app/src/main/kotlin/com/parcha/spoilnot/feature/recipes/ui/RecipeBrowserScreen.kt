@@ -9,6 +9,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -74,6 +76,7 @@ import com.parcha.spoilnot.core.designsystem.component.PillField
 import com.parcha.spoilnot.core.designsystem.component.RoundIconButton
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
+import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -161,11 +164,12 @@ fun RecipeBrowserScreen(
             }
         },
         bottomBar = {
+            val reduceMotion = rememberReduceMotion()
             Column {
                 AnimatedVisibility(
                     visible = state.found != null,
-                    enter = slideInVertically { it },
-                    exit = slideOutVertically { it },
+                    enter = if (reduceMotion) EnterTransition.None else slideInVertically { it },
+                    exit = if (reduceMotion) ExitTransition.None else slideOutVertically { it },
                 ) {
                     state.found?.let { found ->
                         FoundBar(
@@ -189,12 +193,13 @@ fun RecipeBrowserScreen(
                 factory = { context ->
                     RecipeWebView(context).also { view ->
                         view.listener = object : RecipeWebView.Listener {
-                            override fun onPageStarted(url: String) {
+                            override fun onPageStarted(url: String, generation: Long) {
                                 address = url
-                                viewModel.onNavigate(url)
+                                viewModel.onNavigate(url, generation)
                             }
 
-                            override fun onPageResult(result: String?, final: Boolean) = viewModel.onPage(result, final)
+                            override fun onPageResult(generation: Long, result: String?, final: Boolean) =
+                                viewModel.onPage(generation, result, final)
 
                             override fun onHistory(canGoBackNow: Boolean, url: String) {
                                 canGoBack = canGoBackNow
@@ -327,9 +332,9 @@ private val BarShape = RoundedCornerShape(topStart = SpoilNotCorners.Highlight, 
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 class RecipeWebView(context: android.content.Context) : WebView(context) {
     interface Listener {
-        fun onPageStarted(url: String)
+        fun onPageStarted(url: String, generation: Long)
 
-        fun onPageResult(result: String?, final: Boolean)
+        fun onPageResult(generation: Long, result: String?, final: Boolean)
 
         fun onHistory(canGoBackNow: Boolean, url: String)
 
@@ -338,6 +343,7 @@ class RecipeWebView(context: android.content.Context) : WebView(context) {
 
     var listener: Listener? = null
     private var released = false
+    private var generation = 0L
     private val settle = Runnable { check(final = true) }
 
     init {
@@ -359,9 +365,10 @@ class RecipeWebView(context: android.content.Context) : WebView(context) {
                 return when (target.scheme?.lowercase()) {
                     "https" -> false
 
-                    // Cleartext is blocked app-wide, so try the same page over https.
+                    // Cleartext is blocked app-wide: upgrade top-level navigations to https, and block cleartext
+                    // sub-frames without hijacking the main frame.
                     "http" -> {
-                        view.loadUrl(SourceUrl.preferHttps(target.toString()))
+                        if (request.isForMainFrame) view.loadUrl(SourceUrl.preferHttps(target.toString()))
                         true
                     }
 
@@ -372,7 +379,8 @@ class RecipeWebView(context: android.content.Context) : WebView(context) {
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 removeCallbacks(settle)
-                listener?.onPageStarted(url)
+                generation++
+                listener?.onPageStarted(url, generation)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -394,7 +402,10 @@ class RecipeWebView(context: android.content.Context) : WebView(context) {
 
     private fun check(final: Boolean) {
         if (released) return
-        evaluateJavascript(BrowserScript.SOURCE) { result -> if (!released) listener?.onPageResult(result, final) }
+        val gen = generation
+        evaluateJavascript(BrowserScript.SOURCE) { result ->
+            if (!released && gen == generation) listener?.onPageResult(gen, result, final)
+        }
     }
 
     fun release() {

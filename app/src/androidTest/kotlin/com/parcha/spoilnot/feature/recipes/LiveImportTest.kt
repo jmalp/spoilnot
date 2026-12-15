@@ -92,9 +92,9 @@ class LiveImportTest {
             scenario.onActivity { activity ->
                 view = RecipeWebView(activity).also { web ->
                     web.listener = object : RecipeWebView.Listener {
-                        override fun onPageStarted(url: String) = Unit
+                        override fun onPageStarted(url: String, generation: Long) = Unit
 
-                        override fun onPageResult(result: String?, final: Boolean) {
+                        override fun onPageResult(generation: Long, result: String?, final: Boolean) {
                             val page = BrowserScript.parse(result) ?: return
                             val extracted = RecipeExtractor.fromPage(page)
                             if (extracted is Extraction.Found) found.complete(extracted.content)

@@ -1,6 +1,8 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -97,5 +99,25 @@ class RecipeComponentsTest {
         compose.onNodeWithText("Green onions").performClick()
         compose.onNodeWithText("Save").performClick()
         assertEquals("Green onions", saved)
+    }
+
+    @Test
+    fun `CookedSheet disables Done when nothing is selected`() {
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                CookedSheet(lines = emptyList(), onUse = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithTag("recipe_cooked_use").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `CookedSheet enables Done when marking a meal cooked even with no pantry lines`() {
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                CookedSheet(lines = emptyList(), markCooked = true, onUse = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithTag("recipe_cooked_use").assertIsEnabled()
     }
 }

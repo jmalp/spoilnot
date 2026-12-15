@@ -514,7 +514,13 @@ function NameField({
         data-testid="field_name"
         data-autofocus={focus || undefined}
       />
-      <Menu open={open && suggestions.length > 0} onDismiss={() => setOpen(false)} align="start" focusFirst={false}>
+      <Menu
+        open={open && suggestions.length > 0}
+        onDismiss={() => setOpen(false)}
+        align="start"
+        focusFirst={false}
+        minWidth={200}
+      >
         {suggestions.map((p) => (
           <MenuItem
             key={p.id}

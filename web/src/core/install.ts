@@ -7,7 +7,8 @@ export const isIos = (): boolean =>
 
 /** Opened from the Home Screen (or installed elsewhere), not in a browser tab. */
 export const isStandalone = (): boolean =>
-  matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) ||
+  (navigator as { standalone?: boolean }).standalone === true;
 
 /** Safari on an iPhone, where Add to Home Screen installs the app. */
 export const canAddToHomeScreen = (): boolean => isIos() && !isStandalone();

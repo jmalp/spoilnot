@@ -13,6 +13,8 @@ import {
   useSnackbars,
 } from '.';
 import { BottomSheet, keyboardInset } from './BottomSheet';
+import { Menu, MenuItem, positionMenu } from './Menu';
+import { useSwipe } from '../swipe';
 
 describe('kit', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -263,5 +265,115 @@ describe('keyboardInset (WEB-14)', () => {
   it('is 0 while pinch-zoomed and never negative', () => {
     expect(keyboardInset({ height: 422, offsetTop: 0, scale: 2 }, 844)).toBe(0);
     expect(keyboardInset({ height: 900, offsetTop: 0, scale: 1 }, 844)).toBe(0);
+  });
+});
+
+describe('Menu', () => {
+  afterEach(cleanup);
+
+  it('positions below when room fits, flips above near the bottom edge, and clamps horizontally', () => {
+    const viewport = { width: 400, height: 600 };
+    const below = positionMenu(
+      { top: 100, bottom: 140, left: 300, right: 348, width: 48, height: 40 },
+      { width: 200, height: 150 },
+      viewport,
+      'end',
+    );
+    expect(below.top).toBe(140);
+    expect(below.left).toBe(148);
+
+    const flipped = positionMenu(
+      { top: 520, bottom: 560, left: 300, right: 348, width: 48, height: 40 },
+      { width: 200, height: 200 },
+      viewport,
+      'end',
+    );
+    expect(flipped.top).toBe(320);
+
+    const clamped = positionMenu(
+      { top: 100, bottom: 140, left: 4, right: 52, width: 48, height: 40 },
+      { width: 200, height: 100 },
+      viewport,
+      'end',
+    );
+    expect(clamped.left).toBe(8);
+  });
+
+  it('renders in a portal outside overflow: hidden rows, supports arrow keys, and returns focus on Escape', () => {
+    const onClose = vi.fn();
+    function ToggleHarness({ open }: { open: boolean }) {
+      return (
+        <div data-testid="row" style={{ overflow: 'hidden' }}>
+          <span className="sn-anchor">
+            <button type="button" data-testid="trigger">
+              Options
+            </button>
+            <Menu open={open} onDismiss={onClose}>
+              <MenuItem label="First" onClick={() => {}} />
+              <MenuItem label="Second" onClick={() => {}} />
+              <MenuItem label="Third" onClick={() => {}} />
+            </Menu>
+          </span>
+        </div>
+      );
+    }
+    const view = render(<ToggleHarness open={false} />);
+    const btn = screen.getByTestId('trigger');
+    act(() => btn.focus());
+    view.rerender(<ToggleHarness open={true} />);
+
+    const menu = screen.getByRole('menu');
+    expect(screen.getByTestId('row').contains(menu)).toBe(false);
+    expect(document.body.contains(menu)).toBe(true);
+    expect(screen.getByRole('menuitem', { name: 'First' })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'ArrowDown' });
+    expect(screen.getByRole('menuitem', { name: 'Second' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'End' });
+    expect(screen.getByRole('menuitem', { name: 'Third' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Home' });
+    expect(screen.getByRole('menuitem', { name: 'First' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'ArrowUp' });
+    expect(screen.getByRole('menuitem', { name: 'Third' })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(btn).toHaveFocus();
+  });
+});
+
+describe('useSwipe', () => {
+  afterEach(cleanup);
+
+  it('aborts on pointercancel instead of firing the swipe action, and ignores mouse when mouse=false', () => {
+    const capture = HTMLElement.prototype.setPointerCapture;
+    HTMLElement.prototype.setPointerCapture = () => {};
+    try {
+      const onSwipe = vi.fn();
+      function Row({ mouse }: { mouse: boolean }) {
+        const swipe = useSwipe(onSwipe, { mouse });
+        return (
+          <div data-testid="row" {...swipe.handlers} style={swipe.style}>
+            Milk
+          </div>
+        );
+      }
+      const { rerender } = render(<Row mouse={true} />);
+      const row = screen.getByTestId('row');
+      Object.defineProperty(row, 'offsetWidth', { value: 400, configurable: true });
+
+      fireEvent.pointerDown(row, { pointerId: 1, pointerType: 'touch', clientX: 40, clientY: 20 });
+      fireEvent.pointerMove(row, { pointerId: 1, pointerType: 'touch', clientX: 300, clientY: 20 });
+      fireEvent.pointerCancel(row, { pointerId: 1, pointerType: 'touch' });
+      expect(onSwipe).not.toHaveBeenCalled();
+
+      rerender(<Row mouse={false} />);
+      fireEvent.pointerDown(row, { pointerId: 2, pointerType: 'mouse', button: 0, clientX: 40, clientY: 20 });
+      fireEvent.pointerMove(row, { pointerId: 2, pointerType: 'mouse', clientX: 300, clientY: 20 });
+      fireEvent.pointerUp(row, { pointerId: 2, pointerType: 'mouse' });
+      expect(onSwipe).not.toHaveBeenCalled();
+    } finally {
+      HTMLElement.prototype.setPointerCapture = capture;
+    }
   });
 });

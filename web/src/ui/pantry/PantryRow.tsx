@@ -93,7 +93,12 @@ function PurchaseRow({
 }) {
   const batch = item.batch;
   const wide = useWide();
-  const swipe = useSwipe((direction) => (direction === 'right' ? actions.onUsedUp(batch) : actions.onThrowAway(batch)));
+  const swipe = useSwipe(
+    (direction) => (direction === 'right' ? actions.onUsedUp(batch) : actions.onThrowAway(batch)),
+    {
+      mouse: !wide,
+    },
+  );
   const amount = rowAmount(batch.quantity, batch.unit);
   const location = locationLabel(batch.location);
   const description =

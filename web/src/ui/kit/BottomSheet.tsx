@@ -174,6 +174,17 @@ function ModalSheet({ label, children, onDismiss, testId }: SheetProps) {
     }, 200);
   };
 
+  const cancel = () => {
+    const sheet = ref.current;
+    if (!drag.current || !sheet) return;
+    drag.current = null;
+    sheet.style.transition = 'transform 200ms var(--sn-motion-standard)';
+    sheet.style.transform = '';
+    window.setTimeout(() => {
+      sheet.style.transition = '';
+    }, 200);
+  };
+
   return (
     <dialog
       ref={ref}
@@ -202,7 +213,7 @@ function ModalSheet({ label, children, onDismiss, testId }: SheetProps) {
         }}
         onPointerMove={move}
         onPointerUp={end}
-        onPointerCancel={end}
+        onPointerCancel={cancel}
       >
         {/* Shown only in a wide window, where the handle is the dialog's Close button (wide.css). */}
         <span className="m3-sheet__close-icon">

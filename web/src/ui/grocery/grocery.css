@@ -42,11 +42,6 @@
 .sn-quick-add > .sn-search {
   flex: 1;
 }
-.sn-quick-add .m3-menu {
-  left: 16px;
-  right: auto;
-  min-width: 200px;
-}
 
 /* A row with a checkbox is at least 64 px tall (DESIGN 19.5); in the cart a step darker. */
 .sn-grocery-row {

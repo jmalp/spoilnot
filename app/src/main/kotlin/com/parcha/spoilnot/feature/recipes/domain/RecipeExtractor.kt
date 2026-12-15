@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.feature.recipes.domain
 
+import java.io.ByteArrayInputStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -32,8 +33,13 @@ data class PageSnapshot(
 
 /** Finds the recipe in a page: JSON-LD, then microdata, then heuristics (DESIGN 11.2 to 11.4). */
 object RecipeExtractor {
-    fun fromHtml(url: String, html: String): Extraction {
-        val doc = Jsoup.parse(html, url)
+    fun fromHtml(url: String, html: String): Extraction = fromDocument(Jsoup.parse(html, url), url)
+
+    /** Parses raw response bytes, letting Jsoup detect `<meta charset>` when HTTP gave no [charsetName]. */
+    fun fromHtmlBytes(url: String, bytes: ByteArray, charsetName: String?): Extraction =
+        fromDocument(Jsoup.parse(ByteArrayInputStream(bytes), charsetName, url), url)
+
+    private fun fromDocument(doc: Document, url: String): Extraction {
         val ld = JsonLdLimits.cap(doc.select("script[type=application/ld+json]").map { it.data() })
         JsonLd.best(ld)?.let { node -> found(JsonLd.map(node, url), doc, ExtractionMethod.JsonLd)?.let { return it } }
         Microdata.recipe(doc)?.let { node ->

@@ -589,7 +589,13 @@ function QuickAddField({
           </button>
         }
       />
-      <Menu open={open && suggestions.length > 0} onDismiss={() => setOpen(false)} align="start" focusFirst={false}>
+      <Menu
+        open={open && suggestions.length > 0}
+        onDismiss={() => setOpen(false)}
+        align="start"
+        focusFirst={false}
+        minWidth={200}
+      >
         {suggestions.map((name) => (
           <MenuItem key={name} label={name} onClick={() => add(name)} />
         ))}

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 /** Recipe detail (DESIGN 5.5) and its Add to grocery list sheet. */
@@ -62,6 +63,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     data class GroceryState(
+        val open: Boolean = false,
         val lists: List<GroceryList> = emptyList(),
         val listId: String? = null,
         val candidates: List<GroceryCandidate> = emptyList(),
@@ -69,16 +71,19 @@ class RecipeDetailViewModel @AssistedInject constructor(
         val loading: Boolean = true,
     )
 
-    /** Listeners for the sheet run only while it is open. */
-    private val sheetOpen = MutableStateFlow(false)
+    /** Listeners for the sheet run only while it is open; holds the servings factor chosen on the screen. */
+    private val groceryFactor = MutableStateFlow<Double?>(null)
     private val chosenList = MutableStateFlow<String?>(null)
 
     private val householdId = session.session.map { (it as? Session.InHousehold)?.householdId }.distinctUntilChanged()
 
-    val grocery: StateFlow<GroceryState> = combine(householdId, sheetOpen) { hid, open -> hid.takeIf { open } }
-        .flatMapLatest { hid ->
+    val grocery: StateFlow<GroceryState> = combine(householdId, groceryFactor) { hid, factor ->
+        factor?.let { hid to it }
+    }
+        .flatMapLatest { open ->
+            val (hid, factor) = open ?: return@flatMapLatest flowOf(GroceryState())
             if (hid == null) {
-                flowOf(GroceryState())
+                flowOf(GroceryState(open = true))
             } else {
                 val lists = groceries.observeLists(hid).retryLoading(fallback = emptyList())
                 val listId = combine(lists, chosenList) { all, chosen ->
@@ -96,13 +101,16 @@ class RecipeDetailViewModel @AssistedInject constructor(
                 }
                 combine(state, lists, listId, items, pantry.observe(hid).retryLoading()) { s, all, id, listItems, p ->
                     GroceryState(
+                        open = true,
                         lists = all,
                         listId = id,
-                        candidates = s.recipe?.let { RecipeGrocery.candidates(it, p, listItems, words) }.orEmpty(),
+                        candidates = s.recipe?.let {
+                            RecipeGrocery.candidates(it, p, listItems, words, factor)
+                        }.orEmpty(),
                         pantry = p,
                         loading = false,
                     )
-                }
+                }.onStart { emit(GroceryState(open = true, loading = true)) }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroceryState())
@@ -145,8 +153,9 @@ class RecipeDetailViewModel @AssistedInject constructor(
 
     fun undo(undo: Undo) = act { hid, actor -> pantryService.undo(hid, actor, undo) }
 
-    fun openGrocerySheet(open: Boolean) {
-        sheetOpen.value = open
+    /** Opens the grocery sheet at [factor] times the recipe's servings, or closes it with null. */
+    fun openGrocerySheet(factor: Double?) {
+        groceryFactor.value = factor
     }
 
     fun chooseList(listId: String) {
@@ -174,7 +183,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
         val list = g.lists.firstOrNull { it.id == g.listId } ?: return
         act { hid, actor ->
             val count = service.addToGrocery(hid, actor, list.id, recipe, chosen, g.pantry, list.name)
-            sheetOpen.value = false
+            groceryFactor.value = null
             if (count > 0) show(UiMessage(R.string.recipe_added_to_list, list.name))
         }
     }

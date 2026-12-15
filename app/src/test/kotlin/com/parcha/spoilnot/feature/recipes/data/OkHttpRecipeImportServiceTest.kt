@@ -72,4 +72,15 @@ class OkHttpRecipeImportServiceTest {
         server.close()
         assertEquals(ImportResult.Offline, service.fromUrl(server.url("/gone").toString()))
     }
+
+    @Test
+    fun `non-UTF-8 HTML with a meta charset header decodes without mojibake`() = runTest {
+        val html = """<html><head><meta charset="iso-8859-1"><script type="application/ld+json">
+            {"@type":"Recipe","name":"Crème Brûlée","recipeIngredient":["2 cups cream"],"recipeInstructions":"Bake."}
+            </script></head></html>"""
+        val body = okio.Buffer().write(html.toByteArray(Charsets.ISO_8859_1))
+        server.enqueue(MockResponse.Builder().code(200).addHeader("Content-Type", "text/html").body(body).build())
+        val result = service.fromUrl(server.url("/creme").toString()) as ImportResult.Found
+        assertEquals("Crème Brûlée", result.content.title)
+    }
 }
