@@ -60,8 +60,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -248,7 +250,7 @@ internal fun RecipeBody(
 ) {
     val c = recipe.content
     val factor = Scaling.factor(c.servings, servings)
-    val checked = remember(recipe.id) { mutableStateListOf<Int>() }
+    val checked = rememberSaveable(recipe.id, saver = intListSaver) { mutableStateListOf<Int>() }
     val page = SpoilNotSurfaces.current.page
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -606,3 +608,8 @@ private fun share(context: Context, recipe: Recipe) {
         .putExtra(Intent.EXTRA_SUBJECT, recipe.title)
     context.startActivity(Intent.createChooser(send, null))
 }
+
+private val intListSaver = listSaver<SnapshotStateList<Int>, Int>(
+    save = { it.toList() },
+    restore = { list -> mutableStateListOf<Int>().apply { addAll(list) } },
+)

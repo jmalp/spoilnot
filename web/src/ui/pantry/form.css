@@ -29,6 +29,11 @@
 .sn-form-sheet--look .sn-form-sheet__button {
   padding: 12px 20px 16px;
 }
+.sn-form-sheet__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 /* Two classes, so it wins over .sn-anchor's inline-flex whichever stylesheet loads last. */
 .sn-anchor.sn-name-field {
   display: block;

@@ -31,6 +31,13 @@ enum class Category(val wire: String) {
     Other("other"),
     ;
 
+    /** Sensible default storage location for a new product in this category (after v1). */
+    fun defaultLocation(): Location = when (this) {
+        Frozen -> Location.Freezer
+        PantryStaples, Bakery, Snacks -> Location.Pantry
+        Produce, Dairy, MeatFish, Drinks, Cooked, Other -> Location.Fridge
+    }
+
     companion object {
         fun fromWire(value: String?) = entries.firstOrNull { it.wire == value } ?: Other
     }

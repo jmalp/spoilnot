@@ -142,8 +142,9 @@ fun GroceriesScreen(
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var shopping by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<GroceryItem?>(null) }
-    var listDialog by remember { mutableStateOf<ListDialog?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var listDialog by rememberSaveable { mutableStateOf<ListDialog?>(null) }
+    val editing = editingId?.let { id -> state.items.firstOrNull { it.id == id } }
     val listState = rememberLazyListState()
     val clearText = { viewModel.setQuickAddText("") }
 
@@ -169,7 +170,7 @@ fun GroceriesScreen(
             onDismissHint = viewModel::dismissAisleHint,
             onToggle = viewModel::toggle,
             onDelete = viewModel::delete,
-            onEdit = { editing = it },
+            onEdit = { editingId = it.id },
         ),
     )
 
@@ -222,6 +223,7 @@ fun GroceriesScreen(
                 shopping = false
                 viewModel.closeAddToPantry()
             },
+            rememberedSkipped = state.skippedKeys,
         )
     }
     editing?.let { item ->
@@ -229,9 +231,9 @@ fun GroceriesScreen(
             item,
             onSave = { name, q, u, n, c ->
                 viewModel.edit(item, q, u, n, c, name)
-                editing = null
+                editingId = null
             },
-            onDismiss = { editing = null },
+            onDismiss = { editingId = null },
             reason = RestockEngine.reason(item, state.pantry),
         )
     }

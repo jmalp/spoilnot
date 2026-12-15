@@ -316,6 +316,32 @@ describe('GroceryService', () => {
     expect(free).toMatchObject({ unit: 'kg', unitLocked: false, quantity: 2 });
   });
 
+  it('defaults storage location from category for new products in Add to pantry', () => {
+    const emptyPantry = pantry([]);
+    expect(
+      AddToPantryRules.defaults({ ...item('i1', 'Frozen peas'), category: 'frozen' }, emptyPantry, TODAY),
+    ).toMatchObject({
+      location: 'freezer',
+      category: 'frozen',
+    });
+    expect(
+      AddToPantryRules.defaults({ ...item('i2', 'Sourdough'), category: 'bakery' }, emptyPantry, TODAY),
+    ).toMatchObject({
+      location: 'pantry',
+      category: 'bakery',
+    });
+    expect(
+      AddToPantryRules.defaults({ ...item('i3', 'Pasta'), category: 'pantry_staples' }, emptyPantry, TODAY),
+    ).toMatchObject({
+      location: 'pantry',
+      category: 'pantry_staples',
+    });
+    expect(AddToPantryRules.defaults({ ...item('i4', 'Milk'), category: 'dairy' }, emptyPantry, TODAY)).toMatchObject({
+      location: 'fridge',
+      category: 'dairy',
+    });
+  });
+
   it('undo of add to pantry removes what it added and puts the items back', async () => {
     // After v1, LOGIC-10.
     const milk = product('milk', { recent: [7] });

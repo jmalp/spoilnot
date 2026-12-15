@@ -22,6 +22,8 @@ export type Preferences = {
   aisleHintDone: boolean;
   /** Single-key shortcuts ("/" and "N") in a wide window (WCAG 2.1.4; on by default). */
   keyboardShortcuts: boolean;
+  /** Normalized grocery nameKeys previously skipped in Add to pantry (non-food items remembered on this device). */
+  skippedGroceryKeys: readonly string[];
 };
 
 export const PREFERENCE_KEYS = {
@@ -32,7 +34,48 @@ export const PREFERENCE_KEYS = {
   installHelpDismissed: 'spoilnot.installHelpDismissed',
   aisleHintDone: 'spoilnot.aisleHintDone',
   keyboardShortcuts: 'spoilnot.keyboardShortcuts',
+  skippedGroceryKeys: 'spoilnot.skippedGroceryKeys',
 } as const;
+
+const MAX_SKIPPED_KEYS = 200;
+
+function parseStringList(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of parsed) {
+      if (typeof item === 'string' && item !== '' && !seen.has(item)) {
+        seen.add(item);
+        out.push(item);
+        if (out.length >= MAX_SKIPPED_KEYS) break;
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** Updates the remembered non-food grocery nameKeys: adds newly skipped keys and removes items added to pantry. */
+export function mergeSkippedGroceryKeys(
+  current: readonly string[],
+  skipped: readonly string[],
+  added: readonly string[],
+): string[] {
+  const removed = new Set(added);
+  const next = current.filter((k) => !removed.has(k));
+  const seen = new Set(next);
+  for (const key of skipped) {
+    if (key !== '' && !seen.has(key)) {
+      seen.add(key);
+      next.push(key);
+    }
+  }
+  return next.slice(-MAX_SKIPPED_KEYS);
+}
 
 function defaultStorage(): Storage | null {
   try {
@@ -67,6 +110,7 @@ export class AppPreferences {
       installHelpDismissed: read(PREFERENCE_KEYS.installHelpDismissed) === 'true',
       aisleHintDone: read(PREFERENCE_KEYS.aisleHintDone) === 'true',
       keyboardShortcuts: read(PREFERENCE_KEYS.keyboardShortcuts) !== 'false',
+      skippedGroceryKeys: parseStringList(read(PREFERENCE_KEYS.skippedGroceryKeys)),
     };
   }
 
@@ -81,7 +125,8 @@ export class AppPreferences {
     this.value = { ...this.value, ...change };
     for (const [key, value] of Object.entries(change)) {
       try {
-        this.storage?.setItem(PREFERENCE_KEYS[key as keyof Preferences], String(value));
+        const encoded = Array.isArray(value) ? JSON.stringify(value) : String(value);
+        this.storage?.setItem(PREFERENCE_KEYS[key as keyof Preferences], encoded);
       } catch {
         // Full or unavailable storage: the choice lasts until the app closes.
       }

@@ -1,7 +1,8 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { str, type StringId } from '../../core/i18n';
 import {
   CATEGORIES,
+  defaultLocationFor,
   LOCATIONS,
   PantryLimits,
   unitMenu,
@@ -53,6 +54,8 @@ type FormState = {
   category: Category;
   /** Category was picked by hand, so the aisle guess no longer changes it (after v1, UX-09). */
   categoryChosen?: boolean;
+  /** Location was picked by hand (or filled from an existing product), so category changes no longer move it. */
+  locationChosen?: boolean;
   expiry: LocalDate | null;
   location: Location;
   autoAdd: boolean;
@@ -61,6 +64,21 @@ type FormState = {
   submitted: boolean;
 };
 
+const emptyForm = (): FormState => ({
+  name: '',
+  quantity: '1',
+  unit: 'pcs',
+  category: 'other',
+  categoryChosen: false,
+  locationChosen: false,
+  expiry: null,
+  location: 'fridge',
+  autoAdd: false,
+  keepAtLeast: '',
+  buyQuantity: '',
+  submitted: false,
+});
+
 function fillFrom(form: FormState, product: Product, today: LocalDate): FormState {
   return {
     ...form,
@@ -68,6 +86,8 @@ function fillFrom(form: FormState, product: Product, today: LocalDate): FormStat
     unit: product.unit,
     location: product.defaultLocation,
     category: product.category,
+    categoryChosen: true,
+    locationChosen: true,
     expiry: ShelfLife.suggestExpiry(product.typicalShelfLifeDays, today) ?? form.expiry,
     autoAdd: product.autoAddToGrocery,
     keepAtLeast: product.minQuantity !== null ? formatQuantity(product.minQuantity) : '',
@@ -94,6 +114,7 @@ export function AddItemSheet({
   imperialFirst,
   prefill,
   onSave,
+  onSaveAndAddAnother,
   onDismiss,
 }: {
   products: Product[];
@@ -102,38 +123,38 @@ export function AddItemSheet({
   imperialFirst: boolean;
   prefill: Product | null;
   onSave: (draft: StockDraft) => void;
+  /** Optional rapid-entry action: saves the item, resets the form, and keeps the sheet open. */
+  onSaveAndAddAnother?: (draft: StockDraft) => void;
   onDismiss: () => void;
 }) {
-  const [form, setForm] = useState<FormState>(() => {
-    const empty: FormState = {
-      name: '',
-      quantity: '1',
-      unit: 'pcs',
-      category: 'other',
-      expiry: null,
-      location: 'fridge',
-      autoAdd: false,
-      keepAtLeast: '',
-      buyQuantity: '',
-      submitted: false,
-    };
-    return prefill ? fillFrom(empty, prefill, today) : empty;
-  });
+  const [form, setForm] = useState<FormState>(() => (prefill ? fillFrom(emptyForm(), prefill, today) : emptyForm()));
+  const nameRef = useRef<HTMLInputElement>(null);
   const match = products.find((p) => p.nameKey === NameKey.of(form.name));
   const unitLockedTo = match && productsWithStock.has(match.id) ? match.unit : null;
-  // A new name takes the aisle Groceries would guess (after v1, UX-09), until a category is picked by hand; a product
-  // chosen from the suggestions brings its own.
-  const setGuessing = (next: FormState) =>
-    setForm(
-      next.name !== form.name && !next.categoryChosen && !products.some((p) => p.nameKey === NameKey.of(next.name))
-        ? { ...next, category: guessCategoryForNewProduct(next.name, products) }
-        : next,
-    );
-  const save = () => {
+  // A new name takes the aisle Groceries would guess (after v1, UX-09) and its default storage location, until either
+  // is picked by hand; a product chosen from the suggestions brings its own.
+  const setGuessing = (next: FormState) => {
+    const isNew = !products.some((p) => p.nameKey === NameKey.of(next.name));
+    if (next.name !== form.name && !next.categoryChosen && isNew) {
+      const category = guessCategoryForNewProduct(next.name, products);
+      setForm({
+        ...next,
+        category,
+        location: next.locationChosen ? next.location : defaultLocationFor(category),
+      });
+      return;
+    }
+    if (next.category !== form.category && !next.locationChosen && isNew) {
+      setForm({ ...next, location: defaultLocationFor(next.category) });
+      return;
+    }
+    setForm(next);
+  };
+  const submit = (addAnother: boolean) => {
     const qty = parseQuantity(form.quantity);
     setForm({ ...form, submitted: true });
     if (!nameOk(form) || qty === null || qty <= 0 || !minOk(form) || !buyOk(form)) return;
-    onSave({
+    const draft: StockDraft = {
       name: cleanName(form),
       quantity: qty,
       unit: unitLockedTo ?? form.unit,
@@ -146,7 +167,14 @@ export function AddItemSheet({
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       autoAddToGrocery: form.autoAdd,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
-    });
+    };
+    if (addAnother && onSaveAndAddAnother) {
+      onSaveAndAddAnother(draft);
+      setForm(emptyForm());
+      requestAnimationFrame(() => nameRef.current?.focus());
+    } else {
+      onSave(draft);
+    }
   };
   return (
     <BottomSheet label={str('add_item_title')} onDismiss={onDismiss} testId="sheet_add_item">
@@ -154,9 +182,16 @@ export function AddItemSheet({
         look
         title={str('add_item_title')}
         button={
-          <Button primary onClick={save} data-testid="button_save_item">
-            {str('action_add_item')}
-          </Button>
+          <div className="sn-form-sheet__buttons">
+            <Button primary onClick={() => submit(false)} data-testid="button_save_item">
+              {str('action_add_item')}
+            </Button>
+            {prefill === null && onSaveAndAddAnother && (
+              <Button variant="text" full large onClick={() => submit(true)} data-testid="button_save_and_add_another">
+                {str('action_save_and_add_another')}
+              </Button>
+            )}
+          </div>
         }
       >
         <ItemFields
@@ -170,6 +205,7 @@ export function AddItemSheet({
           allowZero={false}
           // The keyboard opens on Name (after v1, UX-09), except for a product chosen beforehand (an Out row).
           focusName={prefill === null}
+          nameInputRef={nameRef}
         />
       </FormSheetColumn>
     </BottomSheet>
@@ -217,6 +253,8 @@ export function EditItemSheet({
     quantity: formatQuantity(batch.quantity),
     unit: product?.unit ?? batch.unit,
     category: product?.category ?? batch.category,
+    categoryChosen: true,
+    locationChosen: true,
     expiry: batch.expiryDate,
     location: batch.location,
     autoAdd: product?.autoAddToGrocery === true,
@@ -367,6 +405,7 @@ function ItemFields({
   onChooseProduct,
   allowZero,
   focusName = false,
+  nameInputRef,
 }: {
   form: FormState;
   setForm: (f: FormState) => void;
@@ -377,6 +416,7 @@ function ItemFields({
   onChooseProduct: (p: Product) => void;
   allowZero: boolean;
   focusName?: boolean;
+  nameInputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
@@ -401,6 +441,7 @@ function ItemFields({
         error={nameError}
         onChoose={onChooseProduct}
         focus={focusName}
+        inputRef={nameInputRef}
       />
       <div className={large ? 'sn-form-stack' : 'sn-form-row'}>
         <QuantityStepper
@@ -420,8 +461,14 @@ function ItemFields({
           testId="field_unit"
         />
       </div>
-      <ExpiryField value={form.expiry} today={today} onChange={(expiry) => set({ expiry })} />
-      <LocationChoice selected={form.location} onPick={(location) => set({ location })} />
+      <ExpiryField
+        value={form.expiry}
+        today={today}
+        location={form.location}
+        category={form.category}
+        onChange={(expiry) => set({ expiry })}
+      />
+      <LocationChoice selected={form.location} onPick={(location) => set({ location, locationChosen: true })} />
       {/* Usually filled in from the product or the name, so it comes after what changes every time. */}
       <SelectField
         label={str('field_category')}
@@ -483,6 +530,7 @@ function NameField({
   error,
   onChoose,
   focus = false,
+  inputRef,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -491,6 +539,7 @@ function NameField({
   onChoose: (p: Product) => void;
   /** Takes the focus when the sheet opens (BottomSheet's data-autofocus). */
   focus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const [open, setOpen] = useState(false);
   const key = NameKey.of(value);
@@ -504,6 +553,7 @@ function NameField({
   return (
     <div className="sn-anchor sn-name-field">
       <TextField
+        inputRef={inputRef}
         label={str('field_name')}
         value={value}
         onValueChange={(v) => {
@@ -595,14 +645,20 @@ export function QuantityStepper({
  * The expiration date (DESIGN 5.2, 19.10): a picker that looks like a field, with the date and its status, then the
  * quick dates.
  */
-function ExpiryField({
+export function ExpiryField({
   value,
   today,
+  location = 'fridge',
+  category = 'other',
   onChange,
+  testId = 'field_expiry',
 }: {
   value: LocalDate | null;
   today: LocalDate;
+  location?: Location;
+  category?: Category;
   onChange: (d: LocalDate | null) => void;
+  testId?: string;
 }) {
   const [picking, setPicking] = useState(false);
   const labelId = useId();
@@ -623,7 +679,7 @@ function ExpiryField({
         className="sn-date-button m3-state"
         aria-describedby={labelId}
         onClick={() => setPicking(true)}
-        data-testid="field_expiry"
+        data-testid={testId}
       >
         <span className="sn-date-button__icon">
           <Icon name="round/calendar_month" />
@@ -631,7 +687,7 @@ function ExpiryField({
         <span className="sn-date-button__text t-field-text">{text}</span>
         <Icon name="round/expand_more" size={20} />
       </button>
-      <DateChips value={value} today={today} onChange={onChange} />
+      <DateChips value={value} today={today} location={location} category={category} onChange={onChange} />
       {picking && (
         <DatePickerDialog
           value={value}
@@ -647,6 +703,40 @@ function ExpiryField({
   );
 }
 
+/** Quick-date chip horizons adapted to where and what the food is (after v1). */
+export function quickDateOptions(location: Location, category: Category, today: LocalDate): [StringId, LocalDate][] {
+  if (location === 'freezer') {
+    return [
+      ['chip_plus_1_month', addMonths(today, 1)],
+      ['chip_plus_3_months', addMonths(today, 3)],
+      ['chip_plus_6_months', addMonths(today, 6)],
+      ['chip_plus_1_year', addMonths(today, 12)],
+    ];
+  }
+  if (location === 'pantry') {
+    return [
+      ['chip_plus_2_weeks', addDays(today, 14)],
+      ['chip_plus_1_month', addMonths(today, 1)],
+      ['chip_plus_3_months', addMonths(today, 3)],
+      ['chip_plus_6_months', addMonths(today, 6)],
+    ];
+  }
+  if (category === 'cooked') {
+    return [
+      ['chip_plus_2_days', addDays(today, 2)],
+      ['chip_plus_4_days', addDays(today, 4)],
+      ['chip_plus_1_week', addDays(today, 7)],
+      ['chip_plus_2_weeks', addDays(today, 14)],
+    ];
+  }
+  return [
+    ['chip_plus_3_days', addDays(today, 3)],
+    ['chip_plus_1_week', addDays(today, 7)],
+    ['chip_plus_2_weeks', addDays(today, 14)],
+    ['chip_plus_1_month', addMonths(today, 1)],
+  ];
+}
+
 /**
  * The quick dates, shared by Add item and Add to pantry: a connected group of four (DESIGN 19.9), radio buttons from
  * 1.5x text. One date at a time, radio buttons for VoiceOver (review A11Y-08). Tapping the chosen one again clears the
@@ -655,18 +745,17 @@ function ExpiryField({
 export function DateChips({
   value,
   today,
+  location = 'fridge',
+  category = 'other',
   onChange,
 }: {
   value: LocalDate | null;
   today: LocalDate;
+  location?: Location;
+  category?: Category;
   onChange: (d: LocalDate | null) => void;
 }) {
-  const options: [StringId, LocalDate][] = [
-    ['chip_plus_3_days', addDays(today, 3)],
-    ['chip_plus_1_week', addDays(today, 7)],
-    ['chip_plus_2_weeks', addDays(today, 14)],
-    ['chip_plus_1_month', addMonths(today, 1)],
-  ];
+  const options = quickDateOptions(location, category, today);
   return (
     <ConnectedButtonGroup
       label={str('field_expiry')}

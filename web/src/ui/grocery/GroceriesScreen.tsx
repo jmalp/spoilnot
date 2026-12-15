@@ -7,6 +7,7 @@ import { useKeepUnchanged } from '../../core/keepUnchanged';
 import { useLoadRetry, useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
+import { mergeSkippedGroceryKeys } from '../../core/preferences';
 import { useRemoteChanges } from '../../core/remoteChanges';
 import { useHouseholdSession, usePreferences, useServices } from '../../core/services';
 import { ShoppingTrip, StoreOrder } from '../../domain/grocery/aisles';
@@ -62,6 +63,8 @@ export function GroceriesScreen({
 }) {
   const me = useHouseholdSession();
   const { grocery, groceryService, pantry, households, clock, preferences } = useServices();
+  const prefs = usePreferences();
+  const rememberedSkipped = useMemo(() => new Set(prefs.skippedGroceryKeys), [prefs.skippedGroceryKeys]);
   const snackbars = useSnackbars();
   const today = useToday(clock);
   const hid = me.householdId;
@@ -372,6 +375,7 @@ export function GroceriesScreen({
           today={today}
           imperialFirst={me.units === 'imperial'}
           draft={shopping}
+          rememberedSkipped={rememberedSkipped}
           onDraft={(change) => setShopping((d) => (d === null ? d : change(d)))}
           onDismiss={() => setShopping(null)}
           onConfirm={(entries, skipped) =>
@@ -379,6 +383,13 @@ export function GroceriesScreen({
             actUndo(
               async () => {
                 const undo = await groceryService.addToPantry(hid, actor, list.id, entries, skipped, pantryData);
+                preferences.set({
+                  skippedGroceryKeys: mergeSkippedGroceryKeys(
+                    prefs.skippedGroceryKeys,
+                    skipped.map((i) => i.nameKey),
+                    entries.map((e) => e.item.nameKey),
+                  ),
+                });
                 setShopping(null);
                 return undo;
               },

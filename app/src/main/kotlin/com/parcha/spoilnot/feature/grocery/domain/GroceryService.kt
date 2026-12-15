@@ -109,6 +109,7 @@ data class EntryDefaults(
     val unitLocked: Boolean,
     val expiry: LocalDate?,
     val location: Location,
+    val category: Category = Category.Other,
 )
 
 object AddToPantryRules {
@@ -118,6 +119,7 @@ object AddToPantryRules {
 
     fun defaults(item: GroceryItem, data: PantryData, today: LocalDate): EntryDefaults {
         val product = productFor(item, data.products)
+        val category = product?.category ?: item.category ?: AisleGuess.of(item.name) ?: Category.Other
         val locked = product != null && data.batches.any { it.productId == product.id && it.quantity > 0 }
         val unit = if (locked) product.unit else item.unit ?: product?.unit ?: QuantityUnit.Pieces
         val sameUnit = item.unit == null || item.unit == unit
@@ -131,7 +133,8 @@ object AddToPantryRules {
             unit = unit,
             unitLocked = locked,
             expiry = ShelfLife.suggestExpiry(product?.typicalShelfLifeDays, today),
-            location = product?.defaultLocation ?: Location.Fridge,
+            location = product?.defaultLocation ?: category.defaultLocation(),
+            category = category,
         )
     }
 }

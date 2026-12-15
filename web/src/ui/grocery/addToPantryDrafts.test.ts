@@ -41,8 +41,9 @@ describe('AddToPantryDrafts (REL-08 on the web)', () => {
     expect(lines.map((l) => l.item.id)).toEqual(['b', 's']);
     expect(lines[0]!.value).toEqual(butter);
     expect(lines[0]!.expanded).toBe(true);
-    // The new line starts from its defaults.
-    expect(lines[1]!.value).toEqual({ quantity: '1', unit: 'pcs', expiry: null, location: 'fridge', skip: false });
+    // The new line starts from its smart category defaults (Sugar -> pantry_staples -> pantry).
+    expect(lines[1]!.value).toEqual({ quantity: '1', unit: 'pcs', expiry: null, location: 'pantry', skip: false });
+    expect(lines[1]!.category).toBe('pantry_staples');
     expect(lines[1]!.expanded).toBe(false);
     // Milk, checked again, comes back with its defaults.
     expect(AddToPantryDrafts.lines(before, empty, TODAY, draft)[1]!.value.quantity).toBe('2');
@@ -91,5 +92,15 @@ describe('AddToPantryDrafts (REL-08 on the web)', () => {
         expanded: ['ok', 3],
       }),
     ).toEqual({ listId: 'l', edits: { ok: butter, noDate: { ...butter, expiry: null } }, expanded: ['ok'] });
+  });
+
+  it('pre-skips items remembered as non-food unless overridden in the draft', () => {
+    const remembered = new Set(['paper towels']);
+    const cart = [item('p', 'Paper towels'), item('m', 'Milk')];
+    let draft = AddToPantryDrafts.open('list1');
+    const lines = AddToPantryDrafts.lines(cart, empty, TODAY, draft, remembered);
+    expect(lines.map((l) => l.value.skip)).toEqual([true, false]);
+    draft = AddToPantryDrafts.setEdit(draft, 'p', { ...lines[0]!.value, skip: false });
+    expect(AddToPantryDrafts.lines(cart, empty, TODAY, draft, remembered)[0]!.value.skip).toBe(false);
   });
 });

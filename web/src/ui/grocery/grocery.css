@@ -237,6 +237,9 @@
   gap: 16px;
   padding: 0 16px 16px;
 }
+.sn-entry__editor .sn-date-button {
+  background: var(--md-sys-color-surface-container-low);
+}
 .sn-entry__skip {
   display: flex;
   align-items: center;

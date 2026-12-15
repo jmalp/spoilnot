@@ -103,11 +103,15 @@ fun PantryScreen(
     val searchText by viewModel.searchText.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var adding by rememberSaveable { mutableStateOf(false) }
-    // An Out staple opens Add item for that product.
-    var addingFor by remember { mutableStateOf<Product?>(null) }
-    var throwing by remember { mutableStateOf<StockBatch?>(null) }
-    var moving by remember { mutableStateOf<StockBatch?>(null) }
-    var opening by remember { mutableStateOf<StockBatch?>(null) }
+    // IDs saved across rotation so dialogs and sheets stay open when the screen turns.
+    var addingForId by rememberSaveable { mutableStateOf<String?>(null) }
+    var throwingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var movingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val addingFor = addingForId?.let { id -> state.data.products.firstOrNull { it.id == id } }
+    val throwing = throwingId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
+    val moving = movingId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
+    val opening = openingId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
 
@@ -129,7 +133,7 @@ fun PantryScreen(
                     is PantryItem.Purchase -> viewModel.openEdit(item.batch)
 
                     is PantryItem.Out -> {
-                        addingFor = item.product
+                        addingForId = item.product.id
                         adding = true
                     }
                 }
@@ -138,9 +142,9 @@ fun PantryScreen(
                 onMinus = { viewModel.adjust(it, -1.0) },
                 onPlus = { viewModel.adjust(it, 1.0) },
                 onUsedUp = viewModel::usedUp,
-                onThrowAway = { throwing = it },
-                onMove = { moving = it },
-                onOpened = { opening = it },
+                onThrowAway = { throwingId = it.id },
+                onMove = { movingId = it.id },
+                onOpened = { openingId = it.id },
             ),
         ),
     )
@@ -156,12 +160,13 @@ fun PantryScreen(
             onSave = { draft ->
                 viewModel.add(draft) {
                     adding = false
-                    addingFor = null
+                    addingForId = null
                 }
             },
+            onSaveAndAddAnother = { draft -> viewModel.add(draft) {} },
             onDismiss = {
                 adding = false
-                addingFor = null
+                addingForId = null
             },
             prefill = addingFor,
         )
@@ -169,12 +174,11 @@ fun PantryScreen(
     throwing?.let { batch ->
         ThrowAwayDialog(batch.productName, onReason = {
             viewModel.throwAway(batch, it)
-        }, onDismiss = { throwing = null })
+        }, onDismiss = { throwingId = null })
     }
     moving?.let { batch ->
         MoveDialog(batch.location, onPick = { viewModel.move(batch, it) }, onDismiss = {
-            moving =
-                null
+            movingId = null
         })
     }
     opening?.let { batch ->
@@ -185,9 +189,9 @@ fun PantryScreen(
             today = state.today,
             onSave = { count, days ->
                 viewModel.markOpened(batch, count, days, product)
-                opening = null
+                openingId = null
             },
-            onDismiss = { opening = null },
+            onDismiss = { openingId = null },
         )
     }
     // The Edit window watches its item while open (after v1, DESIGN 9.2); the view model closes it when the item goes.

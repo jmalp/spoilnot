@@ -70,8 +70,8 @@ import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
-import com.parcha.spoilnot.feature.pantry.ui.DateChips
 import com.parcha.spoilnot.feature.pantry.ui.EnumDropdown
+import com.parcha.spoilnot.feature.pantry.ui.ExpiryField
 import com.parcha.spoilnot.feature.pantry.ui.LocationChoice
 import com.parcha.spoilnot.feature.pantry.ui.QuantityStepper
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
@@ -85,14 +85,20 @@ import com.parcha.spoilnot.feature.pantry.ui.unitMenu
 import java.time.LocalDate
 
 /** One line of the Add to pantry sheet: its item, where it started and what it holds now. */
-private class EntryLine(val item: GroceryItem, val defaults: EntryDefaults, edit: EntryEdit?, val expanded: Boolean) {
+private class EntryLine(
+    val item: GroceryItem,
+    val defaults: EntryDefaults,
+    edit: EntryEdit?,
+    val expanded: Boolean,
+    defaultSkip: Boolean = false,
+) {
     val value: EntryEdit = (
         edit ?: EntryEdit(
             quantity = defaults.quantity?.let(::formatQuantity).orEmpty(),
             unit = defaults.unit,
             expiry = defaults.expiry,
             location = defaults.location,
-            skip = false,
+            skip = defaultSkip,
         )
         // A product with stock keeps its unit (DESIGN 2; after v1, LOGIC-04), also when it got stock meanwhile.
         ).let { if (defaults.unitLocked) it.copy(unit = defaults.unit) else it }
@@ -102,9 +108,9 @@ private class EntryLine(val item: GroceryItem, val defaults: EntryDefaults, edit
 
 /**
  * Done shopping (DESIGN 5.3): one line per checked item summing up what will be added (amount, location, date
- * pre-filled from the product's typical shelf life). Tapping a line opens its editor: quantity, unit, expiry quick
- * chips, location and Skip, which removes the item without adding stock. Add all adds them in one write. What the
- * person sets is kept in [drafts] by item id (after v1, REL-08).
+ * pre-filled from the product's typical shelf life). Tapping a line opens its editor: quantity, unit, expiry
+ * calendar picker + quick chips, location and Skip, which removes the item without adding stock. Add all adds them
+ * in one write. What the person sets is kept in [drafts] by item id (after v1, REL-08).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +121,7 @@ fun AddToPantrySheet(
     drafts: AddToPantryDrafts,
     onConfirm: (entries: List<PantryEntry>, skipped: List<GroceryItem>) -> Unit,
     onDismiss: () -> Unit,
+    rememberedSkipped: Set<String> = emptySet(),
 ) {
     val sheet = rememberFormSheet()
     SpoilNotSheet(
@@ -123,7 +130,14 @@ fun AddToPantrySheet(
         contentWindowInsets = sheet.contentWindowInsets,
         modifier = sheet.modifier.testTag("sheet_add_to_pantry"),
     ) {
-        AddToPantryContent(items, pantry, today, drafts, onConfirm)
+        AddToPantryContent(
+            items = items,
+            pantry = pantry,
+            today = today,
+            drafts = drafts,
+            rememberedSkipped = rememberedSkipped,
+            onConfirm = onConfirm,
+        )
     }
 }
 
@@ -134,6 +148,7 @@ internal fun AddToPantryContent(
     pantry: PantryData,
     today: LocalDate,
     drafts: AddToPantryDrafts = remember { AddToPantryDrafts() },
+    rememberedSkipped: Set<String> = emptySet(),
     onConfirm: (entries: List<PantryEntry>, skipped: List<GroceryItem>) -> Unit,
 ) {
     // The current items with the edits kept for them: a check-off elsewhere adds a line and keeps the others.
@@ -143,6 +158,7 @@ internal fun AddToPantryContent(
             AddToPantryRules.defaults(item, pantry, today),
             drafts.edit(item.id),
             drafts.isExpanded(item.id),
+            defaultSkip = item.nameKey in rememberedSkipped,
         )
     }
     val valid = lines.all { it.valid }
@@ -364,16 +380,15 @@ private fun EntryEditor(line: EntryLine, today: LocalDate, onChange: (EntryEdit)
                     unit(Modifier.weight(1f))
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // The label, then the date the chips set ("No expiry date" when none).
-                FieldLabel(stringResource(R.string.field_expiry))
-                Text(
-                    value.expiry?.let { formatDate(it, today) } ?: stringResource(R.string.status_no_date),
-                    style = SpoilNotText.FieldText,
-                    fontWeight = FontWeight.Bold,
-                )
-                DateChips(value.expiry, today) { onChange(value.copy(expiry = it)) }
-            }
+            ExpiryField(
+                value = value.expiry,
+                today = today,
+                onChange = { onChange(value.copy(expiry = it)) },
+                location = value.location,
+                category = line.defaults.category,
+                tag = "entry_expiry_$id",
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            )
             LocationChoice(value.location) { onChange(value.copy(location = it)) }
         }
     }

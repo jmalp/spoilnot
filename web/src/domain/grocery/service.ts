@@ -1,5 +1,13 @@
 // Grocery list rules (DESIGN 5.3), ported from GroceryService, QuickAddParser and GroceryLayout.
-import { CATEGORIES, PantryLimits, UNITS, type Category, type DateType, type Location } from '../pantry/models';
+import {
+  CATEGORIES,
+  defaultLocationFor,
+  PantryLimits,
+  UNITS,
+  type Category,
+  type DateType,
+  type Location,
+} from '../pantry/models';
 import type { PantryChange, PantryData, Product, QuantityUnit } from '../pantry/models';
 import { NameCase } from '../pantry/nameCase';
 import { NameKey, naturalOrder, ShelfLife } from '../pantry/rules';
@@ -90,6 +98,7 @@ export type EntryDefaults = {
   unitLocked: boolean;
   expiry: LocalDate | null;
   location: Location;
+  category: Category;
 };
 
 export const AddToPantryRules = {
@@ -103,6 +112,7 @@ export const AddToPantryRules = {
 
   defaults(item: GroceryItem, data: PantryData, today: LocalDate): EntryDefaults {
     const product = AddToPantryRules.productFor(item, data.products);
+    const category = product?.category ?? item.category ?? guessAisle(item.name) ?? 'other';
     const unitLocked = product !== null && data.batches.some((b) => b.productId === product.id && b.quantity > 0);
     const unit = unitLocked ? product.unit : (item.unit ?? product?.unit ?? 'pcs');
     const sameUnit = item.unit === null || item.unit === unit;
@@ -113,7 +123,8 @@ export const AddToPantryRules = {
       unit,
       unitLocked,
       expiry: ShelfLife.suggestExpiry(product?.typicalShelfLifeDays ?? null, today),
-      location: product?.defaultLocation ?? 'fridge',
+      location: product?.defaultLocation ?? defaultLocationFor(category),
+      category,
     };
   },
 };

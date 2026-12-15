@@ -1,12 +1,12 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -14,10 +14,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.BottomActionBar
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
@@ -43,6 +45,7 @@ import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.recipes.domain.RecipeContent
 import com.parcha.spoilnot.feature.recipes.domain.RecipeForm
@@ -85,18 +88,34 @@ fun RecipeEditScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var form by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(null) }
     var showProblems by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.initial) { if (form == null) form = state.initial }
     MessageEffect(viewModel.messages, snackbar) {}
 
-    // A pushed screen of the 2026-11 look (DESIGN 19.7): the round Back over the title.
+    val current = form
+    val dirty = !state.saving && current != null && state.initial != null && current != state.initial
+    val requestBack = { if (dirty) confirmDiscard = true else onBack() }
+    BackHandler(enabled = dirty) { confirmDiscard = true }
+
+    // A pushed screen of the 2026-11 look (DESIGN 19.7): the round Back over the title, Save pinned at the bottom.
     PushedScaffold(
         title = stringResource(if (recipeId == null) R.string.recipe_new else R.string.recipe_edit),
-        onBack = onBack,
+        onBack = requestBack,
         modifier = modifier.testTag("screen_recipe_edit"),
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
+        bottomBar = {
+            if (!state.loading && current != null) {
+                RecipeEditSaveBar(
+                    saving = state.saving,
+                    onSave = {
+                        showProblems = true
+                        viewModel.save(current, onSaved)
+                    },
+                )
+            }
+        },
     ) { padding ->
-        val current = form
         when {
             state.loading -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -111,15 +130,45 @@ fun RecipeEditScreen(
             else -> RecipeFormFields(
                 form = current,
                 problems = if (showProblems) current.problems() else emptySet(),
-                saving = state.saving,
                 onChange = { form = it },
-                onSave = {
-                    showProblems = true
-                    viewModel.save(current, onSaved)
-                },
                 modifier = Modifier.padding(padding),
             )
         }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.recipe_discard_title), style = SpoilNotText.DialogTitle) },
+            text = { Text(stringResource(R.string.recipe_discard_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDiscard = false
+                        onBack()
+                    },
+                    modifier = Modifier.testTag("recipe_discard_confirm"),
+                ) { Text(stringResource(R.string.recipe_discard_action)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmDiscard = false },
+                    modifier = Modifier.testTag("recipe_keep_editing"),
+                ) { Text(stringResource(R.string.recipe_keep_editing)) }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun RecipeEditSaveBar(saving: Boolean, onSave: () -> Unit) {
+    BottomActionBar {
+        PrimaryButton(
+            text = stringResource(R.string.action_save),
+            onClick = onSave,
+            busy = saving,
+            modifier = Modifier.testTag("recipe_save"),
+        )
     }
 }
 
@@ -127,9 +176,7 @@ fun RecipeEditScreen(
 internal fun RecipeFormFields(
     form: RecipeForm,
     problems: Set<Problem>,
-    saving: Boolean,
     onChange: (RecipeForm) -> Unit,
-    onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -227,12 +274,6 @@ internal fun RecipeFormFields(
             onValueChange = { onChange(form.copy(tags = it)) },
             label = stringResource(R.string.recipe_field_tags),
             helper = stringResource(R.string.recipe_field_tags_hint),
-        )
-        PrimaryButton(
-            text = stringResource(R.string.action_save),
-            onClick = onSave,
-            busy = saving,
-            modifier = Modifier.testTag("recipe_save"),
         )
     }
 }

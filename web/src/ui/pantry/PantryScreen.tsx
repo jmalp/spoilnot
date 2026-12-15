@@ -379,6 +379,14 @@ export function PantryScreen({
               (e: unknown) => snackbars.show(str(messageId(e))),
             );
           }}
+          onSaveAndAddAnother={(draft) => {
+            void pantryService.add(hid, actor, draft, data).then(
+              (result) => {
+                snackbars.show(str(result.merged ? 'added_merged_message' : 'added_message', draft.name.trim()));
+              },
+              (e: unknown) => snackbars.show(str(messageId(e))),
+            );
+          }}
         />
       )}
       {editSheet}

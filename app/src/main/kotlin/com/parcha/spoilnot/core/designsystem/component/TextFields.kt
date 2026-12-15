@@ -160,6 +160,7 @@ fun FieldBox(
     shape: Shape = RoundedCornerShape(SpoilNotCorners.Field),
     startPadding: Dp = 16.dp,
     endPadding: Dp = 16.dp,
+    containerColor: Color = SpoilNotSurfaces.current.field,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -168,7 +169,7 @@ fun FieldBox(
         focused -> colors.primary
         else -> Color.Transparent
     }
-    val background = SpoilNotSurfaces.current.field.let { if (enabled) it else it.copy(alpha = DISABLED_FIELD_ALPHA) }
+    val background = containerColor.let { if (enabled) it else it.copy(alpha = DISABLED_FIELD_ALPHA) }
     Row(
         modifier
             .fillMaxWidth()

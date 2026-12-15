@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -82,5 +83,33 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
 
     suspend fun setAisleHintDone() {
         context.dataStore.edit { it[aisleHintDoneKey] = true }
+    }
+
+    private val skippedGroceryKeysKey = stringSetPreferencesKey("skipped_grocery_keys")
+
+    /** Normalized grocery nameKeys previously skipped as non-food in Add to pantry on this phone. */
+    val skippedGroceryKeys: Flow<Set<String>> = context.dataStore.data.map {
+        it[skippedGroceryKeysKey].orEmpty()
+    }
+
+    /** Adds newly skipped non-food nameKeys and forgets any that were added to pantry instead. */
+    suspend fun updateSkippedGroceryKeys(skipped: Collection<String>, added: Collection<String>) {
+        if (skipped.isEmpty() && added.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            val next = LinkedHashSet(prefs[skippedGroceryKeysKey].orEmpty())
+            next.removeAll(added.toSet())
+            skipped.filter { it.isNotBlank() }.forEach { next.add(it) }
+            // Keep bounded so preferences stay small even over years of shopping.
+            val trimmed = if (next.size > MAX_SKIPPED_KEYS) {
+                next.toList().takeLast(MAX_SKIPPED_KEYS).toSet()
+            } else {
+                next
+            }
+            prefs[skippedGroceryKeysKey] = trimmed
+        }
+    }
+
+    private companion object {
+        const val MAX_SKIPPED_KEYS = 200
     }
 }

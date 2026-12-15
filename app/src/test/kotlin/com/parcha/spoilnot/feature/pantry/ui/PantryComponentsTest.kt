@@ -20,6 +20,7 @@ import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DateType
+import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.batch
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.product
@@ -198,14 +199,15 @@ class PantryComponentsTest {
         compose.onNodeWithTag("field_name").performTextInput("  Rice ")
         compose.onNodeWithTag("field_quantity").performTextClearance()
         compose.onNodeWithTag("field_quantity").performTextInput("1,5")
-        // performScrollTo only scrolls the nearest scrollable (the chip row), so bring the form's date section up first.
+        // Rice guesses PantryStaples -> Location.Pantry, so quick-date chips show Pantry horizons (+2w..+6m).
         compose.onNodeWithTag("field_expiry").performScrollTo()
-        compose.onNodeWithText("+1 week").performClick()
+        compose.onNodeWithText("+1 month").performClick()
         compose.onNodeWithTag("button_save_item").performClick()
 
         assertEquals("Rice", saved?.name)
         assertEquals(1.5, saved!!.quantity, 0.0)
-        assertEquals(TODAY.plusWeeks(1), saved.expiryDate)
+        assertEquals(Location.Pantry, saved.location)
+        assertEquals(TODAY.plusMonths(1), saved.expiryDate)
     }
 
     /** After v1 (UX-09): the keyboard opens on Name, and a new name takes the aisle Groceries would guess. */
@@ -304,5 +306,54 @@ class PantryComponentsTest {
         compose.onNodeWithText("+3 days").performClick()
         assertNull(date)
         compose.onNodeWithText("No expiry").assertDoesNotExist()
+    }
+
+    @Test
+    fun dateChipsAdaptToLocationAndCategory() {
+        assertEquals(
+            listOf(TODAY.plusMonths(1), TODAY.plusMonths(3), TODAY.plusMonths(6), TODAY.plusYears(1)),
+            quickDateOptions(Location.Freezer, Category.Frozen, TODAY).map { it.second },
+        )
+        assertEquals(
+            listOf(TODAY.plusWeeks(2), TODAY.plusMonths(1), TODAY.plusMonths(3), TODAY.plusMonths(6)),
+            quickDateOptions(Location.Pantry, Category.PantryStaples, TODAY).map { it.second },
+        )
+        assertEquals(
+            listOf(TODAY.plusDays(2), TODAY.plusDays(4), TODAY.plusWeeks(1), TODAY.plusWeeks(2)),
+            quickDateOptions(Location.Fridge, Category.Cooked, TODAY).map { it.second },
+        )
+        assertEquals(
+            listOf(TODAY.plusDays(3), TODAY.plusWeeks(1), TODAY.plusWeeks(2), TODAY.plusMonths(1)),
+            quickDateOptions(Location.Fridge, Category.Dairy, TODAY).map { it.second },
+        )
+    }
+
+    @Test
+    fun saveAndAddAnotherResetsFormAndSmartLocationFollowsCategory() {
+        val added = mutableListOf<StockDraft>()
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                AddItemForm(
+                    products = emptyList(),
+                    productsWithStock = emptySet(),
+                    today = TODAY,
+                    onSave = { added += it },
+                    onSaveAndAddAnother = { added += it },
+                )
+            }
+        }
+        compose.onNodeWithTag("field_name").performTextInput("Frozen peas")
+        compose.waitForIdle()
+        compose.onNodeWithText("+3 months").assertIsDisplayed()
+        compose.onNodeWithTag("button_save_and_add_another").performClick()
+        assertEquals(1, added.size)
+        assertEquals(Location.Freezer, added[0].location)
+        // Form cleared and stayed open for the next item.
+        compose.onNodeWithTag("field_name").performTextInput("Pasta")
+        compose.waitForIdle()
+        compose.onNodeWithTag("button_save_item").performClick()
+        assertEquals(2, added.size)
+        assertEquals("Pasta", added[1].name)
+        assertEquals(Location.Pantry, added[1].location)
     }
 }

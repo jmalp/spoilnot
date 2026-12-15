@@ -147,8 +147,12 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
   await expect(page.getByTestId('cook_next')).toBeDisabled();
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
 
-  // Edit, then delete with Undo.
+  // Edit, then delete with Undo. Unsaved changes confirm before discarding on Back.
   await page.getByTestId('recipe_edit').click();
+  await page.getByTestId('recipe_field_title').fill('Unsaved draft');
+  await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Discard changes?');
+  await page.getByTestId('recipe_keep_editing').click();
   await page.getByTestId('recipe_field_title').fill('Green curry with rice');
   await page.getByTestId('recipe_field_steps').fill('Boil the rice.\nFry the eggs.\nServe.');
   await page.getByTestId('recipe_save').click();

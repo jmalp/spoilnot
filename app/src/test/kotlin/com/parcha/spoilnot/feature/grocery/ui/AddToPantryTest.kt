@@ -174,4 +174,29 @@ class AddToPantryTest {
         assertEquals(listOf("i1"), entries.map { it.item.id })
         assertEquals(listOf("i2"), skipped.map { it.id })
     }
+
+    @Test
+    fun rememberedSkippedItemsStartSkippedAndExpandedRowHasCalendarButton() {
+        val towels = item("i3", "Paper towels", 1.0, null)
+        compose.setContent {
+            SpoilNotTheme(darkTheme = false, colorTheme = ColorTheme.SpoilNot) {
+                Surface {
+                    AddToPantryContent(
+                        items = listOf(items[0], towels),
+                        pantry = pantry,
+                        today = TODAY,
+                        rememberedSkipped = setOf("paper towels"),
+                        onConfirm = { e, s -> confirmed = e to s },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Skipped", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Milk").performClick()
+        compose.onNodeWithTag("entry_expiry_i1").assertIsDisplayed()
+        compose.onNodeWithText("Add 1 to pantry").performClick()
+        val (entries, skipped) = confirmed!!
+        assertEquals(listOf("i1"), entries.map { it.item.id })
+        assertEquals(listOf("i3"), skipped.map { it.id })
+    }
 }

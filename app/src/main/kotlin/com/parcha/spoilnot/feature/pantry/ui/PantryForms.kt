@@ -133,6 +133,7 @@ fun AddItemSheet(
     onSave: (StockDraft) -> Unit,
     onDismiss: () -> Unit,
     prefill: Product? = null,
+    onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
 ) {
     val sheet = rememberFormSheet()
     SpoilNotSheet(
@@ -141,7 +142,14 @@ fun AddItemSheet(
         contentWindowInsets = sheet.contentWindowInsets,
         modifier = sheet.modifier.testTag("sheet_add_item"),
     ) {
-        AddItemForm(products, productsWithStock, today, prefill, onSave)
+        AddItemForm(
+            products = products,
+            productsWithStock = productsWithStock,
+            today = today,
+            prefill = prefill,
+            onSaveAndAddAnother = onSaveAndAddAnother,
+            onSave = onSave,
+        )
     }
 }
 
@@ -171,15 +179,35 @@ private class ItemFormState(
     /** Category was picked by hand, so the aisle guess no longer changes it (after v1, UX-09). */
     var categoryChosen by mutableStateOf(false)
 
+    /** Location was picked by hand (or filled from an existing product), so category changes no longer move it. */
+    var locationChosen by mutableStateOf(false)
+
     fun fillFrom(product: Product, today: LocalDate) {
         name = product.name
         unit = product.unit
         location = product.defaultLocation
         category = product.category
+        categoryChosen = true
+        locationChosen = true
         ShelfLife.suggestExpiry(product.typicalShelfLifeDays, today)?.let { expiry = it }
         autoAdd = product.autoAddToGrocery
         keepAtLeast = product.minQuantity?.let(::formatQuantity).orEmpty()
         buyQuantity = product.buyQuantity?.let(::formatQuantity).orEmpty()
+    }
+
+    fun reset() {
+        name = ""
+        quantity = "1"
+        unit = QuantityUnit.Pieces
+        category = Category.Other
+        expiry = null
+        location = Location.Fridge
+        autoAdd = false
+        keepAtLeast = ""
+        buyQuantity = ""
+        submitted = false
+        categoryChosen = false
+        locationChosen = false
     }
 
     val cleanName get() = NameKey.clean(name)
@@ -199,7 +227,7 @@ private class ItemFormState(
             save = {
                 listOf(
                     it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(), it.location.name,
-                    it.autoAdd, it.keepAtLeast, it.buyQuantity, it.submitted, it.categoryChosen,
+                    it.autoAdd, it.keepAtLeast, it.buyQuantity, it.submitted, it.categoryChosen, it.locationChosen,
                 )
             },
             restore = { v ->
@@ -210,6 +238,7 @@ private class ItemFormState(
                 ).also {
                     it.submitted = v[9] as Boolean
                     it.categoryChosen = v[10] as Boolean
+                    it.locationChosen = v.getOrNull(11) as? Boolean ?: false
                 }
             },
         )
@@ -223,48 +252,69 @@ fun AddItemForm(
     productsWithStock: Set<String>,
     today: LocalDate,
     prefill: Product? = null,
+    onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
     onSave: (StockDraft) -> Unit,
 ) {
     val form = rememberSaveable(saver = ItemFormState.Saver) {
         ItemFormState("", "1", QuantityUnit.Pieces, Category.Other, null, Location.Fridge, false, "", "")
             .also { state -> prefill?.let { state.fillFrom(it, today) } }
     }
+    var focusTrigger by remember { mutableStateOf(0) }
     val match = products.firstOrNull { it.nameKey == NameKey.of(form.name) }
     val unitLocked = match != null && match.id in productsWithStock
-    // A new name takes the aisle Groceries would guess (after v1, UX-09), until a category is picked by hand; a
-    // product chosen from the suggestions brings its own.
+    // A new name takes the aisle Groceries would guess (after v1, UX-09) and its default storage location, until
+    // either is picked by hand; a product chosen from the suggestions brings its own.
     LaunchedEffect(form.name, match == null) {
-        if (match == null && !form.categoryChosen) form.category = AisleGuess.forNewProduct(form.name, products)
+        if (match == null && !form.categoryChosen) {
+            val guessed = AisleGuess.forNewProduct(form.name, products)
+            form.category = guessed
+            if (!form.locationChosen) form.location = guessed.defaultLocation()
+        }
+    }
+    fun buildDraft(): StockDraft? {
+        form.submitted = true
+        val qty = form.qty
+        if (!form.nameOk() || qty == null || qty <= 0 || !form.minOk() || !form.buyOk()) return null
+        return StockDraft(
+            name = form.cleanName,
+            quantity = qty,
+            unit = if (unitLocked) match.unit else form.unit,
+            expiryDate = form.expiry,
+            // Date type and notes left the form (beta feedback): new items are "Use by".
+            dateType = DateType.UseBy,
+            location = form.location,
+            category = form.category,
+            note = null,
+            minQuantity = form.min.takeIf { form.autoAdd },
+            autoAddToGrocery = form.autoAdd,
+            buyQuantity = form.buy.takeIf { form.autoAdd },
+        )
     }
     FormSheetColumn(
         stringResource(R.string.add_item_title),
         button = {
-            PrimaryButton(
-                text = stringResource(R.string.action_add_item),
-                onClick = {
-                    form.submitted = true
-                    val qty = form.qty
-                    if (form.nameOk() && qty != null && qty > 0 && form.minOk() && form.buyOk()) {
-                        onSave(
-                            StockDraft(
-                                name = form.cleanName,
-                                quantity = qty,
-                                unit = if (unitLocked) match.unit else form.unit,
-                                expiryDate = form.expiry,
-                                // Date type and notes left the form (beta feedback): new items are "Use by".
-                                dateType = DateType.UseBy,
-                                location = form.location,
-                                category = form.category,
-                                note = null,
-                                minQuantity = form.min.takeIf { form.autoAdd },
-                                autoAddToGrocery = form.autoAdd,
-                                buyQuantity = form.buy.takeIf { form.autoAdd },
-                            ),
-                        )
-                    }
-                },
-                modifier = Modifier.testTag("button_save_item"),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PrimaryButton(
+                    text = stringResource(R.string.action_add_item),
+                    onClick = { buildDraft()?.let(onSave) },
+                    modifier = Modifier.testTag("button_save_item"),
+                )
+                if (prefill == null && onSaveAndAddAnother != null) {
+                    TextButton(
+                        onClick = {
+                            buildDraft()?.let { draft ->
+                                onSaveAndAddAnother(draft)
+                                form.reset()
+                                focusTrigger++
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("button_save_and_add_another"),
+                    ) { Text(stringResource(R.string.action_save_and_add_another), style = SpoilNotText.ButtonMedium) }
+                }
+            }
         },
     ) {
         ItemFields(
@@ -276,6 +326,8 @@ fun AddItemForm(
             allowZero = false,
             // The keyboard opens on Name (after v1, UX-09), except for a product chosen beforehand (an Out row).
             focusName = prefill == null,
+            focusTrigger = focusTrigger,
+            smartLocation = match == null,
         )
     }
 }
@@ -314,7 +366,10 @@ fun EditItemSheet(
             autoAdd = product?.autoAddToGrocery == true,
             keepAtLeast = product?.minQuantity?.let(::formatQuantity).orEmpty(),
             buyQuantity = product?.buyQuantity?.let(::formatQuantity).orEmpty(),
-        )
+        ).also {
+            it.categoryChosen = true
+            it.locationChosen = true
+        }
     }
     SpoilNotSheet(
         onDismissRequest = onDismiss,
@@ -437,6 +492,8 @@ private fun ItemFields(
     onChooseProduct: (Product) -> Unit,
     allowZero: Boolean,
     focusName: Boolean = false,
+    focusTrigger: Int = 0,
+    smartLocation: Boolean = false,
 ) {
     val nameError = when {
         !form.submitted -> null
@@ -447,7 +504,15 @@ private fun ItemFields(
     val qty = form.qty
     val qtyBad = qty == null || if (allowZero) qty < 0 else qty <= 0
     val qtyError = if (form.submitted && qtyBad) stringResource(R.string.error_quantity) else null
-    NameField(form.name, { form.name = it }, products, nameError, onChoose = onChooseProduct, focus = focusName)
+    NameField(
+        form.name,
+        { form.name = it },
+        products,
+        nameError,
+        onChoose = onChooseProduct,
+        focus = focusName,
+        focusTrigger = focusTrigger,
+    )
     // A compact stepper beside the unit (after v1): the amount needs a few digits, not the full width.
     val unitField = @Composable { modifier: Modifier ->
         Box(modifier) {
@@ -471,8 +536,17 @@ private fun ItemFields(
             unitField(Modifier.weight(1f))
         }
     }
-    ExpiryField(form.expiry, today, onChange = { form.expiry = it })
-    LocationChoice(form.location) { form.location = it }
+    ExpiryField(
+        value = form.expiry,
+        today = today,
+        location = form.location,
+        category = form.category,
+        onChange = { form.expiry = it },
+    )
+    LocationChoice(form.location) {
+        form.location = it
+        form.locationChosen = true
+    }
     // Usually filled in from the product or the name, so it comes after what changes every time.
     EnumDropdown(
         label = stringResource(R.string.field_category),
@@ -482,6 +556,7 @@ private fun ItemFields(
         onPick = {
             form.category = it
             form.categoryChosen = true
+            if (smartLocation && !form.locationChosen) form.location = it.defaultLocation()
         },
     )
     AutoAddFields(form)
@@ -572,13 +647,14 @@ private fun NameField(
     error: String?,
     onChoose: (Product) -> Unit,
     focus: Boolean = false,
+    focusTrigger: Int = 0,
 ) {
     var open by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    // Once per sheet, not again after rotation (the field keeps its own focus then).
+    // Once per sheet, not again after rotation (the field keeps its own focus then); re-focuses on Save & add another.
     var focused by rememberSaveable { mutableStateOf(false) }
-    if (focus && !focused) {
-        LaunchedEffect(Unit) {
+    LaunchedEffect(focus, focusTrigger) {
+        if (focus && (!focused || focusTrigger > 0)) {
             focusRequester.requestFocus()
             focused = true
         }
@@ -706,7 +782,15 @@ private val StepperValueWidth = 72.dp
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpiryField(value: LocalDate?, today: LocalDate, onChange: (LocalDate?) -> Unit) {
+internal fun ExpiryField(
+    value: LocalDate?,
+    today: LocalDate,
+    onChange: (LocalDate?) -> Unit,
+    location: Location = Location.Fridge,
+    category: Category = Category.Other,
+    tag: String = "field_expiry",
+    containerColor: Color = SpoilNotSurfaces.current.field,
+) {
     var picking by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(SpoilNotCorners.Field)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -715,10 +799,11 @@ private fun ExpiryField(value: LocalDate?, today: LocalDate, onChange: (LocalDat
             focused = false,
             isError = false,
             endPadding = 12.dp,
+            containerColor = containerColor,
             modifier = Modifier
                 .clip(shape)
                 .clickable(role = Role.Button) { picking = true }
-                .testTag("field_expiry"),
+                .testTag(tag),
         ) {
             Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(
@@ -740,7 +825,7 @@ private fun ExpiryField(value: LocalDate?, today: LocalDate, onChange: (LocalDat
                 modifier = Modifier.size(20.dp),
             )
         }
-        DateChips(value, today, onChange)
+        DateChips(value, today, location = location, category = category, onChange = onChange)
     }
     if (picking) {
         val state = rememberDatePickerState(
@@ -763,6 +848,38 @@ private fun ExpiryField(value: LocalDate?, today: LocalDate, onChange: (LocalDat
     }
 }
 
+/** Quick-date chip horizons adapted to where and what the food is (after v1). */
+internal fun quickDateOptions(location: Location, category: Category, today: LocalDate): List<Pair<Int, LocalDate>> =
+    when {
+        location == Location.Freezer -> listOf(
+            R.string.chip_plus_1_month to today.plusMonths(1),
+            R.string.chip_plus_3_months to today.plusMonths(3),
+            R.string.chip_plus_6_months to today.plusMonths(6),
+            R.string.chip_plus_1_year to today.plusYears(1),
+        )
+
+        location == Location.Pantry -> listOf(
+            R.string.chip_plus_2_weeks to today.plusWeeks(2),
+            R.string.chip_plus_1_month to today.plusMonths(1),
+            R.string.chip_plus_3_months to today.plusMonths(3),
+            R.string.chip_plus_6_months to today.plusMonths(6),
+        )
+
+        category == Category.Cooked -> listOf(
+            R.string.chip_plus_2_days to today.plusDays(2),
+            R.string.chip_plus_4_days to today.plusDays(4),
+            R.string.chip_plus_1_week to today.plusWeeks(1),
+            R.string.chip_plus_2_weeks to today.plusWeeks(2),
+        )
+
+        else -> listOf(
+            R.string.chip_plus_3_days to today.plusDays(3),
+            R.string.chip_plus_1_week to today.plusWeeks(1),
+            R.string.chip_plus_2_weeks to today.plusWeeks(2),
+            R.string.chip_plus_1_month to today.plusMonths(1),
+        )
+    }
+
 /**
  * The quick dates, shared by Add item and Add to pantry: a connected group of four (DESIGN 19.9), a list of radio
  * buttons from 1.5× text. One date at a time, radio buttons for screen readers (review A11Y-08). Tapping the chosen
@@ -770,13 +887,14 @@ private fun ExpiryField(value: LocalDate?, today: LocalDate, onChange: (LocalDat
  * already says so (beta feedback).
  */
 @Composable
-internal fun DateChips(value: LocalDate?, today: LocalDate, onChange: (LocalDate?) -> Unit) {
-    val options = listOf(
-        R.string.chip_plus_3_days to today.plusDays(3),
-        R.string.chip_plus_1_week to today.plusWeeks(1),
-        R.string.chip_plus_2_weeks to today.plusWeeks(2),
-        R.string.chip_plus_1_month to today.plusMonths(1),
-    )
+internal fun DateChips(
+    value: LocalDate?,
+    today: LocalDate,
+    location: Location = Location.Fridge,
+    category: Category = Category.Other,
+    onChange: (LocalDate?) -> Unit,
+) {
+    val options = quickDateOptions(location, category, today)
     ConnectedButtonGroup(
         options = options,
         selected = options.firstOrNull { it.second == value },

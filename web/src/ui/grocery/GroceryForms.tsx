@@ -8,7 +8,7 @@ import type { QuantityUnit } from '../../domain/pantry/models';
 import type { LocalDate } from '../../domain/time';
 import { BottomSheet, Button, Icon, SelectField, Switch, TextField } from '../kit';
 import { isLargeText } from '../../theme/textScale';
-import { DateChips, FormSheetColumn, LocationChoice, parseQuantity, QuantityStepper } from '../pantry/ItemForm';
+import { ExpiryField, FormSheetColumn, LocationChoice, parseQuantity, QuantityStepper } from '../pantry/ItemForm';
 import {
   amountDescription,
   amountText,
@@ -35,6 +35,7 @@ export function AddToPantrySheet({
   today,
   imperialFirst,
   draft,
+  rememberedSkipped = new Set(),
   onDraft,
   onConfirm,
   onDismiss,
@@ -44,12 +45,14 @@ export function AddToPantrySheet({
   today: LocalDate;
   imperialFirst: boolean;
   draft: AddToPantryDraft;
+  /** Normalized grocery nameKeys previously skipped on this device (pre-checked as Skip). */
+  rememberedSkipped?: ReadonlySet<string>;
   onDraft: (change: (draft: AddToPantryDraft) => AddToPantryDraft) => void;
   onConfirm: (entries: PantryEntry[], skipped: GroceryItem[]) => void;
   onDismiss: () => void;
 }) {
   // The current items with the edits kept for them: a check-off elsewhere adds a line and keeps the others.
-  const lines = AddToPantryDrafts.lines(items, pantry, today, draft);
+  const lines = AddToPantryDrafts.lines(items, pantry, today, draft, rememberedSkipped);
   const count = lines.filter((l) => !l.value.skip).length;
   const label =
     count === 0
@@ -198,14 +201,15 @@ function EntryRow({
                   supportingText={draft.unitLocked ? str('unit_locked_short') : undefined}
                 />
               </div>
-              {/* The label, then the date the chips set ("No expiry date" when none). */}
-              <div className="sn-entry__date">
-                <span className="t-field-label c-on-surface-variant">{str('field_expiry')}</span>
-                <span className="t-field-text sn-entry__date-value">
-                  {draft.expiry ? formatDate(draft.expiry, today) : str('status_no_date')}
-                </span>
-                <DateChips value={draft.expiry} today={today} onChange={(expiry) => onChange({ expiry })} />
-              </div>
+              {/* Calendar date picker + context-aware quick dates (same as Add item). */}
+              <ExpiryField
+                value={draft.expiry}
+                today={today}
+                location={draft.location}
+                category={line.category}
+                onChange={(expiry) => onChange({ expiry })}
+                testId={`entry_expiry_${id}`}
+              />
               <LocationChoice selected={draft.location} onPick={(location) => onChange({ location })} />
             </>
           )}

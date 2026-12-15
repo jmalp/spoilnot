@@ -5,7 +5,14 @@
 // while the sheet is open (core/drafts.ts), so it also outlasts iOS reloading the page.
 import type { GroceryItem } from '../../domain/grocery/models';
 import { AddToPantryRules } from '../../domain/grocery/service';
-import { LOCATIONS, UNITS, type Location, type PantryData, type QuantityUnit } from '../../domain/pantry/models';
+import {
+  LOCATIONS,
+  UNITS,
+  type Category,
+  type Location,
+  type PantryData,
+  type QuantityUnit,
+} from '../../domain/pantry/models';
 import { isLocalDate, type LocalDate } from '../../domain/time';
 import { formatQuantity } from '../pantry/labels';
 
@@ -25,12 +32,13 @@ export type AddToPantryDraft = {
   expanded: string[];
 };
 
-/** One line as shown: the item, its edit or its defaults, and whether its unit is the product's. */
+/** One line as shown: the item, its edit or its defaults, its category, and whether its unit is the product's. */
 export type EntryLine = {
   item: GroceryItem;
   value: EntryEdit;
   expanded: boolean;
   unitLocked: boolean;
+  category: Category;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -73,7 +81,13 @@ export const AddToPantryDrafts = {
   }),
 
   /** The current [items] with the edits kept for them. */
-  lines(items: GroceryItem[], pantry: PantryData, today: LocalDate, draft: AddToPantryDraft): EntryLine[] {
+  lines(
+    items: GroceryItem[],
+    pantry: PantryData,
+    today: LocalDate,
+    draft: AddToPantryDraft,
+    rememberedSkipped: ReadonlySet<string> = new Set(),
+  ): EntryLine[] {
     return items.map((item) => {
       // The linked product, its unit while it has stock, and the item's amount only in that unit (LOGIC-03, 04).
       const d = AddToPantryRules.defaults(item, pantry, today);
@@ -82,7 +96,7 @@ export const AddToPantryDrafts = {
         unit: d.unit,
         expiry: d.expiry,
         location: d.location,
-        skip: false,
+        skip: rememberedSkipped.has(item.nameKey),
       };
       return {
         item,
@@ -90,6 +104,7 @@ export const AddToPantryDrafts = {
         value: d.unitLocked ? { ...value, unit: d.unit } : value,
         expanded: draft.expanded.includes(item.id),
         unitLocked: d.unitLocked,
+        category: d.category,
       };
     });
   },

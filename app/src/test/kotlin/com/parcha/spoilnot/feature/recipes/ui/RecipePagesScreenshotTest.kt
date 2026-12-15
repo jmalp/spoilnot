@@ -57,13 +57,15 @@ class RecipePagesScreenshotTest(private val dark: Boolean, private val fontScale
         )
         // A pushed screen of the 2026-11 look (DESIGN 19.7): the round Back over the title.
         compose.setThemed(dark, fontScale) {
-            PushedScaffold(title = "Edit recipe", onBack = {}) { padding ->
+            PushedScaffold(
+                title = "Edit recipe",
+                onBack = {},
+                bottomBar = { RecipeEditSaveBar(saving = false, onSave = {}) },
+            ) { padding ->
                 RecipeFormFields(
                     form,
                     problems = emptySet(),
-                    saving = false,
                     onChange = {},
-                    onSave = {},
                     modifier = Modifier.padding(padding),
                 )
             }

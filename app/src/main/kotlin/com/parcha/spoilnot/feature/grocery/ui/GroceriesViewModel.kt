@@ -97,6 +97,8 @@ class GroceriesViewModel @Inject constructor(
         val pantry: PantryData = PantryData(emptyList(), emptyList(), fromCache = true),
         val today: LocalDate = LocalDate.MIN,
         val myUid: String = "",
+        /** Normalized grocery nameKeys previously skipped as non-food in Add to pantry on this phone. */
+        val skippedKeys: Set<String> = emptySet(),
         /** A list failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     ) {
@@ -178,6 +180,7 @@ class GroceriesViewModel @Inject constructor(
             myUid = me.value?.user?.uid.orEmpty(),
         )
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
+        .combine(preferences.skippedGroceryKeys) { s, skipped -> s.copy(skippedKeys = skipped) }
         .onStart { known = null }
         .onEach(::announceOthersAdditions)
         .onEach(::flushPendingQuickAdd)
@@ -347,6 +350,7 @@ class GroceriesViewModel @Inject constructor(
     fun addToPantry(entries: List<PantryEntry>, skipped: List<GroceryItem>, onDone: () -> Unit) = act { hid, actor ->
         val id = activeItemsListId() ?: return@act
         val undo = service.addToPantry(hid, actor, id, entries, skipped, state.value.pantry)
+        preferences.updateSkippedGroceryKeys(skipped.map { it.nameKey }, entries.map { it.item.nameKey })
         pantryDrafts.clear()
         onDone()
         val text = if (entries.isNotEmpty()) R.string.grocery_added_to_pantry else R.string.grocery_skipped_removed

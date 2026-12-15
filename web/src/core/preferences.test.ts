@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AppPreferences, PREFERENCE_KEYS } from './preferences';
+import { AppPreferences, mergeSkippedGroceryKeys, PREFERENCE_KEYS } from './preferences';
 
 describe('AppPreferences', () => {
   it('starts with System, the Spoil Not green and notifications not explained yet', () => {
@@ -11,6 +11,7 @@ describe('AppPreferences', () => {
       installHelpDismissed: false,
       aisleHintDone: false,
       keyboardShortcuts: true,
+      skippedGroceryKeys: [],
     });
   });
 
@@ -24,7 +25,13 @@ describe('AppPreferences', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(prefs.get()).not.toBe(before);
     expect(localStorage.getItem(PREFERENCE_KEYS.colorTheme)).toBe('fiery');
-    prefs.set({ notificationExplainerShown: true, weekStart: 'monday', aisleHintDone: true, keyboardShortcuts: false });
+    prefs.set({
+      notificationExplainerShown: true,
+      weekStart: 'monday',
+      aisleHintDone: true,
+      keyboardShortcuts: false,
+      skippedGroceryKeys: ['paper towels', 'dish soap'],
+    });
     expect(localStorage.getItem(PREFERENCE_KEYS.aisleHintDone)).toBe('true');
     expect(localStorage.getItem(PREFERENCE_KEYS.weekStart)).toBe('monday');
     expect(localStorage.getItem(PREFERENCE_KEYS.keyboardShortcuts)).toBe('false');
@@ -36,7 +43,15 @@ describe('AppPreferences', () => {
       installHelpDismissed: false,
       aisleHintDone: true,
       keyboardShortcuts: false,
+      skippedGroceryKeys: ['paper towels', 'dish soap'],
     });
+  });
+
+  it('merges skipped grocery keys and removes items added to pantry', () => {
+    const first = mergeSkippedGroceryKeys([], ['paper towels', 'batteries'], []);
+    expect(first).toEqual(['paper towels', 'batteries']);
+    const second = mergeSkippedGroceryKeys(first, ['dish soap', 'paper towels'], ['batteries']);
+    expect(second).toEqual(['paper towels', 'dish soap']);
   });
 
   it('reads an unknown or Android-only value as the default', () => {

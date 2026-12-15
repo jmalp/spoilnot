@@ -82,6 +82,7 @@ class GroceriesViewModelTest {
         }
         val prefs = mockk<AppPreferences>(relaxed = true) {
             every { aisleHintDone } returns flowOf(true)
+            every { skippedGroceryKeys } returns flowOf(emptySet())
         }
         val pantryService = PantryService(writer, clock)
         return GroceriesViewModel(

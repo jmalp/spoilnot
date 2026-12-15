@@ -18,8 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -58,10 +60,10 @@ fun WeekGrocerySheet(
     onAdd: (List<GroceryCandidate>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Choices and renames by "mealId/line"; lines not touched follow their default.
-    val choices = remember { mutableStateMapOf<String, Boolean>() }
-    val renames = remember { mutableStateMapOf<String, String>() }
-    var editing by remember { mutableStateOf<String?>(null) }
+    // Choices and renames by "mealId/line"; saved across rotation, untouched lines follow their default.
+    val choices = rememberSaveable(saver = booleanMapSaver) { mutableStateMapOf<String, Boolean>() }
+    val renames = rememberSaveable(saver = stringMapSaver) { mutableStateMapOf<String, String>() }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val products = state.pantry.products
     val sections = state.sections.map { section ->
         section to section.candidates.mapIndexed { i, c ->
@@ -171,3 +173,21 @@ private fun mealWhen(slot: MealSlot, date: LocalDate, servings: Int?) = listOfNo
     stringResource(R.string.plan_add_title, slotLabel(slot), dayTitle(date)),
     servings?.let { pluralStringResource(R.plurals.plan_servings, it, it) },
 ).joinToString(" · ")
+
+private val booleanMapSaver = listSaver<SnapshotStateMap<String, Boolean>, Any>(
+    save = { map -> map.entries.flatMap { listOf(it.key, it.value) } },
+    restore = { flat ->
+        mutableStateMapOf<String, Boolean>().apply {
+            for (i in flat.indices step 2) put(flat[i] as String, flat[i + 1] as Boolean)
+        }
+    },
+)
+
+private val stringMapSaver = listSaver<SnapshotStateMap<String, String>, String>(
+    save = { map -> map.entries.flatMap { listOf(it.key, it.value) } },
+    restore = { flat ->
+        mutableStateMapOf<String, String>().apply {
+            for (i in flat.indices step 2) put(flat[i], flat[i + 1])
+        }
+    },
+)

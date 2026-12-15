@@ -72,4 +72,21 @@ test('add an item, add the same again (merged), fill from a known product, pick 
   await expect(yogurt).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(yogurt).toContainText('× 7');
+
+  // Save & add another + category-smart default location + context-aware quick-date chips.
+  await page.getByTestId('fab_add_item').click();
+  await sheet.getByLabel('Name').fill('Frozen peas');
+  await expect(sheet.getByTestId('location_freezer')).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('radio', { name: '+3 months' })).toBeVisible();
+  await sheet.getByRole('radio', { name: '+3 months' }).click();
+  await sheet.getByTestId('button_save_and_add_another').click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('Name')).toHaveValue('');
+  await sheet.getByLabel('Name').fill('Spaghetti');
+  await expect(sheet.getByTestId('location_pantry')).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('radio', { name: '+6 months' })).toBeVisible();
+  await sheet.getByTestId('button_save_item').click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId('pantry_list')).toContainText('Frozen Peas');
+  await expect(page.getByTestId('pantry_list')).toContainText('Spaghetti');
 });

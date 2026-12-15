@@ -20,6 +20,13 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+/** Sensible default storage location for a new product in this category (after v1). */
+export function defaultLocationFor(category: Category): Location {
+  if (category === 'frozen') return 'freezer';
+  if (category === 'pantry_staples' || category === 'bakery' || category === 'snacks') return 'pantry';
+  return 'fridge';
+}
+
 /** No conversion between units (DESIGN 2). */
 export const UNITS = ['pcs', 'g', 'kg', 'oz', 'lb', 'ml', 'l', 'fl_oz'] as const;
 export type QuantityUnit = (typeof UNITS)[number];

@@ -118,9 +118,14 @@ test('quick add sorts into aisles, check-offs learn the store order, and the car
   await tab(page, 'Groceries');
   await expect(page.getByTestId('cart_header')).toContainText('In cart (3)');
   await page.getByTestId('fab_add_to_pantry').click();
+  // Non-food items skipped previously are remembered on this device and pre-skipped on next unpack.
   const again = sheet.locator('[data-testid^="entry_"]').filter({ hasText: 'batteries' });
-  await again.getByRole('button').first().click();
-  await again.getByRole('switch').check();
+  await expect(again).toContainText('Skipped');
+  // Expanded rows also offer a full calendar DatePicker.
+  const bananas = sheet.locator('[data-testid^="entry_"]').filter({ hasText: 'bananas' });
+  await bananas.getByRole('button').first().click();
+  await bananas.locator('[data-testid^="entry_expiry_"]').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await sheet.getByTestId('button_confirm_add_to_pantry').click();
   await expect(page.getByTestId('cart_header')).toHaveCount(0);
   await expect(row(page, 'Batteries')).toHaveCount(0);
