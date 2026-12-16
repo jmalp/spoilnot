@@ -3,18 +3,36 @@ import { plural, str } from '../../core/i18n';
 import {
   DISCARD_REASONS,
   LOCATIONS,
+  stepDelta,
   type DiscardReason,
   type Location,
   type StockBatch,
 } from '../../domain/pantry/models';
+import { ShelfLife } from '../../domain/pantry/rules';
 import type { OutItem, PantryItem, PurchaseItem } from '../../domain/pantry/items';
 import type { LocalDate } from '../../domain/time';
-import { Button, Dialog, Icon, IconButton, Menu, MenuItem, Radio, StatusTile } from '../kit';
+import {
+  Button,
+  Dialog,
+  Icon,
+  IconButton,
+  Menu,
+  MenuItem,
+  Radio,
+  SpoilNotFilterChip,
+  StatusTile,
+  Switch,
+  TextField,
+} from '../kit';
 import { useSwipe } from '../swipe';
 import { useWide } from '../wide';
+import { parseQuantity } from './ItemForm';
 import {
   amountDescription,
+  amountText,
   chipText,
+  formatDate,
+  formatQuantity,
   locationLabel,
   reasonLabel,
   rowAmount,
@@ -29,7 +47,9 @@ import './pantry.css';
 export type BatchActions = {
   onMinus: (b: StockBatch) => void;
   onPlus: (b: StockBatch) => void;
+  onUseSome: (b: StockBatch) => void;
   onUsedUp: (b: StockBatch) => void;
+  onUsedUpAndAdd: (b: StockBatch) => void;
   onThrowAway: (b: StockBatch) => void;
   onMove: (b: StockBatch) => void;
   /** Offered only while the batch is sealed. */
@@ -137,6 +157,7 @@ function PurchaseRow({
               // From 1.5x text the amount joins the second line, so the name keeps the row's width (review A11Y-04).
               amount={amount}
             />
+            {batch.note && <span className="sn-pantry-row__note t-body-small c-on-surface-variant">{batch.note}</span>}
           </span>
           {amount && <span className="sn-pantry-row__amount t-row-title">{amount}</span>}
         </button>
@@ -157,7 +178,7 @@ function PurchaseRow({
             />
           </span>
         )}
-        <PurchaseMenu batch={batch} actions={actions} />
+        <PurchaseMenu batch={batch} isStaple={item.product?.autoAddToGrocery === true} actions={actions} />
       </div>
     </div>
   );
@@ -237,15 +258,24 @@ export function Badge({ text, hidden = false }: { text: string; hidden?: boolean
   );
 }
 
-function PurchaseMenu({ batch, actions }: { batch: StockBatch; actions: BatchActions }) {
+function PurchaseMenu({ batch, isStaple, actions }: { batch: StockBatch; isStaple: boolean; actions: BatchActions }) {
   const [open, setOpen] = useState(false);
+  const delta = stepDelta(batch.unit);
+  const useLabel =
+    batch.unit === 'pcs' ? str('action_use_one') : str('action_use_amount', amountText(delta, batch.unit));
+  const addLabel =
+    batch.unit === 'pcs' ? str('action_add_one') : str('action_add_amount', amountText(delta, batch.unit));
   const entries: [string, (b: StockBatch) => void][] = [
-    [str('action_use_one'), actions.onMinus],
-    [str('action_add_one'), actions.onPlus],
+    [useLabel, actions.onMinus],
+    [addLabel, actions.onPlus],
+    [str('action_use_some'), actions.onUseSome],
     ...(batch.openedOn === null
       ? [[str('action_mark_opened'), actions.onOpened] as [string, (b: StockBatch) => void]]
       : []),
     [str('action_used_up'), actions.onUsedUp],
+    ...(!isStaple
+      ? [[str('action_used_up_and_add'), actions.onUsedUpAndAdd] as [string, (b: StockBatch) => void]]
+      : []),
     [str('action_throw_away'), actions.onThrowAway],
     [str('action_move'), actions.onMove],
   ];
@@ -300,67 +330,22 @@ export function ExpiredFoldRow({ count, shown, onToggle }: { count: number; show
   );
 }
 
-/** Throw away asks for a reason (DESIGN 5.2). */
+/** Throw away asks for a reason (DESIGN 5.2), with an optional switch to add the item to the grocery list. */
 export function ThrowAwayDialog({
   name,
+  showAddToGrocery = false,
   onReason,
   onDismiss,
 }: {
   name: string;
-  onReason: (r: DiscardReason) => void;
+  showAddToGrocery?: boolean;
+  onReason: (r: DiscardReason, addToGrocery: boolean) => void;
   onDismiss: () => void;
 }) {
-  return (
-    <ChoiceDialog
-      title={str('throw_away_title', name)}
-      options={[...DISCARD_REASONS]}
-      label={reasonLabel}
-      onPick={onReason}
-      onDismiss={onDismiss}
-    />
-  );
-}
-
-export function MoveDialog({
-  current,
-  onPick,
-  onDismiss,
-}: {
-  current: Location;
-  onPick: (l: Location) => void;
-  onDismiss: () => void;
-}) {
-  return (
-    <ChoiceDialog
-      title={str('move_title')}
-      options={LOCATIONS.filter((l) => l !== current)}
-      label={locationLabel}
-      onPick={onPick}
-      onDismiss={onDismiss}
-    />
-  );
-}
-
-/**
- * A dialog that asks for one choice (DESIGN 19.11): its title in the dialog title style and the choices as a group of
- * rows on the dialog row color, each a radio button that picks and closes; Cancel at the end.
- */
-function ChoiceDialog<T extends string>({
-  title,
-  options,
-  label,
-  onPick,
-  onDismiss,
-}: {
-  title: string;
-  options: T[];
-  label: (t: T) => string;
-  onPick: (t: T) => void;
-  onDismiss: () => void;
-}) {
+  const [addToGrocery, setAddToGrocery] = useState(false);
   return (
     <Dialog
-      title={title}
+      title={str('throw_away_title', name)}
       titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
@@ -369,20 +354,183 @@ function ChoiceDialog<T extends string>({
         </Button>
       }
     >
-      <div role="radiogroup" className="sn-group sn-group--dialog sn-choices">
-        {options.map((option) => (
-          <label key={option} className="sn-segment sn-choice t-body-large">
-            <Radio
-              name="choice"
-              checked={false}
-              onCheckedChange={() => {
-                onPick(option);
-                onDismiss();
-              }}
-            />
-            {label(option)}
+      <div className="sn-dialog-body">
+        <div role="radiogroup" className="sn-group sn-group--dialog sn-choices">
+          {DISCARD_REASONS.map((reason) => (
+            <label key={reason} className="sn-segment sn-choice t-body-large">
+              <Radio
+                name="choice"
+                checked={false}
+                onCheckedChange={() => {
+                  onReason(reason, addToGrocery);
+                  onDismiss();
+                }}
+              />
+              {reasonLabel(reason)}
+            </label>
+          ))}
+        </div>
+        {showAddToGrocery && (
+          <label className="sn-switch-row" data-testid="throw_away_add_to_list">
+            <span className="t-body-medium">{str('throw_away_add_to_list')}</span>
+            <Switch checked={addToGrocery} onCheckedChange={setAddToGrocery} />
           </label>
-        ))}
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Use a custom amount of a batch (e.g. 150 g of a 500 g bag), with quick ¼ and ½ chips. */
+export function UseSomeDialog({
+  batch,
+  onUse,
+  onDismiss,
+}: {
+  batch: StockBatch;
+  onUse: (amount: number) => void;
+  onDismiss: () => void;
+}) {
+  const [input, setInput] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const parsed = parseQuantity(input);
+  const bad = parsed === null || parsed <= 0 || parsed > batch.quantity + 1e-6;
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  const quarter = round(batch.quantity / 4);
+  const half = round(batch.quantity / 2);
+  const confirm = () => {
+    setSubmitted(true);
+    if (bad) return;
+    onUse(parsed!);
+    onDismiss();
+  };
+  return (
+    <Dialog
+      title={str('use_some_title', batch.productName)}
+      titleClassName="t-dialog-title"
+      onDismiss={onDismiss}
+      actions={
+        <>
+          <Button variant="text" onClick={onDismiss}>
+            {str('action_cancel')}
+          </Button>
+          <Button variant="text" onClick={confirm} data-testid="button_use_some_confirm">
+            {str('use_some_confirm')}
+          </Button>
+        </>
+      }
+    >
+      <div className="sn-dialog-body">
+        <TextField
+          label={str('use_some_field')}
+          value={input}
+          onValueChange={setInput}
+          inputMode="decimal"
+          supportingText={str('move_amount_of', amountText(batch.quantity, batch.unit))}
+          error={submitted && bad ? str('error_quantity') : undefined}
+          data-testid="field_use_some"
+          data-autofocus
+        />
+        <div className="sn-dialog-chips">
+          <SpoilNotFilterChip
+            label={`¼ (${amountText(quarter, batch.unit)})`}
+            selected={parsed === quarter}
+            onClick={() => setInput(formatQuantity(quarter))}
+            data-testid="chip_use_quarter"
+          />
+          <SpoilNotFilterChip
+            label={`½ (${amountText(half, batch.unit)})`}
+            selected={parsed === half}
+            onClick={() => setInput(formatQuantity(half))}
+            data-testid="chip_use_half"
+          />
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Move all or part of a batch to another location; freezing or thawing offers to update the expiration date
+ * (default +3 months when freezing, +3 days when thawing).
+ */
+export function MoveDialog({
+  batch,
+  today,
+  onMove,
+  onDismiss,
+}: {
+  batch: StockBatch;
+  today: LocalDate;
+  onMove: (location: Location, quantity: number, expiryDate: LocalDate | null) => void;
+  onDismiss: () => void;
+}) {
+  const options = LOCATIONS.filter((l) => l !== batch.location);
+  const [target, setTarget] = useState<Location>(options[0]!);
+  const [amountInput, setAmountInput] = useState(() => formatQuantity(batch.quantity));
+  const [updateExpiry, setUpdateExpiry] = useState(true);
+  const [submitted, setSubmitted] = useState(false);
+  const suggested = ShelfLife.moveSuggestedExpiry(batch.location, target, today);
+  const parsedAmount = parseQuantity(amountInput);
+  const amountBad = parsedAmount === null || parsedAmount <= 0 || parsedAmount > batch.quantity + 1e-6;
+  const confirm = () => {
+    setSubmitted(true);
+    if (amountBad) return;
+    const expiry = suggested !== null && updateExpiry ? suggested : batch.expiryDate;
+    onMove(target, parsedAmount!, expiry);
+    onDismiss();
+  };
+  const expiryHint =
+    suggested === null
+      ? null
+      : updateExpiry
+        ? str(target === 'freezer' ? 'move_freeze_hint' : 'move_thaw_hint', formatDate(suggested, today))
+        : batch.expiryDate !== null
+          ? str('move_keeps_expiry', formatDate(batch.expiryDate, today))
+          : str('move_keeps_no_expiry');
+  return (
+    <Dialog
+      title={str('move_title')}
+      titleClassName="t-dialog-title"
+      onDismiss={onDismiss}
+      actions={
+        <>
+          <Button variant="text" onClick={onDismiss}>
+            {str('action_cancel')}
+          </Button>
+          <Button variant="text" onClick={confirm} data-testid="button_move_confirm">
+            {str('action_move')}
+          </Button>
+        </>
+      }
+    >
+      <div className="sn-dialog-body">
+        <div role="radiogroup" className="sn-group sn-group--dialog sn-choices">
+          {options.map((option) => (
+            <label key={option} className="sn-segment sn-choice t-body-large" data-testid={`move_to_${option}`}>
+              <Radio name="move-location" checked={target === option} onCheckedChange={() => setTarget(option)} />
+              {locationLabel(option)}
+            </label>
+          ))}
+        </div>
+        <TextField
+          label={str('move_amount_field')}
+          value={amountInput}
+          onValueChange={setAmountInput}
+          inputMode="decimal"
+          supportingText={str('move_amount_of', amountText(batch.quantity, batch.unit))}
+          error={submitted && amountBad ? str('error_quantity') : undefined}
+          data-testid="move_amount"
+        />
+        {suggested !== null && (
+          <label className="sn-switch-row" data-testid="move_update_expiry">
+            <span className="sn-switch-row__text">
+              <span className="t-body-medium">{str('move_update_expiry')}</span>
+              {expiryHint && <span className="t-body-small c-on-surface-variant">{expiryHint}</span>}
+            </span>
+            <Switch checked={updateExpiry} onCheckedChange={setUpdateExpiry} />
+          </label>
+        )}
       </div>
     </Dialog>
   );

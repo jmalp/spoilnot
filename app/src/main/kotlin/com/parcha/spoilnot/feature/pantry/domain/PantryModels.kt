@@ -55,6 +55,15 @@ enum class QuantityUnit(val wire: String) {
     FluidOunces("fl_oz"),
     ;
 
+    /** Unit-aware stepper and quick-use delta (after v1). */
+    fun stepDelta(): Double = when (this) {
+        Grams -> 50.0
+        Milliliters -> 100.0
+        Kilograms, Liters -> 0.25
+        Pounds -> 0.5
+        Pieces, Ounces, FluidOunces -> 1.0
+    }
+
     companion object {
         fun fromWire(value: String?) = entries.firstOrNull { it.wire == value } ?: Pieces
 
@@ -95,6 +104,8 @@ data class Product(
     /** Shelf lives of the most recent batches, newest last (deviation, see docs/DECISIONS.md). */
     val recentShelfLifeDays: List<Int>,
     val createdAt: Instant?,
+    /** Recent shelf lives grouped by storage location (after v1). */
+    val shelfLifeByLocation: Map<Location, List<Int>> = emptyMap(),
     /** How much was added the last time, in [unit]: the usual amount for recipe grocery items (after v1). */
     val lastAddedQuantity: Double? = null,
     /**
@@ -170,6 +181,7 @@ data class ItemEdit(
     val autoAddToGrocery: Boolean,
     val minQuantity: Double?,
     val buyQuantity: Double?,
+    val note: String? = null,
 ) {
     companion object {
         /** What the Edit window shows for [batch] and its [product], as the form would hand it back unchanged. */
@@ -185,6 +197,7 @@ data class ItemEdit(
                 autoAddToGrocery = autoAdd,
                 minQuantity = product?.minQuantity?.takeIf { autoAdd },
                 buyQuantity = product?.buyQuantity?.takeIf { autoAdd },
+                note = batch.note,
             )
         }
     }

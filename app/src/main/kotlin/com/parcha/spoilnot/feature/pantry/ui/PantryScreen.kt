@@ -108,10 +108,12 @@ fun PantryScreen(
     var throwingId by rememberSaveable { mutableStateOf<String?>(null) }
     var movingId by rememberSaveable { mutableStateOf<String?>(null) }
     var openingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var usingSomeId by rememberSaveable { mutableStateOf<String?>(null) }
     val addingFor = addingForId?.let { id -> state.data.products.firstOrNull { it.id == id } }
     val throwing = throwingId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
     val moving = movingId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
     val opening = openingId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
+    val usingSome = usingSomeId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
 
@@ -139,9 +141,11 @@ fun PantryScreen(
                 }
             },
             actions = BatchActions(
-                onMinus = { viewModel.adjust(it, -1.0) },
-                onPlus = { viewModel.adjust(it, 1.0) },
+                onMinus = { viewModel.adjust(it, -it.unit.stepDelta()) },
+                onPlus = { viewModel.adjust(it, it.unit.stepDelta()) },
+                onUseSome = { usingSomeId = it.id },
                 onUsedUp = viewModel::usedUp,
+                onUsedUpAndAdd = viewModel::usedUpAndAdd,
                 onThrowAway = { throwingId = it.id },
                 onMove = { movingId = it.id },
                 onOpened = { openingId = it.id },
@@ -172,14 +176,31 @@ fun PantryScreen(
         )
     }
     throwing?.let { batch ->
-        ThrowAwayDialog(batch.productName, onReason = {
-            viewModel.throwAway(batch, it)
-        }, onDismiss = { throwingId = null })
+        val isStaple = state.data.products.firstOrNull { it.id == batch.productId }?.autoAddToGrocery == true
+        ThrowAwayDialog(
+            name = batch.productName,
+            showAddToGrocery = !isStaple,
+            onConfirm = { reason, addToGrocery -> viewModel.throwAway(batch, reason, addToGrocery) },
+            onDismiss = { throwingId = null },
+        )
+    }
+    usingSome?.let { batch ->
+        UseSomeDialog(
+            batch = batch,
+            onUse = { amount -> viewModel.adjust(batch, -amount) },
+            onDismiss = { usingSomeId = null },
+        )
     }
     moving?.let { batch ->
-        MoveDialog(batch.location, onPick = { viewModel.move(batch, it) }, onDismiss = {
-            movingId = null
-        })
+        val labels = Location.entries.associateWith { stringResource(it.label()) }
+        MoveDialog(
+            batch = batch,
+            today = state.today,
+            onMove = { location, quantity, expiry ->
+                viewModel.move(batch, location, quantity, expiry, labels[location])
+            },
+            onDismiss = { movingId = null },
+        )
     }
     opening?.let { batch ->
         val product = state.data.products.firstOrNull { it.id == batch.productId }

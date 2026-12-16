@@ -12,6 +12,8 @@ import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
+import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
+import com.parcha.spoilnot.feature.grocery.domain.GroceryService
 import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
@@ -81,6 +83,8 @@ class PantryViewModel @Inject constructor(
     private val repository: PantryRepository,
     private val households: HouseholdRepository,
     private val service: PantryService,
+    private val grocery: GroceryRepository,
+    private val groceryService: GroceryService,
     clock: Clock,
     private val deepLinks: DeepLinkRouter,
 ) : ViewModel() {
@@ -273,16 +277,41 @@ class PantryViewModel @Inject constructor(
         _messages.send(UiMessage(R.string.undo_used_up, batch.productName, service.usedUp(hid, actor, batch)))
     }
 
+    /** Uses up [batch] and adds it to the household's default grocery list in one write, with one Undo. */
+    fun usedUpAndAdd(batch: StockBatch) = act { hid, actor ->
+        val listId = resolveDefaultListId(hid)
+        val product = data.value?.products?.firstOrNull { it.id == batch.productId }
+        val quick = listId?.let { groceryService.quickAddBatchChanges(it, actor, batch, product) }
+        val undo = service.usedUp(
+            hid,
+            actor,
+            batch,
+            extra = quick?.first.orEmpty(),
+            undoExtra = quick?.second.orEmpty(),
+        )
+        _messages.send(UiMessage(R.string.undo_used_up_and_added, batch.productName, undo))
+    }
+
     /** Mark opened (DESIGN 5.2): [count] of [batch], to be used within [days]; with Undo. */
     fun markOpened(batch: StockBatch, count: Double, days: Int, product: Product?) = act { hid, actor ->
         val undo = service.markOpened(hid, actor, batch, count, days, product)
         _messages.send(UiMessage(R.string.undo_opened, batch.productName, undo))
     }
 
-    fun throwAway(batch: StockBatch, reason: DiscardReason) = act { hid, actor ->
-        _messages.send(
-            UiMessage(R.string.undo_thrown_away, batch.productName, service.throwAway(hid, actor, batch, reason)),
+    fun throwAway(batch: StockBatch, reason: DiscardReason, addToGrocery: Boolean = false) = act { hid, actor ->
+        val listId = if (addToGrocery) resolveDefaultListId(hid) else null
+        val product = data.value?.products?.firstOrNull { it.id == batch.productId }
+        val quick = listId?.let { groceryService.quickAddBatchChanges(it, actor, batch, product) }
+        val undo = service.throwAway(
+            hid,
+            actor,
+            batch,
+            reason,
+            extra = quick?.first.orEmpty(),
+            undoExtra = quick?.second.orEmpty(),
         )
+        val msg = if (addToGrocery) R.string.undo_thrown_away_and_added else R.string.undo_thrown_away
+        _messages.send(UiMessage(msg, batch.productName, undo))
     }
 
     /** Opens the Edit window on [batch] and its product as this phone has them now. */
@@ -310,7 +339,27 @@ class PantryViewModel @Inject constructor(
         undo?.let { _messages.send(UiMessage(R.string.undo_used_up, base.batch.productName, it)) }
     }
 
-    fun move(batch: StockBatch, location: Location) = act { hid, actor -> service.move(hid, actor, batch, location) }
+    fun move(
+        batch: StockBatch,
+        location: Location,
+        quantity: Double = batch.quantity,
+        expiryDate: LocalDate? = batch.expiryDate,
+        locationLabel: String? = null,
+    ) = act { hid, actor ->
+        service.move(hid, actor, batch, location, quantity, expiryDate)?.let { undo ->
+            if (locationLabel != null) {
+                _messages.send(UiMessage(R.string.undo_moved, listOf(batch.productName, locationLabel), undo = undo))
+            }
+        }
+    }
+
+    /** Looks up the default grocery list on-demand so Pantry holds no standing grocery listener. */
+    private suspend fun resolveDefaultListId(hid: String): String? = withTimeoutOrNull(MEMBER_NAME_WAIT_MS) {
+        runCatching {
+            val lists = grocery.observeLists(hid).first()
+            (lists.firstOrNull { it.isDefault } ?: lists.firstOrNull())?.id
+        }.getOrNull()
+    }
 
     fun undo(undo: Undo) = act { hid, actor -> service.undo(hid, actor, undo) }
 

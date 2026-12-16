@@ -199,3 +199,13 @@
   flex: 1;
   font: var(--md-sys-typescale-body-medium);
 }
+
+.sn-shelf-life-hint {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sn-form-note-toggle {
+  display: flex;
+  justify-content: flex-start;
+}

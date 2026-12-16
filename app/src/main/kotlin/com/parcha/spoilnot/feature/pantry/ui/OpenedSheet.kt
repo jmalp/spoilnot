@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,11 +33,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.CountStepper
 import com.parcha.spoilnot.core.designsystem.component.FieldLabel
 import com.parcha.spoilnot.core.designsystem.component.FieldMinHeight
+import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
@@ -66,11 +71,16 @@ fun OpenedSheet(
     onDismiss: () -> Unit,
 ) {
     val pieces = batch.unit == QuantityUnit.Pieces && batch.quantity >= 2
+    val nonPieces = batch.unit != QuantityUnit.Pieces
     var count by rememberSaveable { mutableIntStateOf(1) }
+    var amountInput by rememberSaveable { mutableStateOf(formatQuantity(batch.quantity)) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
     var days by rememberSaveable { mutableIntStateOf(rememberedDays ?: 7) }
     val choices = (OPENED_DAY_CHOICES + listOfNotNull(rememberedDays)).distinct().sorted()
     val byDays = today.plusDays(days.toLong())
     val keepsDate = batch.expiryDate != null && batch.expiryDate.isBefore(byDays)
+    val parsedAmount = parseQuantity(amountInput)
+    val amountBad = nonPieces && (parsedAmount == null || parsedAmount <= 0.0 || parsedAmount > batch.quantity + 1e-6)
     val sheet = rememberFormSheet()
     SpoilNotSheet(
         onDismissRequest = onDismiss,
@@ -103,6 +113,16 @@ fun OpenedSheet(
                     )
                 }
             }
+            if (nonPieces) {
+                FormTextField(
+                    value = amountInput,
+                    onValueChange = { amountInput = it },
+                    label = stringResource(R.string.opened_amount_label, amountText(batch.quantity, batch.unit)),
+                    error = if (submitted && amountBad) stringResource(R.string.error_quantity) else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    modifier = Modifier.testTag("opened_amount"),
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FieldLabel(stringResource(R.string.opened_use_within))
                 FlowRow(
@@ -134,7 +154,16 @@ fun OpenedSheet(
             )
             PrimaryButton(
                 text = stringResource(R.string.action_mark_opened),
-                onClick = { onSave(if (pieces) count.toDouble() else batch.quantity, days) },
+                onClick = {
+                    submitted = true
+                    if (amountBad) return@PrimaryButton
+                    val amount = when {
+                        pieces -> count.toDouble()
+                        nonPieces -> parsedAmount ?: batch.quantity
+                        else -> batch.quantity
+                    }
+                    onSave(amount, days)
+                },
                 modifier = Modifier.testTag("button_mark_opened"),
             )
         }

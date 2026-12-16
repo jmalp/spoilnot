@@ -897,6 +897,22 @@ describe('opened batches', () => {
     await assertFails(setDoc(doc(db, `households/${HID}/products/p3`), product('bob', { openedShelfLifeDays: 2.5 })));
     await assertFails(setDoc(doc(db, `households/${HID}/products/p4`), product('bob', { openedShelfLifeDays: 400 })));
   });
+
+  it('a product may record location-aware shelf life days under valid locations only', async () => {
+    const db = as('bob');
+    await assertSucceeds(setDoc(doc(db, `households/${HID}/products/sl1`), product('bob', {
+      shelfLifeByLocation: { fridge: [5, 7], freezer: [90] },
+    })));
+    await assertSucceeds(setDoc(doc(db, `households/${HID}/products/sl2`), product('bob', {
+      shelfLifeByLocation: null,
+    })));
+    await assertFails(setDoc(doc(db, `households/${HID}/products/sl3`), product('bob', {
+      shelfLifeByLocation: { garage: [30] },
+    })));
+    await assertFails(setDoc(doc(db, `households/${HID}/products/sl4`), product('bob', {
+      shelfLifeByLocation: { fridge: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    })));
+  });
 });
 
 describe('store order', () => {

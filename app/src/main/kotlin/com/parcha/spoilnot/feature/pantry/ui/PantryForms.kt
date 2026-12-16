@@ -87,6 +87,7 @@ import com.parcha.spoilnot.core.designsystem.component.FieldMinHeight
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
 import com.parcha.spoilnot.core.designsystem.component.StepButton
@@ -164,6 +165,7 @@ private class ItemFormState(
     autoAdd: Boolean,
     keepAtLeast: String,
     buyQuantity: String,
+    note: String = "",
 ) {
     var name by mutableStateOf(name)
     var quantity by mutableStateOf(quantity)
@@ -171,6 +173,7 @@ private class ItemFormState(
     var category by mutableStateOf(category)
     var expiry by mutableStateOf(expiry)
     var location by mutableStateOf(location)
+    var note by mutableStateOf(note)
     var autoAdd by mutableStateOf(autoAdd)
     var keepAtLeast by mutableStateOf(keepAtLeast)
     var buyQuantity by mutableStateOf(buyQuantity)
@@ -182,6 +185,9 @@ private class ItemFormState(
     /** Location was picked by hand (or filled from an existing product), so category changes no longer move it. */
     var locationChosen by mutableStateOf(false)
 
+    /** Expiry was set or cleared by hand, so changing location no longer overwrites it with a shelf-life suggestion. */
+    var expiryEdited by mutableStateOf(false)
+
     fun fillFrom(product: Product, today: LocalDate) {
         name = product.name
         unit = product.unit
@@ -189,7 +195,8 @@ private class ItemFormState(
         category = product.category
         categoryChosen = true
         locationChosen = true
-        ShelfLife.suggestExpiry(product.typicalShelfLifeDays, today)?.let { expiry = it }
+        expiryEdited = false
+        ShelfLife.suggestDays(product, product.defaultLocation)?.let { expiry = today.plusDays(it.toLong()) }
         autoAdd = product.autoAddToGrocery
         keepAtLeast = product.minQuantity?.let(::formatQuantity).orEmpty()
         buyQuantity = product.buyQuantity?.let(::formatQuantity).orEmpty()
@@ -202,20 +209,25 @@ private class ItemFormState(
         category = Category.Other
         expiry = null
         location = Location.Fridge
+        note = ""
         autoAdd = false
         keepAtLeast = ""
         buyQuantity = ""
         submitted = false
         categoryChosen = false
         locationChosen = false
+        expiryEdited = false
     }
 
     val cleanName get() = NameKey.clean(name)
+    val cleanNote get() = note.trim().takeIf { it.isNotEmpty() }
     val qty get() = parseQuantity(quantity)
     val min get() = keepAtLeast.takeIf { it.isNotBlank() }?.let(::parseQuantity)
     val buy get() = buyQuantity.takeIf { it.isNotBlank() }?.let(::parseQuantity)
 
     fun nameOk() = cleanName.isNotEmpty() && cleanName.length <= PantryLimits.MAX_NAME_LENGTH
+
+    fun noteOk() = note.trim().length <= PantryLimits.MAX_NOTE_LENGTH
 
     /** With auto-add on, Keep at least is required and above 0. */
     fun minOk() = !autoAdd || (min?.let { it > 0 } == true)
@@ -228,6 +240,7 @@ private class ItemFormState(
                 listOf(
                     it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(), it.location.name,
                     it.autoAdd, it.keepAtLeast, it.buyQuantity, it.submitted, it.categoryChosen, it.locationChosen,
+                    it.note, it.expiryEdited,
                 )
             },
             restore = { v ->
@@ -235,10 +248,12 @@ private class ItemFormState(
                     v[0] as String, v[1] as String, QuantityUnit.valueOf(v[2] as String),
                     Category.valueOf(v[3] as String), (v[4] as String?)?.let(LocalDate::parse),
                     Location.valueOf(v[5] as String), v[6] as Boolean, v[7] as String, v[8] as String,
+                    note = v.getOrNull(12) as? String ?: "",
                 ).also {
                     it.submitted = v[9] as Boolean
                     it.categoryChosen = v[10] as Boolean
                     it.locationChosen = v.getOrNull(11) as? Boolean ?: false
+                    it.expiryEdited = v.getOrNull(13) as? Boolean ?: false
                 }
             },
         )
@@ -274,17 +289,16 @@ fun AddItemForm(
     fun buildDraft(): StockDraft? {
         form.submitted = true
         val qty = form.qty
-        if (!form.nameOk() || qty == null || qty <= 0 || !form.minOk() || !form.buyOk()) return null
+        if (!form.nameOk() || !form.noteOk() || qty == null || qty <= 0 || !form.minOk() || !form.buyOk()) return null
         return StockDraft(
             name = form.cleanName,
             quantity = qty,
             unit = if (unitLocked) match.unit else form.unit,
             expiryDate = form.expiry,
-            // Date type and notes left the form (beta feedback): new items are "Use by".
             dateType = DateType.UseBy,
             location = form.location,
             category = form.category,
-            note = null,
+            note = form.cleanNote,
             minQuantity = form.min.takeIf { form.autoAdd },
             autoAddToGrocery = form.autoAdd,
             buyQuantity = form.buy.takeIf { form.autoAdd },
@@ -328,6 +342,7 @@ fun AddItemForm(
             focusName = prefill == null,
             focusTrigger = focusTrigger,
             smartLocation = match == null,
+            matchedProduct = match,
         )
     }
 }
@@ -366,6 +381,7 @@ fun EditItemSheet(
             autoAdd = product?.autoAddToGrocery == true,
             keepAtLeast = product?.minQuantity?.let(::formatQuantity).orEmpty(),
             buyQuantity = product?.buyQuantity?.let(::formatQuantity).orEmpty(),
+            note = batch.note.orEmpty(),
         ).also {
             it.categoryChosen = true
             it.locationChosen = true
@@ -385,7 +401,7 @@ fun EditItemSheet(
                     onClick = {
                         form.submitted = true
                         val qty = form.qty
-                        if (form.nameOk() && qty != null && qty >= 0 && form.minOk() && form.buyOk()) {
+                        if (form.nameOk() && form.noteOk() && qty != null && qty >= 0 && form.minOk() && form.buyOk()) {
                             onSave(
                                 ItemEdit(
                                     name = form.cleanName,
@@ -394,6 +410,7 @@ fun EditItemSheet(
                                     category = form.category,
                                     expiryDate = form.expiry,
                                     location = form.location,
+                                    note = form.cleanNote,
                                     autoAddToGrocery = form.autoAdd,
                                     minQuantity = form.min.takeIf { form.autoAdd },
                                     buyQuantity = form.buy.takeIf { form.autoAdd },
@@ -462,6 +479,7 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
         category = category,
         expiryDate = expiry,
         location = location,
+        note = cleanNote,
         autoAddToGrocery = autoAdd,
         minQuantity = min.takeIf { autoAdd },
         buyQuantity = buy.takeIf { autoAdd },
@@ -473,6 +491,7 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
     category = rebased.category
     expiry = rebased.expiryDate
     location = rebased.location
+    note = rebased.note.orEmpty()
     val keepUntouched = draft.autoAddToGrocery == base.autoAddToGrocery && draft.minQuantity == base.minQuantity &&
         draft.buyQuantity == base.buyQuantity
     if (keepUntouched) {
@@ -494,16 +513,25 @@ private fun ItemFields(
     focusName: Boolean = false,
     focusTrigger: Int = 0,
     smartLocation: Boolean = false,
+    matchedProduct: Product? = null,
 ) {
+    var noteOpen by rememberSaveable { mutableStateOf(form.note.isNotEmpty()) }
     val nameError = when {
         !form.submitted -> null
         form.cleanName.isEmpty() -> stringResource(R.string.error_name_required)
         form.cleanName.length > PantryLimits.MAX_NAME_LENGTH -> stringResource(R.string.error_name_80)
         else -> null
     }
+    val noteError = if (form.submitted && !form.noteOk()) stringResource(R.string.error_note_200) else null
     val qty = form.qty
     val qtyBad = qty == null || if (allowZero) qty < 0 else qty <= 0
     val qtyError = if (form.submitted && qtyBad) stringResource(R.string.error_quantity) else null
+    val effectiveUnit = unitLockedTo ?: form.unit
+    val suggestedDays = if (form.expiry == null && !allowZero) {
+        ShelfLife.defaultDays(form.category, form.location)
+    } else {
+        null
+    }
     NameField(
         form.name,
         { form.name = it },
@@ -518,7 +546,7 @@ private fun ItemFields(
         Box(modifier) {
             EnumDropdown(
                 label = stringResource(R.string.field_unit),
-                value = unitLockedTo ?: form.unit,
+                value = effectiveUnit,
                 options = unitMenu(),
                 optionLabel = { stringResource(it.label()) },
                 onPick = { form.unit = it },
@@ -528,11 +556,11 @@ private fun ItemFields(
         }
     }
     if (isLargeText()) {
-        QuantityStepper(form.quantity, { form.quantity = it }, qtyError, fill = true)
+        QuantityStepper(form.quantity, { form.quantity = it }, qtyError, fill = true, step = effectiveUnit.stepDelta())
         unitField(Modifier.fillMaxWidth())
     } else {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuantityStepper(form.quantity, { form.quantity = it }, qtyError)
+            QuantityStepper(form.quantity, { form.quantity = it }, qtyError, step = effectiveUnit.stepDelta())
             unitField(Modifier.weight(1f))
         }
     }
@@ -541,11 +569,18 @@ private fun ItemFields(
         today = today,
         location = form.location,
         category = form.category,
-        onChange = { form.expiry = it },
+        suggestedDays = suggestedDays,
+        onChange = {
+            form.expiry = it
+            form.expiryEdited = true
+        },
     )
     LocationChoice(form.location) {
         form.location = it
         form.locationChosen = true
+        if (matchedProduct != null && !form.expiryEdited) {
+            ShelfLife.suggestDays(matchedProduct, it)?.let { days -> form.expiry = today.plusDays(days.toLong()) }
+        }
     }
     // Usually filled in from the product or the name, so it comes after what changes every time.
     EnumDropdown(
@@ -560,6 +595,32 @@ private fun ItemFields(
         },
     )
     AutoAddFields(form)
+    if (noteOpen || form.note.isNotEmpty()) {
+        FormTextField(
+            value = form.note,
+            onValueChange = { form.note = it },
+            label = stringResource(R.string.field_notes),
+            helper = stringResource(R.string.optional),
+            error = noteError,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done,
+            ),
+            modifier = Modifier.testTag("field_note"),
+        )
+    } else {
+        TextButton(
+            onClick = { noteOpen = true },
+            modifier = Modifier.testTag("button_add_note"),
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                stringResource(R.string.action_add_note),
+                style = SpoilNotText.ButtonMedium,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+    }
 }
 
 /**
@@ -710,12 +771,14 @@ internal fun QuantityStepper(
     onChange: (String) -> Unit,
     error: String?,
     fill: Boolean = false,
+    step: Double = 1.0,
     tag: String = "field_quantity",
 ) {
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
     val boxShape = RoundedCornerShape(SpoilNotCorners.Connected)
+    fun roundStep(n: Double) = kotlin.math.round(n * 1000.0) / 1000.0
     BasicTextField(
         value = value,
         onValueChange = onChange,
@@ -738,7 +801,7 @@ internal fun QuantityStepper(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     StepButton(Icons.Rounded.Remove, stringResource(R.string.action_minus_one), start = true) {
-                        parseQuantity(value)?.let { onChange(formatQuantity((it - 1).coerceAtLeast(0.0))) }
+                        parseQuantity(value)?.let { onChange(formatQuantity(roundStep(it - step).coerceAtLeast(0.0))) }
                     }
                     Box(
                         (if (fill) Modifier.weight(1f) else Modifier.width(StepperValueWidth))
@@ -757,7 +820,7 @@ internal fun QuantityStepper(
                         contentAlignment = Alignment.Center,
                     ) { inner() }
                     StepButton(Icons.Rounded.Add, stringResource(R.string.action_plus_one), start = false) {
-                        onChange(formatQuantity((parseQuantity(value) ?: 0.0) + 1))
+                        onChange(formatQuantity(roundStep((parseQuantity(value) ?: 0.0) + step)))
                     }
                 }
                 FieldMessage(error = error, helper = null)
@@ -788,6 +851,7 @@ internal fun ExpiryField(
     onChange: (LocalDate?) -> Unit,
     location: Location = Location.Fridge,
     category: Category = Category.Other,
+    suggestedDays: Int? = null,
     tag: String = "field_expiry",
     containerColor: Color = SpoilNotSurfaces.current.field,
 ) {
@@ -826,6 +890,15 @@ internal fun ExpiryField(
             )
         }
         DateChips(value, today, location = location, category = category, onChange = onChange)
+        if (value == null && suggestedDays != null) {
+            val suggested = today.plusDays(suggestedDays.toLong())
+            SpoilNotFilterChip(
+                text = stringResource(R.string.shelf_life_typical, suggestedDays, formatDate(suggested, today)),
+                selected = false,
+                onClick = { onChange(suggested) },
+                modifier = Modifier.testTag("chip_typical_shelf_life"),
+            )
+        }
     }
     if (picking) {
         val state = rememberDatePickerState(

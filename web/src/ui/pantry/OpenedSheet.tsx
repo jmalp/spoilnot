@@ -2,8 +2,9 @@ import { useId, useState } from 'react';
 import { plural, str } from '../../core/i18n';
 import type { StockBatch } from '../../domain/pantry/models';
 import { addDays, type LocalDate } from '../../domain/time';
-import { BottomSheet, Button, CountStepper, SpoilNotFilterChip } from '../kit';
-import { formatDate, formatQuantity } from './labels';
+import { BottomSheet, Button, CountStepper, SpoilNotFilterChip, TextField } from '../kit';
+import { parseQuantity } from './ItemForm';
+import { amountText, formatDate, formatQuantity } from './labels';
 import './form.css';
 
 /** "Use within" choices for Mark opened, in days; a remembered value outside them is offered too. */
@@ -37,7 +38,10 @@ export function OpenedSheet({
   onDismiss: () => void;
 }) {
   const pieces = batch.unit === 'pcs' && batch.quantity >= 2;
+  const nonPieces = batch.unit !== 'pcs';
   const [count, setCount] = useState(1);
+  const [amountInput, setAmountInput] = useState(() => formatQuantity(batch.quantity));
+  const [submitted, setSubmitted] = useState(false);
   const [days, setDays] = useState(rememberedDays ?? 7);
   const choices = [...new Set([...OPENED_DAY_CHOICES, ...(rememberedDays ? [rememberedDays] : [])])].sort(
     (a, b) => a - b,
@@ -46,6 +50,13 @@ export function OpenedSheet({
   const keepsDate = batch.expiryDate !== null && batch.expiryDate < byDays;
   const max = Math.floor(batch.quantity);
   const withinId = useId();
+  const parsedAmount = parseQuantity(amountInput);
+  const amountBad = nonPieces && (parsedAmount === null || parsedAmount <= 0 || parsedAmount > batch.quantity + 1e-6);
+  const save = () => {
+    setSubmitted(true);
+    if (amountBad) return;
+    onSave(pieces ? count : nonPieces ? parsedAmount! : batch.quantity, days);
+  };
   return (
     <BottomSheet label={str('opened_title', batch.productName)} onDismiss={onDismiss} testId="sheet_opened">
       <div className="sn-opened">
@@ -64,6 +75,16 @@ export function OpenedSheet({
               valueTestId="opened_count"
             />
           </div>
+        )}
+        {nonPieces && (
+          <TextField
+            label={str('opened_amount_label', amountText(batch.quantity, batch.unit))}
+            value={amountInput}
+            onValueChange={setAmountInput}
+            inputMode="decimal"
+            error={submitted && amountBad ? str('error_quantity') : undefined}
+            data-testid="opened_amount"
+          />
         )}
         <div className="sn-field-group">
           <p className="t-field-label c-on-surface-variant" id={withinId}>
@@ -87,7 +108,7 @@ export function OpenedSheet({
             : str('opened_new_date', formatDate(byDays, today))}
         </p>
         <p className="t-body-small c-on-surface-variant">{str('opened_remembered', batch.productName)}</p>
-        <Button primary onClick={() => onSave(pieces ? count : batch.quantity, days)} data-testid="button_mark_opened">
+        <Button primary onClick={save} data-testid="button_mark_opened">
           {str('action_mark_opened')}
         </Button>
       </div>

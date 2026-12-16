@@ -56,6 +56,7 @@ export type ItemEdit = {
   category: Category;
   expiryDate: LocalDate | null;
   location: Location;
+  note?: string | null;
   autoAddToGrocery: boolean;
   minQuantity: number | null;
   buyQuantity: number | null;
@@ -132,6 +133,7 @@ export class PantryService {
     let product: Product;
     if (!existing) {
       const recent = ShelfLife.record([], this.today(), draft.expiryDate);
+      const byLocation = ShelfLife.recordByLocation(undefined, draft.location, this.today(), draft.expiryDate);
       product = {
         id: this.writer.newId(),
         name,
@@ -145,6 +147,7 @@ export class PantryService {
         restockArmed: true,
         typicalShelfLifeDays: ShelfLife.median(recent),
         recentShelfLifeDays: recent,
+        shelfLifeByLocation: byLocation,
         createdAt: null,
         lastAddedQuantity: draft.quantity,
         aliases: [],
@@ -153,6 +156,12 @@ export class PantryService {
       changes.push({ type: 'pantry.createProduct', product });
     } else {
       const recent = ShelfLife.record(existing.recentShelfLifeDays, this.today(), draft.expiryDate);
+      const byLocation = ShelfLife.recordByLocation(
+        existing.shelfLifeByLocation,
+        draft.location,
+        this.today(),
+        draft.expiryDate,
+      );
       const hasStock = data.batches.some((b) => b.productId === existing.id && b.quantity > 0);
       // The unit is fixed once a product has stock (invariant 3).
       const unit = hasStock ? existing.unit : draft.unit;
@@ -161,6 +170,7 @@ export class PantryService {
           ...existing,
           unit,
           recentShelfLifeDays: recent,
+          shelfLifeByLocation: byLocation,
           typicalShelfLifeDays: ShelfLife.median(recent) ?? existing.typicalShelfLifeDays,
           // An amount in another unit would be meaningless in this one.
           lastAddedQuantity: unit === draft.unit ? draft.quantity : existing.lastAddedQuantity,
@@ -250,17 +260,25 @@ export class PantryService {
     );
   }
 
-  /** Deletes the batch and counts it as used for Insights (DESIGN 5.7). Undo restores it and the count. */
-  async usedUp(householdId: string, actor: Actor, batch: StockBatch): Promise<Undo> {
+  /** Deletes the batch and counts it as used for Insights (DESIGN 5.7). Undo restores it, the count, and [undoExtra]. */
+  async usedUp(
+    householdId: string,
+    actor: Actor,
+    batch: StockBatch,
+    extra: HouseholdChange[] = [],
+    undoExtra: HouseholdChange[] = [],
+  ): Promise<Undo> {
     const counted = StatsChanges.usedUp(this.today());
-    await this.write(householdId, actor, [{ type: 'pantry.deleteBatch', batchId: batch.id }, counted]);
-    return undoOf({ type: 'pantry.restoreBatch', batch }, StatsChanges.undo(counted));
+    const del: PantryChange = { type: 'pantry.deleteBatch', batchId: batch.id };
+    const restore: PantryChange = { type: 'pantry.restoreBatch', batch };
+    await this.writer.apply(householdId, actor, [del, counted, ...extra]);
+    return { changes: [restore, StatsChanges.undo(counted), ...undoExtra] };
   }
 
   /**
    * Marks [count] of [batch] opened today, to be used within [days] (DESIGN 5.2). The date only ever moves earlier.
-   * Opening some of a batch kept in pieces moves those to a batch of their own; otherwise the whole batch is opened.
-   * [product] remembers [days]. Undo puts the batch back as it was (the remembered days stay).
+   * Opening part of a batch (pieces or weight/volume) splits those into a batch of their own; otherwise the whole
+   * batch is opened. [product] remembers [days]. Undo puts the batch back as it was (the remembered days stay).
    */
   async markOpened(
     householdId: string,
@@ -276,7 +294,7 @@ export class PantryService {
     const expiry = batch.expiryDate ? minDate(batch.expiryDate, byDays) : byDays;
     const changes: Change[] = [];
     const undo: Change[] = [];
-    if (batch.unit === 'pcs' && count > 0 && count < batch.quantity - EPSILON) {
+    if (count > 0 && count < batch.quantity - EPSILON) {
       const part: StockBatch = {
         ...batch,
         id: this.writer.newId(),
@@ -350,9 +368,16 @@ export class PantryService {
     return { changes: [...undo, ...undoExtra] };
   }
 
-  /** Deletes the batch, logs why (DESIGN 5.2) and counts it. Undo restores the batch, the log entry and the count. */
-  async throwAway(householdId: string, actor: Actor, batch: StockBatch, reason: DiscardReason): Promise<Undo> {
-    return (await this.throwAwayAll(householdId, actor, [batch], reason))!;
+  /** Deletes the batch, logs why (DESIGN 5.2) and counts it. Undo restores the batch, the log entry, the count, and [undoExtra]. */
+  async throwAway(
+    householdId: string,
+    actor: Actor,
+    batch: StockBatch,
+    reason: DiscardReason,
+    extra: HouseholdChange[] = [],
+    undoExtra: HouseholdChange[] = [],
+  ): Promise<Undo> {
+    return (await this.throwAwayAll(householdId, actor, [batch], reason, extra, undoExtra))!;
   }
 
   /** Throws [batches] away in one write, each logged, counted once. One Undo puts them all back. */
@@ -361,13 +386,16 @@ export class PantryService {
     actor: Actor,
     batches: StockBatch[],
     reason: DiscardReason,
+    extra: HouseholdChange[] = [],
+    undoExtra: HouseholdChange[] = [],
   ): Promise<Undo | null> {
     if (batches.length === 0) return null;
-    const changes: Change[] = [];
-    const undo: Change[] = [];
+    const changes: HouseholdChange[] = [];
+    const undo: HouseholdChange[] = [];
     for (const batch of batches) {
       const eventId = this.writer.newId();
-      changes.push({ type: 'pantry.deleteBatch', batchId: batch.id }, {
+      const del: PantryChange = { type: 'pantry.deleteBatch', batchId: batch.id };
+      const log: PantryChange = {
         type: 'pantry.logEvent',
         eventId,
         eventType: 'discarded',
@@ -375,25 +403,57 @@ export class PantryService {
         name: batch.productName,
         quantity: batch.quantity,
         reason,
-      } satisfies PantryChange);
-      undo.push({ type: 'pantry.restoreBatch', batch }, { type: 'pantry.deleteEvent', eventId });
+      };
+      const restore: PantryChange = { type: 'pantry.restoreBatch', batch };
+      const delEvent: PantryChange = { type: 'pantry.deleteEvent', eventId };
+      changes.push(del, log);
+      undo.push(restore, delEvent);
     }
     // One count for all of them: one write to this month's stats instead of one each.
     const counted = StatsChanges.thrownAway(this.today(), reason, batches.length);
-    changes.push(counted);
-    undo.push(StatsChanges.undo(counted));
+    changes.push(counted, ...extra);
+    undo.push(StatsChanges.undo(counted), ...undoExtra);
     await this.writer.apply(householdId, actor, changes);
     return { changes: undo };
   }
 
-  /** The Move action: the location only (after v1, DESIGN 9.4). */
-  async move(householdId: string, actor: Actor, batch: StockBatch, location: Location): Promise<null> {
+  /**
+   * Moves all or part of [batch] to [location], optionally updating its expiration date (e.g. when freezing or
+   * thawing). Partial moves split [quantity] into a new batch at [location]. Returns Undo.
+   */
+  async move(
+    householdId: string,
+    actor: Actor,
+    batch: StockBatch,
+    location: Location,
+    quantity: number = batch.quantity,
+    expiryDate: LocalDate | null = batch.expiryDate,
+  ): Promise<Undo | null> {
+    if (!(quantity > 0)) throw new Error('Quantity must be above 0');
+    const splits = quantity < batch.quantity - EPSILON;
+    if (splits) {
+      const part: StockBatch = {
+        ...batch,
+        id: this.writer.newId(),
+        quantity,
+        location,
+        expiryDate,
+        createdAt: null,
+      };
+      await this.write(householdId, actor, [
+        { type: 'pantry.addToBatch', batchId: batch.id, delta: -quantity },
+        { type: 'pantry.createBatch', batch: part },
+      ]);
+      return undoOf(
+        { type: 'pantry.deleteBatch', batchId: part.id },
+        { type: 'pantry.addToBatch', batchId: batch.id, delta: quantity },
+      );
+    }
     const before = batchEditOf(batch);
-    if (before.location === location) return null;
-    await this.write(householdId, actor, [
-      { type: 'pantry.updateBatch', batchId: batch.id, before, after: { ...before, location } },
-    ]);
-    return null;
+    const after: BatchEdit = { ...before, location, expiryDate };
+    if (before.location === after.location && before.expiryDate === after.expiryDate) return null;
+    await this.write(householdId, actor, [{ type: 'pantry.updateBatch', batchId: batch.id, before, after }]);
+    return undoOf({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
   }
 
   /**
@@ -480,12 +540,14 @@ export class PantryService {
     const delta = edit.quantity - was.quantity;
     if (delta !== 0) changes.push({ type: 'pantry.addToBatch', batchId: batch.id, delta });
     const before = batchEditOf(batch);
+    const nextNote = edit.note === undefined ? before.note : cleanNote(edit.note);
     const after: BatchEdit = {
       ...before,
       expiryDate: edit.expiryDate !== was.expiryDate ? edit.expiryDate : before.expiryDate,
       location: edit.location !== was.location ? edit.location : before.location,
+      note: (edit.note ?? null) !== (was.note ?? null) ? nextNote : before.note,
     };
-    if (after.expiryDate !== before.expiryDate || after.location !== before.location)
+    if (after.expiryDate !== before.expiryDate || after.location !== before.location || after.note !== before.note)
       changes.push({ type: 'pantry.updateBatch', batchId: batch.id, before, after });
 
     // The product as this phone has it now; only the fields the person changed are set on it.

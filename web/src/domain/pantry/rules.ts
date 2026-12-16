@@ -1,5 +1,6 @@
 // Small pantry rules (DESIGN 5.2, 8.1), ported from NameKey, NaturalOrder, ExpiryStatus and ShelfLife.
-import { addDays, daysBetween, type LocalDate } from '../time';
+import { addDays, addMonths, daysBetween, type LocalDate } from '../time';
+import type { Category, Location, Product } from './models';
 
 /**
  * Whitespace, one definition for both apps (after v1, WEB-06): Unicode's White_Space characters (tab to carriage
@@ -71,17 +72,34 @@ export const Expiry = {
 };
 
 /**
- * Learning shelf life (DESIGN 5.2): the median of (expiry date minus date added) over the last 5 batches, used only to
- * pre-fill the expiry date.
+ * Learning shelf life (DESIGN 5.2): the median of (expiry date minus date added) over the last 5 batches, tracked
+ * both overall and per storage location, with conservative category+location cold-start defaults (after v1).
  */
 export const ShelfLife = {
   WINDOW: 5,
+  MAX_DAYS: 3650,
   /** The recent shelf lives after a batch added on [added] with [expiry]. */
   record(recent: number[], added: LocalDate, expiry: LocalDate | null): number[] {
     if (expiry === null) return recent;
     const days = daysBetween(added, expiry);
-    if (days < 0) return recent;
+    if (days < 0 || days > this.MAX_DAYS) return recent;
     return [...recent, days].slice(-this.WINDOW);
+  },
+  /** Records [expiry] under [location], keeping the last [WINDOW] shelf lives for that location. */
+  recordByLocation(
+    byLocation: Partial<Record<Location, number[]>> | undefined,
+    location: Location,
+    added: LocalDate,
+    expiry: LocalDate | null,
+  ): Partial<Record<Location, number[]>> {
+    const current = byLocation ?? {};
+    if (expiry === null) return current;
+    const days = daysBetween(added, expiry);
+    if (days < 0 || days > this.MAX_DAYS) return current;
+    return {
+      ...current,
+      [location]: [...(current[location] ?? []), days].slice(-this.WINDOW),
+    };
   },
   /** Median, rounding the mean of the two middle values half up for an even count; null when empty. */
   median(values: number[]): number | null {
@@ -89,6 +107,62 @@ export const ShelfLife = {
     const sorted = [...values].sort((a, b) => a - b);
     const mid = Math.floor(sorted.length / 2);
     return sorted.length % 2 === 1 ? sorted[mid]! : Math.floor((sorted[mid - 1]! + sorted[mid]! + 1) / 2);
+  },
+  /** Conservative built-in cold-start shelf life in days for a (category, location) pair, or null when open-ended. */
+  defaultDays(category: Category, location: Location): number | null {
+    if (location === 'freezer') return 90;
+    if (location === 'pantry') {
+      switch (category) {
+        case 'pantry_staples':
+          return 180;
+        case 'snacks':
+          return 60;
+        case 'bakery':
+          return 5;
+        case 'drinks':
+          return 90;
+        case 'produce':
+          return 7;
+        default:
+          return null;
+      }
+    }
+    if (location === 'fridge') {
+      switch (category) {
+        case 'meat_fish':
+          return 3;
+        case 'cooked':
+          return 4;
+        case 'produce':
+        case 'dairy':
+        case 'bakery':
+          return 7;
+        case 'drinks':
+        case 'snacks':
+          return 14;
+        case 'pantry_staples':
+          return 30;
+        default:
+          return null;
+      }
+    }
+    return null;
+  },
+  /** Best learned shelf life for [product] in [location], preferring location-specific history. */
+  suggestDays(product: Product | null, location: Location): number | null {
+    if (!product) return null;
+    const locValues = product.shelfLifeByLocation?.[location];
+    const locMedian = locValues && locValues.length > 0 ? this.median(locValues) : null;
+    if (locMedian !== null) return locMedian;
+    // Moving a non-freezer product to the freezer shouldn't inherit its short fridge shelf life.
+    if (location === 'freezer' && product.defaultLocation !== 'freezer') return 90;
+    return product.typicalShelfLifeDays;
+  },
+  /** Suggested expiry date when freezing or thawing a batch; null when no special change applies. */
+  moveSuggestedExpiry(from: Location, to: Location, today: LocalDate): LocalDate | null {
+    if (from !== 'freezer' && to === 'freezer') return addMonths(today, 3);
+    if (from === 'freezer' && to === 'fridge') return addDays(today, 3);
+    return null;
   },
   suggestExpiry: (typicalDays: number | null, today: LocalDate): LocalDate | null =>
     typicalDays === null ? null : addDays(today, typicalDays),

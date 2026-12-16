@@ -37,7 +37,7 @@ object ItemEditWatch {
         val then = base.edit
         if (now == then) return EditWatch.Unchanged
         val batchChanged = now.quantity != then.quantity || now.expiryDate != then.expiryDate ||
-            now.location != then.location
+            now.location != then.location || now.note != then.note
         val by = if (batchChanged) batch.updatedBy else product?.updatedBy ?: batch.updatedBy
         return if (by != null && by == myUid) EditWatch.Unchanged else EditWatch.Changed(by, live)
     }
@@ -60,6 +60,7 @@ object ItemEditWatch {
             autoAddToGrocery = if (keepTouched) draft.autoAddToGrocery else live.autoAddToGrocery,
             minQuantity = if (keepTouched) draft.minQuantity else live.minQuantity,
             buyQuantity = if (keepTouched) draft.buyQuantity else live.buyQuantity,
+            note = if (draft.note == base.note) live.note else draft.note,
         )
     }
 }

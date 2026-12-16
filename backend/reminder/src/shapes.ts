@@ -17,8 +17,8 @@ const AUDIT = ['createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deletedAt'];
 
 export const FIELDS = {
   products: ['name', 'nameKey', 'category', 'defaultLocation', 'unit', 'minQuantity', 'autoAddToGrocery', 'buyQuantity',
-    'restockArmed', 'typicalShelfLifeDays', 'recentShelfLifeDays', 'lastAddedQuantity', 'openedShelfLifeDays', 'aliases',
-    ...AUDIT],
+    'restockArmed', 'typicalShelfLifeDays', 'recentShelfLifeDays', 'shelfLifeByLocation', 'lastAddedQuantity',
+    'openedShelfLifeDays', 'aliases', ...AUDIT],
   stock: ['productId', 'productName', 'unit', 'category', 'quantity', 'expiryDate', 'dateType', 'location', 'note',
     'openedOn', ...AUDIT],
   stats: ['used', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'updatedAt', 'updatedBy'],
@@ -83,6 +83,9 @@ const CHECKS: Record<Collection, Check[]> = {
     ['restockArmed', optBool],
     ['typicalShelfLifeDays', (v) => optInt(v, 0, 100_000)],
     ['recentShelfLifeDays', (v) => optStrList(v, 100, 1000)],
+    ['shelfLifeByLocation', (v) => absent(v) || (isPlainObject(v) && Object.entries(v).every(
+      ([loc, list]) => LOCATIONS.includes(loc) && optStrList(list, 10, 100),
+    ))],
     ['aliases', (v) => optStrList(v, 30, 30 * 80)],
     ['openedShelfLifeDays', (v) => optInt(v, 1, 365)],
     ...audit,

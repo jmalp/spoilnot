@@ -5,6 +5,7 @@ import {
   defaultLocationFor,
   LOCATIONS,
   PantryLimits,
+  stepDelta,
   unitMenu,
   type Category,
   type Location,
@@ -28,6 +29,7 @@ import {
   Menu,
   MenuItem,
   SelectField,
+  SpoilNotFilterChip,
   StepButton,
   Switch,
   TextField,
@@ -56,8 +58,11 @@ type FormState = {
   categoryChosen?: boolean;
   /** Location was picked by hand (or filled from an existing product), so category changes no longer move it. */
   locationChosen?: boolean;
+  /** Expiry was set or cleared by hand, so changing location no longer overwrites it with a shelf-life suggestion. */
+  expiryEdited?: boolean;
   expiry: LocalDate | null;
   location: Location;
+  note: string;
   autoAdd: boolean;
   keepAtLeast: string;
   buyQuantity: string;
@@ -71,8 +76,10 @@ const emptyForm = (): FormState => ({
   category: 'other',
   categoryChosen: false,
   locationChosen: false,
+  expiryEdited: false,
   expiry: null,
   location: 'fridge',
+  note: '',
   autoAdd: false,
   keepAtLeast: '',
   buyQuantity: '',
@@ -80,6 +87,7 @@ const emptyForm = (): FormState => ({
 });
 
 function fillFrom(form: FormState, product: Product, today: LocalDate): FormState {
+  const days = ShelfLife.suggestDays(product, product.defaultLocation);
   return {
     ...form,
     name: product.name,
@@ -88,7 +96,8 @@ function fillFrom(form: FormState, product: Product, today: LocalDate): FormStat
     category: product.category,
     categoryChosen: true,
     locationChosen: true,
-    expiry: ShelfLife.suggestExpiry(product.typicalShelfLifeDays, today) ?? form.expiry,
+    expiryEdited: false,
+    expiry: days !== null ? addDays(today, days) : form.expiry,
     autoAdd: product.autoAddToGrocery,
     keepAtLeast: product.minQuantity !== null ? formatQuantity(product.minQuantity) : '',
     buyQuantity: product.buyQuantity !== null ? formatQuantity(product.buyQuantity) : '',
@@ -98,6 +107,7 @@ function fillFrom(form: FormState, product: Product, today: LocalDate): FormStat
 const optional = (text: string) => (text.trim() === '' ? null : parseQuantity(text));
 const cleanName = (form: FormState) => NameKey.clean(form.name);
 const nameOk = (form: FormState) => cleanName(form) !== '' && cleanName(form).length <= PantryLimits.MAX_NAME_LENGTH;
+const noteOk = (form: FormState) => form.note.trim().length <= PantryLimits.MAX_NOTE_LENGTH;
 /** With auto-add on, Keep at least is required and above 0. */
 const minOk = (form: FormState) => !form.autoAdd || (optional(form.keepAtLeast) ?? 0) > 0;
 const buyOk = (form: FormState) =>
@@ -148,22 +158,29 @@ export function AddItemSheet({
       setForm({ ...next, location: defaultLocationFor(next.category) });
       return;
     }
+    if (next.location !== form.location && match && !next.expiryEdited) {
+      const days = ShelfLife.suggestDays(match, next.location);
+      if (days !== null) {
+        setForm({ ...next, expiry: addDays(today, days) });
+        return;
+      }
+    }
     setForm(next);
   };
   const submit = (addAnother: boolean) => {
     const qty = parseQuantity(form.quantity);
     setForm({ ...form, submitted: true });
-    if (!nameOk(form) || qty === null || qty <= 0 || !minOk(form) || !buyOk(form)) return;
+    if (!nameOk(form) || !noteOk(form) || qty === null || qty <= 0 || !minOk(form) || !buyOk(form)) return;
+    const note = form.note.trim();
     const draft: StockDraft = {
       name: cleanName(form),
       quantity: qty,
       unit: unitLockedTo ?? form.unit,
       expiryDate: form.expiry,
-      // Date type and notes left the form (beta feedback): new items are Use by.
       dateType: 'use_by',
       location: form.location,
       category: form.category,
-      note: null,
+      note: note === '' ? null : note,
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       autoAddToGrocery: form.autoAdd,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
@@ -257,6 +274,7 @@ export function EditItemSheet({
     locationChosen: true,
     expiry: batch.expiryDate,
     location: batch.location,
+    note: batch.note ?? '',
     autoAdd: product?.autoAddToGrocery === true,
     keepAtLeast: product?.minQuantity != null ? formatQuantity(product.minQuantity) : '',
     buyQuantity: product?.buyQuantity != null ? formatQuantity(product.buyQuantity) : '',
@@ -265,7 +283,8 @@ export function EditItemSheet({
   const save = () => {
     const qty = parseQuantity(form.quantity);
     setForm({ ...form, submitted: true });
-    if (!nameOk(form) || qty === null || qty < 0 || !minOk(form) || !buyOk(form)) return;
+    if (!nameOk(form) || !noteOk(form) || qty === null || qty < 0 || !minOk(form) || !buyOk(form)) return;
+    const note = form.note.trim();
     onSave({
       name: cleanName(form),
       quantity: qty,
@@ -273,6 +292,7 @@ export function EditItemSheet({
       category: form.category,
       expiryDate: form.expiry,
       location: form.location,
+      note: note === '' ? null : note,
       autoAddToGrocery: form.autoAdd,
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
@@ -340,6 +360,7 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     category: form.category,
     expiryDate: form.expiry,
     location: form.location,
+    note: form.note.trim() === '' ? null : form.note.trim(),
     autoAddToGrocery: form.autoAdd,
     minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
     buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
@@ -357,6 +378,7 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     category: rebased.category,
     expiry: rebased.expiryDate,
     location: rebased.location,
+    note: rebased.note ?? '',
     ...(keepUntouched
       ? {
           autoAdd: now.autoAddToGrocery,
@@ -419,6 +441,7 @@ function ItemFields({
   nameInputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
+  const [noteOpen, setNoteOpen] = useState(form.note !== '');
   const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
   const name = cleanName(form);
   const nameError = !form.submitted
@@ -428,10 +451,13 @@ function ItemFields({
       : name.length > PantryLimits.MAX_NAME_LENGTH
         ? str('error_name_80')
         : undefined;
+  const noteError = form.submitted && !noteOk(form) ? str('error_note_200') : undefined;
   const qty = parseQuantity(form.quantity);
   const qtyBad = qty === null || (allowZero ? qty < 0 : qty <= 0);
   // A compact stepper beside the unit; stacked from 1.5x text, as in the app (isLargeText).
   const large = isLargeText();
+  const effectiveUnit = unitLockedTo ?? form.unit;
+  const suggestedDays = form.expiry === null && !allowZero ? ShelfLife.defaultDays(form.category, form.location) : null;
   return (
     <>
       <NameField
@@ -449,10 +475,11 @@ function ItemFields({
           onChange={(v) => set({ quantity: v })}
           error={form.submitted && qtyBad ? str('error_quantity') : undefined}
           fill={large}
+          step={stepDelta(effectiveUnit)}
         />
         <SelectField
           label={str('field_unit')}
-          value={unitLockedTo ?? form.unit}
+          value={effectiveUnit}
           options={unitMenu(imperialFirst)}
           optionLabel={unitLabel}
           onPick={(unit) => set({ unit })}
@@ -466,7 +493,8 @@ function ItemFields({
         today={today}
         location={form.location}
         category={form.category}
-        onChange={(expiry) => set({ expiry })}
+        suggestedDays={suggestedDays}
+        onChange={(expiry) => set({ expiry, expiryEdited: true })}
       />
       <LocationChoice selected={form.location} onPick={(location) => set({ location, locationChosen: true })} />
       {/* Usually filled in from the product or the name, so it comes after what changes every time. */}
@@ -517,6 +545,22 @@ function ItemFields({
             error={form.submitted && !buyOk(form) ? str('error_number') : undefined}
           />
         </>
+      )}
+      {noteOpen || form.note !== '' ? (
+        <TextField
+          label={str('field_notes')}
+          value={form.note}
+          onValueChange={(note) => set({ note })}
+          supportingText={str('optional')}
+          error={noteError}
+          data-testid="field_note"
+        />
+      ) : (
+        <div className="sn-form-note-toggle">
+          <Button variant="text" icon="round/add" onClick={() => setNoteOpen(true)} data-testid="button_add_note">
+            {str('action_add_note')}
+          </Button>
+        </div>
       )}
     </>
   );
@@ -597,15 +641,18 @@ export function QuantityStepper({
   onChange,
   error,
   fill,
+  step = 1,
   testId = 'field_quantity',
 }: {
   value: string;
   onChange: (v: string) => void;
   error?: string;
   fill: boolean;
+  step?: number;
   testId?: string;
 }) {
   const id = useId();
+  const round = (n: number) => Math.round(n * 1000) / 1000;
   return (
     <div
       className={`sn-stepper-field ${error ? 'sn-stepper-field--error' : ''} ${fill ? 'sn-stepper-field--fill' : ''}`}
@@ -618,7 +665,7 @@ export function QuantityStepper({
           icon="round/remove"
           label={str('action_minus_one')}
           start
-          onClick={() => onChange(formatQuantity(Math.max(0, (parseQuantity(value) ?? 0) - 1)))}
+          onClick={() => onChange(formatQuantity(Math.max(0, round((parseQuantity(value) ?? 0) - step))))}
         />
         <input
           id={id}
@@ -633,7 +680,7 @@ export function QuantityStepper({
         <StepButton
           icon="round/add"
           label={str('action_plus_one')}
-          onClick={() => onChange(formatQuantity((parseQuantity(value) ?? 0) + 1))}
+          onClick={() => onChange(formatQuantity(round((parseQuantity(value) ?? 0) + step)))}
         />
       </div>
       <FieldMessage id={error ? `${id}-error` : undefined} error={error} />
@@ -650,6 +697,7 @@ export function ExpiryField({
   today,
   location = 'fridge',
   category = 'other',
+  suggestedDays = null,
   onChange,
   testId = 'field_expiry',
 }: {
@@ -657,6 +705,7 @@ export function ExpiryField({
   today: LocalDate;
   location?: Location;
   category?: Category;
+  suggestedDays?: number | null;
   onChange: (d: LocalDate | null) => void;
   testId?: string;
 }) {
@@ -669,6 +718,7 @@ export function ExpiryField({
         statusText(value, 'use_by', today),
       )
     : str('status_no_date');
+  const suggestedDate = suggestedDays !== null ? addDays(today, suggestedDays) : null;
   return (
     <div className="sn-field-group">
       <span className="t-field-label c-on-surface-variant" id={labelId}>
@@ -688,6 +738,16 @@ export function ExpiryField({
         <Icon name="round/expand_more" size={20} />
       </button>
       <DateChips value={value} today={today} location={location} category={category} onChange={onChange} />
+      {suggestedDays !== null && suggestedDate !== null && value === null && (
+        <div className="sn-shelf-life-hint">
+          <SpoilNotFilterChip
+            label={str('shelf_life_typical', suggestedDays, formatDate(suggestedDate, today))}
+            selected={false}
+            onClick={() => onChange(suggestedDate)}
+            data-testid="chip_typical_shelf_life"
+          />
+        </div>
+      )}
       {picking && (
         <DatePickerDialog
           value={value}

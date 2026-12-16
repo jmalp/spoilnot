@@ -352,14 +352,19 @@ class PantryServiceTest {
         min: Double? = null,
         buy: Double? = null,
         location: Location = Location.Freezer,
-    ) = ItemEdit(name, quantity, unit, category, TODAY.plusDays(4), location, autoAdd, min, buy)
+        note: String? = null,
+    ) = ItemEdit(name, quantity, unit, category, TODAY.plusDays(4), location, autoAdd, min, buy, note)
 
     @Test
-    fun `the edit window changes the purchase and its product in one write, keeping date type and note`() {
+    fun `the edit window changes the purchase and its product in one write, keeping date type and updating note`() {
         val milk = product("milk")
         val b1 = batch("b1", "milk").copy(dateType = DateType.BestBefore, note = "Lactose free")
         val data = PantryData(listOf(milk), listOf(b1), false)
-        val changes = planEdit(b1, itemEdit(name = "Oat milk", autoAdd = true, min = 2.0, buy = 4.0), data)
+        val changes = planEdit(
+            b1,
+            itemEdit(name = "Oat milk", autoAdd = true, min = 2.0, buy = 4.0, note = "Lactose free"),
+            data,
+        )
         val batch = changes.filterIsInstance<PantryChange.UpdateBatch>().single()
         assertEquals(BatchEdit(TODAY.plusDays(4), DateType.BestBefore, Location.Freezer, "Lactose free"), batch.after)
         assertEquals(PantryChange.AddToBatch("b1", 1.0), changes.filterIsInstance<PantryChange.AddToBatch>().single())
@@ -502,6 +507,61 @@ class PantryServiceTest {
         assertThrows(AppError.NameTaken::class.java) {
             planEdit(data.batches[0], itemEdit(name = "eggs"), data)
         }
+    }
+
+    @Test
+    fun `partial move splits into a new batch with updated expiry and one undo`() = runTest {
+        val chicken = batch("c1", "chicken", quantity = 1000.0, location = Location.Fridge)
+            .copy(unit = QuantityUnit.Grams)
+        val frozenExpiry = TODAY.plusMonths(3)
+        val undo = service.move("h", actor, chicken, Location.Freezer, 500.0, frozenExpiry)!!
+        assertEquals(
+            listOf(PantryChange.AddToBatch("c1", -500.0)),
+            repo.last.filterIsInstance<PantryChange.AddToBatch>(),
+        )
+        val created = repo.last.filterIsInstance<PantryChange.CreateBatch>().single().batch
+        assertEquals(500.0, created.quantity, 0.0)
+        assertEquals(Location.Freezer, created.location)
+        assertEquals(frozenExpiry, created.expiryDate)
+        assertEquals(
+            listOf(PantryChange.DeleteBatch(created.id), PantryChange.AddToBatch("c1", 500.0)),
+            undo.changes,
+        )
+    }
+
+    @Test
+    fun `markOpened splits weight or volume batches when opening part of the batch`() = runTest {
+        val milk = batch("m1", "milk", quantity = 1000.0).copy(unit = QuantityUnit.Milliliters)
+        val undo = service.markOpened("h", actor, milk, 250.0, 5, null)
+        assertEquals(
+            listOf(PantryChange.AddToBatch("m1", -250.0)),
+            repo.last.filterIsInstance<PantryChange.AddToBatch>(),
+        )
+        val created = repo.last.filterIsInstance<PantryChange.CreateBatch>().single().batch
+        assertEquals(250.0, created.quantity, 0.0)
+        assertEquals(TODAY, created.openedOn)
+        assertEquals(2, undo.changes.size)
+    }
+
+    @Test
+    fun `shelf life learns per location, suggests defaults, and computes freeze or thaw dates`() {
+        var byLoc = ShelfLife.recordByLocation(emptyMap(), Location.Fridge, TODAY, TODAY.plusDays(5))
+        byLoc = ShelfLife.recordByLocation(byLoc, Location.Fridge, TODAY, TODAY.plusDays(7))
+        byLoc = ShelfLife.recordByLocation(byLoc, Location.Freezer, TODAY, TODAY.plusDays(90))
+        val chicken = product("chicken").copy(
+            category = Category.MeatFish,
+            typicalShelfLifeDays = 4,
+            shelfLifeByLocation = byLoc,
+        )
+        assertEquals(6, ShelfLife.suggestDays(chicken, Location.Fridge))
+        assertEquals(90, ShelfLife.suggestDays(chicken, Location.Freezer))
+        assertEquals(4, ShelfLife.suggestDays(chicken, Location.Pantry))
+        assertEquals(7, ShelfLife.defaultDays(Category.Dairy, Location.Fridge))
+        assertEquals(90, ShelfLife.defaultDays(Category.MeatFish, Location.Freezer))
+        assertNull(ShelfLife.defaultDays(Category.Other, Location.Fridge))
+        assertEquals(TODAY.plusMonths(3), ShelfLife.moveSuggestedExpiry(Location.Fridge, Location.Freezer, TODAY))
+        assertEquals(TODAY.plusDays(3), ShelfLife.moveSuggestedExpiry(Location.Freezer, Location.Fridge, TODAY))
+        assertNull(ShelfLife.moveSuggestedExpiry(Location.Fridge, Location.Pantry, TODAY))
     }
 
     private class RecordingWriter(private val refuse: Boolean = false) : HouseholdWriter {

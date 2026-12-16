@@ -187,11 +187,11 @@ test('swipe to use up and Undo; throw away with a reason; mark some opened; anot
   await expect(rows(other).filter({ hasText: 'Opened' })).toHaveCount(1);
   // And a change there reaches the first phone.
   await other.getByTestId('menu_milk').click();
-  await other.getByRole('menuitem', { name: 'Used up' }).click();
+  await other.getByRole('menuitem', { name: 'Used up', exact: true }).click();
   await expect(page.getByTestId('pantry_item_milk')).toHaveCount(0);
   // A row changed there is highlighted here for a moment (DESIGN 6.4).
   await other.getByTestId('menu_rice').click();
-  await other.getByRole('menuitem', { name: 'Add 1' }).click();
+  await other.getByRole('menuitem', { name: 'Add 50 g' }).click();
   await expect(page.getByTestId('pantry_item_rice')).toHaveAttribute('data-remote', 'true');
   await expect(page.getByTestId('pantry_item_rice')).not.toHaveAttribute('data-remote', 'true', { timeout: 4000 });
 });
@@ -248,4 +248,53 @@ test('a new filter starts the list at the top, also when the default view has no
   await expect(rows(page)).toHaveCount(30);
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0);
   await expect(rows(page).first()).toBeInViewport();
+});
+
+test('freeze split with undo, use some, used up & add to list, and optional note', async ({ page }) => {
+  const email = uniqueEmail('Sam');
+  const household = uniqueHouseholdName('Batch5');
+  await openApp(page);
+  await signUp(page, 'Sam', email);
+  await createHousehold(page, household);
+  await seedPantry(await householdId(household), await uidOf(email), [
+    { id: 'chicken', name: 'Chicken', quantity: 1000, unit: 'g', location: 'fridge', expiry: inDays(3) },
+    { id: 'milk', name: 'Milk', quantity: 1, unit: 'pcs', location: 'fridge', expiry: inDays(5) },
+  ]);
+  await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
+  await expect(rows(page)).toHaveCount(2);
+
+  // Move half of Chicken to Freezer with updated expiry, then Undo.
+  await page.getByTestId('menu_chicken').click();
+  await page.getByRole('menuitem', { name: 'Move' }).click();
+  await page.getByTestId('move_to_freezer').click();
+  await page.getByTestId('move_amount').fill('500');
+  await page.getByTestId('button_move_confirm').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Chicken moved to Freezer' })).toBeVisible();
+  await expect(rows(page).filter({ hasText: 'Chicken' })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows(page).filter({ hasText: 'Chicken' })).toHaveCount(1);
+
+  // Use some (½ chip) on Chicken (1000 g -> 500 g).
+  await page.getByTestId('menu_chicken').click();
+  await page.getByRole('menuitem', { name: 'Use some…' }).click();
+  await page.getByTestId('chip_use_half').click();
+  await page.getByTestId('button_use_some_confirm').click();
+  await expect(page.getByTestId('pantry_item_chicken')).toContainText('500 g');
+
+  // Used up & add to list on Milk.
+  await page.getByTestId('menu_milk').click();
+  await page.getByRole('menuitem', { name: 'Used up & add to list' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Milk used up and added to list' })).toBeVisible();
+  await expect(page.getByTestId('pantry_item_milk')).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('button', { name: 'Groceries' }).click();
+  await expect(page.getByText('Milk')).toBeVisible();
+
+  // Add item with collapsed optional note and verify it appears on the row.
+  await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
+  await page.getByTestId('fab_add_item').click();
+  await page.getByTestId('field_name').fill('Pasta');
+  await page.getByTestId('button_add_note').click();
+  await page.getByTestId('field_note').fill('Top shelf');
+  await page.getByTestId('button_save_item').click();
+  await expect(rows(page).filter({ hasText: 'Pasta' })).toContainText('Top shelf');
 });

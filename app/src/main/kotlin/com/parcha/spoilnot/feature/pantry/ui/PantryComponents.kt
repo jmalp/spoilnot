@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
@@ -30,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -56,14 +61,18 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.StatusTile
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
@@ -78,6 +87,8 @@ import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryItem
+import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
+import com.parcha.spoilnot.feature.pantry.domain.ShelfLife
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -91,6 +102,8 @@ data class BatchActions(
     val onMove: (StockBatch) -> Unit,
     /** Mark opened (after v1, DESIGN 5.2); offered only while the batch is sealed. */
     val onOpened: (StockBatch) -> Unit = {},
+    val onUseSome: (StockBatch) -> Unit = {},
+    val onUsedUpAndAdd: (StockBatch) -> Unit = {},
 )
 
 /**
@@ -182,9 +195,18 @@ private fun PurchaseRow(
                         style = SpoilNotText.RowSupporting,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (!batch.note.isNullOrBlank()) {
+                        Text(
+                            batch.note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 if (!large) amount?.let { Text(it, style = AmountStyle) }
-                PurchaseMenu(batch, actions)
+                PurchaseMenu(batch, isStaple = item.product?.autoAddToGrocery == true, actions = actions)
             }
         }
     }
@@ -309,10 +331,21 @@ internal fun ExpiredFoldRow(
     }
 }
 
-/** Every swipe has a menu equivalent (DESIGN 6.8), plus one less, one more and Move. */
+/** Every swipe has a menu equivalent (DESIGN 6.8), plus unit-aware step, Use some, and Move. */
 @Composable
-private fun PurchaseMenu(batch: StockBatch, actions: BatchActions) {
+private fun PurchaseMenu(batch: StockBatch, isStaple: Boolean, actions: BatchActions) {
     var menu by rememberSaveable { mutableStateOf(false) }
+    val delta = batch.unit.stepDelta()
+    val useLabel = if (batch.unit == QuantityUnit.Pieces) {
+        stringResource(R.string.action_use_one)
+    } else {
+        stringResource(R.string.action_use_amount, amountText(delta, batch.unit))
+    }
+    val addLabel = if (batch.unit == QuantityUnit.Pieces) {
+        stringResource(R.string.action_add_one)
+    } else {
+        stringResource(R.string.action_add_amount, amountText(delta, batch.unit))
+    }
     Box {
         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("menu_${batch.id}")) {
             Icon(
@@ -323,15 +356,17 @@ private fun PurchaseMenu(batch: StockBatch, actions: BatchActions) {
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             listOfNotNull(
-                R.string.action_use_one to actions.onMinus,
-                R.string.action_add_one to actions.onPlus,
-                (R.string.action_mark_opened to actions.onOpened).takeIf { batch.openedOn == null },
-                R.string.action_used_up to actions.onUsedUp,
-                R.string.action_throw_away to actions.onThrowAway,
-                R.string.action_move to actions.onMove,
+                useLabel to actions.onMinus,
+                addLabel to actions.onPlus,
+                stringResource(R.string.action_use_some) to actions.onUseSome,
+                (stringResource(R.string.action_mark_opened) to actions.onOpened).takeIf { batch.openedOn == null },
+                stringResource(R.string.action_used_up) to actions.onUsedUp,
+                (stringResource(R.string.action_used_up_and_add) to actions.onUsedUpAndAdd).takeIf { !isStaple },
+                stringResource(R.string.action_throw_away) to actions.onThrowAway,
+                stringResource(R.string.action_move) to actions.onMove,
             ).forEach { (label, action) ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
+                    text = { Text(label) },
                     onClick = {
                         menu = false
                         action(batch)
@@ -377,81 +412,279 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, shape: Shape) {
 
 private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
-/** Throw away asks for a reason (DESIGN 5.2). */
+/** Throw away asks for a reason (DESIGN 5.2), with an optional toggle to add the item to the grocery list. */
 @Composable
 fun ThrowAwayDialog(name: String, onReason: (DiscardReason) -> Unit, onDismiss: () -> Unit) {
-    ChoiceDialog(
-        title = stringResource(R.string.throw_away_title, name),
-        options = DiscardReason.entries,
-        label = { stringResource(it.label()) },
-        selected = null,
-        onPick = onReason,
+    ThrowAwayDialog(
+        name = name,
+        showAddToGrocery = false,
+        onConfirm = { reason, _ -> onReason(reason) },
         onDismiss = onDismiss,
     )
 }
 
 @Composable
-fun MoveDialog(current: Location, onPick: (Location) -> Unit, onDismiss: () -> Unit) {
-    ChoiceDialog(
-        title = stringResource(R.string.move_title),
-        options = Location.entries.filter { it != current },
-        label = { stringResource(it.label()) },
-        selected = null,
-        onPick = onPick,
-        onDismiss = onDismiss,
-    )
-}
-
-/**
- * A dialog that asks for one choice (DESIGN 19.11): its title in [SpoilNotText.DialogTitle] and the choices as a group
- * of rows, each a radio button that picks and closes; Cancel at the end.
- */
-@Composable
-private fun <T> ChoiceDialog(
-    title: String,
-    options: List<T>,
-    label: @Composable (T) -> String,
-    selected: T?,
-    onPick: (T) -> Unit,
+fun ThrowAwayDialog(
+    name: String,
+    showAddToGrocery: Boolean,
+    onConfirm: (DiscardReason, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var addToGrocery by rememberSaveable { mutableStateOf(false) }
     val rowColor = SpoilNotSurfaces.current.dialogRow
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = SpoilNotText.DialogTitle) },
+        title = { Text(stringResource(R.string.throw_away_title, name), style = SpoilNotText.DialogTitle) },
         text = {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(ListGroupGap),
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                options.forEachIndexed { index, option ->
-                    val shape = segmentShape(segmentPosition(index, options.size), outer = SpoilNotCorners.NestedOuter)
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+                    DiscardReason.entries.forEachIndexed { index, reason ->
+                        val shape = segmentShape(
+                            segmentPosition(index, DiscardReason.entries.size),
+                            outer = SpoilNotCorners.NestedOuter,
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(rowColor)
+                                .selectable(selected = false, role = Role.RadioButton, onClick = {
+                                    onConfirm(reason, addToGrocery)
+                                    onDismiss()
+                                })
+                                .heightIn(min = ListSegmentMinHeightOneLine)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            RadioButton(selected = false, onClick = null)
+                            Text(
+                                stringResource(reason.label()),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                if (showAddToGrocery) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(shape)
-                            .background(rowColor)
-                            .selectable(selected = option == selected, role = Role.RadioButton, onClick = {
-                                onPick(option)
-                                onDismiss()
-                            })
-                            .heightIn(min = ListSegmentMinHeightOneLine)
-                            .padding(horizontal = 16.dp),
+                            .heightIn(min = 48.dp)
+                            .toggleable(value = addToGrocery, role = Role.Switch, onValueChange = { addToGrocery = it })
+                            .testTag("throw_away_add_to_list"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        RadioButton(selected = option == selected, onClick = null)
                         Text(
-                            label(option),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            stringResource(R.string.throw_away_add_to_list),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
                         )
+                        Switch(checked = addToGrocery, onCheckedChange = null)
                     }
                 }
             }
         },
         confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
+            }
+        },
+    )
+}
+
+/** Use a custom amount of a batch (e.g. 150 g of a 500 g bag), with quick ¼ and ½ chips. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UseSomeDialog(batch: StockBatch, onUse: (Double) -> Unit, onDismiss: () -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    val parsed = parseQuantity(input)
+    val bad = parsed == null || parsed <= 0.0 || parsed > batch.quantity + 1e-6
+    fun roundAmt(n: Double) = kotlin.math.round(n * 1000.0) / 1000.0
+    val quarter = roundAmt(batch.quantity / 4.0)
+    val half = roundAmt(batch.quantity / 2.0)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.use_some_title, batch.productName), style = SpoilNotText.DialogTitle) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FormTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    label = stringResource(R.string.use_some_field),
+                    helper = stringResource(R.string.move_amount_of, amountText(batch.quantity, batch.unit)),
+                    error = if (submitted && bad) stringResource(R.string.error_quantity) else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    modifier = Modifier.testTag("field_use_some"),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SpoilNotFilterChip(
+                        text = "¼ (${amountText(quarter, batch.unit)})",
+                        selected = parsed == quarter,
+                        onClick = { input = formatQuantity(quarter) },
+                        modifier = Modifier.testTag("chip_use_quarter"),
+                    )
+                    SpoilNotFilterChip(
+                        text = "½ (${amountText(half, batch.unit)})",
+                        selected = parsed == half,
+                        onClick = { input = formatQuantity(half) },
+                        modifier = Modifier.testTag("chip_use_half"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    submitted = true
+                    if (!bad) {
+                        onUse(parsed)
+                        onDismiss()
+                    }
+                },
+                modifier = Modifier.testTag("button_use_some_confirm"),
+            ) {
+                Text(stringResource(R.string.use_some_confirm), style = SpoilNotText.ButtonMedium)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
+            }
+        },
+    )
+}
+
+/**
+ * Move all or part of [batch] to another location; freezing or thawing offers to update the expiration date
+ * (default +3 months when freezing, +3 days when thawing).
+ */
+@Composable
+fun MoveDialog(
+    batch: StockBatch,
+    today: LocalDate,
+    onMove: (Location, Double, LocalDate?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val options = Location.entries.filter { it != batch.location }
+    var target by rememberSaveable { mutableStateOf(options.first()) }
+    var amountInput by rememberSaveable { mutableStateOf(formatQuantity(batch.quantity)) }
+    var updateExpiry by rememberSaveable { mutableStateOf(true) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    val suggested = ShelfLife.moveSuggestedExpiry(batch.location, target, today)
+    val parsedAmount = parseQuantity(amountInput)
+    val amountBad = parsedAmount == null || parsedAmount <= 0.0 || parsedAmount > batch.quantity + 1e-6
+    val rowColor = SpoilNotSurfaces.current.dialogRow
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.move_title), style = SpoilNotText.DialogTitle) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+                    options.forEachIndexed { index, option ->
+                        val shape = segmentShape(
+                            segmentPosition(index, options.size),
+                            outer = SpoilNotCorners.NestedOuter,
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(rowColor)
+                                .selectable(selected = option == target, role = Role.RadioButton, onClick = {
+                                    target = option
+                                })
+                                .heightIn(min = ListSegmentMinHeightOneLine)
+                                .padding(horizontal = 16.dp)
+                                .testTag("move_to_${option.name}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            RadioButton(selected = option == target, onClick = null)
+                            Text(
+                                stringResource(option.label()),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                FormTextField(
+                    value = amountInput,
+                    onValueChange = { amountInput = it },
+                    label = stringResource(R.string.move_amount_field),
+                    helper = stringResource(R.string.move_amount_of, amountText(batch.quantity, batch.unit)),
+                    error = if (submitted && amountBad) stringResource(R.string.error_quantity) else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    modifier = Modifier.testTag("move_amount"),
+                )
+                if (suggested != null) {
+                    val hint = when {
+                        updateExpiry && target == Location.Freezer ->
+                            stringResource(R.string.move_freeze_hint, formatDate(suggested, today))
+
+                        updateExpiry ->
+                            stringResource(R.string.move_thaw_hint, formatDate(suggested, today))
+
+                        batch.expiryDate != null ->
+                            stringResource(R.string.move_keeps_expiry, formatDate(batch.expiryDate, today))
+
+                        else -> stringResource(R.string.move_keeps_no_expiry)
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(value = updateExpiry, role = Role.Switch, onValueChange = { updateExpiry = it })
+                            .testTag("move_update_expiry"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(R.string.move_update_expiry),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                hint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = updateExpiry, onCheckedChange = null)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    submitted = true
+                    if (!amountBad) {
+                        val expiry = if (suggested != null && updateExpiry) suggested else batch.expiryDate
+                        onMove(target, parsedAmount, expiry)
+                        onDismiss()
+                    }
+                },
+                modifier = Modifier.testTag("button_move_confirm"),
+            ) {
+                Text(stringResource(R.string.action_move), style = SpoilNotText.ButtonMedium)
+            }
+        },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)

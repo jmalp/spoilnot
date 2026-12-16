@@ -257,8 +257,16 @@
     <string name="row_description_out">%1$s, out of stock</string>
     <string name="action_minus_one">Remove 1</string>
     <string name="action_plus_one">Add 1</string>
+    <string name="action_use_amount">Use %1$s</string>
+    <string name="action_add_amount">Add %1$s</string>
+    <string name="action_use_some">Use some…</string>
+    <string name="use_some_title">Use %1$s</string>
+    <string name="use_some_field">Amount to use (%1$s)</string>
+    <string name="use_some_confirm">Use</string>
     <string name="action_used_up">Used up</string>
+    <string name="action_used_up_and_add">Used up &amp; add to list</string>
     <string name="action_throw_away">Throw away</string>
+    <string name="throw_away_add_to_list">Also add to grocery list</string>
     <string name="action_edit">Edit</string>
     <string name="action_move">Move</string>
     <string name="action_mark_opened">Mark opened</string>
@@ -266,6 +274,7 @@
     <string name="row_opened_suffix">, opened</string>
     <string name="opened_title">Mark %1$s opened</string>
     <string name="opened_how_many">How many did you open?</string>
+    <string name="opened_amount_label">Amount opened (of %1$s)</string>
     <string name="opened_count">%1$d of %2$s</string>
     <string name="opened_fewer">One fewer</string>
     <string name="opened_more">One more</string>
@@ -284,9 +293,22 @@
     <string name="batch_options">Options for this batch</string>
     <string name="action_undo">Undo</string>
     <string name="undo_used_up">%1$s used up</string>
+    <string name="undo_used_up_and_added">%1$s used up and added to list</string>
     <string name="undo_thrown_away">%1$s thrown away</string>
+    <string name="undo_thrown_away_and_added">%1$s thrown away and added to list</string>
+    <string name="undo_moved">%1$s moved to %2$s</string>
     <string name="throw_away_title">Why are you throwing %1$s away?</string>
     <string name="move_title">Move to</string>
+    <string name="move_amount_field">Amount to move</string>
+    <string name="move_amount_of">of %1$s</string>
+    <string name="move_update_expiry">Update expiration date</string>
+    <string name="move_freeze_hint">Freezing extends shelf life (%1$s)</string>
+    <string name="move_thaw_hint">Thawing shortens shelf life (%1$s)</string>
+    <string name="move_keeps_expiry">Keeps current date (%1$s)</string>
+    <string name="move_keeps_no_expiry">Keeps no expiration date</string>
+    <string name="shelf_life_typical">Typical: ~%1$d days (%2$s)</string>
+    <string name="action_add_note">Add a note</string>
+    <string name="error_note_200">Use 200 characters or fewer.</string>
 
     <!-- Add and edit -->
     <string name="add_item_title">Add item</string>

@@ -19,7 +19,7 @@ import {
   type PantrySort,
 } from '../../domain/pantry/items';
 import { checkEdit, itemEditOf, type ItemEditBase } from '../../domain/pantry/edit-watch';
-import type { Location, PantryData, Product, StockBatch } from '../../domain/pantry/models';
+import { stepDelta, type Location, type PantryData, type Product, type StockBatch } from '../../domain/pantry/models';
 import type { Undo } from '../../domain/write';
 import {
   Button,
@@ -39,7 +39,14 @@ import { useWide } from '../wide';
 import { categoryLabel, locationIcon, locationLabel } from './labels';
 import { AddItemSheet, EditItemSheet } from './ItemForm';
 import { OpenedSheet } from './OpenedSheet';
-import { ExpiredFoldRow, MoveDialog, PantryItemRow, ThrowAwayDialog, type BatchActions } from './PantryRow';
+import {
+  ExpiredFoldRow,
+  MoveDialog,
+  PantryItemRow,
+  ThrowAwayDialog,
+  UseSomeDialog,
+  type BatchActions,
+} from './PantryRow';
 import './pantry.css';
 
 const FILTERS: [PantryFilter, StringId][] = [
@@ -79,7 +86,7 @@ export function PantryScreen({
   onQueryChange: (query: PantryQuery) => void;
 }) {
   const me = useHouseholdSession();
-  const { pantry, pantryService, clock, households } = useServices();
+  const { pantry, pantryService, grocery, groceryService, clock, households } = useServices();
   const snackbars = useSnackbars();
   const today = useToday(clock);
   // The household's shared pantry listeners (after v1, DESIGN 9.1).
@@ -92,6 +99,7 @@ export function PantryScreen({
   const [throwing, setThrowing] = useState<StockBatch | null>(null);
   const [moving, setMoving] = useState<StockBatch | null>(null);
   const [opening, setOpening] = useState<StockBatch | null>(null);
+  const [usingSome, setUsingSome] = useState<StockBatch | null>(null);
   // What the open Edit window compares with (after v1, DESIGN 9.2 and 9.4).
   const [editing, setEditing] = useState<ItemEditBase | null>(null);
   // An Out staple opens Add item for that product.
@@ -115,31 +123,51 @@ export function PantryScreen({
     },
     [snackbars, pantryService, hid, actor],
   );
-  // The same handlers across snapshots, so memoized rows skip what didn't change (review WEB-13).
-  const actions: BatchActions = useMemo(
-    () => ({
-      onMinus: (b) =>
-        act(
-          () => pantryService.adjust(hid, actor, b, -1),
-          () => str('undo_used_up', b.productName),
-        ),
-      onPlus: (b) => act(() => pantryService.adjust(hid, actor, b, 1)),
-      onUsedUp: (b) =>
-        act(
-          () => pantryService.usedUp(hid, actor, b),
-          () => str('undo_used_up', b.productName),
-        ),
-      onThrowAway: setThrowing,
-      onMove: setMoving,
-      onOpened: setOpening,
-    }),
-    [act, pantryService, hid, actor],
-  );
   // The newest pantry for handlers that run on a tap, so they keep their identity from snapshot to snapshot.
   const latest = useRef(data);
   useEffect(() => {
     latest.current = data;
   }, [data]);
+  const resolveDefaultListId = useCallback(async () => {
+    const lists = await firstValueFrom(
+      grocery.observeLists(hid).pipe(
+        timeout(MEMBER_NAME_WAIT_MS),
+        catchError(() => of([])),
+      ),
+    );
+    return (lists.find((l) => l.isDefault) ?? lists[0])?.id ?? null;
+  }, [grocery, hid]);
+  // The same handlers across snapshots, so memoized rows skip what didn't change (review WEB-13).
+  const actions: BatchActions = useMemo(
+    () => ({
+      onMinus: (b) =>
+        act(
+          () => pantryService.adjust(hid, actor, b, -stepDelta(b.unit)),
+          () => str('undo_used_up', b.productName),
+        ),
+      onPlus: (b) => act(() => pantryService.adjust(hid, actor, b, stepDelta(b.unit))),
+      onUseSome: setUsingSome,
+      onUsedUp: (b) =>
+        act(
+          () => pantryService.usedUp(hid, actor, b),
+          () => str('undo_used_up', b.productName),
+        ),
+      onUsedUpAndAdd: (b) =>
+        act(
+          async () => {
+            const listId = await resolveDefaultListId();
+            const product = latest.current?.products.find((p) => p.id === b.productId) ?? null;
+            const quick = listId ? groceryService.quickAddBatchChanges(listId, actor, b, product) : null;
+            return pantryService.usedUp(hid, actor, b, quick?.changes ?? [], quick?.undo ?? []);
+          },
+          () => str('undo_used_up_and_added', b.productName),
+        ),
+      onThrowAway: setThrowing,
+      onMove: setMoving,
+      onOpened: setOpening,
+    }),
+    [act, pantryService, groceryService, resolveDefaultListId, hid, actor],
+  );
   const onOpen = useCallback(
     (item: PantryItem) =>
       item.kind === 'purchase'
@@ -393,19 +421,43 @@ export function PantryScreen({
       {throwing && (
         <ThrowAwayDialog
           name={throwing.productName}
-          onReason={(reason) =>
+          showAddToGrocery={data?.products.find((p) => p.id === throwing.productId)?.autoAddToGrocery !== true}
+          onReason={(reason, addToList) =>
             act(
-              () => pantryService.throwAway(hid, actor, throwing, reason),
-              () => str('undo_thrown_away', throwing.productName),
+              async () => {
+                const listId = addToList ? await resolveDefaultListId() : null;
+                const product = data?.products.find((p) => p.id === throwing.productId) ?? null;
+                const quick = listId ? groceryService.quickAddBatchChanges(listId, actor, throwing, product) : null;
+                return pantryService.throwAway(hid, actor, throwing, reason, quick?.changes ?? [], quick?.undo ?? []);
+              },
+              () => str(addToList ? 'undo_thrown_away_and_added' : 'undo_thrown_away', throwing.productName),
             )
           }
           onDismiss={() => setThrowing(null)}
         />
       )}
+      {usingSome && (
+        <UseSomeDialog
+          batch={usingSome}
+          onUse={(amount) =>
+            act(
+              () => pantryService.adjust(hid, actor, usingSome, -amount),
+              () => str('undo_used_up', usingSome.productName),
+            )
+          }
+          onDismiss={() => setUsingSome(null)}
+        />
+      )}
       {moving && (
         <MoveDialog
-          current={moving.location}
-          onPick={(l) => act(() => pantryService.move(hid, actor, moving, l))}
+          batch={moving}
+          today={today}
+          onMove={(location, quantity, expiryDate) =>
+            act(
+              () => pantryService.move(hid, actor, moving, location, quantity, expiryDate),
+              () => str('undo_moved', moving.productName, locationLabel(location)),
+            )
+          }
           onDismiss={() => setMoving(null)}
         />
       )}

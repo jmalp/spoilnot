@@ -516,4 +516,34 @@ describe('PantryService', () => {
       expect.objectContaining({ kind: 'nameTaken' }),
     );
   });
+
+  it('partial move splits into a new batch with updated expiry and one undo', async () => {
+    const chicken = { ...batch('c1', 'chicken', { quantity: 1000, location: 'fridge' }), unit: 'g' as const };
+    const undo = await service.move('h', actor, chicken, 'freezer', 500, '2027-01-12');
+    expect(ofType(repo.last, 'pantry.addToBatch')).toEqual([{ type: 'pantry.addToBatch', batchId: 'c1', delta: -500 }]);
+    const created = ofType(repo.last, 'pantry.createBatch')[0]!.batch;
+    expect([created.quantity, created.location, created.expiryDate]).toEqual([500, 'freezer', '2027-01-12']);
+    expect(undo!.changes).toEqual([
+      { type: 'pantry.deleteBatch', batchId: created.id },
+      { type: 'pantry.addToBatch', batchId: 'c1', delta: 500 },
+    ]);
+  });
+
+  it('markOpened splits weight/volume batches when opening part of the batch', async () => {
+    const milk = { ...batch('m1', 'milk', { quantity: 1000 }), unit: 'ml' as const };
+    const undo = await service.markOpened('h', actor, milk, 250, 5, null);
+    expect(ofType(repo.last, 'pantry.addToBatch')).toEqual([{ type: 'pantry.addToBatch', batchId: 'm1', delta: -250 }]);
+    const created = ofType(repo.last, 'pantry.createBatch')[0]!.batch;
+    expect([created.quantity, created.openedOn]).toEqual([250, TODAY]);
+    expect(undo.changes).toHaveLength(2);
+  });
+
+  it('editing a note writes only the note change', () => {
+    const b = batch('b1', 'milk');
+    const base = { batch: b, product: product('milk') };
+    const changes = planEdit(b, { ...itemEditOf(base), note: 'top shelf' }, data([product('milk')], [b]));
+    const updated = ofType(changes, 'pantry.updateBatch')[0]!;
+    expect(updated.before.note).toBeNull();
+    expect(updated.after.note).toBe('top shelf');
+  });
 });

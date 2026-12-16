@@ -49,6 +49,7 @@ describe('the shapes a restore checks (DESIGN 13.4)', () => {
     assert.equal(refusal('products', {
       name: 'Milk', nameKey: 'milk', category: 'Dairy', defaultLocation: 'fridge', unit: 'l', minQuantity: 1,
       autoAddToGrocery: true, buyQuantity: 2, restockArmed: false, typicalShelfLifeDays: 7, recentShelfLifeDays: [7, 6],
+      shelfLifeByLocation: { fridge: [7, 6], freezer: [90] },
       lastAddedQuantity: 1, openedShelfLifeDays: 4, aliases: ['whole milk'], createdAt: at, createdBy: 'u1',
       updatedAt: at, updatedBy: 'u1', deletedAt: null,
     }), null);

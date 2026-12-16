@@ -159,6 +159,21 @@
 .sn-pantry-row__second {
   color: var(--md-sys-color-on-surface-variant);
 }
+.sn-pantry-row__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sn-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sn-dialog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .sn-pantry-row__second .t-row-status {
   color: var(--sn-tone);
 }

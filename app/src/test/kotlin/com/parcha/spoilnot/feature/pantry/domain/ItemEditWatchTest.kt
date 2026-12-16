@@ -18,9 +18,15 @@ class ItemEditWatchTest {
     @Test
     fun `nothing the window shows changed`() {
         assertEquals(EditWatch.Unchanged, ItemEditWatch.check(base, data(opened), "alice"))
-        // A note or the pending-sync flag isn't in the window.
-        val noted = opened.copy(note = "top shelf", pendingSync = true, updatedBy = "bob")
-        assertEquals(EditWatch.Unchanged, ItemEditWatch.check(base, data(noted), "alice"))
+        // The pending-sync flag isn't in the window.
+        val pending = opened.copy(pendingSync = true, updatedBy = "bob")
+        assertEquals(EditWatch.Unchanged, ItemEditWatch.check(base, data(pending), "alice"))
+        // Notes are in the window and report a remote change.
+        val noted = opened.copy(note = "top shelf", updatedBy = "bob")
+        assertEquals(
+            EditWatch.Changed("bob", ItemEditBase(noted, milk)),
+            ItemEditWatch.check(base, data(noted), "alice"),
+        )
     }
 
     @Test

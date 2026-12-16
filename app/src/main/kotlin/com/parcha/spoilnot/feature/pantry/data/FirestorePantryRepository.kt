@@ -32,6 +32,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryEvent
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.Product
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
+import com.parcha.spoilnot.feature.pantry.domain.ShelfLife
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -156,6 +157,7 @@ class FirestorePantryRepository(
             "restockArmed" to p.restockArmed,
             "typicalShelfLifeDays" to p.typicalShelfLifeDays,
             "recentShelfLifeDays" to p.recentShelfLifeDays,
+            "shelfLifeByLocation" to p.shelfLifeByLocation.entries.associate { (loc, list) -> loc.wire to list },
             "lastAddedQuantity" to p.lastAddedQuantity,
             "openedShelfLifeDays" to p.openedShelfLifeDays,
         )
@@ -189,6 +191,7 @@ class FirestorePantryRepository(
             typicalShelfLifeDays = long("typicalShelfLifeDays")?.toInt(),
             recentShelfLifeDays = list("recentShelfLifeDays")?.mapNotNull { (it as? Number)?.toInt() }.orEmpty(),
             createdAt = instant("createdAt"),
+            shelfLifeByLocation = readShelfLifeByLocation(get("shelfLifeByLocation")),
             lastAddedQuantity = double("lastAddedQuantity"),
             aliases = strings("aliases").map(NameKey::of),
             openedShelfLifeDays = long("openedShelfLifeDays")?.toInt(),
@@ -235,6 +238,20 @@ class FirestorePantryRepository(
             LocalDate.parse(value)
         } catch (e: DateTimeParseException) {
             null
+        }
+
+        private fun readShelfLifeByLocation(raw: Any?): Map<Location, List<Int>> {
+            val map = raw as? Map<*, *> ?: return emptyMap()
+            return buildMap {
+                for ((k, v) in map) {
+                    val loc = Location.entries.firstOrNull { it.wire == k } ?: continue
+                    val list = (v as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }
+                        ?.filter { it in 0..ShelfLife.MAX_DAYS }
+                        ?.takeLast(10)
+                        .orEmpty()
+                    if (list.isNotEmpty()) put(loc, list)
+                }
+            }
         }
     }
 }

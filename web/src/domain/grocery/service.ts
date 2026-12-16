@@ -8,7 +8,7 @@ import {
   type DateType,
   type Location,
 } from '../pantry/models';
-import type { PantryChange, PantryData, Product, QuantityUnit } from '../pantry/models';
+import type { PantryChange, PantryData, Product, QuantityUnit, StockBatch } from '../pantry/models';
 import { NameCase } from '../pantry/nameCase';
 import { NameKey, naturalOrder, ShelfLife } from '../pantry/rules';
 import type { AddPlan, PantryService } from '../pantry/service';
@@ -117,13 +117,14 @@ export const AddToPantryRules = {
     const unit = unitLocked ? product.unit : (item.unit ?? product?.unit ?? 'pcs');
     const sameUnit = item.unit === null || item.unit === unit;
     const last = product?.lastAddedQuantity ?? null;
+    const location = product?.defaultLocation ?? defaultLocationFor(category);
     return {
       product,
       quantity: sameUnit ? (item.quantity ?? 1) : last !== null && last > 0 ? last : null,
       unit,
       unitLocked,
-      expiry: ShelfLife.suggestExpiry(product?.typicalShelfLifeDays ?? null, today),
-      location: product?.defaultLocation ?? defaultLocationFor(category),
+      expiry: ShelfLife.suggestExpiry(ShelfLife.suggestDays(product, location), today),
+      location,
       category,
     };
   },
@@ -407,6 +408,40 @@ export class GroceryService {
       item,
     }));
     return { changes: [...this.pantry.undoAdditions(changes), ...restore] };
+  }
+
+  /** Builds an atomic grocery-item creation + Undo for finishing or discarding a pantry batch. */
+  quickAddBatchChanges(
+    listId: string,
+    actor: Actor,
+    batch: StockBatch,
+    product: Product | null,
+  ): { changes: HouseholdChange[]; undo: HouseholdChange[] } {
+    const id = this.writer.newId();
+    const name = NameCase.title((product?.name ?? batch.productName).slice(0, GroceryRules.MAX_NAME_LENGTH).trim());
+    const quantity = product?.buyQuantity ?? product?.lastAddedQuantity ?? null;
+    const unit = quantity !== null ? (product?.unit ?? batch.unit) : null;
+    const item: GroceryItem = {
+      id,
+      name,
+      nameKey: NameKey.of(name),
+      quantity,
+      unit,
+      note: null,
+      category: product?.category ?? batch.category,
+      checked: false,
+      checkedBy: null,
+      source: 'manual',
+      productId: product?.id ?? batch.productId,
+      recipeId: null,
+      createdBy: actor.uid,
+      createdAt: null,
+      pendingSync: false,
+      aliasOf: null,
+    };
+    const create: GroceryChange = { type: 'grocery.createItem', listId, item };
+    const del: GroceryChange = { type: 'grocery.deleteItem', listId, itemId: id, tombstone: true };
+    return { changes: [create], undo: [del] };
   }
 
   undo(householdId: string, actor: Actor, undo: Undo) {

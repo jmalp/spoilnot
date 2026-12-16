@@ -18,6 +18,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryService
 import com.parcha.spoilnot.feature.pantry.domain.Product
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.ShelfLife
+import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.domain.StockDraft
 import com.parcha.spoilnot.feature.recipes.domain.IngredientParser
 import java.time.LocalDate
@@ -127,13 +128,14 @@ object AddToPantryRules {
             sameUnit -> item.quantity ?: 1.0
             else -> product?.lastAddedQuantity?.takeIf { it > 0 }
         }
+        val location = product?.defaultLocation ?: category.defaultLocation()
         return EntryDefaults(
             product = product,
             quantity = quantity,
             unit = unit,
             unitLocked = locked,
-            expiry = ShelfLife.suggestExpiry(product?.typicalShelfLifeDays, today),
-            location = product?.defaultLocation ?: category.defaultLocation(),
+            expiry = ShelfLife.suggestExpiry(ShelfLife.suggestDays(product, location), today),
+            location = location,
             category = category,
         )
     }
@@ -358,6 +360,36 @@ class GroceryService @Inject constructor(
         writer.apply(householdId, actor, changes)
         val removed = entries.map { it.item } + skipped
         return Undo(pantry.undoAdditions(changes) + removed.map { GroceryChange.RestoreItem(listId, it) })
+    }
+
+    /** Builds an atomic grocery-item creation + Undo for finishing or discarding a pantry batch. */
+    fun quickAddBatchChanges(
+        listId: String,
+        actor: Actor,
+        batch: StockBatch,
+        product: Product?,
+    ): Pair<List<HouseholdChange>, List<HouseholdChange>> {
+        val id = writer.newId()
+        val name = NameCase.title((product?.name ?: batch.productName).take(GroceryRules.MAX_NAME_LENGTH).trim())
+        val quantity = product?.buyQuantity ?: product?.lastAddedQuantity
+        val unit = if (quantity != null) (product?.unit ?: batch.unit) else null
+        val item = GroceryItem(
+            id = id,
+            name = name,
+            nameKey = NameKey.of(name),
+            quantity = quantity,
+            unit = unit,
+            note = null,
+            category = product?.category ?: batch.category,
+            checked = false,
+            checkedBy = null,
+            source = ItemSource.Manual,
+            productId = product?.id ?: batch.productId,
+            recipeId = null,
+            createdBy = actor.uid,
+            createdAt = null,
+        )
+        return listOf(GroceryChange.CreateItem(listId, item)) to listOf(GroceryChange.DeleteItem(listId, id))
     }
 
     suspend fun undo(householdId: String, actor: Actor, undo: Undo) = writer.apply(householdId, actor, undo.changes)

@@ -38,6 +38,25 @@ export function unitMenu(imperialFirst: boolean): QuantityUnit[] {
   return ['pcs', ...(imperialFirst ? [...imperial, ...metric] : [...metric, ...imperial])];
 }
 
+/** Unit-aware stepper and quick-use delta (after v1). */
+export function stepDelta(unit: QuantityUnit): number {
+  switch (unit) {
+    case 'g':
+      return 50;
+    case 'ml':
+      return 100;
+    case 'kg':
+    case 'l':
+      return 0.25;
+    case 'lb':
+      return 0.5;
+    case 'pcs':
+    case 'oz':
+    case 'fl_oz':
+      return 1;
+  }
+}
+
 /** Use by is a safety date; best before is a quality date (DESIGN 5.2). */
 export type DateType = 'use_by' | 'best_before';
 
@@ -72,6 +91,8 @@ export type Product = {
   typicalShelfLifeDays: number | null;
   /** Shelf lives of the most recent batches, newest last. */
   recentShelfLifeDays: number[];
+  /** Recent shelf lives grouped by storage location (after v1). */
+  shelfLifeByLocation?: Partial<Record<Location, number[]>>;
   /** Milliseconds; null until the server stamps it. */
   createdAt: number | null;
   /** How much was added the last time, in [unit]: the usual amount for recipe grocery items. */

@@ -355,6 +355,7 @@ private fun EntryEditor(line: EntryLine, today: LocalDate, onChange: (EntryEdit)
                     { onChange(value.copy(quantity = it)) },
                     qtyError,
                     fill = large,
+                    step = value.unit.stepDelta(),
                     tag = "entry_quantity_$id",
                 )
             }

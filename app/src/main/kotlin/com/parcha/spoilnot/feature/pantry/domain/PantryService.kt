@@ -55,6 +55,7 @@ class PantryService @Inject constructor(
 
         val product = if (existing == null) {
             val recent = ShelfLife.record(emptyList(), today(), draft.expiryDate)
+            val byLocation = ShelfLife.recordByLocation(emptyMap(), draft.location, today(), draft.expiryDate)
             Product(
                 id = writer.newId(),
                 name = name,
@@ -69,16 +70,24 @@ class PantryService @Inject constructor(
                 typicalShelfLifeDays = ShelfLife.median(recent),
                 recentShelfLifeDays = recent,
                 createdAt = null,
+                shelfLifeByLocation = byLocation,
                 lastAddedQuantity = draft.quantity,
             ).also { changes += PantryChange.CreateProduct(it) }
         } else {
             val recent = ShelfLife.record(existing.recentShelfLifeDays, today(), draft.expiryDate)
+            val byLocation = ShelfLife.recordByLocation(
+                existing.shelfLifeByLocation,
+                draft.location,
+                today(),
+                draft.expiryDate,
+            )
             val hasStock = data.batches.any { it.productId == existing.id && it.quantity > 0 }
             // The unit is fixed once a product has stock (invariant 3).
             val unit = if (hasStock) existing.unit else draft.unit
             val updated = existing.copy(
                 unit = unit,
                 recentShelfLifeDays = recent,
+                shelfLifeByLocation = byLocation,
                 typicalShelfLifeDays = ShelfLife.median(recent) ?: existing.typicalShelfLifeDays,
                 // An amount in another unit would be meaningless in this one.
                 lastAddedQuantity = if (unit == draft.unit) draft.quantity else existing.lastAddedQuantity,
@@ -153,16 +162,22 @@ class PantryService @Inject constructor(
         return Undo(listOf(PantryChange.AddToBatch(batch.id, amount, revive = true), StatsChange.undo(counted)))
     }
 
-    /** Deletes the batch and counts it as used for Insights (DESIGN 5.7). Undo restores it and the count. */
-    suspend fun usedUp(householdId: String, actor: Actor, batch: StockBatch): Undo {
+    /** Deletes the batch and counts it as used for Insights (DESIGN 5.7). Undo restores it, the count, and [undoExtra]. */
+    suspend fun usedUp(
+        householdId: String,
+        actor: Actor,
+        batch: StockBatch,
+        extra: List<HouseholdChange> = emptyList(),
+        undoExtra: List<HouseholdChange> = emptyList(),
+    ): Undo {
         val counted = StatsChange.usedUp(today())
-        writer.apply(householdId, actor, listOf(PantryChange.DeleteBatch(batch.id), counted))
-        return Undo(listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted)))
+        writer.apply(householdId, actor, listOf(PantryChange.DeleteBatch(batch.id), counted) + extra)
+        return Undo(listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted)) + undoExtra)
     }
 
     /**
      * Marks [count] of [batch] opened today, to be used within [days] (DESIGN 5.2, after v1). The date only ever
-     * moves earlier. Opening some of a batch kept in pieces ("1 of 6 yogurts") moves those to a batch of their own;
+     * moves earlier. Opening part of a batch (pieces or weight/volume) splits those into a batch of their own;
      * otherwise the whole batch is opened. [product] remembers [days] for next time. Undo puts the batch back as it
      * was (the remembered days stay).
      */
@@ -180,7 +195,7 @@ class PantryService @Inject constructor(
         val expiry = batch.expiryDate?.let { minOf(it, byDays) } ?: byDays
         val changes = mutableListOf<HouseholdChange>()
         val undo = mutableListOf<HouseholdChange>()
-        val splits = batch.unit == QuantityUnit.Pieces && count > 0 && count < batch.quantity - EPSILON
+        val splits = count > 0 && count < batch.quantity - EPSILON
         if (splits) {
             val part = batch.copy(
                 id = writer.newId(),
@@ -246,10 +261,16 @@ class PantryService @Inject constructor(
 
     /**
      * Deletes the batch, logs why (DESIGN 5.2) and counts it for Insights. Undo restores the batch, removes the log
-     * entry and takes the count back off the same month.
+     * entry, takes the count back off the same month, and runs [undoExtra].
      */
-    suspend fun throwAway(householdId: String, actor: Actor, batch: StockBatch, reason: DiscardReason): Undo =
-        throwAwayAll(householdId, actor, listOf(batch), reason)!!
+    suspend fun throwAway(
+        householdId: String,
+        actor: Actor,
+        batch: StockBatch,
+        reason: DiscardReason,
+        extra: List<HouseholdChange> = emptyList(),
+        undoExtra: List<HouseholdChange> = emptyList(),
+    ): Undo = throwAwayAll(householdId, actor, listOf(batch), reason, extra, undoExtra)!!
 
     /**
      * Throws [batches] away for [reason] in one write, each logged, counted for Insights once. One Undo puts them all
@@ -260,6 +281,8 @@ class PantryService @Inject constructor(
         actor: Actor,
         batches: List<StockBatch>,
         reason: DiscardReason,
+        extra: List<HouseholdChange> = emptyList(),
+        undoExtra: List<HouseholdChange> = emptyList(),
     ): Undo? {
         if (batches.isEmpty()) return null
         val changes = mutableListOf<HouseholdChange>()
@@ -282,20 +305,47 @@ class PantryService @Inject constructor(
         // One count for all of them: one write to this month's stats instead of one each.
         val counted = StatsChange.thrownAway(today(), reason, batches.size)
         changes += counted
+        changes += extra
         undo += StatsChange.undo(counted)
+        undo += undoExtra
         writer.apply(householdId, actor, changes)
         return Undo(undo)
     }
 
-    /** The Move action: the location only (after v1, DESIGN 9.4). */
-    suspend fun move(householdId: String, actor: Actor, batch: StockBatch, location: Location) {
+    /**
+     * Moves all or part of [batch] to [location], optionally updating its expiry date (e.g. when freezing or
+     * thawing). Partial moves split [quantity] into a new batch at [location]. Returns Undo.
+     */
+    suspend fun move(
+        householdId: String,
+        actor: Actor,
+        batch: StockBatch,
+        location: Location,
+        quantity: Double = batch.quantity,
+        expiryDate: LocalDate? = batch.expiryDate,
+    ): Undo? {
+        require(quantity > 0) { "Quantity must be above 0" }
+        val splits = quantity < batch.quantity - EPSILON
+        if (splits) {
+            val part = batch.copy(
+                id = writer.newId(),
+                quantity = quantity,
+                location = location,
+                expiryDate = expiryDate,
+                createdAt = null,
+            )
+            writer.apply(
+                householdId,
+                actor,
+                listOf(PantryChange.AddToBatch(batch.id, -quantity), PantryChange.CreateBatch(part)),
+            )
+            return Undo(listOf(PantryChange.DeleteBatch(part.id), PantryChange.AddToBatch(batch.id, quantity)))
+        }
         val before = BatchEdit.of(batch)
-        if (before.location == location) return
-        writer.apply(
-            householdId,
-            actor,
-            listOf(PantryChange.UpdateBatch(batch.id, before, before.copy(location = location))),
-        )
+        val after = before.copy(location = location, expiryDate = expiryDate)
+        if (after == before) return null
+        writer.apply(householdId, actor, listOf(PantryChange.UpdateBatch(batch.id, before, after)))
+        return Undo(listOf(PantryChange.UpdateBatch(batch.id, after, before)))
     }
 
     /**
@@ -332,9 +382,11 @@ class PantryService @Inject constructor(
         val delta = edit.quantity - was.quantity
         if (delta != 0.0) changes += PantryChange.AddToBatch(batch.id, delta)
         val before = BatchEdit.of(batch)
+        val cleanNote = edit.note?.trim()?.take(PantryLimits.MAX_NOTE_LENGTH)?.ifEmpty { null }
         val after = before.copy(
             expiryDate = if (edit.expiryDate != was.expiryDate) edit.expiryDate else before.expiryDate,
             location = if (edit.location != was.location) edit.location else before.location,
+            note = if (edit.note != was.note) cleanNote else before.note,
         )
         if (after != before) changes += PantryChange.UpdateBatch(batch.id, before, after)
 

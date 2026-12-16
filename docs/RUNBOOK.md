@@ -993,3 +993,10 @@ slow anyone creating accounts in bulk (DESIGN 12.2 control 2), but the console's
 Sign-up quota** changes it only temporarily, for up to 7 days, after which it goes back to 100. So the owner left it
 at the default (DECISIONS 2026-11-26). The rules still cap what any account can store, and the free plan's daily
 quotas cap what a burst of accounts can cost.
+
+## Rules-first deployments for new fields
+
+Whenever a release adds a new optional Firestore document field (for example `products.shelfLifeByLocation`),
+**deploy `firebase/firestore.rules` to `spoilnot-dev` and `spoilnot-prod` before publishing the new Android or Web
+build**. Older builds omit the new field and continue working under the new rules; newer builds writing the new field
+would be rejected by older rules.

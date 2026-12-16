@@ -3,7 +3,7 @@ import { plural, str } from '../../core/i18n';
 import { GroceryRules, type GroceryItem } from '../../domain/grocery/models';
 import type { RestockReason } from '../../domain/grocery/restock';
 import type { PantryEntry } from '../../domain/grocery/service';
-import { CATEGORIES, unitMenu, type Category, type PantryData } from '../../domain/pantry/models';
+import { CATEGORIES, stepDelta, unitMenu, type Category, type PantryData } from '../../domain/pantry/models';
 import type { QuantityUnit } from '../../domain/pantry/models';
 import type { LocalDate } from '../../domain/time';
 import { BottomSheet, Button, Icon, SelectField, Switch, TextField } from '../kit';
@@ -189,6 +189,7 @@ function EntryRow({
                   onChange={(q) => onChange({ quantity: q })}
                   error={quantity === null || quantity <= 0 ? str('error_quantity') : undefined}
                   fill={isLargeText()}
+                  step={stepDelta(draft.unit)}
                   testId={`entry_quantity_${id}`}
                 />
                 <SelectField

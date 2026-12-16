@@ -1,7 +1,7 @@
 // Ported from ExpiryStatusTest, NameKeyAndShelfLifeTest and NaturalOrderTest.
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween } from '../time';
-import { TODAY } from './fixtures';
+import { product, TODAY } from './fixtures';
 import { NeedsAttention } from './items';
 import { Expiry, NameKey, naturalOrder, ShelfLife } from './rules';
 
@@ -83,6 +83,31 @@ describe('NameKey and ShelfLife', () => {
   it('suggested expiry comes from the typical shelf life', () => {
     expect(ShelfLife.suggestExpiry(7, TODAY)).toBe(addDays(TODAY, 7));
     expect(ShelfLife.suggestExpiry(null, TODAY)).toBeNull();
+  });
+
+  it('location-aware shelf life learns per location and falls back to overall then category defaults', () => {
+    let byLoc = ShelfLife.recordByLocation(undefined, 'fridge', TODAY, addDays(TODAY, 5));
+    byLoc = ShelfLife.recordByLocation(byLoc, 'fridge', TODAY, addDays(TODAY, 7));
+    byLoc = ShelfLife.recordByLocation(byLoc, 'freezer', TODAY, addDays(TODAY, 90));
+    expect(byLoc).toEqual({ fridge: [5, 7], freezer: [90] });
+    const chicken = {
+      ...product('chicken'),
+      category: 'meat_fish' as const,
+      typicalShelfLifeDays: 4,
+      shelfLifeByLocation: byLoc,
+    };
+    expect(ShelfLife.suggestDays(chicken, 'fridge')).toBe(6);
+    expect(ShelfLife.suggestDays(chicken, 'freezer')).toBe(90);
+    // Pantry has no learned history: falls back to overall typicalShelfLifeDays.
+    expect(ShelfLife.suggestDays(chicken, 'pantry')).toBe(4);
+    // Built-in category/location defaults.
+    expect(ShelfLife.defaultDays('dairy', 'fridge')).toBe(7);
+    expect(ShelfLife.defaultDays('meat_fish', 'freezer')).toBe(90);
+    expect(ShelfLife.defaultDays('other', 'fridge')).toBeNull();
+    // Freeze & thaw move suggestions.
+    expect(ShelfLife.moveSuggestedExpiry('fridge', 'freezer', TODAY)).toBe('2027-01-12');
+    expect(ShelfLife.moveSuggestedExpiry('freezer', 'fridge', TODAY)).toBe(addDays(TODAY, 3));
+    expect(ShelfLife.moveSuggestedExpiry('fridge', 'pantry', TODAY)).toBeNull();
   });
 });
 

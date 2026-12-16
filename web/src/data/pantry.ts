@@ -16,8 +16,10 @@ import {
   categoryOf,
   dateTypeOf,
   isPantryChange,
+  LOCATIONS,
   locationOf,
   unitOf,
+  type Location,
   type PantryData,
   type Product,
   type StockBatch,
@@ -44,8 +46,21 @@ export const products = (hid: string) => `households/${hid}/products`;
 export const stock = (hid: string) => `households/${hid}/stock`;
 export const activity = (hid: string) => `households/${hid}/activity`;
 
+function shelfLifeMap(raw: unknown): Partial<Record<Location, number[]>> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const out: Partial<Record<Location, number[]>> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (LOCATIONS.includes(k as Location)) {
+      const list = numbers(v).filter((n) => Number.isInteger(n) && n >= 0 && n <= 3650);
+      if (list.length > 0) out[k as Location] = list.slice(-10);
+    }
+  }
+  return out;
+}
+
 // New fields are optional on read with defaults, because phones run different versions (DESIGN 8.1).
 export function toProduct(s: DocumentSnapshot): Product {
+  const byLocation = shelfLifeMap(s.get('shelfLifeByLocation'));
   return {
     id: s.id,
     name: capTo(str(s.get('name')) ?? '', ReadCaps.NAME),
@@ -60,6 +75,7 @@ export function toProduct(s: DocumentSnapshot): Product {
     restockArmed: s.get('restockArmed') !== false,
     typicalShelfLifeDays: num(s.get('typicalShelfLifeDays')),
     recentShelfLifeDays: numbers(s.get('recentShelfLifeDays')),
+    ...(Object.keys(byLocation).length > 0 ? { shelfLifeByLocation: byLocation } : {}),
     createdAt: millis(s, 'createdAt'),
     lastAddedQuantity: num(s.get('lastAddedQuantity')),
     aliases: strings(s.get('aliases')).map(NameKey.of),
@@ -193,6 +209,7 @@ const productFields = (p: Product) => ({
   restockArmed: p.restockArmed,
   typicalShelfLifeDays: p.typicalShelfLifeDays,
   recentShelfLifeDays: p.recentShelfLifeDays,
+  shelfLifeByLocation: p.shelfLifeByLocation ?? {},
   lastAddedQuantity: p.lastAddedQuantity,
   openedShelfLifeDays: p.openedShelfLifeDays,
 });
