@@ -42,9 +42,12 @@ const FINISHES_PER_HOUSEHOLD = 10;
 // the rules check that the item's list exists (DESIGN 8.5): one more lookup per batch that creates items.
 const ITEM_CREATES_PER_HOUSEHOLD = 10;
 const MONTH = '2026-10';
-// Deleted documents wait as tombstones for 2 days (DESIGN 9.8): about this many per day, and twice that in place.
+// Deleted documents wait as tombstones for 7 days (DESIGN 9.8); phones run a full read every 6 days (1/6 of phones
+// on any given day, while the other 5/6 start the day with a changes-only listener from the previous day).
+const TOMBSTONE_DAYS = 7;
+const FULL_SYNC_DAYS = 6;
 const TOMBSTONES_PER_DAY = 15;
-const TOMBSTONES = 2 * TOMBSTONES_PER_DAY;
+const TOMBSTONES = TOMBSTONE_DAYS * TOMBSTONES_PER_DAY;
 // Meal planner (after v1, DESIGN 5.9): this week's planned meals, and others in the four weeks kept either side.
 const WEEK_MEALS = 12;
 const OTHER_MEALS = 30;
@@ -196,12 +199,14 @@ async function heldResume(db, hid, dayStart, web) {
 }
 
 const started = Date.now();
+const dayBaseline = new Date();
 const WRITES_PER_ROUND = Math.ceil(WRITES_PER_HOUSEHOLD / OPENS_PER_DAY);
 for (let h = 0; h < HOUSEHOLDS; h++) {
   const hid = `h${h}`;
   const writer = env.authenticatedContext(`${hid}-u1`).firestore();
   const phones = Array.from({ length: PHONES }, (_, p) => env.authenticatedContext(`${hid}-u${p}`).firestore());
-  const lastOpen = new Array(PHONES).fill(null);
+  // In steady state with FULL_SYNC_EVERY = 6 days, 1 in 6 phones does a full sync today; the rest use delta sync.
+  const lastOpen = Array.from({ length: PHONES }, (_, p) => ((h * PHONES + p) % FULL_SYNC_DAYS === 0 ? null : dayBaseline));
   const dayStart = new Array(PHONES).fill(null);
   let w = 0;
   for (let o = 0; o < OPENS_PER_DAY; o++) {

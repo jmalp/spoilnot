@@ -10,6 +10,7 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { distinctUntilChanged, map, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import type { DeviceRegistry } from '../domain/household';
 import {
   NotificationRules,
@@ -29,7 +30,7 @@ export class FirestoreNotificationPrefsRepository implements NotificationPrefsRe
     return this.sdk.instance$.pipe(
       switchMap((db) => docSnapshots(doc(db, UserFields.path(uid)))),
       map((snapshot) => NotificationRules.read(snapshot.get('notificationPrefs'))),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 

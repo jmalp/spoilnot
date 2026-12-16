@@ -14,6 +14,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 import { distinctUntilChanged, map, NEVER, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import {
   GroceryRules,
   isGroceryChange,
@@ -98,7 +99,7 @@ export class FirestoreGroceryRepository implements GroceryRepository {
     return this.sdk.instance$.pipe(
       switchMap((db) => querySnapshots(collection(db, lists(householdId))).pipe(retryAfterOwnWrites(db))),
       map((snapshot) => toLists(snapshot.docs)),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 
@@ -106,7 +107,7 @@ export class FirestoreGroceryRepository implements GroceryRepository {
     return this.sdk.instance$.pipe(
       switchMap((db) => cachedLiveDocuments(collection(db, lists(householdId)))),
       map(toLists),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 
@@ -116,7 +117,7 @@ export class FirestoreGroceryRepository implements GroceryRepository {
       this.sdk.instance$.pipe(
         switchMap((db) => liveDocuments(db, collection(db, items(householdId, listId)), this.log)),
         map((live) => mapEach(live.documents, toItem)),
-        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+        distinctUntilChanged(deepEqual),
       ),
     );
   }

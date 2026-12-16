@@ -6,10 +6,11 @@
 /** Cache names, apart from Workbox's precache. */
 export const RUNTIME_CACHES = { licenses: 'spoilnot-licenses', fonts: 'spoilnot-fonts' } as const;
 
-/** Precache globs to leave out (vite.config.ts): the licenses and the font subsets other than Latin. */
+/** Precache globs to leave out (vite.config.ts): licenses, non-Latin font subsets, and on-demand FCM messaging. */
 export const PRECACHE_IGNORES = [
   '**/licenses.json',
   '**/*-{cyrillic,cyrillic-ext,greek,vietnamese,hebrew}-*.woff2',
+  '**/firebase-messaging-*.js',
 ] as const;
 
 const OTHER_SCRIPTS = /-(cyrillic|cyrillic-ext|greek|vietnamese|hebrew)-[^/]*\.woff2$/;

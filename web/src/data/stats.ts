@@ -11,6 +11,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 import { distinctUntilChanged, map, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import { monthStats, type MonthStats, type StatsRepository } from '../domain/insights/insights';
 import type { StatsChange } from '../domain/insights/stats';
 import { CATEGORIES, DISCARD_REASONS, type Category, type DiscardReason } from '../domain/pantry/models';
@@ -59,7 +60,7 @@ export class FirestoreStatsRepository implements StatsRepository {
         ),
       ),
       map((snapshot) => mapEach(snapshot.docs, toMonthStats).sort((a, b) => (a.month < b.month ? -1 : 1))),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 }

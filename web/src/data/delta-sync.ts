@@ -31,6 +31,7 @@ import {
   throwError,
   timer,
 } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import { isAppError } from '../core/errors';
 import { CURSOR_MARGIN_MS, cursor } from '../domain/sync';
 import type { Actor } from '../domain/write';
@@ -45,7 +46,7 @@ export const Stamps = {
   created: (actor: Actor) => ({ createdAt: serverTimestamp(), createdBy: actor.uid }),
 };
 
-/** Deleted household documents: the document stays, marked with deletedAt, until the daily job (2 days). */
+/** Deleted household documents: the document stays, marked with deletedAt, until the daily job (7 days). */
 /**
  * The fields of `after` whose values differ from `before`: what an edit writes, so it never puts back a field another
  * member changed meanwhile (after v1, DESIGN 9.4).
@@ -53,7 +54,7 @@ export const Stamps = {
 export function changedFields<T extends Record<string, unknown>>(before: T, after: T): Partial<T> {
   const out: Partial<T> = {};
   for (const key of Object.keys(after) as (keyof T)[]) {
-    if (JSON.stringify(after[key]) !== JSON.stringify(before[key])) out[key] = after[key];
+    if (!deepEqual(after[key], before[key])) out[key] = after[key];
   }
   return out;
 }

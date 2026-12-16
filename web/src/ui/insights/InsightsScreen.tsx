@@ -1,43 +1,18 @@
 import { useId, useMemo, useState } from 'react';
-import { catchError, combineLatest, distinctUntilChanged, map, of, switchMap, type Observable } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 import { useObservable, useToday } from '../../core/hooks';
-import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
-import {
-  Insights,
-  MonthTotals,
-  type InsightsSummary,
-  type MonthStats,
-  type StatsRepository,
-} from '../../domain/insights/insights';
+import { Insights, MonthTotals, type InsightsSummary, type MonthStats } from '../../domain/insights/insights';
 import { DISCARD_REASONS, type Product } from '../../domain/pantry/models';
-import type { LocalDate, YearMonth } from '../../domain/time';
+import type { YearMonth } from '../../domain/time';
 import { AccentCard, Icon, LeafBadge, PlainCard, Progress } from '../kit';
 import { categoryLabel, reasonLabel } from '../pantry/labels';
 import { DetailScaffold } from '../Scaffold';
 import { LegendItem, MonthBars, ON_PRIMARY_RING, OnPrimaryLegend, ReasonBars, UsageRing } from './Charts';
+import { insights$ } from './insightsStream';
 import { monthName, moodText, percent, streakParts } from './labels';
 import './insights.css';
-
-/**
- * The household's summary from [from] on, recomputed when the day changes (insightsFlow). Home asks for the current
- * month only (one document per open); the Insights screen for the last six months.
- */
-export function insights$(
-  stats: StatsRepository,
-  householdId: string,
-  today$: Observable<LocalDate>,
-  from: (today: LocalDate) => YearMonth,
-): Observable<InsightsSummary> {
-  const first$ = today$.pipe(map(from), distinctUntilChanged());
-  return combineLatest([
-    first$.pipe(
-      switchMap((first) => stats.observeMonths(householdId, first).pipe(retryLoading(undefined, [] as MonthStats[]))),
-    ),
-    today$,
-  ]).pipe(map(([months, day]) => Insights.summary(months, day)));
-}
 
 /**
  * Your kitchen (DESIGN 5.7, 19.8; InsightsPage in the app): a pushed screen with this month's name above its title,

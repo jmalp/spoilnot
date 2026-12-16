@@ -9,6 +9,7 @@ import {
   type DocumentSnapshot,
 } from 'firebase/firestore';
 import { distinctUntilChanged, filter, map, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import {
   ProfileDefaults,
   type PendingJoin,
@@ -46,7 +47,7 @@ function toProfile(snapshot: DocumentSnapshot): UserProfile {
   };
 }
 
-const sameProfile = (a: UserProfile | null, b: UserProfile | null) => JSON.stringify(a) === JSON.stringify(b);
+const sameProfile = (a: UserProfile | null, b: UserProfile | null) => deepEqual(a, b);
 
 export class FirestoreUserRepository implements UserRepository {
   constructor(private readonly sdk: FirebaseSdk) {}

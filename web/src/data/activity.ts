@@ -1,6 +1,7 @@
 // Recent activity (feature/home/data in the app): households/{hid}/activity, read changes-only (DESIGN 9.8).
 import { collection, type DocumentSnapshot } from 'firebase/firestore';
 import { distinctUntilChanged, map, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import { activityTypeOf, ActivityFeed, type ActivityEvent, type ActivityRepository } from '../domain/home/models';
 import { discardReasonOf } from '../domain/pantry/models';
 import { liveNewest, type SyncLog } from './delta-sync';
@@ -41,7 +42,7 @@ export class FirestoreActivityRepository implements ActivityRepository {
     return this.sdk.instance$.pipe(
       switchMap((db) => liveNewest(db, collection(db, activity(householdId)), this.log, 'createdAt', limit)),
       map((live) => ActivityFeed.sinceReset(mapEach(live.documents, toEvent))),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 }

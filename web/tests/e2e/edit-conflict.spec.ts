@@ -89,7 +89,7 @@ test('the Edit window closes when Blake removes the item, and Undo of a delete k
   await removeFields(path, ['deletedAt']);
   await expect(eggsRow(page)).toContainText('× 8');
   await page.getByTestId('menu_eggs').click();
-  await page.getByRole('menuitem', { name: 'Used up' }).click();
+  await page.getByRole('menuitem', { name: 'Used up', exact: true }).click();
   await expect(eggsRow(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(eggsRow(page)).toContainText('× 8');

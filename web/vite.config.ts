@@ -3,6 +3,7 @@
 import { execSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import firebaseJson from '../firebase/firebase.json' with { type: 'json' };
 import { PRECACHE_IGNORES } from './src/core/runtimeCache.ts';
@@ -44,10 +45,32 @@ function thirdParty(name: RegExp): (id: string) => boolean {
   };
 }
 
+/** Preloads the Latin Manrope & Fredoka woff2 files in the built HTML so first paint uses the bundled fonts sooner. */
+function preloadLatinFonts(): Plugin {
+  return {
+    name: 'preload-latin-fonts',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        if (!ctx.bundle) return [];
+        return Object.keys(ctx.bundle)
+          .filter((file) => /\/(fredoka|manrope)-latin-wght-normal-[^/]+\.woff2$/.test(`/${file}`))
+          .sort()
+          .map((file) => ({
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${file}`, crossorigin: '' },
+            injectTo: 'head' as const,
+          }));
+      },
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   define: { __APP_BUILD__: JSON.stringify(buildId(command)) },
   plugins: [
     react(),
+    preloadLatinFonts(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -69,6 +92,12 @@ export default defineConfig(({ command }) => ({
     // only the app's code leaves them cached, so a phone downloads the app chunk again, not Firebase and React.
     rolldownOptions: {
       output: {
+        chunkFileNames: (chunkInfo) => {
+          const isMessaging = chunkInfo.moduleIds.some((id) =>
+            /node_modules[\\/](@firebase[\\/]messaging|firebase[\\/]messaging)[\\/]/.test(id),
+          );
+          return isMessaging ? 'assets/firebase-messaging-[hash].js' : 'assets/[name]-[hash].js';
+        },
         codeSplitting: {
           groups: [
             { name: 'firebase', test: thirdParty(/^(@firebase|firebase|re2js|idb|tslib)[\\/]/), priority: 3 },

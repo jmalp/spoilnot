@@ -89,8 +89,8 @@ const CHANNEL = 'expiry';
 export const WEB_ICON = '/icons/icon-192.png';
 const ACTIVITY_DAYS = 30;
 const JOIN_REQUEST_DAYS = 7;
-/** Deleted documents stay as tombstones this long (longer than the phones' daily full read, DESIGN 9.8). */
-export const TOMBSTONE_DAYS = 2;
+/** Deleted documents stay as tombstones this long (longer than the phones' 6-day full read, DESIGN 9.8). */
+export const TOMBSTONE_DAYS = 7;
 /** Household collections whose deletions are tombstones (plus every list's items). */
 const TOMBSTONED = ['products', 'stock', 'recipes', 'meals'];
 /** Planned meals are kept this long after their day (DESIGN 5.9). */
@@ -621,7 +621,7 @@ async function clearHousehold(profile: Profile): Promise<boolean> {
 
 /**
  * Deletes activity older than 30 days, join requests older than 7 days (approved ones only once completed,
- * [joinRequestPrunable]), tombstones older than 2 days and planned meals more than 28 days past (after v1). Each query
+ * [joinRequestPrunable]), tombstones older than 7 days and planned meals more than 28 days past (after v1). Each query
  * costs at least one read, even when empty (quota simulation); an old approved request costs one more, its sender's
  * profile.
  * A deletion that fails is counted, never thrown (bulk.ts), and so is a household whose queries fail.

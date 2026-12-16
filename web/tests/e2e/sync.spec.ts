@@ -63,7 +63,7 @@ test('a write made while the list is not showing does not skip the other members
 
   // On Pantry, Alex uses up the last Milk: the restock engine writes Milk to the list, which reaches the server.
   await page.getByTestId('menu_milk').click();
-  await page.getByRole('menuitem', { name: 'Used up' }).click();
+  await page.getByRole('menuitem', { name: 'Used up', exact: true }).click();
   await expect.poll(async () => (await readFields(`${items}/low_p-milk`))?.updatedAt ?? null).not.toBeNull();
   expect(await stored(page, `spoilnot.sync.seen:${items}`), 'Alex’s own write does not move the cursor').toBe(seen);
 

@@ -75,7 +75,7 @@ test('offline, deletes and Add to pantry leave the screen at once, and sync once
   // Used up: the purchase leaves the pantry while the delete waits for the server.
   await tab(page, 'Pantry');
   await page.getByTestId('menu_cheese').click();
-  await page.getByRole('menuitem', { name: 'Used up' }).click();
+  await page.getByRole('menuitem', { name: 'Used up', exact: true }).click();
   await expect(page.getByTestId('pantry_item_cheese')).toHaveCount(0);
   await expect(pantryRows(page).filter({ hasText: 'Bananas' })).toHaveCount(1);
   await expect(pantryRows(page).filter({ hasText: 'Coffee' })).toHaveCount(1);

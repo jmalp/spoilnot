@@ -13,6 +13,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 import { catchError, distinctUntilChanged, filter, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import { isAppError } from '../core/errors';
 import type { PendingJoin } from '../domain/account';
 import {
@@ -64,7 +65,7 @@ const text = (s: DocumentSnapshot, field: string): string => {
   const value: unknown = s.get(field);
   return typeof value === 'string' ? value : '';
 };
-const same = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
+const same = <T>(a: T, b: T) => deepEqual(a, b);
 
 export function toHousehold(s: DocumentSnapshot): Household {
   return {

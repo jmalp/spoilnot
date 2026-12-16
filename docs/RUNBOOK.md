@@ -311,7 +311,7 @@ the prompt never comes, check Hosting's release history for the deploy.
 **The release with the sync cursor from the server (2026-11-09, DESIGN 9.8)** raised `WEB_BUILD` to 2: set
 `minWebBuild` to 2 after its web deploy, and raise `minSupportedBuild` to its Android `versionCode` after the testers
 have it. Older builds still take the cursor from the cache and can miss another member's changes to a list for up to
-20 hours. Updated phones read each collection in full once at their next open (their sync log has no cursor yet),
+6 days. Updated phones read each collection in full once at their next open (their sync log has no cursor yet),
 about one day's full read more per phone, once.
 
 **The first release after 2026-11-12 (privacy details):** release builds now drop the system log's verbose, debug and
@@ -622,10 +622,10 @@ in the browser console; it names the document ID. Fix the field in the console w
 
 ## Check quota usage (DESIGN 9.7)
 
-**Today's figure** (the one place for it; other docs link here): about **1,970 reads a household a day**, so about
-**17.8 households** fit under 70% of the free reads, with the default 120 reminder runs a day (quota-sim, 2026-11-23,
-the B25 table below). Reads run out first. DESIGN 9.7 gives the budget and the method, and DESIGN 17 how each change
-moved the figure.
+**Today's figure** (the one place for it; other docs link here): about **1,548 reads a household a day**, so about
+**22.6 households** fit under 70% of the free reads, with the default 120 reminder runs a day (quota-sim, 2026-12-16:
+6-day full sync + 7-day tombstones + conditional digest recipe reads). Reads run out first. DESIGN 9.7 gives the
+budget and the method, and DESIGN 17 how each change moved the figure.
 
 Firebase console → the project → **Usage and billing → Usage** (or Firestore → Usage) shows reads, writes and
 deletes per day against the free limits (50,000 reads, 20,000 writes, 20,000 deletes). Look at it after adding a

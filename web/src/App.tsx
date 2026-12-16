@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { drafts } from './core/drafts';
 import { useObservable } from './core/hooks';
 import { str } from './core/i18n';
@@ -6,11 +6,12 @@ import { NavProvider } from './core/NavProvider';
 import { InviteCodes } from './domain/household';
 import { quotaSignal } from './domain/quota';
 import { HouseholdSessionProvider, useServices } from './core/services';
-import { AppShell } from './ui/AppShell';
 import { AuthFlow } from './ui/auth/AuthFlow';
 import { GateScreen } from './ui/household/GateScreen';
 import { Progress } from './ui/kit';
 import { QuotaBanner } from './ui/Scaffold';
+
+const AppShell = lazy(() => import('./ui/AppShell').then((m) => ({ default: m.AppShell })));
 
 const PENDING_INVITE_KEY = 'spoilnot.pendingInviteCode';
 
@@ -92,7 +93,15 @@ function RootScreen() {
       return (
         <HouseholdSessionProvider key={`${session.user.uid}/${session.householdId}`} value={session}>
           <NavProvider>
-            <AppShell />
+            <Suspense
+              fallback={
+                <div className="sn-centered sn-full" data-testid="screen_loading">
+                  <Progress label={str('loading')} />
+                </div>
+              }
+            >
+              <AppShell />
+            </Suspense>
           </NavProvider>
         </HouseholdSessionProvider>
       );

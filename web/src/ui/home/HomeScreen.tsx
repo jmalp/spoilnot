@@ -34,7 +34,7 @@ import {
   type IconName,
 } from '../kit';
 import { ON_PRIMARY_RING, OnPrimaryLegend, UsageRing } from '../insights/Charts';
-import { insights$ } from '../insights/InsightsScreen';
+import { insights$ } from '../insights/insightsStream';
 import { moodText, percent } from '../insights/labels';
 import { chipText, statusIcon, statusText, tone } from '../pantry/labels';
 import { Badge } from '../pantry/PantryRow';

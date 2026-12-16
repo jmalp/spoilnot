@@ -14,7 +14,6 @@ round/shopping_cart
 outlined/shopping_cart
 
 # App bars and common actions
-round/account_circle
 round/arrow_back
 round/add
 round/check
@@ -47,7 +46,6 @@ round/delete_outline
 round/schedule
 round/remove
 round/remove_circle_outline
-round/lock_open
 round/done
 outlined/ac_unit
 outlined/inventory_2
@@ -57,7 +55,6 @@ round/chevron_right
 
 # Home and Insights (W2b)
 round/inventory_2
-round/donut_large
 round/history
 round/group_add
 round/emoji_events
@@ -88,7 +85,6 @@ round/keyboard_arrow_left
 
 # Settings (W6)
 round/download
-round/school
 round/info
 
 # Install help (W7)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { catchError, concatMap, firstValueFrom, map, of, timeout } from 'rxjs';
 import { errorText } from '../core/errors';
 import { useObservable } from '../core/hooks';
@@ -14,24 +14,17 @@ import type { RecipeContent } from '../domain/recipes/models';
 import { nextPrompt, updateRequired, type UpdatePrompt as Prompt } from '../domain/updates';
 import { GroceriesScreen } from './grocery/GroceriesScreen';
 import { HomeScreen } from './home/HomeScreen';
-import { HouseholdSettingsScreen } from './household/HouseholdSettingsScreen';
-import { InsightsScreen } from './insights/InsightsScreen';
 import { PlanScreen } from './plan/PlanScreen';
-import { CookModeScreen } from './recipes/CookModeScreen';
-import { RecipeDetailScreen } from './recipes/RecipeDetailScreen';
-import { RecipeEditScreen } from './recipes/RecipeEditScreen';
 import { RecipesScreen } from './recipes/RecipesScreen';
 import { PantryScreen } from './pantry/PantryScreen';
 import { NotificationExplainer } from './notifications/NotificationExplainer';
-import { NotificationSettingsScreen } from './notifications/NotificationSettingsScreen';
 import { useReminders, useTurnOnReminders } from './notifications/reminders';
-import { AboutScreen } from './settings/AboutScreen';
-import { SettingsScreen } from './settings/SettingsScreen';
 import { closesOnLeave, top, type Route, type Tab } from '../core/navigation';
 import {
   INDEFINITE,
   LONG_MS,
   NavigationBar,
+  Progress,
   SnackbarProvider,
   useSnackbars,
   type IconName,
@@ -41,6 +34,23 @@ import { EmptyState, PaneHint, RailSettingsButton, TabScaffold } from './Scaffol
 import { useShortcuts } from './shortcuts';
 import { useWide, wideLayout } from './wide';
 import './shell.css';
+
+const HouseholdSettingsScreen = lazy(() =>
+  import('./household/HouseholdSettingsScreen').then((m) => ({ default: m.HouseholdSettingsScreen })),
+);
+const InsightsScreen = lazy(() => import('./insights/InsightsScreen').then((m) => ({ default: m.InsightsScreen })));
+const CookModeScreen = lazy(() => import('./recipes/CookModeScreen').then((m) => ({ default: m.CookModeScreen })));
+const RecipeDetailScreen = lazy(() =>
+  import('./recipes/RecipeDetailScreen').then((m) => ({ default: m.RecipeDetailScreen })),
+);
+const RecipeEditScreen = lazy(() =>
+  import('./recipes/RecipeEditScreen').then((m) => ({ default: m.RecipeEditScreen })),
+);
+const NotificationSettingsScreen = lazy(() =>
+  import('./notifications/NotificationSettingsScreen').then((m) => ({ default: m.NotificationSettingsScreen })),
+);
+const AboutScreen = lazy(() => import('./settings/AboutScreen').then((m) => ({ default: m.AboutScreen })));
+const SettingsScreen = lazy(() => import('./settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
 
 /** The bottom-bar tabs in display order, with their icons (TopLevelDestination in the app). */
 export const TAB_ITEMS: NavigationItem<Tab>[] = (
@@ -72,6 +82,10 @@ export function AppShell() {
     restock.start();
     return () => restock.stop();
   }, [restock]);
+  // Ask the browser to keep IndexedDB persistent so iOS Safari / desktop browsers don't evict the offline cache.
+  useEffect(() => {
+    void navigator.storage?.persist?.().catch(() => undefined);
+  }, []);
   // Reminders are explained on whichever tab is open (after v1, review UX-02), and Home says when they are off.
   const reminders = useReminders();
   const turnOn = useTurnOnReminders();
@@ -100,12 +114,20 @@ export function AppShell() {
       {wide && tabs}
       <div className="sn-shell__main">
         <SnackbarProvider>
-          <Screen
-            tab={nav.state.tab}
-            route={route}
-            reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
-            joinRequests={joinRequests}
-          />
+          <Suspense
+            fallback={
+              <div className="sn-centered sn-full">
+                <Progress label={str('loading')} />
+              </div>
+            }
+          >
+            <Screen
+              tab={nav.state.tab}
+              route={route}
+              reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
+              joinRequests={joinRequests}
+            />
+          </Suspense>
           {reminders.ask && (
             <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
           )}

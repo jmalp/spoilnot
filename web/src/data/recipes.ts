@@ -8,6 +8,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 import { distinctUntilChanged, map, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import {
   importMethodOf,
   isRecipeChange,
@@ -75,7 +76,7 @@ export class FirestoreRecipeRepository implements RecipeRepository {
     return this.sdk.instance$.pipe(
       switchMap((db) => liveDocuments(db, collection(db, recipes(householdId)), this.log)),
       map((live) => ({ recipes: mapEach(live.documents, toRecipe), fromCache: live.fromCache })),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 }

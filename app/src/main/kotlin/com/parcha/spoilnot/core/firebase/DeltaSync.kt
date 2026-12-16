@@ -59,8 +59,8 @@ import kotlinx.coroutines.tasks.await
  * kept by mistake.
  */
 object DeltaSync {
-    /** A full read at least this often per collection and phone. */
-    val FULL_SYNC_EVERY: Duration = Duration.ofHours(20)
+    /** A full read at least this often per collection and phone (safely inside [Tombstones.KEEP_DAYS]). */
+    val FULL_SYNC_EVERY: Duration = Duration.ofDays(6)
 
     /**
      * Reread a little before the newest change received: a snapshot can show the phone's own confirmed write before
@@ -104,8 +104,8 @@ object DeltaSync {
 object Tombstones {
     const val FIELD = "deletedAt"
 
-    /** The reminder job deletes tombstones older than this; phones read everything at least daily. */
-    const val KEEP_DAYS = 2L
+    /** The reminder job deletes tombstones older than this; phones read everything at least every 6 days. */
+    const val KEEP_DAYS = 7L
 
     /** The fields that mark a document deleted, merged into it (rules require the stamp). */
     fun fields(actor: Actor): Map<String, Any> = mapOf(FIELD to FieldValue.serverTimestamp()) + Stamps.updated(actor)

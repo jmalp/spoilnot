@@ -12,6 +12,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 import { combineLatest, defer, distinctUntilChanged, map, NEVER, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import {
   categoryOf,
   dateTypeOf,
@@ -157,7 +158,7 @@ export class FirestorePantryRepository implements PantryRepository {
         fromCache: true,
         serverRead: pRead !== null && sRead !== null,
       })),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 
@@ -177,7 +178,7 @@ export class FirestorePantryRepository implements PantryRepository {
         fromCache: p.fromCache || s.fromCache,
         serverRead: pRead && sRead,
       })),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 

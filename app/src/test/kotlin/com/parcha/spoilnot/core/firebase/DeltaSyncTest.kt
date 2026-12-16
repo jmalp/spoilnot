@@ -29,11 +29,11 @@ class DeltaSyncTest {
     }
 
     @Test
-    fun `a full read at least every 20 hours`() {
-        assertNull(DeltaSync.cursor(newest, now.minus(Duration.ofHours(20)), now))
+    fun `a full read at least every 6 days`() {
+        assertNull(DeltaSync.cursor(newest, now.minus(DeltaSync.FULL_SYNC_EVERY), now))
         assertEquals(
             newest.minus(DeltaSync.CURSOR_MARGIN),
-            DeltaSync.cursor(newest, now.minus(Duration.ofHours(19)), now),
+            DeltaSync.cursor(newest, now.minus(DeltaSync.FULL_SYNC_EVERY.minusHours(1)), now),
         )
     }
 

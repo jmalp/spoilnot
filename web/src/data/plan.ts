@@ -13,6 +13,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 import { distinctUntilChanged, map, switchMap, type Observable } from 'rxjs';
+import { deepEqual } from '../core/deepEqual';
 import {
   isMealPlanChange,
   mealSlotOf,
@@ -75,7 +76,7 @@ export class FirestoreMealPlanRepository implements MealPlanRepository {
         meals: mapEach(live.documents, toMeal),
         fromCache: live.fromCache,
       })),
-      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      distinctUntilChanged(deepEqual),
     );
   }
 }
