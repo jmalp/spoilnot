@@ -226,14 +226,26 @@ class PantryViewModel @Inject constructor(
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
 
+    private val pendingOpenBatchId = MutableStateFlow<String?>(null)
+
     init {
-        // A tapped digest lands here filtered to Expiring soon (DESIGN 5.4); Home cards bring their own filter.
+        // A tapped digest lands here filtered to Expiring soon (DESIGN 5.4); Home cards bring their own filter or item.
         deepLinks.pending.onEach { link ->
             if (link is DeepLink.Pantry) {
                 setFilter(link.filter)
+                if (link.batchId != null) pendingOpenBatchId.value = link.batchId
                 deepLinks.consume(link)
             }
         }.launchIn(viewModelScope)
+        combine(pendingOpenBatchId, data) { id, d -> id to d }
+            .onEach { (id, d) ->
+                if (id != null && d != null) {
+                    val batch = d.batches.firstOrNull { it.id == id && it.quantity > 0 }
+                    if (batch != null) openEdit(batch)
+                    pendingOpenBatchId.compareAndSet(id, null)
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     /** Retry on "Couldn't load": listens again at once. */

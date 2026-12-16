@@ -78,12 +78,17 @@ export function PantryScreen({
   joinRequests,
   query,
   onQueryChange: setQuery,
+  openBatchId = null,
+  onBatchOpened,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
   /** Kept by the shell, so the filter and search survive leaving the tab, and Home's cards can set the filter. */
   query: PantryQuery;
   onQueryChange: (query: PantryQuery) => void;
+  /** Optional batch id to open immediately in Edit (e.g. tapped from Home Needs attention). */
+  openBatchId?: string | null;
+  onBatchOpened?: () => void;
 }) {
   const me = useHouseholdSession();
   const { pantry, pantryService, grocery, groceryService, clock, households } = useServices();
@@ -111,6 +116,22 @@ export function PantryScreen({
   useEffect(() => {
     if (data) void pantryService.deleteEmptyBatches(me.householdId, actor, data).catch(() => undefined);
   }, [data, pantryService, me.householdId, actor]);
+
+  // Open a specific batch requested from Home's Needs attention row once data has loaded.
+  const [handledBatchId, setHandledBatchId] = useState<string | null>(null);
+  if (openBatchId && openBatchId !== handledBatchId && data) {
+    setHandledBatchId(openBatchId);
+    const target = data.batches.find((b) => b.id === openBatchId && b.quantity > 0);
+    if (target) {
+      setEditing({
+        batch: target,
+        product: data.products.find((p) => p.id === target.productId) ?? null,
+      });
+    }
+  }
+  useEffect(() => {
+    if (openBatchId && openBatchId === handledBatchId) onBatchOpened?.();
+  }, [openBatchId, handledBatchId, onBatchOpened]);
 
   const act = useCallback(
     (work: () => Promise<Undo | null>, message?: (undo: Undo) => string) => {

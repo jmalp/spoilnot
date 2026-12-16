@@ -203,12 +203,14 @@ internal fun RecipesTab(
         actions = { if (!state.boxEmpty) SortMenu(state.query.sort, handlers.onSort) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
-            SpoilNotFab(
-                text = stringResource(R.string.recipe_add),
-                icon = Icons.Rounded.Add,
-                onClick = handlers.onAdd,
-                modifier = Modifier.testTag("fab_add_recipe").coachMark(TourTarget.AddRecipe.key),
-            )
+            if (!state.boxEmpty) {
+                SpoilNotFab(
+                    text = stringResource(R.string.recipe_add),
+                    icon = Icons.Rounded.Add,
+                    onClick = handlers.onAdd,
+                    modifier = Modifier.testTag("fab_add_recipe").coachMark(TourTarget.AddRecipe.key),
+                )
+            }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -280,6 +282,7 @@ internal fun RecipesTab(
                                 recipe = recipe,
                                 onOpen = { navigation.openRecipe(recipe.id) },
                                 onToggleFavorite = { handlers.onToggleFavorite(recipe) },
+                                planned = recipe.id in state.plannedIds,
                                 modifier = Modifier.animateItem(),
                             )
                         }

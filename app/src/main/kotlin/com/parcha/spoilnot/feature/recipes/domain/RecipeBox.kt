@@ -5,6 +5,7 @@ import com.parcha.spoilnot.feature.pantry.domain.NaturalOrder
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.Product
 import java.time.Instant
+import java.time.LocalDate
 
 sealed interface RecipeFilter {
     data object All : RecipeFilter
@@ -110,22 +111,48 @@ object PantryMatch {
         }
     }
 
-    fun words(text: String): Set<String> =
-        NameKey.of(text).replace(GRADE, " ").split(WORD).filter { it.isNotEmpty() }.map { stem(it) }.toSet()
+    fun wordList(text: String): List<String> =
+        NameKey.of(text).replace(GRADE, " ").split(WORD).filter { it.isNotEmpty() }.map { stem(it) }
+
+    fun words(text: String): Set<String> = wordList(text).toSet()
 
     fun matches(nameKey: String, line: String): Boolean {
         val product = words(nameKey)
         return product.isNotEmpty() && words(line).containsAll(product)
     }
 
-    /** The in-stock product that best matches [line] (the one with the most words), if any. */
-    fun productFor(line: String, pantry: PantryData): Product? {
-        val inStock = pantry.batches.filter { it.quantity > 0 }.map { it.productId }.toSet()
-        val lineWords = words(line)
-        return pantry.products
-            .filter { it.id in inStock }
-            .filter { p -> words(p.nameKey).let { it.isNotEmpty() && lineWords.containsAll(it) } }
-            .maxByOrNull { words(it.nameKey).size }
+    /**
+     * The in-stock product that best matches [line] (checking both product names and learned aliases, picking the most
+     * matched words, then the trailing head noun). When [today] is given, expired-only batches are ignored.
+     */
+    fun productFor(line: String, pantry: PantryData, today: LocalDate? = null): Product? {
+        val inStock = pantry.batches
+            .filter { it.quantity > 0 && (today == null || it.expiryDate == null || !it.expiryDate.isBefore(today)) }
+            .map { it.productId }
+            .toSet()
+        val ordered = wordList(line)
+        val lineWords = ordered.toSet()
+        var best: Product? = null
+        var bestSize = 0
+        var bestTail = -1
+        for (p in pantry.products) {
+            if (p.id !in inStock) continue
+            val keys = buildList {
+                add(p.nameKey)
+                addAll(p.aliases)
+            }
+            for (k in keys) {
+                val w = words(k)
+                if (w.isEmpty() || !lineWords.containsAll(w)) continue
+                val tail = w.maxOfOrNull { ordered.lastIndexOf(it) } ?: -1
+                if (w.size > bestSize || (w.size == bestSize && tail > bestTail)) {
+                    best = p
+                    bestSize = w.size
+                    bestTail = tail
+                }
+            }
+        }
+        return best
     }
 }
 

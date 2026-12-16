@@ -144,7 +144,7 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
   await expect(page.getByTestId('cook_step')).toHaveText('Fry the eggs.');
   await expect(top).toContainText('Step 2 of 2');
   await expect(page.getByRole('button', { name: 'Back to the previous step' })).toBeEnabled();
-  await expect(page.getByTestId('cook_next')).toBeDisabled();
+  await expect(page.getByTestId('cook_done')).toBeEnabled();
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
 
   // Edit, then delete with Undo. Unsaved changes confirm before discarding on Back.

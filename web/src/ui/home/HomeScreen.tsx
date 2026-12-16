@@ -1,5 +1,6 @@
-import { useMemo, type ReactNode } from 'react';
-import { distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { useMemo, useState, type ReactNode } from 'react';
+import { catchError, distinctUntilChanged, firstValueFrom, map, of, startWith, switchMap, timeout } from 'rxjs';
+import { messageId } from '../../core/errors';
 import { useLoadRetry, useNow, useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
@@ -14,18 +15,22 @@ import type { Member } from '../../domain/household';
 import type { PlannedMeal } from '../../domain/plan/models';
 import { MealWeek, PlanDays } from '../../domain/plan/week';
 import { UseItUp, type UseItUpSuggestion } from '../../domain/recipes/cooking';
-import { CookedLabel, cookNames, slotLabel, useFirstDay } from '../plan/components';
+import type { Recipe } from '../../domain/recipes/models';
+import { CookedLabel, cookNames, dayTitle, slotLabel, useFirstDay } from '../plan/components';
+import { PlanRecipeDialog } from '../plan/PlanSheets';
 import { yearMonthOf, type LocalDate } from '../../domain/time';
 import {
   AccentCard,
   Button,
   HighlightCard,
   Icon,
+  IconButton,
   LabelChip,
   LeafBadge,
   ListGroup,
   PlainCard,
   StatusTile,
+  useSnackbars,
   type IconName,
 } from '../kit';
 import { ON_PRIMARY_RING, OnPrimaryLegend, UsageRing } from '../insights/Charts';
@@ -47,10 +52,11 @@ const CARD_ROWS = 4;
 /** Where the Home cards lead. */
 export type HomeNavigation = {
   openSettings: () => void;
-  openPantry: (filter: PantryFilter) => void;
+  openPantry: (filter: PantryFilter, batchId?: string) => void;
   openInsights: () => void;
   openGroceries: () => void;
   openRecipe: (id: string) => void;
+  openRecipes: () => void;
   openPlan: () => void;
   reviewJoinRequests: () => void;
   /** Asks for notifications, or opens Settings > Notifications when the system no longer asks (after v1, UX-02). */
@@ -76,10 +82,14 @@ export function HomeScreen({
   remindersOff?: boolean;
 }) {
   const me = useHouseholdSession();
-  const { pantry, grocery, activity, stats, recipes, mealPlan, households, clock } = useServices();
+  const { pantry, grocery, activity, stats, recipes, mealPlan, mealPlanService, households, clock } = useServices();
+  const snackbars = useSnackbars();
   const wide = useWide();
   const today = useToday(clock);
+  const firstDay = useFirstDay();
   const hid = me.householdId;
+  const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
+  const [planningRecipe, setPlanningRecipe] = useState<Recipe | null>(null);
   // "Couldn't load. Retry" (DESIGN 6.7): Home's listeners listen again instead of spinning (after v1, WEB-10).
   const { load, failed: loadFailed } = useLoadRetry();
   const data = useObservable<PantryData | null>(
@@ -112,7 +122,7 @@ export function HomeScreen({
   );
   const box = useObservable(recipes.box$, null);
   // The same week window as the Plan tab, Week starts on included, so both share one full read (DESIGN 9.8).
-  const weekStart = MealWeek.start(today, useFirstDay());
+  const weekStart = MealWeek.start(today, firstDay);
   const week = useObservable<PlanToday>(
     useMemo(
       () =>
@@ -170,6 +180,7 @@ export function HomeScreen({
           <HomeCards
             wide={wide}
             summary={summary}
+            recipesEmpty={box !== null && box.recipes.length === 0}
             today={today}
             myUid={me.user.uid}
             navigation={navigation}
@@ -178,9 +189,38 @@ export function HomeScreen({
             todayMeals={week.meals}
             members={members}
             remindersOff={remindersOff}
+            onPlanRecipe={setPlanningRecipe}
           />
         )}
       </div>
+      {planningRecipe && (
+        <PlanRecipeDialog
+          title={planningRecipe.content.title}
+          weekStart={weekStart}
+          today={today}
+          onDismiss={() => setPlanningRecipe(null)}
+          onPlan={(date, slot) => {
+            const recipe = planningRecipe;
+            setPlanningRecipe(null);
+            void (async () => {
+              try {
+                const start = MealWeek.start(date, firstDay);
+                const plan = await firstValueFrom(
+                  mealPlan.observe(hid, start, MealWeek.end(start)).pipe(
+                    timeout(2_000),
+                    catchError(() => of(null)),
+                  ),
+                );
+                const inSlot = plan?.meals.filter((m) => m.date === date && m.slot === slot) ?? [];
+                await mealPlanService.addRecipe(hid, actor, date, slot, recipe, [], inSlot);
+                snackbars.show(str('plan_add_title', slotLabel(slot), dayTitle(date)));
+              } catch (e: unknown) {
+                snackbars.show(str(messageId(e)));
+              }
+            })();
+          }}
+        />
+      )}
     </TabScaffold>
   );
 }
@@ -206,6 +246,7 @@ function HomeColumns({ left, right }: { left: ReactNode; right: ReactNode }) {
 function HomeCards({
   wide,
   summary,
+  recipesEmpty,
   today,
   myUid,
   navigation,
@@ -214,9 +255,11 @@ function HomeCards({
   todayMeals,
   members,
   remindersOff,
+  onPlanRecipe,
 }: {
   wide: boolean;
   summary: HomeSummary;
+  recipesEmpty: boolean;
   today: LocalDate;
   myUid: string;
   navigation: HomeNavigation;
@@ -225,18 +268,29 @@ function HomeCards({
   todayMeals: PlannedMeal[];
   members: Member[];
   remindersOff: boolean;
+  onPlanRecipe: (recipe: Recipe) => void;
 }) {
   const { clock } = useServices();
   const now = useNow(clock);
+  const startHere =
+    summary.pantryEmpty && summary.groceryCount === 0 && recipesEmpty ? (
+      <StartHereCard navigation={navigation} />
+    ) : null;
   const attention = (
     <NeedsAttentionCard summary={summary} today={today} navigation={navigation} remindersOff={remindersOff} />
   );
   const todayMealsCard = todayMeals.length > 0 && (
-    <TodaySection meals={todayMeals} members={members} myUid={myUid} onOpen={navigation.openPlan} />
+    <TodaySection
+      meals={todayMeals}
+      members={members}
+      myUid={myUid}
+      onOpenPlan={navigation.openPlan}
+      onOpenRecipe={navigation.openRecipe}
+    />
   );
   const kitchen = insights && <KitchenCard insights={insights} onOpen={navigation.openInsights} />;
   const useItUpCard = useItUp.length > 0 && (
-    <UseItUpCard suggestions={useItUp} today={today} onOpen={navigation.openRecipe} />
+    <UseItUpCard suggestions={useItUp} today={today} onOpen={navigation.openRecipe} onPlan={onPlanRecipe} />
   );
   const groceries = <GroceryCard summary={summary} onOpen={navigation.openGroceries} />;
   const activity = (
@@ -261,6 +315,7 @@ function HomeCards({
       <HomeColumns
         left={
           <>
+            {startHere}
             {attention}
             {todayMealsCard}
             {useItUpCard}
@@ -278,6 +333,7 @@ function HomeCards({
   }
   return (
     <>
+      {startHere}
       {attention}
       {todayMealsCard}
       {kitchen}
@@ -285,6 +341,26 @@ function HomeCards({
       {groceries}
       {activity}
     </>
+  );
+}
+
+/** Quick-start actions for a brand-new empty household. */
+function StartHereCard({ navigation }: { navigation: HomeNavigation }) {
+  return (
+    <HomePlainCard title={str('home_start_here_title')} icon="round/add" testId="card_home_start_here">
+      <p className="t-body-medium c-on-surface-variant sn-start-here__body">{str('home_start_here_body')}</p>
+      <div className="sn-start-here__actions">
+        <Button variant="tonal" icon="round/add" onClick={() => navigation.openPantry('all')}>
+          {str('action_add_item')}
+        </Button>
+        <Button variant="tonal" icon="round/list_alt" onClick={navigation.openGroceries}>
+          {str('tab_groceries')}
+        </Button>
+        <Button variant="tonal" icon="outlined/menu_book" onClick={navigation.openRecipes}>
+          {str('tab_recipes')}
+        </Button>
+      </div>
+    </HomePlainCard>
   );
 }
 
@@ -336,9 +412,16 @@ function NeedsAttentionCard({
       <ListGroup nested>
         {/* What can still be used comes first; the expired are one row, as in Pantry (after v1, UX-01). */}
         {attention.usable.slice(0, CARD_ROWS).map((item) => (
-          <AttentionRow key={item.key} item={item} today={today} />
+          <AttentionRow
+            key={item.key}
+            item={item}
+            today={today}
+            onClick={() => navigation.openPantry('needsAttention', item.batch.id)}
+          />
         ))}
-        {attention.expired.length > 0 && <ExpiredRow count={attention.expired.length} />}
+        {attention.expired.length > 0 && (
+          <ExpiredRow count={attention.expired.length} onClick={() => navigation.openPantry('expired')} />
+        )}
       </ListGroup>
       {reminders}
       <Button large className="sn-card-button" onClick={() => navigation.openPantry('needsAttention')}>
@@ -353,11 +436,16 @@ function NeedsAttentionCard({
  * under the name from 1.5x text (after v1, review A11Y-04). VoiceOver reads one sentence, "Milk, Expires tomorrow"
  * (A11Y-07).
  */
-function AttentionRow({ item, today }: { item: PurchaseItem; today: LocalDate }) {
+function AttentionRow({ item, today, onClick }: { item: PurchaseItem; today: LocalDate; onClick: () => void }) {
   const { expiryDate, dateType } = item.batch;
   const status = Expiry.of(expiryDate, today);
   return (
-    <div className="sn-segment sn-home-row sn-home-row--nested" data-testid="home_attention_row">
+    <button
+      type="button"
+      className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
+      data-testid="home_attention_row"
+      onClick={onClick}
+    >
       <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
       <StatusTile tone={tone(status)} icon={statusIcon(status)} nested />
       <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
@@ -369,18 +457,23 @@ function AttentionRow({ item, today }: { item: PurchaseItem; today: LocalDate })
           {chipText(expiryDate, dateType, today)}
         </span>
       </span>
-    </div>
+    </button>
   );
 }
 
 /** "3 expired items to throw away or check": the expired folded into the last row (after v1, UX-01). */
-function ExpiredRow({ count }: { count: number }) {
+function ExpiredRow({ count, onClick }: { count: number; onClick: () => void }) {
   return (
-    <div className="sn-segment sn-home-row sn-home-row--nested" data-testid="home_attention_expired">
+    <button
+      type="button"
+      className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
+      data-testid="home_attention_expired"
+      onClick={onClick}
+    >
       <StatusTile tone="expired" icon="round/delete_outline" nested />
       {/* A sentence, not a name: shown whole at any text size, as in the app. */}
       <span className="t-row-title sn-home-row__sentence">{plural('home_attention_expired', count, count)}</span>
-    </div>
+    </button>
   );
 }
 
@@ -392,18 +485,20 @@ function TodaySection({
   meals,
   members,
   myUid,
-  onOpen,
+  onOpenPlan,
+  onOpenRecipe,
 }: {
   meals: PlannedMeal[];
   members: Member[];
   myUid: string;
-  onOpen: () => void;
+  onOpenPlan: () => void;
+  onOpenRecipe: (id: string) => void;
 }) {
   return (
     <section className="sn-today" data-testid="card_home_today">
       <div className="sn-today__header">
         <h2 className="t-section-title">{str('home_today')}</h2>
-        <Button variant="text" large className="t-button-medium" onClick={onOpen}>
+        <Button variant="text" large className="t-button-medium" onClick={onOpenPlan}>
           {str('home_today_open')}
         </Button>
       </div>
@@ -419,7 +514,13 @@ function TodaySection({
             .filter((part) => part !== null)
             .join(', ');
           return (
-            <div key={meal.id} className="sn-today-meal" data-testid="home_today_meal">
+            <button
+              key={meal.id}
+              type="button"
+              className="sn-today-meal sn-today-meal--button m3-state"
+              data-testid="home_today_meal"
+              onClick={() => (meal.recipeId ? onOpenRecipe(meal.recipeId) : onOpenPlan())}
+            >
               <span className="visually-hidden">{description}</span>
               <span className="t-row-supporting c-on-surface-variant" aria-hidden>
                 {slotLabel(meal.slot)}
@@ -435,7 +536,7 @@ function TodaySection({
                   {meal.cookedAt !== null && <CookedLabel />}
                 </span>
               )}
-            </div>
+            </button>
           );
         })}
       </div>
@@ -494,10 +595,12 @@ function UseItUpCard({
   suggestions,
   today,
   onOpen,
+  onPlan,
 }: {
   suggestions: UseItUpSuggestion[];
   today: LocalDate;
   onOpen: (id: string) => void;
+  onPlan: (recipe: Recipe) => void;
 }) {
   return (
     <AccentCard data-testid="card_home_use_it_up">
@@ -505,26 +608,33 @@ function UseItUpCard({
       <div className="sn-use-it-up__list">
         <h2 className="t-row-supporting">{str('home_use_it_up')}</h2>
         {suggestions.map(({ recipe, uses }) => (
-          <button
-            key={recipe.id}
-            type="button"
-            className="sn-use-it-up m3-state"
-            aria-description={str('home_use_it_up_open')}
-            onClick={() => onOpen(recipe.id)}
-          >
-            <span className="sn-use-it-up__text">
-              <span className="t-row-title sn-home-row__name">{recipe.content.title}</span>
-              <span className="t-row-supporting">
-                {str(
-                  'home_use_it_up_uses',
-                  uses
-                    .map((u) => `${u.product.name} (${chipText(u.batch.expiryDate, u.batch.dateType, today)})`)
-                    .join(', '),
-                )}
+          <div key={recipe.id} className="sn-use-it-up__row">
+            <button
+              type="button"
+              className="sn-use-it-up m3-state"
+              aria-description={str('home_use_it_up_open')}
+              onClick={() => onOpen(recipe.id)}
+            >
+              <span className="sn-use-it-up__text">
+                <span className="t-row-title sn-home-row__name">{recipe.content.title}</span>
+                <span className="t-row-supporting">
+                  {str(
+                    'home_use_it_up_uses',
+                    uses
+                      .map((u) => `${u.product.name} (${chipText(u.batch.expiryDate, u.batch.dateType, today)})`)
+                      .join(', '),
+                  )}
+                </span>
               </span>
-            </span>
-            <Icon name="round/chevron_right" />
-          </button>
+              <Icon name="round/chevron_right" />
+            </button>
+            <IconButton
+              icon="round/calendar_month"
+              label={str('action_plan_recipe')}
+              data-testid={`home_plan_${recipe.id}`}
+              onClick={() => onPlan(recipe)}
+            />
+          </div>
         ))}
       </div>
     </AccentCard>

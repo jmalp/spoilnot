@@ -573,6 +573,16 @@
     <string name="recipe_discard_body">Your unsaved changes will be lost.</string>
     <string name="recipe_discard_action">Discard</string>
     <string name="recipe_keep_editing">Keep editing</string>
+    <string name="cook_done_cooked">Done — I cooked this</string>
+    <string name="cook_no_steps">This recipe has no steps yet.</string>
+    <string name="action_save_leftovers">Save leftovers to pantry</string>
+    <string name="leftover_name">Leftover %1$s</string>
+    <string name="action_plan_recipe">Plan this recipe</string>
+    <string name="recipe_planned_badge">Planned</string>
+    <string name="home_start_here_title">Start here</string>
+    <string name="home_start_here_body">Add a few items to your pantry, start a grocery list, or save a favorite recipe.</string>
+    <string name="plan_move_prev_week">Previous week</string>
+    <string name="plan_move_next_week">Next week</string>
 
     <!-- Home and activity (DESIGN 5.6) -->
     <string name="home_attention">Needs attention</string>

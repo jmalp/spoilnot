@@ -14,6 +14,7 @@ import {
   ListGroup,
   Progress,
   SpoilNotFilterChip,
+  Switch,
   TextField,
 } from '../kit';
 import { FormSheetColumn, parseQuantity } from '../pantry/ItemForm';
@@ -31,14 +32,17 @@ export function CookedSheet({
   onUse,
   onDismiss,
   markCooked = false,
+  offerLeftovers = false,
 }: {
   lines: CookLine[];
-  onUse: (amounts: Map<string, number>) => void;
+  onUse: (amounts: Map<string, number>, saveLeftovers: boolean) => void;
   onDismiss: () => void;
   markCooked?: boolean;
+  offerLeftovers?: boolean;
 }) {
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [saveLeftovers, setSaveLeftovers] = useState(false);
   const isChosen = (l: CookLine) => chosen[l.product.id] ?? CookLines.selectedByDefault(l);
   const amountOf = (l: CookLine) => amounts[l.product.id] ?? formatQuantity(CookLines.defaultAmount(l));
   const use = new Map<string, number>();
@@ -46,8 +50,11 @@ export function CookedSheet({
     const amount = parseQuantity(amountOf(line));
     if (amount !== null && amount > 0) use.set(line.product.id, amount);
   }
+  const canConfirm = use.size > 0 || markCooked || saveLeftovers;
   const label =
-    markCooked && use.size === 0 ? str('plan_mark_cooked') : plural('recipe_cooked_use', use.size, use.size);
+    (markCooked || saveLeftovers) && use.size === 0
+      ? str(markCooked ? 'plan_mark_cooked' : 'action_save_leftovers')
+      : plural('recipe_cooked_use', use.size, use.size);
   return (
     <BottomSheet label={str('recipe_cooked_title')} onDismiss={onDismiss} testId="sheet_cooked">
       <FormSheetColumn
@@ -56,10 +63,10 @@ export function CookedSheet({
         button={
           <Button
             primary
-            disabled={use.size === 0 && !markCooked}
+            disabled={!canConfirm}
             data-testid="recipe_cooked_use"
             onClick={() => {
-              if (use.size > 0 || markCooked) onUse(use);
+              if (canConfirm) onUse(use, saveLeftovers);
             }}
           >
             {label}
@@ -113,6 +120,12 @@ export function CookedSheet({
               ))}
             </div>
           </>
+        )}
+        {offerLeftovers && (
+          <label className="sn-switch-row" data-testid="switch_save_leftovers">
+            <span className="t-row-title">{str('action_save_leftovers')}</span>
+            <Switch checked={saveLeftovers} onCheckedChange={setSaveLeftovers} />
+          </label>
         )}
       </FormSheetColumn>
     </BottomSheet>

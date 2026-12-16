@@ -11,6 +11,7 @@ import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.pantry.domain.PantryChange
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
+import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.batch
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.product
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
@@ -247,6 +248,32 @@ class RecipeServiceTest {
         ).single()
         assertEquals(2.0, merged.quantity!!, 1e-9)
         assertEquals("Soup: 1 onion, diced; Soup: 1 onion, sliced", merged.note)
+    }
+
+    @Test
+    fun `probably in pantry checks aliases, skips expired or insufficient stock, and merge sums linked counts`() {
+        val scallions = product("green", "Green onions").copy(aliases = listOf("scallions"))
+        val flour = product("flour", "Flour", unit = QuantityUnit.Grams)
+        val eggs = product("eggs", "Eggs")
+        val pantry = PantryData(
+            listOf(scallions, flour, eggs),
+            listOf(
+                batch("g1", "green", quantity = 4.0, inDays = 5),
+                batch("f1", "flour", quantity = 200.0, inDays = 30),
+                batch("e1", "eggs", quantity = 6.0, inDays = -1), // expired
+            ),
+            fromCache = false,
+        )
+        val r = recipe("r1", "Pancakes", ingredients = listOf("2 scallions", "500 g flour", "2 eggs"))
+        val candidates = RecipeGrocery.candidates(r, pantry, emptyList(), TEST_WORDS, 1.0, TODAY)
+        assertEquals("green", candidates[0].inPantry?.id)
+        assertNull(candidates[1].inPantry)
+        assertNull(candidates[2].inPantry)
+        val r2 = recipe("r2", "Cake", ingredients = listOf("3 eggs"))
+        val merged = RecipeGrocery.merge(
+            listOf(candidates[2]) + RecipeGrocery.candidates(r2, pantry, emptyList(), TEST_WORDS, 1.0, TODAY),
+        ).single()
+        assertEquals(5.0, merged.quantity!!, 1e-9)
     }
 
     private fun groceryItem(name: String, checked: Boolean = false) = GroceryItem(

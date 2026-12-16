@@ -702,7 +702,8 @@ function WeekGroceryFor({
   onAdded: (listName: string) => void;
 }) {
   const me = useHouseholdSession();
-  const { grocery, pantry, recipeService } = useServices();
+  const { grocery, pantry, recipeService, clock } = useServices();
+  const today = useToday(clock);
   const snackbars = useSnackbars();
   const hid = me.householdId;
   const [chosenList, setChosenList] = useState<string | null>(null);
@@ -729,7 +730,7 @@ function WeekGroceryFor({
   );
   // Shown once loaded: a sheet that grows after it opens keeps its first resting place and hides its button.
   if (lists === null || items === null || data === null) return null;
-  const sections = MealPlanGrocery.sections(MealPlanGrocery.toShop(days, recipes), data, items, recipeWords());
+  const sections = MealPlanGrocery.sections(MealPlanGrocery.toShop(days, recipes), data, items, recipeWords(), today);
   return (
     <WeekGrocerySheet
       lists={lists}

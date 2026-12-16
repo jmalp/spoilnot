@@ -13,6 +13,11 @@ import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.PantryService
+import com.parcha.spoilnot.feature.pantry.domain.StockDraft
+import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
+import com.parcha.spoilnot.feature.plan.domain.MealPlanService
+import com.parcha.spoilnot.feature.plan.domain.MealSlot
+import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.recipes.domain.CookLine
 import com.parcha.spoilnot.feature.recipes.domain.Cooking
 import com.parcha.spoilnot.feature.recipes.domain.GroceryCandidate
@@ -25,17 +30,24 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Recipe detail (DESIGN 5.5) and its Add to grocery list sheet. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,11 +58,20 @@ class RecipeDetailViewModel @AssistedInject constructor(
     store: RecipeStore,
     pantry: PantryRepository,
     groceries: GroceryRepository,
+    private val mealPlan: MealPlanRepository,
+    private val mealPlanService: MealPlanService,
     private val service: RecipeService,
     private val pantryService: PantryService,
     private val events: RecipeEvents,
     private val words: RecipeWords,
+    private val clock: Clock,
 ) : RecipeScopeViewModel(session) {
+    private val firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+
+    fun today(): LocalDate = LocalDate.now(clock)
+
+    fun weekStart(): LocalDate = MealWeek.start(today(), firstDay)
+
     @AssistedFactory
     interface Factory {
         fun create(recipeId: String): RecipeDetailViewModel
@@ -105,7 +126,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
                         lists = all,
                         listId = id,
                         candidates = s.recipe?.let {
-                            RecipeGrocery.candidates(it, p, listItems, words, factor)
+                            RecipeGrocery.candidates(it, p, listItems, words, factor, today())
                         }.orEmpty(),
                         pantry = p,
                         loading = false,
@@ -139,15 +160,53 @@ class RecipeDetailViewModel @AssistedInject constructor(
         cookFactor.value = factor
     }
 
-    /** Takes [amounts] (product id to amount) off the pantry and logs "cooked", with Undo for all of it. */
-    fun cooked(amounts: Map<String, Double>) {
+    /**
+     * Takes [amounts] off the pantry and logs "cooked", linking today's matching uncooked [PlannedMeal] in one write
+     * if one exists, with one Undo for all of it.
+     */
+    fun cooked(amounts: Map<String, Double>, onDone: () -> Unit = {}) {
         val recipe = state.value.recipe ?: return
         val pantryData = cook.value.pantry
         act { hid, actor ->
-            val (event, removeEvent) = service.cookedEvent(recipe)
-            val undo = pantryService.use(hid, actor, amounts, pantryData, listOf(event), listOf(removeEvent))
+            val today = today()
+            val start = MealWeek.start(today, firstDay)
+            val todayMeal = withTimeoutOrNull(2_000L) {
+                runCatching { mealPlan.observe(hid, start, MealWeek.end(start)).first() }.getOrNull()
+            }?.meals?.firstOrNull { it.date == today && it.recipeId == recipe.id && it.cookedAt == null }
+            val undo = when {
+                todayMeal != null -> mealPlanService.cooked(hid, actor, todayMeal, recipe, amounts, pantryData)
+
+                amounts.isNotEmpty() -> {
+                    val (event, removeEvent) = service.cookedEvent(recipe)
+                    pantryService.use(hid, actor, amounts, pantryData, listOf(event), listOf(removeEvent))
+                }
+
+                else -> null
+            }
             cookFactor.value = null
-            show(UiMessage(R.string.recipe_cooked_done, recipe.title, undo))
+            if (todayMeal != null || amounts.isNotEmpty()) {
+                show(UiMessage(R.string.recipe_cooked_done, recipe.title, undo))
+            }
+            onDone()
+        }
+    }
+
+    fun saveLeftover(draft: StockDraft, pantryData: PantryData, onDone: () -> Unit) = act { hid, actor ->
+        val result = pantryService.add(hid, actor, draft, pantryData)
+        onDone()
+        val text = if (result.merged) R.string.added_merged_message else R.string.added_message
+        show(UiMessage(text, draft.name.trim()))
+    }
+
+    fun planRecipe(date: LocalDate, slot: MealSlot, slotLabel: String, dayLabel: String) {
+        val recipe = state.value.recipe ?: return
+        act { hid, actor ->
+            val start = MealWeek.start(date, firstDay)
+            val inSlot = withTimeoutOrNull(2_000L) {
+                runCatching { mealPlan.observe(hid, start, MealWeek.end(start)).first() }.getOrNull()
+            }?.meals?.filter { it.date == date && it.slot == slot }.orEmpty()
+            mealPlanService.addRecipe(hid, actor, date, slot, recipe, emptyList(), inSlot)
+            show(UiMessage(R.string.plan_add_title, listOf(slotLabel, dayLabel)))
         }
     }
 

@@ -113,9 +113,17 @@ const minOk = (form: FormState) => !form.autoAdd || (optional(form.keepAtLeast) 
 const buyOk = (form: FormState) =>
   !form.autoAdd || form.buyQuantity.trim() === '' || (optional(form.buyQuantity) ?? 0) > 0;
 
+export type InitialItem = {
+  name: string;
+  category: Category;
+  location: Location;
+  expiry: LocalDate | null;
+};
+
 /**
  * The Add item sheet (DESIGN 5.2). Choosing an existing product fills unit, category, location, the expiry date from
- * its typical shelf life, and its grocery settings; [prefill] opens it for a product, such as an Out staple.
+ * its typical shelf life, and its grocery settings; [prefill] opens it for a product, such as an Out staple, and
+ * [initial] seeds a fresh item (e.g. leftovers after cooking).
  */
 export function AddItemSheet({
   products,
@@ -123,6 +131,7 @@ export function AddItemSheet({
   today,
   imperialFirst,
   prefill,
+  initial = null,
   onSave,
   onSaveAndAddAnother,
   onDismiss,
@@ -132,12 +141,28 @@ export function AddItemSheet({
   today: LocalDate;
   imperialFirst: boolean;
   prefill: Product | null;
+  initial?: InitialItem | null;
   onSave: (draft: StockDraft) => void;
   /** Optional rapid-entry action: saves the item, resets the form, and keeps the sheet open. */
   onSaveAndAddAnother?: (draft: StockDraft) => void;
   onDismiss: () => void;
 }) {
-  const [form, setForm] = useState<FormState>(() => (prefill ? fillFrom(emptyForm(), prefill, today) : emptyForm()));
+  const [form, setForm] = useState<FormState>(() => {
+    if (prefill) return fillFrom(emptyForm(), prefill, today);
+    if (initial) {
+      return {
+        ...emptyForm(),
+        name: initial.name,
+        category: initial.category,
+        location: initial.location,
+        expiry: initial.expiry,
+        categoryChosen: true,
+        locationChosen: true,
+        expiryEdited: initial.expiry !== null,
+      };
+    }
+    return emptyForm();
+  });
   const nameRef = useRef<HTMLInputElement>(null);
   const match = products.find((p) => p.nameKey === NameKey.of(form.name));
   const unitLockedTo = match && productsWithStock.has(match.id) ? match.unit : null;

@@ -1,14 +1,28 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { useObservable } from '../../core/hooks';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { catchError, firstValueFrom, of, timeout } from 'rxjs';
+import { messageId } from '../../core/errors';
+import { useObservable, useToday } from '../../core/hooks';
 import { str } from '../../core/i18n';
-import { useServices } from '../../core/services';
+import { useHouseholdSession, useServices } from '../../core/services';
+import { retryLoading } from '../../domain/load';
+import type { PantryData } from '../../domain/pantry/models';
+import { MealWeek } from '../../domain/plan/week';
+import { Cooking } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
-import { BottomSheet, Icon, Progress, RoundIconButton } from '../kit';
+import { addDays } from '../../domain/time';
+import { BottomSheet, Icon, Progress, RoundIconButton, useSnackbars } from '../kit';
+import { AddItemSheet, type InitialItem } from '../pantry/ItemForm';
+import { useFirstDay } from '../plan/components';
+import { EmptyState } from '../Scaffold';
 import { isTyping } from '../shortcuts';
 import { IngredientChecklist, StepLeaf } from './components';
+import { CookedSheet } from './RecipeSheets';
+import { recipeWords } from './words';
 import '../pantry/form.css';
 import './recipes.css';
+
+const NO_PANTRY: PantryData = { products: [], batches: [], fromCache: true };
 
 /** Keeps the screen on while cooking (keepScreenOn in the app); iOS 16.4 and later have the Wake Lock API. */
 function useScreenAwake() {
@@ -80,12 +94,21 @@ const MANY_STEPS = 12;
  * page too.
  */
 function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: number | null; onBack: () => void }) {
+  const me = useHouseholdSession();
+  const { pantry, pantryService, recipeService, mealPlan, mealPlanService, clock } = useServices();
+  const snackbars = useSnackbars();
+  const today = useToday(clock);
+  const firstDay = useFirstDay();
+  const hid = me.householdId;
+  const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const steps = recipe.content.steps;
   const [page, setPage] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
+  const [showCooked, setShowCooked] = useState(false);
+  const [leftover, setLeftover] = useState<{ initial: InitialItem; pantry: PantryData } | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
   const start = useRef<{ x: number; y: number } | null>(null);
-  const current = Math.min(page, steps.length - 1);
+  const current = steps.length === 0 ? 0 : Math.min(page, steps.length - 1);
   const step = steps[current];
   const go = (to: number) => setPage(Math.max(0, Math.min(steps.length - 1, to)));
   // Arrow keys step through directions on a computer keyboard when no dialog/sheet is open.
@@ -93,10 +116,10 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTyping(event.target) || document.querySelector('dialog[open], [role="menu"]')) return;
-      if (event.key === 'ArrowRight') {
+      if (event.key === 'ArrowRight' && steps.length > 0) {
         event.preventDefault();
         setPage((p) => Math.min(steps.length - 1, p + 1));
-      } else if (event.key === 'ArrowLeft') {
+      } else if (event.key === 'ArrowLeft' && steps.length > 0) {
         event.preventDefault();
         setPage((p) => Math.max(0, p - 1));
       }
@@ -109,13 +132,74 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
   const up = (e: PointerEvent) => {
     const s = start.current;
     start.current = null;
-    if (!s) return;
+    if (!s || steps.length === 0) return;
     const dx = e.clientX - s.x;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - s.y)) go(current + (dx < 0 ? 1 : -1));
   };
-  if (!step) return null;
+  const pantryData = useObservable<PantryData | null>(
+    useMemo(
+      () => (showCooked ? pantry.observe(hid).pipe(retryLoading(undefined, NO_PANTRY)) : of(null)),
+      [showCooked, pantry, hid],
+    ),
+    null,
+  );
+  if (!step) {
+    return (
+      <>
+        <header className="sn-cook__top">
+          <div className="sn-cook__title-row">
+            <RoundIconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />
+            <h1 className="t-row-title sn-cook__title">{recipe.content.title}</h1>
+          </div>
+        </header>
+        <EmptyState icon="outlined/menu_book" message={str('cook_no_steps')} />
+      </>
+    );
+  }
   const factor = Scaling.factor(recipe.content.servings, servings);
   const progress = str('recipe_step_of', current + 1, steps.length);
+  const isLast = current >= steps.length - 1;
+  const finishCooking = (amounts: Map<string, number>, saveLeftovers: boolean, data: PantryData) => {
+    void (async () => {
+      try {
+        const weekStart = MealWeek.start(today, firstDay);
+        const plan = await firstValueFrom(
+          mealPlan.observe(hid, weekStart, MealWeek.end(weekStart)).pipe(
+            timeout(2_000),
+            catchError(() => of(null)),
+          ),
+        );
+        const todayMeal =
+          plan?.meals.find((m) => m.date === today && m.recipeId === recipe.id && m.cookedAt === null) ?? null;
+        let undo = null;
+        if (todayMeal) {
+          undo = await mealPlanService.cooked(hid, actor, todayMeal, recipe, amounts, data);
+        } else if (amounts.size > 0) {
+          const [event, removeEvent] = recipeService.cookedEvent(recipe);
+          undo = await pantryService.use(hid, actor, amounts, data, [event], [removeEvent]);
+        }
+        setShowCooked(false);
+        const message = str('recipe_cooked_done', recipe.content.title);
+        if (undo) snackbars.showUndo(message, () => void pantryService.undo(hid, actor, undo));
+        else if (todayMeal || amounts.size > 0) snackbars.show(message);
+        if (saveLeftovers) {
+          setLeftover({
+            initial: {
+              name: str('leftover_name', recipe.content.title),
+              category: 'cooked',
+              location: 'fridge',
+              expiry: addDays(today, 3),
+            },
+            pantry: data,
+          });
+        } else {
+          onBack();
+        }
+      } catch (e: unknown) {
+        snackbars.show(str(messageId(e)));
+      }
+    })();
+  };
   return (
     <div className="sn-cook">
       <header className="sn-cook__top">
@@ -172,17 +256,60 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
           <Icon name="round/list" size={20} />
           {str('recipe_ingredients')}
         </button>
-        <button
-          type="button"
-          className="sn-cook-button sn-cook-button--next m3-state t-button-large"
-          disabled={current >= steps.length - 1}
-          onClick={() => go(current + 1)}
-          data-testid="cook_next"
-        >
-          {str('recipe_step_next')}
-          <Icon name="round/arrow_forward" size={22} />
-        </button>
+        {isLast ? (
+          <button
+            type="button"
+            className="sn-cook-button sn-cook-button--next m3-state t-button-large"
+            onClick={() => setShowCooked(true)}
+            data-testid="cook_done"
+          >
+            {str('cook_done_cooked')}
+            <Icon name="round/done" size={22} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="sn-cook-button sn-cook-button--next m3-state t-button-large"
+            onClick={() => go(current + 1)}
+            data-testid="cook_next"
+          >
+            {str('recipe_step_next')}
+            <Icon name="round/arrow_forward" size={22} />
+          </button>
+        )}
       </div>
+      {showCooked && pantryData && (
+        <CookedSheet
+          lines={Cooking.lines(recipe, pantryData, recipeWords(), factor)}
+          offerLeftovers
+          onDismiss={() => setShowCooked(false)}
+          onUse={(amounts, saveLeftovers) => finishCooking(amounts, saveLeftovers, pantryData)}
+        />
+      )}
+      {leftover && (
+        <AddItemSheet
+          products={leftover.pantry.products}
+          productsWithStock={new Set(leftover.pantry.batches.filter((b) => b.quantity > 0).map((b) => b.productId))}
+          today={today}
+          imperialFirst={me.units === 'imperial'}
+          prefill={null}
+          initial={leftover.initial}
+          onDismiss={() => {
+            setLeftover(null);
+            onBack();
+          }}
+          onSave={(draft) => {
+            void pantryService.add(hid, actor, draft, leftover.pantry).then(
+              (result) => {
+                setLeftover(null);
+                snackbars.show(str(result.merged ? 'added_merged_message' : 'added_message', draft.name.trim()));
+                onBack();
+              },
+              (e: unknown) => snackbars.show(str(messageId(e))),
+            );
+          }}
+        />
+      )}
       {showIngredients && (
         <BottomSheet label={str('recipe_ingredients')} onDismiss={() => setShowIngredients(false)}>
           <div className="sn-form-sheet sn-form-sheet--look">

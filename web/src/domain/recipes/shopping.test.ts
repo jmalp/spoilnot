@@ -74,4 +74,14 @@ describe('ProductLink', () => {
     expect(ProductLink.find('Scallions', products)).toBe(greenOnions);
     expect(ProductLink.find('scallion', products)).toBe(greenOnions);
   });
+
+  it('prefers the trailing head noun on tie ("flour tortillas" -> Tortillas, not Flour)', () => {
+    const flour = product('flour', { name: 'Flour' });
+    const tortillas = product('tortillas', { name: 'Tortillas' });
+    expect(ProductLink.find('flour tortillas', [flour, tortillas])).toBe(tortillas);
+    expect(
+      ProductLink.find('chicken broth', [product('chicken', { name: 'Chicken' }), product('broth', { name: 'Broth' })])
+        ?.id,
+    ).toBe('broth');
+  });
 });

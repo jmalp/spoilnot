@@ -257,6 +257,7 @@ function Screen({
     return () => worker.removeEventListener('message', onMessage);
   }, [showRoot]);
   const [groceryListId, setGroceryListId] = useState<string | null>(null);
+  const [pantryOpenBatchId, setPantryOpenBatchId] = useState<string | null>(null);
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);
   const [planWeek, setPlanWeek] = useState(0);
@@ -366,13 +367,15 @@ function Screen({
           openSettings,
           turnOnReminders: reminders.turnOn,
           // A Home card opens the Pantry tab at its root with its filter (DeepLink.Pantry in the app).
-          openPantry: (filter) => {
+          openPantry: (filter, batchId) => {
             setPantryQuery((q) => ({ ...q, filter }));
+            if (batchId) setPantryOpenBatchId(batchId);
             nav.showRoot('pantry');
           },
           openInsights: () => nav.navigate({ name: 'insights' }),
           openGroceries: () => nav.showRoot('groceries'),
           openRecipe,
+          openRecipes: () => nav.showRoot('recipes'),
           openPlan: () => nav.showRoot('plan'),
           reviewJoinRequests: () => nav.navigate({ name: 'householdSettings' }),
         }}
@@ -386,6 +389,8 @@ function Screen({
         joinRequests={joinRequests}
         query={pantryQuery}
         onQueryChange={setPantryQuery}
+        openBatchId={pantryOpenBatchId}
+        onBatchOpened={() => setPantryOpenBatchId(null)}
       />
     );
   }

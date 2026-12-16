@@ -101,13 +101,13 @@ object ProductLink {
         index.aliases.firstOrNull { (_, aliases) -> aliases.any { (alias, w) -> alias == key || w == wanted } }
             ?.let { return it.first }
         val contained = index.words.filter { (_, w) -> wanted.containsAll(w) && wanted.size - w.size <= 1 }
-        return if (contained.isEmpty()) null else contained.best()
+        return if (contained.isEmpty()) null else contained.best(PantryMatch.wordList(name))
     }
 
-    private fun Map<Product, Set<String>>.best(): Product = entries.sortedWith(
-        compareByDescending<Map.Entry<Product, Set<String>>> {
-            it.value.size
-        }.thenBy { it.key.nameKey },
-    )
-        .first().key
+    private fun Map<Product, Set<String>>.best(ordered: List<String>): Product = entries.sortedWith(
+        compareByDescending<Map.Entry<Product, Set<String>>> { it.value.size }
+            // Head noun tie-break: in English ("flour tortillas"), the trailing noun identifies the item.
+            .thenByDescending { entry -> entry.value.maxOfOrNull { ordered.lastIndexOf(it) } ?: -1 }
+            .thenBy { it.key.nameKey },
+    ).first().key
 }

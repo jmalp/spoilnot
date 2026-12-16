@@ -5,6 +5,7 @@ import com.parcha.spoilnot.feature.pantry.domain.Product
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.round
 
 /**
  * One pantry product a recipe uses, in the "I cooked this" sheet (DESIGN 5.5, after v1).
@@ -34,8 +35,49 @@ object Cooking {
         "l" to QuantityUnit.Liters,
         "oz" to QuantityUnit.Ounces,
         "lb" to QuantityUnit.Pounds,
+        "fl_oz" to QuantityUnit.FluidOunces,
     )
     private val COUNTED = setOf("can", "package", null)
+    private val MASS_IN_G = mapOf(
+        "g" to 1.0,
+        "kg" to 1000.0,
+        "oz" to 28.349523125,
+        "lb" to 453.59237,
+    )
+    private val VOL_IN_ML = mapOf(
+        "ml" to 1.0,
+        "l" to 1000.0,
+        "tsp" to 5.0,
+        "tbsp" to 15.0,
+        "fl_oz" to 29.5735295625,
+        "cup" to 240.0,
+    )
+
+    private fun round3(n: Double): Double = round(n * 1000.0) / 1000.0
+
+    /** Converts [qty] from a parsed recipe [fromUnit] into the pantry [toUnit] within the same measurement family. */
+    fun convertUnit(qty: Double, fromUnit: String?, toUnit: QuantityUnit): Double? {
+        if (fromUnit in COUNTED && toUnit == QuantityUnit.Pieces) return qty
+        if (fromUnit == null) return null
+        if (SAME_UNIT[fromUnit] == toUnit) return qty
+        val toKey = when (toUnit) {
+            QuantityUnit.Grams -> "g"
+            QuantityUnit.Kilograms -> "kg"
+            QuantityUnit.Ounces -> "oz"
+            QuantityUnit.Pounds -> "lb"
+            QuantityUnit.Milliliters -> "ml"
+            QuantityUnit.Liters -> "l"
+            QuantityUnit.FluidOunces -> "fl_oz"
+            QuantityUnit.Pieces -> return null
+        }
+        val fromMass = MASS_IN_G[fromUnit]
+        val toMass = MASS_IN_G[toKey]
+        if (fromMass != null && toMass != null) return round3((qty * fromMass) / toMass)
+        val fromVol = VOL_IN_ML[fromUnit]
+        val toVol = VOL_IN_ML[toKey]
+        if (fromVol != null && toVol != null) return round3((qty * fromVol) / toVol)
+        return null
+    }
 
     /**
      * The in-stock products [recipe] uses, at [factor] times its servings (the detail screen's stepper), in recipe
@@ -51,7 +93,7 @@ object Cooking {
         return linked.groupBy({ it.first.id }) { it.second }.map { (id, ingredients) ->
             val product = linked.first { it.first.id == id }.first
             val amounts = ingredients.map { amount(it, product) }
-            val total = if (amounts.all { it != null }) amounts.sumOf { it!! } * factor else null
+            val total = if (amounts.all { it != null }) round3(amounts.sumOf { it!! } * factor) else null
             CookLine(
                 product = product,
                 lines = ingredients.map { Scaling.line(it.raw, factor, words.pinch) },
@@ -72,10 +114,6 @@ object Cooking {
             ingredient
         }
         val qty = parsed.qty ?: return null
-        return when {
-            parsed.unit in COUNTED && product.unit == QuantityUnit.Pieces -> qty
-            SAME_UNIT[parsed.unit] == product.unit -> qty
-            else -> null
-        }
+        return convertUnit(qty, parsed.unit, product.unit)
     }
 }

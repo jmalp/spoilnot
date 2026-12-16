@@ -17,6 +17,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryLimits
 import com.parcha.spoilnot.feature.pantry.domain.Product
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -78,10 +79,15 @@ object RecipeGrocery {
         listItems: List<GroceryItem>,
         words: RecipeWords,
         factor: Double = 1.0,
+        today: LocalDate? = null,
     ): List<GroceryCandidate> {
         val unchecked = listItems.filter { !it.checked }
         val onListKeys = unchecked.map { it.nameKey }.toSet()
         val onListProducts = unchecked.mapNotNull { it.productId }.toSet()
+        val usableStock = pantry.batches
+            .filter { it.quantity > 0 && (today == null || it.expiryDate == null || !it.expiryDate.isBefore(today)) }
+            .groupBy { it.productId }
+            .mapValues { (_, batches) -> batches.sumOf { it.quantity } }
         return recipe.content.ingredients.map { ingredient ->
             val parsed = if (ingredient.qty == null && ingredient.name == null) {
                 IngredientParser.parse(ingredient.raw)
@@ -94,6 +100,13 @@ object RecipeGrocery {
             val usual = product?.let { it.buyQuantity ?: it.lastAddedQuantity }
             val recipeCount = parsed.qty?.takeIf { parsed.unit in COUNTED }?.let { scaledCount(it, factor) }
             val count = recipeCount?.takeIf { product == null || product.unit == QuantityUnit.Pieces }
+            var inPantry = PantryMatch.productFor(parsed.raw, pantry, today)
+            if (inPantry != null && parsed.qty != null) {
+                val needed = Cooking.convertUnit(parsed.qty, parsed.unit, inPantry.unit)?.times(factor)
+                if (needed != null && (usableStock[inPantry.id] ?: 0.0) < needed - 1e-6) {
+                    inPantry = null
+                }
+            }
             GroceryCandidate(
                 ingredient = ingredient,
                 name = name,
@@ -101,7 +114,7 @@ object RecipeGrocery {
                 unit = if (usual != null) product.unit else null,
                 note = note(recipe.content.title, Scaling.line(ingredient.raw, factor, words.pinch)),
                 product = product,
-                inPantry = PantryMatch.productFor(parsed.raw, pantry),
+                inPantry = inPantry,
                 onList = NameKey.of(name) in onListKeys || (product != null && product.id in onListProducts),
                 shoppingKey = NameKey.of(cleaned),
                 recipeCount = recipeCount,
@@ -152,7 +165,7 @@ object RecipeGrocery {
                 val quantity = when {
                     a.quantity == null -> b.quantity
                     b.quantity == null -> a.quantity
-                    a.unit == b.unit && a.product == null -> a.quantity + b.quantity
+                    a.unit == b.unit && (a.product == null || a.unit == null) -> a.quantity + b.quantity
                     else -> a.quantity // a product's usual amount covers both
                 }
                 val notes = listOfNotNull(a.note, b.note).joinToString("; ")

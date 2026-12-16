@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.LabelChip
+import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
 import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -149,7 +152,13 @@ private val CardImageHeight = 120.dp
  * total time, and the favorite star in a round button over the picture.
  */
 @Composable
-fun RecipeCard(recipe: Recipe, onOpen: () -> Unit, onToggleFavorite: () -> Unit, modifier: Modifier = Modifier) {
+fun RecipeCard(
+    recipe: Recipe,
+    onOpen: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier,
+    planned: Boolean = false,
+) {
     val time = durationText(recipe.content.totalMinutes)
     Surface(
         onClick = onOpen,
@@ -184,26 +193,40 @@ fun RecipeCard(recipe: Recipe, onOpen: () -> Unit, onToggleFavorite: () -> Unit,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (time == null) {
-                    Text(" ", style = SpoilNotText.RowSupporting, modifier = Modifier.clearAndSetSemantics { })
-                } else {
-                    val description = stringResource(R.string.recipe_total_time, time)
-                    Row(
-                        Modifier.clearAndSetSemantics { contentDescription = description },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            time,
-                            style = SpoilNotText.RowSupporting,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (time == null && !planned) {
+                        Text(" ", style = SpoilNotText.RowSupporting, modifier = Modifier.clearAndSetSemantics { })
+                    } else {
+                        if (time != null) {
+                            val description = stringResource(R.string.recipe_total_time, time)
+                            Row(
+                                Modifier.clearAndSetSemantics { contentDescription = description },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    time,
+                                    style = SpoilNotText.RowSupporting,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (planned) {
+                            LabelChip(
+                                text = stringResource(R.string.recipe_planned_badge),
+                                icon = Icons.Rounded.CalendarMonth,
+                                kind = LabelChipKind.Source,
+                            )
+                        }
                     }
                 }
             }

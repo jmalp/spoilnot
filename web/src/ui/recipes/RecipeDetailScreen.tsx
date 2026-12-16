@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
-import { distinctUntilChanged, of, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, firstValueFrom, of, switchMap, timeout } from 'rxjs';
 import { messageId } from '../../core/errors';
-import { useObservable } from '../../core/hooks';
+import { useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
 import type { GroceryItem, GroceryList } from '../../domain/grocery/models';
 import type { PantryData } from '../../domain/pantry/models';
+import { MealWeek } from '../../domain/plan/week';
 import { RecipeLines } from '../../domain/recipes/box';
 import { Cooking } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
 import { RecipeGrocery, type GroceryCandidate } from '../../domain/recipes/service';
 import { SourceUrl } from '../../domain/recipes/text';
+import { addDays } from '../../domain/time';
 import { Button, CountStepper, Icon, Menu, MenuItem, Progress, RoundIconButton, useSnackbars } from '../kit';
+import { AddItemSheet, type InitialItem } from '../pantry/ItemForm';
+import { dayTitle, slotLabel, useFirstDay } from '../plan/components';
+import { PlanRecipeDialog } from '../plan/PlanSheets';
 import { DetailScaffold, EmptyState } from '../Scaffold';
 import {
   durationText,
@@ -47,14 +52,18 @@ export function RecipeDetailScreen({
   onCook: (servings: number | null) => void;
 }) {
   const me = useHouseholdSession();
-  const { recipes, recipeService, pantryService } = useServices();
+  const { recipes, recipeService, pantryService, mealPlan, mealPlanService, clock } = useServices();
   const snackbars = useSnackbars();
+  const today = useToday(clock);
+  const firstDay = useFirstDay();
   const box = useObservable(recipes.box$, null);
   const recipe = box?.recipes.find((r) => r.id === recipeId) ?? null;
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const hid = me.householdId;
   const [addingToList, setAddingToList] = useState(false);
   const [cookFactor, setCookFactor] = useState<number | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [leftover, setLeftover] = useState<{ initial: InitialItem; pantry: PantryData } | null>(null);
   // The stepper starts at the recipe's servings and follows them when they change (rememberSaveable(servings)).
   const [servingsState, setServings] = useState<{ base: number | null; value: number | null }>({
     base: null,
@@ -113,7 +122,11 @@ export function RecipeDetailScreen({
               onToggle={() => void recipeService.setFavorite(hid, actor, recipe, !recipe.favorite).catch(failed)}
             />
             <RoundIconButton icon="round/edit" label={str('recipe_edit')} onClick={onEdit} data-testid="recipe_edit" />
-            <OverflowMenu onShare={() => share(recipe)} onDelete={() => void remove(recipe)} />
+            <OverflowMenu
+              onPlan={() => setPlanning(true)}
+              onShare={() => share(recipe)}
+              onDelete={() => void remove(recipe)}
+            />
           </>
         )
       }
@@ -139,14 +152,88 @@ export function RecipeDetailScreen({
           recipe={recipe}
           factor={cookFactor}
           onDismiss={() => setCookFactor(null)}
-          onDone={(amounts, pantry) => {
-            const [event, removeEvent] = recipeService.cookedEvent(recipe);
-            pantryService.use(hid, actor, amounts, pantry, [event], [removeEvent]).then((undo) => {
-              setCookFactor(null);
-              const message = str('recipe_cooked_done', recipe.content.title);
-              if (undo) snackbars.showUndo(message, () => void pantryService.undo(hid, actor, undo));
-              else snackbars.show(message);
+          onDone={(amounts, saveLeftovers, pantry) => {
+            void (async () => {
+              try {
+                const weekStart = MealWeek.start(today, firstDay);
+                const plan = await firstValueFrom(
+                  mealPlan.observe(hid, weekStart, MealWeek.end(weekStart)).pipe(
+                    timeout(2_000),
+                    catchError(() => of(null)),
+                  ),
+                );
+                const todayMeal =
+                  plan?.meals.find((m) => m.date === today && m.recipeId === recipe.id && m.cookedAt === null) ?? null;
+                let undo = null;
+                if (todayMeal) {
+                  undo = await mealPlanService.cooked(hid, actor, todayMeal, recipe, amounts, pantry);
+                } else if (amounts.size > 0) {
+                  const [event, removeEvent] = recipeService.cookedEvent(recipe);
+                  undo = await pantryService.use(hid, actor, amounts, pantry, [event], [removeEvent]);
+                }
+                setCookFactor(null);
+                const message = str('recipe_cooked_done', recipe.content.title);
+                if (undo) snackbars.showUndo(message, () => void pantryService.undo(hid, actor, undo));
+                else if (todayMeal || amounts.size > 0) snackbars.show(message);
+                if (saveLeftovers) {
+                  setLeftover({
+                    initial: {
+                      name: str('leftover_name', recipe.content.title),
+                      category: 'cooked',
+                      location: 'fridge',
+                      expiry: addDays(today, 3),
+                    },
+                    pantry,
+                  });
+                }
+              } catch (e: unknown) {
+                failed(e);
+              }
+            })();
+          }}
+        />
+      )}
+      {leftover && (
+        <AddItemSheet
+          products={leftover.pantry.products}
+          productsWithStock={new Set(leftover.pantry.batches.filter((b) => b.quantity > 0).map((b) => b.productId))}
+          today={today}
+          imperialFirst={me.units === 'imperial'}
+          prefill={null}
+          initial={leftover.initial}
+          onDismiss={() => setLeftover(null)}
+          onSave={(draft) => {
+            void pantryService.add(hid, actor, draft, leftover.pantry).then((result) => {
+              setLeftover(null);
+              snackbars.show(str(result.merged ? 'added_merged_message' : 'added_message', draft.name.trim()));
             }, failed);
+          }}
+        />
+      )}
+      {planning && recipe && (
+        <PlanRecipeDialog
+          title={recipe.content.title}
+          weekStart={MealWeek.start(today, firstDay)}
+          today={today}
+          onDismiss={() => setPlanning(false)}
+          onPlan={(date, slot) => {
+            setPlanning(false);
+            void (async () => {
+              try {
+                const start = MealWeek.start(date, firstDay);
+                const plan = await firstValueFrom(
+                  mealPlan.observe(hid, start, MealWeek.end(start)).pipe(
+                    timeout(2_000),
+                    catchError(() => of(null)),
+                  ),
+                );
+                const inSlot = plan?.meals.filter((m) => m.date === date && m.slot === slot) ?? [];
+                await mealPlanService.addRecipe(hid, actor, date, slot, recipe, [], inSlot);
+                snackbars.show(str('plan_add_title', slotLabel(slot), dayTitle(date)));
+              } catch (e: unknown) {
+                failed(e);
+              }
+            })();
           }}
         />
       )}
@@ -312,7 +399,15 @@ function RecipeBody({
   );
 }
 
-function OverflowMenu({ onShare, onDelete }: { onShare: () => void; onDelete: () => void }) {
+function OverflowMenu({
+  onPlan,
+  onShare,
+  onDelete,
+}: {
+  onPlan: () => void;
+  onShare: () => void;
+  onDelete: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <span className="sn-anchor">
@@ -323,6 +418,15 @@ function OverflowMenu({ onShare, onDelete }: { onShare: () => void; onDelete: ()
         data-testid="recipe_more"
       />
       <Menu open={open} onDismiss={() => setOpen(false)}>
+        <MenuItem
+          label={str('action_plan_recipe')}
+          leading={<Icon name="round/calendar_month" />}
+          testId="recipe_plan"
+          onClick={() => {
+            setOpen(false);
+            onPlan();
+          }}
+        />
         <MenuItem
           label={str('recipe_share')}
           leading={<Icon name="round/share" />}
@@ -355,7 +459,7 @@ function CookedSheetFor({
   recipe: Recipe;
   factor: number;
   onDismiss: () => void;
-  onDone: (amounts: Map<string, number>, pantry: PantryData) => void;
+  onDone: (amounts: Map<string, number>, saveLeftovers: boolean, pantry: PantryData) => void;
 }) {
   const me = useHouseholdSession();
   const { pantry } = useServices();
@@ -367,8 +471,9 @@ function CookedSheetFor({
   return (
     <CookedSheet
       lines={Cooking.lines(recipe, data, recipeWords(), factor)}
+      offerLeftovers
       onDismiss={onDismiss}
-      onUse={(amounts) => onDone(amounts, data)}
+      onUse={(amounts, saveLeftovers) => onDone(amounts, saveLeftovers, data)}
     />
   );
 }
@@ -386,7 +491,8 @@ function AddToListFor({
   onAdd: (list: GroceryList, chosen: GroceryCandidate[], pantry: PantryData) => void;
 }) {
   const me = useHouseholdSession();
-  const { grocery, pantry } = useServices();
+  const { grocery, pantry, clock } = useServices();
+  const today = useToday(clock);
   const hid = me.householdId;
   const [chosenList, setChosenList] = useState<string | null>(null);
   const lists = useObservable<GroceryList[] | null>(
@@ -416,7 +522,7 @@ function AddToListFor({
     <AddToGrocerySheet
       lists={lists ?? []}
       listId={listId}
-      candidates={loading ? [] : RecipeGrocery.candidates(recipe, pantryData, items, recipeWords(), factor)}
+      candidates={loading ? [] : RecipeGrocery.candidates(recipe, pantryData, items, recipeWords(), factor, today)}
       products={pantryData?.products ?? []}
       loading={loading}
       onChooseList={setChosenList}

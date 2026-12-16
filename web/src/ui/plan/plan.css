@@ -264,6 +264,16 @@
   flex-direction: column;
   gap: 16px;
 }
+.sn-plan-move__week-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sn-plan-move__week-arrows {
+  display: flex;
+  align-items: center;
+}
 .sn-plan-move p {
   margin: 0;
 }

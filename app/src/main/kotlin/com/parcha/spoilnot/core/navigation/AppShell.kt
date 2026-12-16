@@ -154,10 +154,12 @@ fun AppShell(
                 navigation = HomeNavigation(
                     openSettings = openSettings,
                     openPantry = { filter -> shellViewModel.open(DeepLink.Pantry(filter)) },
+                    openPantryItem = { filter, batchId -> shellViewModel.open(DeepLink.Pantry(filter, batchId)) },
                     openGroceries = { navigator.showRoot(TopLevelDestination.Groceries) },
                     reviewJoinRequests = { navigator.navigate(HouseholdSettingsRoute(navigator.currentTab)) },
                     openInsights = { navigator.navigate(InsightsRoute(navigator.currentTab)) },
                     openRecipe = openRecipe,
+                    openRecipes = { navigator.showRoot(TopLevelDestination.Recipes) },
                     openPlan = { navigator.showRoot(TopLevelDestination.Plan) },
                     turnOnReminders = turnOnReminders,
                 ),

@@ -233,7 +233,13 @@ class PlanViewModel @Inject constructor(
                 WeekGroceryState(
                     lists = all,
                     listId = id,
-                    sections = MealPlanGrocery.sections(MealPlanGrocery.toShop(s.days, s.recipes), p, listItems, words),
+                    sections = MealPlanGrocery.sections(
+                        MealPlanGrocery.toShop(s.days, s.recipes),
+                        p,
+                        listItems,
+                        words,
+                        LocalDate.now(clock),
+                    ),
                     pantry = p,
                     loading = false,
                 )

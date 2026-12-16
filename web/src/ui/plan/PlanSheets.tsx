@@ -5,18 +5,21 @@ import type { Member } from '../../domain/household';
 import type { Product } from '../../domain/pantry/models';
 import { NameKey } from '../../domain/pantry/rules';
 import { MEAL_SLOTS, MealPlanLimits, type MealSlot, type PlannedMeal } from '../../domain/plan/models';
+import { MealWeek } from '../../domain/plan/week';
 import type { MealGroceries } from '../../domain/plan/service';
+import { RecipeBox, type RecipeFilter } from '../../domain/recipes/box';
 import type { UseItUpSuggestion } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
 import { RecipeGrocery, selectedByDefault, type GroceryCandidate } from '../../domain/recipes/service';
-import type { LocalDate } from '../../domain/time';
+import { addDays, type LocalDate } from '../../domain/time';
 import {
   BottomSheet,
   Button,
   CountStepper,
   Dialog,
   Icon,
+  IconButton,
   ListGroup,
   SearchField,
   SpoilNotFilterChip,
@@ -98,8 +101,12 @@ export function AddMealSheet({
   const setCooks = (picked: string[]) => onDraft({ cooks: picked });
   const setOther = (text: string) => onDraft({ other: text });
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<RecipeFilter>({ kind: 'all' });
   const key = NameKey.of(search);
-  const shown = recipes.filter((r) => key === '' || NameKey.of(r.content.title).includes(key));
+  const tags = RecipeBox.tags(recipes);
+  const shown = RecipeBox.list(recipes, { search, filter, sort: 'aToZ' });
+  const sameFilter = (a: RecipeFilter, b: RecipeFilter) =>
+    a.kind === b.kind && (a.kind !== 'tag' || (b.kind === 'tag' && a.tag === b.tag));
   const title = str('plan_add_title', slotLabel(slot), dayTitle(date));
   const addOther = () => {
     if (other.trim() !== '') onAddOther(other, cooks);
@@ -136,7 +143,7 @@ export function AddMealSheet({
               </button>
             }
           />
-          {useItUp.length > 0 && key === '' && (
+          {useItUp.length > 0 && key === '' && filter.kind === 'all' && (
             <div className="sn-plan-sheet__group">
               <h3 className="t-group-heading c-primary sn-plan-sheet__heading">{str('plan_use_it_up')}</h3>
               <ListGroup data-testid="plan_use_it_up">
@@ -165,6 +172,28 @@ export function AddMealSheet({
               clearLabel={str('action_clear_search')}
               testId="plan_recipe_search"
             />
+            {recipes.length > 0 && (
+              <div className="sn-chip-flow" data-testid="plan_recipe_filters">
+                <SpoilNotFilterChip
+                  label={str('recipe_filter_favorites')}
+                  selected={filter.kind === 'favorites'}
+                  data-testid="plan_filter_favorites"
+                  onClick={() => setFilter(filter.kind === 'favorites' ? { kind: 'all' } : { kind: 'favorites' })}
+                />
+                {tags.slice(0, 8).map((tag) => {
+                  const chip: RecipeFilter = { kind: 'tag', tag };
+                  const active = sameFilter(filter, chip);
+                  return (
+                    <SpoilNotFilterChip
+                      key={tag}
+                      label={tag}
+                      selected={active}
+                      onClick={() => setFilter(active ? { kind: 'all' } : chip)}
+                    />
+                  );
+                })}
+              </div>
+            )}
             {recipes.length === 0 ? (
               <p className="t-body-medium c-on-surface-variant">{str('web_plan_no_recipes')}</p>
             ) : shown.length === 0 ? (
@@ -357,8 +386,8 @@ export function MealSheet({
 }
 
 /**
- * Move a meal to another day of its week or another slot (DESIGN 5.9, 19.11): the title in the dialog title style,
- * and the choices as chips with a check on the dialog's row color.
+ * Move a meal to another day (including previous or next weeks) or another slot (DESIGN 5.9, 19.11): the title in
+ * the dialog title style, and the choices as chips with a check on the dialog's row color.
  */
 function MoveDialog({
   meal,
@@ -371,8 +400,10 @@ function MoveDialog({
   onMove: (date: LocalDate, slot: MealSlot) => void;
   onDismiss: () => void;
 }) {
+  const [weekShift, setWeekShift] = useState(0);
   const [day, setDay] = useState(meal.date);
   const [slot, setSlot] = useState(meal.slot);
+  const shownDays = weekShift === 0 ? days : MealWeek.days(addDays(days[0]!, weekShift * 7));
   const dayId = useId();
   const slotId = useId();
   return (
@@ -399,12 +430,28 @@ function MoveDialog({
     >
       <div className="sn-plan-move">
         <div className="sn-field-group">
-          <p className="t-field-label c-on-surface-variant" id={dayId}>
-            {str('plan_move_day')}
-          </p>
+          <div className="sn-plan-move__week-row">
+            <p className="t-field-label c-on-surface-variant" id={dayId}>
+              {str('plan_move_day')}
+            </p>
+            <span className="sn-plan-move__week-arrows">
+              <IconButton
+                icon="round/chevron_left"
+                label={str('plan_move_prev_week')}
+                data-testid="plan_move_prev_week"
+                onClick={() => setWeekShift((w) => w - 1)}
+              />
+              <IconButton
+                icon="round/chevron_right"
+                label={str('plan_move_next_week')}
+                data-testid="plan_move_next_week"
+                onClick={() => setWeekShift((w) => w + 1)}
+              />
+            </span>
+          </div>
           <div className="sn-chip-flow" role="group" aria-labelledby={dayId}>
             {/* "Fri 30" keeps the week to two rows; VoiceOver reads the whole date. */}
-            {days.map((date) => (
+            {shownDays.map((date) => (
               <SpoilNotFilterChip
                 key={date}
                 label={shortDay(date)}
@@ -429,6 +476,103 @@ function MoveDialog({
                 selected={s === slot}
                 className="sn-filter-chip--dialog"
                 data-testid={`plan_move_slot_${s}`}
+                onClick={() => setSlot(s)}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Pick a day (across weeks) and meal slot to schedule [title] on the meal plan. */
+export function PlanRecipeDialog({
+  title,
+  weekStart,
+  today,
+  onPlan,
+  onDismiss,
+}: {
+  title: string;
+  weekStart: LocalDate;
+  today: LocalDate;
+  onPlan: (date: LocalDate, slot: MealSlot) => void;
+  onDismiss: () => void;
+}) {
+  const [weekShift, setWeekShift] = useState(0);
+  const [day, setDay] = useState<LocalDate>(today);
+  const [slot, setSlot] = useState<MealSlot>('dinner');
+  const shownDays = MealWeek.days(addDays(weekStart, weekShift * 7));
+  const dayId = useId();
+  const slotId = useId();
+  return (
+    <Dialog
+      title={str('action_plan_recipe')}
+      titleClassName="t-dialog-title"
+      onDismiss={onDismiss}
+      actions={
+        <>
+          <Button variant="text" className="t-button-medium" onClick={onDismiss}>
+            {str('action_cancel')}
+          </Button>
+          <Button
+            variant="text"
+            className="t-button-medium"
+            data-testid="plan_recipe_confirm"
+            onClick={() => onPlan(day, slot)}
+          >
+            {str('plan_add')}
+          </Button>
+        </>
+      }
+    >
+      <div className="sn-plan-move">
+        <p className="t-body-medium c-on-surface-variant">{title}</p>
+        <div className="sn-field-group">
+          <div className="sn-plan-move__week-row">
+            <p className="t-field-label c-on-surface-variant" id={dayId}>
+              {str('plan_move_day')}
+            </p>
+            <span className="sn-plan-move__week-arrows">
+              <IconButton
+                icon="round/chevron_left"
+                label={str('plan_move_prev_week')}
+                onClick={() => setWeekShift((w) => w - 1)}
+              />
+              <IconButton
+                icon="round/chevron_right"
+                label={str('plan_move_next_week')}
+                onClick={() => setWeekShift((w) => w + 1)}
+              />
+            </span>
+          </div>
+          <div className="sn-chip-flow" role="group" aria-labelledby={dayId}>
+            {shownDays.map((date) => (
+              <SpoilNotFilterChip
+                key={date}
+                label={shortDay(date)}
+                aria-label={dayTitle(date)}
+                selected={date === day}
+                className="sn-filter-chip--dialog"
+                data-testid={`plan_recipe_day_${date}`}
+                onClick={() => setDay(date)}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="sn-field-group">
+          <p className="t-field-label c-on-surface-variant" id={slotId}>
+            {str('plan_move_slot')}
+          </p>
+          <div className="sn-chip-flow" role="group" aria-labelledby={slotId}>
+            {MEAL_SLOTS.map((s) => (
+              <SpoilNotFilterChip
+                key={s}
+                label={slotLabel(s)}
+                selected={s === slot}
+                className="sn-filter-chip--dialog"
+                data-testid={`plan_recipe_slot_${s}`}
                 onClick={() => setSlot(s)}
               />
             ))}

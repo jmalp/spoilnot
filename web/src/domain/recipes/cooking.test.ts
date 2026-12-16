@@ -66,6 +66,33 @@ describe('Cooking', () => {
     const line = Cooking.lines(recipe('r1', { ingredients: ['1/8 tsp salt'] }), withSalt, TEST_WORDS, 0.1)[0]!;
     expect(line.lines).toEqual(['a pinch of salt']);
   });
+
+  it('converts compatible mass and volume units between recipe and pantry', () => {
+    const flour = product('flour', { name: 'Flour', unit: 'kg' });
+    const broth = product('broth', { name: 'Broth', unit: 'ml' });
+    const butter = product('butter', { name: 'Butter', unit: 'lb' });
+    const data: PantryData = {
+      products: [flour, broth, butter],
+      batches: [
+        batch('f1', 'flour', { quantity: 2 }),
+        batch('b1', 'broth', { quantity: 1000 }),
+        batch('bt1', 'butter', { quantity: 2 }),
+      ],
+      fromCache: false,
+    };
+    const r = recipe('r1', {
+      ingredients: ['500 g flour', '2 cups broth', '8 oz butter'],
+    });
+    const lines = Cooking.lines(r, data, TEST_WORDS);
+    expect(lines.map((l) => [l.product.id, l.suggested])).toEqual([
+      ['flour', 0.5],
+      ['broth', 480],
+      ['butter', 0.5],
+    ]);
+    // Mass <-> volume does not convert.
+    const bad = Cooking.lines(recipe('r2', { ingredients: ['2 cups flour'] }), data, TEST_WORDS);
+    expect(bad[0]!.suggested).toBeNull();
+  });
 });
 
 describe('UseItUp', () => {

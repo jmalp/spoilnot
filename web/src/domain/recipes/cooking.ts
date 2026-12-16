@@ -53,15 +53,51 @@ export const CookLines = {
   defaultAmount: (line: CookLine) => (line.suggested !== null ? Math.min(line.suggested, line.inStock) : line.inStock),
 };
 
-const SAME_UNIT: Record<string, QuantityUnit> = { g: 'g', kg: 'kg', ml: 'ml', l: 'l', oz: 'oz', lb: 'lb' };
+const SAME_UNIT: Record<string, QuantityUnit> = {
+  g: 'g',
+  kg: 'kg',
+  ml: 'ml',
+  l: 'l',
+  oz: 'oz',
+  lb: 'lb',
+  fl_oz: 'fl_oz',
+};
 const COUNTED = new Set<string | null>(['can', 'package', null]);
+const MASS_IN_G: Record<string, number> = {
+  g: 1,
+  kg: 1000,
+  oz: 28.349523125,
+  lb: 453.59237,
+};
+const VOL_IN_ML: Record<string, number> = {
+  ml: 1,
+  l: 1000,
+  tsp: 5,
+  tbsp: 15,
+  fl_oz: 29.5735295625,
+  cup: 240,
+};
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** Converts [qty] from a parsed recipe [fromUnit] into the pantry [toUnit] within the same measurement family. */
+export function convertRecipeUnit(qty: number, fromUnit: string | null, toUnit: QuantityUnit): number | null {
+  if (COUNTED.has(fromUnit) && toUnit === 'pcs') return qty;
+  if (fromUnit === null) return null;
+  if (SAME_UNIT[fromUnit] === toUnit) return qty;
+  const fromMass = MASS_IN_G[fromUnit];
+  const toMass = MASS_IN_G[toUnit];
+  if (fromMass !== undefined && toMass !== undefined) return round3((qty * fromMass) / toMass);
+  const fromVol = VOL_IN_ML[fromUnit];
+  const toVol = VOL_IN_ML[toUnit];
+  if (fromVol !== undefined && toVol !== undefined) return round3((qty * fromVol) / toVol);
+  return null;
+}
 
 function amount(i: Ingredient, product: Product): number | null {
   const parsed = parsedOf(i);
   if (parsed.qty === null) return null;
-  if (COUNTED.has(parsed.unit) && product.unit === 'pcs') return parsed.qty;
-  if (parsed.unit !== null && SAME_UNIT[parsed.unit] === product.unit) return parsed.qty;
-  return null;
+  return convertRecipeUnit(parsed.qty, parsed.unit, product.unit);
 }
 
 /** Scaled pieces rounded up, ignoring floating-point dust: 4.5 is 5, 3.0000000001 is 3. */
@@ -88,7 +124,7 @@ export const Cooking = {
     }
     return [...groups.values()].map(({ product, ingredients }) => {
       const amounts = ingredients.map((i) => amount(i, product));
-      const total = amounts.every((a) => a !== null) ? amounts.reduce((s, a) => s + a!, 0) * factor : null;
+      const total = amounts.every((a) => a !== null) ? round3(amounts.reduce((s, a) => s + a!, 0) * factor) : null;
       return {
         product,
         lines: ingredients.map((i) => Scaling.line(i.raw, factor, words.pinch)),

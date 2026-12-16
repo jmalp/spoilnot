@@ -6,6 +6,7 @@ import { NameCase } from '../pantry/nameCase';
 import { NameKey } from '../pantry/rules';
 import type { Actor, HouseholdChange, HouseholdWriter, Undo } from '../write';
 import { PantryMatch, RecipeBox } from './box';
+import { convertRecipeUnit } from './cooking';
 import {
   RecipeLimits,
   type Ingredient,
@@ -73,10 +74,17 @@ export const RecipeGrocery = {
     listItems: GroceryItem[],
     words: RecipeWords,
     factor = 1,
+    today: string | null = null,
   ): GroceryCandidate[] {
     const unchecked = listItems.filter((i) => !i.checked);
     const onListKeys = new Set(unchecked.map((i) => i.nameKey));
     const onListProducts = new Set(unchecked.flatMap((i) => (i.productId ? [i.productId] : [])));
+    const usableStock = new Map<string, number>();
+    for (const b of pantry.batches) {
+      if (b.quantity > 0 && (today === null || b.expiryDate === null || b.expiryDate >= today)) {
+        usableStock.set(b.productId, (usableStock.get(b.productId) ?? 0) + b.quantity);
+      }
+    }
     return recipe.content.ingredients.map((ingredient) => {
       const parsed =
         ingredient.qty === null && ingredient.name === null ? IngredientParser.parse(ingredient.raw) : ingredient;
@@ -86,6 +94,14 @@ export const RecipeGrocery = {
       const usual = usualOf(product);
       const recipeCount = parsed.qty !== null && COUNTED.has(parsed.unit) ? scaledCount(parsed.qty, factor) : null;
       const count = product === null || product.unit === 'pcs' ? recipeCount : null;
+      let inPantry = PantryMatch.productFor(parsed.raw, pantry, today);
+      if (inPantry !== null && parsed.qty !== null) {
+        const converted = convertRecipeUnit(parsed.qty, parsed.unit, inPantry.unit);
+        const needed = converted !== null ? converted * factor : null;
+        if (needed !== null && (usableStock.get(inPantry.id) ?? 0) < needed - 1e-6) {
+          inPantry = null;
+        }
+      }
       return {
         ingredient,
         name,
@@ -93,7 +109,7 @@ export const RecipeGrocery = {
         unit: usual !== null ? product!.unit : null,
         note: note(recipe.content.title, Scaling.line(ingredient.raw, factor, words.pinch)),
         product,
-        inPantry: PantryMatch.productFor(parsed.raw, pantry),
+        inPantry,
         onList: onListKeys.has(NameKey.of(name)) || (product !== null && onListProducts.has(product.id)),
         shoppingKey: NameKey.of(cleaned),
         recipeCount,
@@ -142,7 +158,7 @@ export const RecipeGrocery = {
             ? b.quantity
             : b.quantity === null
               ? a.quantity
-              : a.unit === b.unit && a.product === null
+              : a.unit === b.unit && (a.product === null || a.unit === null)
                 ? a.quantity + b.quantity
                 : a.quantity; // a product's usual amount covers both
         const notes = [a.note, b.note].filter((n): n is string => n !== null).join('; ');

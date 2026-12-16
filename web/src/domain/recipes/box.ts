@@ -97,14 +97,14 @@ export const PantryMatch = {
     return w;
   },
 
-  words: (text: string): Set<string> =>
-    new Set(
-      NameKey.of(text)
-        .replace(GRADE, ' ')
-        .split(WORD)
-        .filter((w) => w !== '')
-        .map(PantryMatch.stem),
-    ),
+  wordList: (text: string): string[] =>
+    NameKey.of(text)
+      .replace(GRADE, ' ')
+      .split(WORD)
+      .filter((w) => w !== '')
+      .map(PantryMatch.stem),
+
+  words: (text: string): Set<string> => new Set(PantryMatch.wordList(text)),
 
   matches(nameKey: string, line: string): boolean {
     const product = PantryMatch.words(nameKey);
@@ -112,18 +112,32 @@ export const PantryMatch = {
     return product.size > 0 && [...product].every((w) => words.has(w));
   },
 
-  /** The in-stock product that best matches [line] (the one with the most words), if any. */
-  productFor(line: string, pantry: PantryData): Product | null {
-    const inStock = new Set(pantry.batches.filter((b) => b.quantity > 0).map((b) => b.productId));
-    const lineWords = PantryMatch.words(line);
+  /**
+   * The in-stock product that best matches [line] (checking both product names and learned aliases, picking the most
+   * matched words, then the trailing head noun). When [today] is given, expired-only batches are ignored.
+   */
+  productFor(line: string, pantry: PantryData, today: string | null = null): Product | null {
+    const inStock = new Set(
+      pantry.batches
+        .filter((b) => b.quantity > 0 && (today === null || b.expiryDate === null || b.expiryDate >= today))
+        .map((b) => b.productId),
+    );
+    const ordered = PantryMatch.wordList(line);
+    const lineWords = new Set(ordered);
     let best: Product | null = null;
     let bestSize = 0;
+    let bestTail = -1;
     for (const p of pantry.products) {
       if (!inStock.has(p.id)) continue;
-      const own = PantryMatch.words(p.nameKey);
-      if (own.size > 0 && [...own].every((w) => lineWords.has(w)) && own.size > bestSize) {
-        best = p;
-        bestSize = own.size;
+      for (const k of [p.nameKey, ...p.aliases]) {
+        const w = PantryMatch.words(k);
+        if (w.size === 0 || ![...w].every((x) => lineWords.has(x))) continue;
+        const tail = Math.max(-1, ...[...w].map((x) => ordered.lastIndexOf(x)));
+        if (w.size > bestSize || (w.size === bestSize && tail > bestTail)) {
+          best = p;
+          bestSize = w.size;
+          bestTail = tail;
+        }
       }
     }
     return best;

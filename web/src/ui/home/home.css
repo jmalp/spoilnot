@@ -296,3 +296,28 @@
     opacity: 0.6;
   }
 }
+
+.sn-home-row--button,
+.sn-today-meal--button {
+  width: 100%;
+  border: none;
+  text-align: start;
+  cursor: pointer;
+}
+.sn-use-it-up__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sn-use-it-up__row > .sn-use-it-up {
+  flex: 1;
+  min-width: 0;
+}
+.sn-start-here__body {
+  margin: 0;
+}
+.sn-start-here__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

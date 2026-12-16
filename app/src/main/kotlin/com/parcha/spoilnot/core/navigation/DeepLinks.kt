@@ -13,7 +13,7 @@ sealed interface DeepLink {
      * The Pantry tab with a filter: a digest opens Needs attention, Home's card too. The path keeps its old name
      * (`/pantry?filter=expiring`), so released builds, which open Expiring soon, still understand it (after v1, R8).
      */
-    data class Pantry(val filter: PantryFilter) : DeepLink
+    data class Pantry(val filter: PantryFilter, val batchId: String? = null) : DeepLink
 
     /** The Plan tab: a digest with only today's meals (`/plan`, after v1, DESIGN 5.9). */
     data object Plan : DeepLink

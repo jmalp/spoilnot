@@ -22,6 +22,9 @@ import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.PantryService
+import com.parcha.spoilnot.feature.plan.domain.MealPlanData
+import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
+import com.parcha.spoilnot.feature.plan.domain.MealPlanService
 import com.parcha.spoilnot.feature.recipes.domain.RecipeBoxData
 import com.parcha.spoilnot.feature.recipes.domain.RecipeRepository
 import com.parcha.spoilnot.feature.recipes.domain.RecipeService
@@ -90,16 +93,25 @@ class RecipeDetailViewModelTest {
                 every { observeLists("h1") } returns flowOf(listOf(list))
                 every { observeItems("h1", "l1") } returns flowOf(emptyList<GroceryItem>())
             }
+            val mealPlanRepo = mockk<MealPlanRepository> {
+                every { observe("h1", any(), any()) } returns flowOf(MealPlanData(emptyList(), fromCache = false))
+            }
+            val clock = java.time.Clock.systemUTC()
+            val recipeService = RecipeService(writer)
+            val pantryService = PantryService(writer, clock = clock)
             val model = RecipeDetailViewModel(
                 recipeId = "r1",
                 session = session,
                 store = store,
                 pantry = pantryRepo,
                 groceries = groceryRepo,
-                service = RecipeService(writer),
-                pantryService = PantryService(writer, clock = java.time.Clock.systemUTC()),
+                mealPlan = mealPlanRepo,
+                service = recipeService,
+                pantryService = pantryService,
+                mealPlanService = MealPlanService(writer, pantryService, recipeService),
                 events = RecipeEvents(),
                 words = TEST_WORDS,
+                clock = clock,
             )
             backgroundScope.launch { model.state.collect {} }
             backgroundScope.launch { model.grocery.collect {} }

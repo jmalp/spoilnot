@@ -7,6 +7,7 @@ import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeGrocery
 import com.parcha.spoilnot.feature.recipes.domain.RecipeWords
 import com.parcha.spoilnot.feature.recipes.domain.Scaling
+import java.time.LocalDate
 
 /** A planned recipe and its ingredients as grocery lines, scaled to the meal's servings. */
 data class MealGroceries(val meal: PlannedMeal, val recipe: Recipe, val candidates: List<GroceryCandidate>)
@@ -36,7 +37,12 @@ object MealPlanGrocery {
         pantry: PantryData,
         listItems: List<GroceryItem>,
         words: RecipeWords,
+        today: LocalDate? = null,
     ): List<MealGroceries> = meals.map { (meal, recipe) ->
-        MealGroceries(meal, recipe, RecipeGrocery.candidates(recipe, pantry, listItems, words, factor(meal, recipe)))
+        MealGroceries(
+            meal,
+            recipe,
+            RecipeGrocery.candidates(recipe, pantry, listItems, words, factor(meal, recipe), today),
+        )
     }.filter { it.candidates.isNotEmpty() }
 }

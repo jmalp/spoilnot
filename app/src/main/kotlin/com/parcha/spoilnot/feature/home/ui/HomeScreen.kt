@@ -35,7 +35,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -49,13 +52,18 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -89,9 +97,11 @@ import com.parcha.spoilnot.core.designsystem.component.LoadError
 import com.parcha.spoilnot.core.designsystem.component.NameWithTrailing
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.StatusTile
 import com.parcha.spoilnot.core.designsystem.component.StatusTileSizeNested
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
+import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
@@ -102,6 +112,7 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.designsystem.theme.StatusTone
+import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.home.domain.ActivityEvent
 import com.parcha.spoilnot.feature.home.domain.ActivityType
 import com.parcha.spoilnot.feature.home.domain.HomeSummary
@@ -122,10 +133,14 @@ import com.parcha.spoilnot.feature.pantry.ui.icon
 import com.parcha.spoilnot.feature.pantry.ui.label
 import com.parcha.spoilnot.feature.pantry.ui.statusText
 import com.parcha.spoilnot.feature.pantry.ui.tone
+import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
 import com.parcha.spoilnot.feature.plan.ui.CookedLabel
+import com.parcha.spoilnot.feature.plan.ui.PlanRecipeDialog
 import com.parcha.spoilnot.feature.plan.ui.cookNames
+import com.parcha.spoilnot.feature.plan.ui.dayTitle
 import com.parcha.spoilnot.feature.plan.ui.slotLabel
+import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.UseItUpSuggestion
 import com.parcha.spoilnot.feature.tutorial.domain.TourTarget
 import java.time.LocalDate
@@ -140,7 +155,9 @@ class HomeNavigation(
     val reviewJoinRequests: () -> Unit,
     val openInsights: () -> Unit = {},
     val openRecipe: (String) -> Unit = {},
+    val openRecipes: () -> Unit = {},
     val openPlan: () -> Unit = {},
+    val openPantryItem: (PantryFilter, String) -> Unit = { filter, _ -> openPantry(filter) },
     /** Asks for notifications, or opens the system's settings for them (after v1, review UX-02). */
     val turnOnReminders: () -> Unit = {},
 )
@@ -164,6 +181,9 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var planningRecipe by remember { mutableStateOf<Recipe?>(null) }
+    MessageEffect(viewModel.messages, snackbar, onUndo = {})
     // A start ends when Home's cards (or its error) replace the skeleton, not at the first frame: Android records
     // that as the time to full display, and StartupBenchmark measures it (DESIGN 13.1, after v1 review PERF-05).
     ReportDrawnWhen { state.summary != null || state.loadFailed }
@@ -172,6 +192,7 @@ fun HomeScreen(
         title = stringResource(R.string.tab_home),
         eyebrow = state.today.takeIf { it != LocalDate.MIN }?.let { homeDate(it, locale) },
         onOpenSettings = navigation.openSettings,
+        snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         modifier = modifier.testTag("screen_home"),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -192,19 +213,34 @@ fun HomeScreen(
                     if (!state.loadFailed) repeat(4) { SkeletonCard() }
                 } else {
                     HomeCards(
-                        summary,
-                        state.today,
-                        state.myUid,
-                        navigation,
-                        state.insights,
-                        state.useItUp,
-                        state.todayMeals,
-                        state.members,
-                        remindersOff,
+                        summary = summary,
+                        today = state.today,
+                        myUid = state.myUid,
+                        navigation = navigation,
+                        insights = state.insights,
+                        useItUp = state.useItUp,
+                        todayMeals = state.todayMeals,
+                        members = state.members,
+                        remindersOff = remindersOff,
+                        recipesEmpty = state.recipesEmpty,
+                        onPlanRecipe = { planningRecipe = it },
                     )
                 }
             }
         }
+    }
+    planningRecipe?.let { recipe ->
+        val slotLabels = MealSlot.entries.associateWith { slotLabel(it) }
+        PlanRecipeDialog(
+            title = recipe.title,
+            weekStart = viewModel.weekStart(),
+            today = state.today.takeIf { it != LocalDate.MIN } ?: LocalDate.now(),
+            onPlan = { date, slot ->
+                planningRecipe = null
+                viewModel.planRecipe(recipe, date, slot, slotLabels.getValue(slot), dayTitle(date))
+            },
+            onDismiss = { planningRecipe = null },
+        )
     }
 }
 
@@ -223,11 +259,18 @@ internal fun HomeCards(
     todayMeals: List<PlannedMeal> = emptyList(),
     members: List<Member> = emptyList(),
     remindersOff: Boolean = false,
+    recipesEmpty: Boolean = false,
+    onPlanRecipe: ((Recipe) -> Unit)? = null,
 ) {
+    if (summary.pantryEmpty && summary.groceryCount == 0 && recipesEmpty) {
+        StartHereCard(navigation)
+    }
     NeedsAttentionCard(summary, today, navigation, remindersOff)
-    if (todayMeals.isNotEmpty()) TodaySection(todayMeals, members, myUid, navigation.openPlan)
+    if (todayMeals.isNotEmpty()) {
+        TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
+    }
     insights?.let { KitchenCard(it, navigation.openInsights) }
-    if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe)
+    if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe, onPlanRecipe)
     GroceryCard(summary, navigation.openGroceries)
     PlainCard(
         title = stringResource(R.string.home_recent_activity),
@@ -236,6 +279,43 @@ internal fun HomeCards(
         calm = if (summary.recent.isEmpty()) stringResource(R.string.home_activity_none) else null,
     ) {
         summary.recent.forEach { ActivityLine(it, myUid) }
+    }
+}
+
+/** Quick-start actions for a brand-new empty household. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StartHereCard(navigation: HomeNavigation) {
+    PlainCard(
+        title = stringResource(R.string.home_start_here_title),
+        icon = Icons.Rounded.Add,
+        tag = "card_home_start_here",
+    ) {
+        Text(
+            stringResource(R.string.home_start_here_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TonalButton(
+                text = stringResource(R.string.action_add_item),
+                onClick = { navigation.openPantry(PantryFilter.All) },
+                icon = Icons.Rounded.Add,
+            )
+            TonalButton(
+                text = stringResource(R.string.tab_groceries),
+                onClick = navigation.openGroceries,
+                icon = Icons.AutoMirrored.Rounded.ListAlt,
+            )
+            TonalButton(
+                text = stringResource(R.string.tab_recipes),
+                onClick = navigation.openRecipes,
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
+            )
+        }
     }
 }
 
@@ -285,8 +365,21 @@ private fun NeedsAttentionCard(
         val usable = attention.usable.take(CARD_ROWS)
         val rows = usable.size + if (attention.expired.isEmpty()) 0 else 1
         Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
-            usable.forEachIndexed { index, item -> AttentionRow(item, today, segmentPosition(index, rows)) }
-            if (attention.expired.isNotEmpty()) ExpiredRow(attention.expired.size, segmentPosition(rows - 1, rows))
+            usable.forEachIndexed { index, item ->
+                AttentionRow(
+                    item = item,
+                    today = today,
+                    position = segmentPosition(index, rows),
+                    onClick = { navigation.openPantryItem(PantryFilter.NeedsAttention, item.batch.id) },
+                )
+            }
+            if (attention.expired.isNotEmpty()) {
+                ExpiredRow(
+                    count = attention.expired.size,
+                    position = segmentPosition(rows - 1, rows),
+                    onClick = { navigation.openPantry(PantryFilter.Expired) },
+                )
+            }
         }
         if (remindersOff) RemindersOffLine(navigation.turnOnReminders, MaterialTheme.colorScheme.onPrimaryContainer)
         // "See 1 in Pantry" next to the one item already shown led to the same thing (after v1, UX-18). The same set
@@ -329,11 +422,15 @@ private fun CountBadge(count: Int) {
  * tomorrow" (review A11Y-07).
  */
 @Composable
-private fun AttentionRow(item: PantryItem.Purchase, today: LocalDate, position: SegmentPosition) {
+private fun AttentionRow(item: PantryItem.Purchase, today: LocalDate, position: SegmentPosition, onClick: () -> Unit) {
     val batch = item.batch
     val status = ExpiryStatus.of(batch.expiryDate, today)
     val full = statusText(batch.expiryDate, batch.dateType, today)
-    NestedRow(position, Modifier.semantics(mergeDescendants = true) {}.testTag("home_attention_row")) {
+    NestedRow(
+        position = position,
+        onClick = onClick,
+        modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("home_attention_row"),
+    ) {
         StatusTile(status.tone(), status.icon(), size = StatusTileSizeNested)
         NameWithTrailing(
             modifier = Modifier.weight(1f),
@@ -360,8 +457,12 @@ private fun AttentionRow(item: PantryItem.Purchase, today: LocalDate, position: 
 
 /** "3 expired items to throw away or check": the expired folded into the last row (after v1, UX-01). */
 @Composable
-private fun ExpiredRow(count: Int, position: SegmentPosition) {
-    NestedRow(position, Modifier.semantics(mergeDescendants = true) {}.testTag("home_attention_expired")) {
+private fun ExpiredRow(count: Int, position: SegmentPosition, onClick: () -> Unit) {
+    NestedRow(
+        position = position,
+        onClick = onClick,
+        modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("home_attention_expired"),
+    ) {
         StatusTile(StatusTone.Expired, Icons.Rounded.DeleteOutline, size = StatusTileSizeNested)
         Text(
             pluralStringResource(R.plurals.home_attention_expired, count, count),
@@ -376,10 +477,12 @@ private fun ExpiredRow(count: Int, position: SegmentPosition) {
 private fun NestedRow(
     position: SegmentPosition,
     modifier: Modifier,
+    onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     ListSegment(
         position = position,
+        onClick = onClick,
         modifier = modifier,
         color = SpoilNotSurfaces.current.nestedRow,
         outerCorner = SpoilNotCorners.NestedOuter,
@@ -394,7 +497,13 @@ private fun NestedRow(
  * heading, one tile per meal, two side by side and one per line from 1.5× text. Shown only when something is planned.
  */
 @Composable
-private fun TodaySection(meals: List<PlannedMeal>, members: List<Member>, myUid: String, onOpen: () -> Unit) {
+private fun TodaySection(
+    meals: List<PlannedMeal>,
+    members: List<Member>,
+    myUid: String,
+    onOpenPlan: () -> Unit,
+    onOpenRecipe: (String) -> Unit,
+) {
     Column(Modifier.testTag("card_home_today"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -402,7 +511,7 @@ private fun TodaySection(meals: List<PlannedMeal>, members: List<Member>, myUid:
                 style = SpoilNotText.SectionTitle,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            TextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = onOpenPlan, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.home_today_open), style = SpoilNotText.ButtonMedium)
             }
         }
@@ -414,7 +523,12 @@ private fun TodaySection(meals: List<PlannedMeal>, members: List<Member>, myUid:
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     line.forEach { meal ->
-                        MealTile(meal, cookNames(meal.cooks, members, myUid), Modifier.weight(1f).fillMaxHeight())
+                        MealTile(
+                            meal = meal,
+                            cooks = cookNames(meal.cooks, members, myUid),
+                            onClick = { meal.recipeId?.let(onOpenRecipe) ?: onOpenPlan() },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                     }
                     repeat(perRow - line.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -426,7 +540,7 @@ private fun TodaySection(meals: List<PlannedMeal>, members: List<Member>, myUid:
 /** One meal: its slot, its title, the cooks and Cooked. One stop for TalkBack (review A11Y-07). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MealTile(meal: PlannedMeal, cooks: List<String>, modifier: Modifier) {
+private fun MealTile(meal: PlannedMeal, cooks: List<String>, onClick: () -> Unit, modifier: Modifier) {
     // "Breakfast: Porridge, cooking: You, Cooked".
     val description = listOfNotNull(
         stringResource(R.string.home_today_meal_description, slotLabel(meal.slot), meal.title),
@@ -434,7 +548,8 @@ private fun MealTile(meal: PlannedMeal, cooks: List<String>, modifier: Modifier)
         meal.cookedAt?.let { stringResource(R.string.plan_cooked) },
     ).joinToString(", ")
     Surface(
-        modifier.clearAndSetSemantics { contentDescription = description },
+        onClick = onClick,
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
     ) {
@@ -526,7 +641,12 @@ private fun KitchenCard(insights: InsightsSummary, onOpen: () -> Unit) {
  * uses and when that expires, each opening its recipe. Shown only when there is a match.
  */
 @Composable
-private fun UseItUpCard(suggestions: List<UseItUpSuggestion>, today: LocalDate, onOpen: (String) -> Unit) {
+private fun UseItUpCard(
+    suggestions: List<UseItUpSuggestion>,
+    today: LocalDate,
+    onOpen: (String) -> Unit,
+    onPlan: ((Recipe) -> Unit)? = null,
+) {
     AccentCard(Modifier.testTag("card_home_use_it_up")) {
         LeafBadge { Icon(Icons.Rounded.RestaurantMenu, contentDescription = null) }
         Column(Modifier.weight(1f)) {
@@ -541,26 +661,42 @@ private fun UseItUpCard(suggestions: List<UseItUpSuggestion>, today: LocalDate, 
                     "${use.product.name} (${chipText(use.batch.expiryDate, use.batch.dateType, today)})"
                 }.joinToString(", ")
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClickLabel = stringResource(R.string.home_use_it_up_open)) {
-                            onOpen(suggestion.recipe.id)
-                        }
-                        .heightIn(min = 48.dp)
-                        .padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            suggestion.recipe.title,
-                            style = SpoilNotText.RowTitle,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(stringResource(R.string.home_use_it_up_uses, uses), style = SpoilNotText.RowSupporting)
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = stringResource(R.string.home_use_it_up_open)) {
+                                onOpen(suggestion.recipe.id)
+                            }
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                suggestion.recipe.title,
+                                style = SpoilNotText.RowTitle,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(stringResource(R.string.home_use_it_up_uses, uses), style = SpoilNotText.RowSupporting)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
                     }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                    if (onPlan != null) {
+                        IconButton(
+                            onClick = { onPlan(suggestion.recipe) },
+                            modifier = Modifier.testTag("home_plan_${suggestion.recipe.id}"),
+                        ) {
+                            Icon(
+                                Icons.Rounded.CalendarMonth,
+                                contentDescription = stringResource(R.string.action_plan_recipe),
+                            )
+                        }
+                    }
                 }
             }
         }

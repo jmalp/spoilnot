@@ -213,6 +213,37 @@ describe('RecipeService', () => {
     expect(merged[0]!.note).toBe('Soup: 1 onion, diced; Soup: 1 onion, sliced');
   });
 
+  it('probably-in-pantry respects aliases, skips expired stock and insufficient stock, and merge sums linked counts', () => {
+    const scallions = { ...product('green', { name: 'Green onions' }), aliases: ['scallions'] };
+    const flour = product('flour', { name: 'Flour', unit: 'g' });
+    const eggs = product('eggs', { name: 'Eggs' });
+    const pantry: PantryData = {
+      products: [scallions, flour, eggs],
+      batches: [
+        batch('g1', 'green', { quantity: 4, inDays: 5 }),
+        batch('f1', 'flour', { quantity: 200, inDays: 30 }),
+        batch('e1', 'eggs', { quantity: 6, inDays: -1 }), // expired
+      ],
+      fromCache: false,
+    };
+    const r = recipe('r1', {
+      title: 'Pancakes',
+      ingredients: ['2 scallions', '500 g flour', '2 eggs'],
+    });
+    const candidates = RecipeGrocery.candidates(r, pantry, [], TEST_WORDS, 1, '2026-10-12');
+    // Alias matches fresh stock; flour is short (200 g < 500 g); eggs are expired.
+    expect(candidates[0]!.inPantry?.id).toBe('green');
+    expect(candidates[1]!.inPantry).toBeNull();
+    expect(candidates[2]!.inPantry).toBeNull();
+    // Linked counted products without a fixed buyQuantity sum across meals.
+    const r2 = recipe('r2', { title: 'Cake', ingredients: ['3 eggs'] });
+    const merged = RecipeGrocery.merge([
+      candidates[2]!,
+      ...RecipeGrocery.candidates(r2, pantry, [], TEST_WORDS, 1, '2026-10-12'),
+    ]);
+    expect(merged[0]!.quantity).toBe(5);
+  });
+
   it('save creates the recipe and logs a recipe_saved event', async () => {
     const res = await service.save(
       'h1',

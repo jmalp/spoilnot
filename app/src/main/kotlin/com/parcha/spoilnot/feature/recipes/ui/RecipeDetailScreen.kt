@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AddShoppingCart
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Language
@@ -104,6 +105,14 @@ import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
+import com.parcha.spoilnot.feature.pantry.domain.Category
+import com.parcha.spoilnot.feature.pantry.domain.Location
+import com.parcha.spoilnot.feature.pantry.ui.AddItemSheet
+import com.parcha.spoilnot.feature.pantry.ui.InitialItem
+import com.parcha.spoilnot.feature.plan.domain.MealSlot
+import com.parcha.spoilnot.feature.plan.ui.PlanRecipeDialog
+import com.parcha.spoilnot.feature.plan.ui.dayTitle
+import com.parcha.spoilnot.feature.plan.ui.slotLabel
 import com.parcha.spoilnot.feature.recipes.domain.ImportMethod
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeLines
@@ -126,6 +135,8 @@ fun RecipeDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     val recipe = state.recipe
     var servings by rememberSaveable(recipe?.content?.servings) { mutableStateOf(recipe?.content?.servings) }
+    var planning by rememberSaveable { mutableStateOf(false) }
+    var savingLeftovers by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
@@ -192,6 +203,7 @@ fun RecipeDetailScreen(
                         )
                         // Undo, no dialog (after v1, R13 and DESIGN 6.1): the recipe box offers it after leaving.
                         OverflowMenu(
+                            onPlan = { planning = true },
                             onShare = { share(context, recipe) },
                             onDelete = { viewModel.delete(onDeleted = onBack) },
                         )
@@ -206,7 +218,47 @@ fun RecipeDetailScreen(
         CookedSheet(
             lines = cook.lines,
             onUse = viewModel::cooked,
+            offerLeftovers = true,
+            onUseWithLeftovers = { amounts, leftovers ->
+                viewModel.cooked(amounts) {
+                    if (leftovers) savingLeftovers = true
+                }
+            },
             onDismiss = { viewModel.openCookSheet(null) },
+        )
+    }
+    if (savingLeftovers && recipe != null) {
+        val today = viewModel.today()
+        val pantryData = cook.pantry
+        AddItemSheet(
+            products = pantryData.products,
+            productsWithStock = remember(pantryData.batches) {
+                pantryData.batches.filter { it.quantity > 0 }.mapTo(HashSet()) { it.productId }
+            },
+            today = today,
+            initial = InitialItem(
+                name = stringResource(R.string.leftover_name, recipe.title),
+                category = Category.Cooked,
+                location = Location.Fridge,
+                expiry = today.plusDays(3),
+            ),
+            onSave = { draft ->
+                viewModel.saveLeftover(draft, pantryData) { savingLeftovers = false }
+            },
+            onDismiss = { savingLeftovers = false },
+        )
+    }
+    if (planning && recipe != null) {
+        val slotLabels = MealSlot.entries.associateWith { slotLabel(it) }
+        PlanRecipeDialog(
+            title = recipe.title,
+            weekStart = viewModel.weekStart(),
+            today = viewModel.today(),
+            onPlan = { date, slot ->
+                planning = false
+                viewModel.planRecipe(date, slot, slotLabels.getValue(slot), dayTitle(date))
+            },
+            onDismiss = { planning = false },
         )
     }
     val grocery by viewModel.grocery.collectAsStateWithLifecycle()
@@ -551,7 +603,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun OverflowMenu(onShare: () -> Unit, onDelete: () -> Unit) {
+private fun OverflowMenu(onPlan: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         RoundIconButton(
@@ -561,6 +613,15 @@ private fun OverflowMenu(onShare: () -> Unit, onDelete: () -> Unit) {
             Modifier.testTag("recipe_more"),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_plan_recipe)) },
+                leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onPlan()
+                },
+                modifier = Modifier.testTag("recipe_plan"),
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.recipe_share)) },
                 leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },

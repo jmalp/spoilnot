@@ -78,4 +78,14 @@ class RecipeShoppingTest {
         assertEquals(greenOnions, ProductLink.find("Scallions", products))
         assertEquals(greenOnions, ProductLink.find("scallion", products))
     }
+
+    @Test
+    fun `prefers the trailing head noun on tie`() {
+        val flour = product("flour", "Flour")
+        val tortillas = product("tortillas", "Tortillas")
+        assertEquals(tortillas, ProductLink.find("flour tortillas", listOf(flour, tortillas)))
+        val chicken = product("chicken", "Chicken")
+        val broth = product("broth", "Broth")
+        assertEquals(broth, ProductLink.find("chicken broth", listOf(chicken, broth)))
+    }
 }

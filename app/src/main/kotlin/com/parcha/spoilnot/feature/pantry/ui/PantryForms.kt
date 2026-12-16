@@ -120,10 +120,13 @@ import java.time.ZoneOffset
 /** Parses a typed quantity; accepts "1,5" as well as "1.5", and the phone's own digits ([Amounts]). */
 fun parseQuantity(text: String): Double? = Amounts.parse(text)
 
+/** Seeds a fresh item in [AddItemSheet] (e.g. leftovers saved right after cooking). */
+data class InitialItem(val name: String, val category: Category, val location: Location, val expiry: LocalDate?)
+
 /**
  * The Add item sheet (DESIGN 5.2, reworked from beta feedback). Choosing an existing product fills unit, category,
  * location, the expiry date from its typical shelf life, and its grocery settings. [prefill] opens it for a product,
- * for example an Out staple.
+ * for example an Out staple; [initial] seeds a fresh item such as leftovers.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,6 +138,7 @@ fun AddItemSheet(
     onDismiss: () -> Unit,
     prefill: Product? = null,
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
+    initial: InitialItem? = null,
 ) {
     val sheet = rememberFormSheet()
     SpoilNotSheet(
@@ -148,6 +152,7 @@ fun AddItemSheet(
             productsWithStock = productsWithStock,
             today = today,
             prefill = prefill,
+            initial = initial,
             onSaveAndAddAnother = onSaveAndAddAnother,
             onSave = onSave,
         )
@@ -268,11 +273,26 @@ fun AddItemForm(
     today: LocalDate,
     prefill: Product? = null,
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
+    initial: InitialItem? = null,
     onSave: (StockDraft) -> Unit,
 ) {
     val form = rememberSaveable(saver = ItemFormState.Saver) {
         ItemFormState("", "1", QuantityUnit.Pieces, Category.Other, null, Location.Fridge, false, "", "")
-            .also { state -> prefill?.let { state.fillFrom(it, today) } }
+            .also { state ->
+                when {
+                    prefill != null -> state.fillFrom(prefill, today)
+
+                    initial != null -> {
+                        state.name = initial.name
+                        state.category = initial.category
+                        state.location = initial.location
+                        state.expiry = initial.expiry
+                        state.categoryChosen = true
+                        state.locationChosen = true
+                        state.expiryEdited = initial.expiry != null
+                    }
+                }
+            }
     }
     var focusTrigger by remember { mutableStateOf(0) }
     val match = products.firstOrNull { it.nameKey == NameKey.of(form.name) }

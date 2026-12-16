@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { map } from 'rxjs';
 import { messageId } from '../../core/errors';
-import { useObservable } from '../../core/hooks';
+import { useObservable, useToday } from '../../core/hooks';
 import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
+import { retryLoading } from '../../domain/load';
 import { NameKey } from '../../domain/pantry/rules';
+import { MealWeek } from '../../domain/plan/week';
 import { RecipeBox, type RecipeFilter, type RecipeQuery, type RecipeSort } from '../../domain/recipes/box';
 import type { Recipe, RecipeContent } from '../../domain/recipes/models';
+import { useFirstDay } from '../plan/components';
 import {
   Button,
   Fab,
@@ -53,10 +57,23 @@ export function RecipesScreen({
 }) {
   const wideWindow = useWide();
   const me = useHouseholdSession();
-  const { recipes, recipeService } = useServices();
+  const { recipes, recipeService, mealPlan, clock } = useServices();
   const snackbars = useSnackbars();
+  const today = useToday(clock);
+  const weekStart = MealWeek.start(today, useFirstDay());
   const box = useObservable(recipes.box$, null);
   const loadFailed = useObservable(recipes.load.failed$, false);
+  const planned = useObservable<ReadonlySet<string>>(
+    useMemo(
+      () =>
+        mealPlan.observe(me.householdId, weekStart, MealWeek.end(weekStart)).pipe(
+          map((p) => MealWeek.plannedFrom(p.meals, today)),
+          retryLoading(undefined, new Set<string>()),
+        ),
+      [mealPlan, me.householdId, weekStart, today],
+    ),
+    new Set(),
+  );
   const [addSheet, setAddSheet] = useState<'none' | 'choose' | 'paste'>('none');
   const actor = { uid: me.user.uid, name: me.displayName };
 
@@ -168,6 +185,7 @@ export function RecipesScreen({
                 onOpen={() => onOpenRecipe(recipe.id)}
                 onToggleFavorite={() => toggleFavorite(recipe)}
                 selected={recipe.id === selectedId}
+                planned={planned.has(recipe.id)}
               />
             ))}
           </div>

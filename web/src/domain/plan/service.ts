@@ -40,12 +40,20 @@ export const MealPlanGrocery = {
     pantry: PantryData,
     listItems: GroceryItem[],
     words: RecipeWords,
+    today: LocalDate | null = null,
   ): MealGroceries[] {
     return meals
       .map(([meal, recipe]) => ({
         meal,
         recipe,
-        candidates: RecipeGrocery.candidates(recipe, pantry, listItems, words, MealPlanGrocery.factor(meal, recipe)),
+        candidates: RecipeGrocery.candidates(
+          recipe,
+          pantry,
+          listItems,
+          words,
+          MealPlanGrocery.factor(meal, recipe),
+          today,
+        ),
       }))
       .filter((s) => s.candidates.length > 0);
   },

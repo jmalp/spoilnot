@@ -15,10 +15,15 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -58,14 +63,18 @@ fun CookedSheet(
     onUse: (Map<String, Double>) -> Unit,
     onDismiss: () -> Unit,
     markCooked: Boolean = false,
+    offerLeftovers: Boolean = false,
+    onUseWithLeftovers: ((Map<String, Double>, Boolean) -> Unit)? = null,
 ) {
     val chosen = rememberSaveableMap<String, Boolean>()
     val amounts = rememberSaveableMap<String, String>()
+    var saveLeftovers by rememberSaveable { mutableStateOf(false) }
     fun isChosen(line: CookLine) = chosen[line.product.id] ?: line.selectedByDefault
     fun amountText(line: CookLine) = amounts[line.product.id] ?: formatQuantity(line.defaultAmount)
     val use = lines.filter(::isChosen).mapNotNull { line ->
         parseQuantity(amountText(line))?.takeIf { it > 0 }?.let { line.product.id to it }
     }.toMap()
+    val canConfirm = use.isNotEmpty() || markCooked || saveLeftovers
     val sheet = rememberFormSheet()
     SpoilNotSheet(
         onDismissRequest = onDismiss,
@@ -103,15 +112,42 @@ fun CookedSheet(
                     }
                 }
             }
+            if (offerLeftovers) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = saveLeftovers,
+                            role = Role.Switch,
+                            onValueChange = { saveLeftovers = it },
+                        )
+                        .testTag("switch_save_leftovers"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.action_save_leftovers),
+                        style = SpoilNotText.RowTitle,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(checked = saveLeftovers, onCheckedChange = null)
+                }
+            }
             PrimaryButton(
                 // The sheet's main button (DESIGN 19.9).
-                text = if (markCooked && use.isEmpty()) {
-                    stringResource(R.string.plan_mark_cooked)
+                text = if ((markCooked || saveLeftovers) && use.isEmpty()) {
+                    stringResource(if (markCooked) R.string.plan_mark_cooked else R.string.action_save_leftovers)
                 } else {
                     pluralStringResource(R.plurals.recipe_cooked_use, use.size, use.size)
                 },
-                enabled = use.isNotEmpty() || markCooked,
-                onClick = { if (use.isNotEmpty() || markCooked) onUse(use) },
+                enabled = canConfirm,
+                onClick = {
+                    if (canConfirm) {
+                        if (onUseWithLeftovers != null) onUseWithLeftovers(use, saveLeftovers) else onUse(use)
+                    }
+                },
                 modifier = Modifier.padding(top = 16.dp).testTag("recipe_cooked_use"),
             )
         }

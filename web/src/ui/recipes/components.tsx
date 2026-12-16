@@ -3,7 +3,7 @@ import { plural, str } from '../../core/i18n';
 import type { Recipe } from '../../domain/recipes/models';
 import { NameKey } from '../../domain/pantry/rules';
 import { SourceUrl } from '../../domain/recipes/text';
-import { Checkbox, Icon, ListGroup, RoundIconButton, type IconName } from '../kit';
+import { Checkbox, Icon, LabelChip, ListGroup, RoundIconButton, type IconName } from '../kit';
 import './recipes.css';
 
 /** "1 hr 15 min", or null when the time is unknown. */
@@ -73,12 +73,15 @@ export function RecipeCard({
   onOpen,
   onToggleFavorite,
   selected = false,
+  planned = false,
 }: {
   recipe: Recipe;
   onOpen: () => void;
   onToggleFavorite: () => void;
   /** Open in the pane beside the list (a wide window, DESIGN 18.9): outlined, and "current" for VoiceOver. */
   selected?: boolean;
+  /** Planned from today through the end of the current week. */
+  planned?: boolean;
 }) {
   const time = durationText(recipe.content.totalMinutes);
   return (
@@ -106,6 +109,7 @@ export function RecipeCard({
                 {time}
               </>
             )}
+            {planned && <LabelChip text={str('recipe_planned_badge')} icon="round/calendar_month" kind="source" />}
           </span>
         </span>
       </button>

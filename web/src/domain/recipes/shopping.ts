@@ -119,13 +119,22 @@ export const ProductLink = {
     // A name someone taught a product, by renaming a recipe item, wins over a word match.
     const taught = index.aliases.find(([, aliases]) => aliases.some(([alias, w]) => alias === key || sameSet(w, want)));
     if (taught) return taught[0];
+    const ordered = PantryMatch.wordList(name);
     let best: Product | null = null;
     let bestSize = -1;
+    let bestTail = -1;
     for (const [product, w] of index.words) {
       if (![...w].every((x) => want.has(x)) || want.size - w.size > 1) continue;
-      if (w.size > bestSize || (w.size === bestSize && best !== null && product.nameKey < best.nameKey)) {
+      // Head noun tie-break: in English ("flour tortillas"), the trailing noun identifies the item.
+      const tail = Math.max(-1, ...[...w].map((x) => ordered.lastIndexOf(x)));
+      const better =
+        w.size > bestSize ||
+        (w.size === bestSize && tail > bestTail) ||
+        (w.size === bestSize && tail === bestTail && best !== null && product.nameKey < best.nameKey);
+      if (better) {
         best = product;
         bestSize = w.size;
+        bestTail = tail;
       }
     }
     return best;

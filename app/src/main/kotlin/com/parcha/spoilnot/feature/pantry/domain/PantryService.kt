@@ -239,7 +239,10 @@ class PantryService @Inject constructor(
             var left = amount
             val batches = data.batches
                 .filter { it.productId == productId && it.quantity > 0 }
-                .sortedWith(compareBy(nullsLast()) { it: StockBatch -> it.expiryDate }.thenBy { it.createdAt })
+                .sortedWith(
+                    compareBy<StockBatch, LocalDate?>(nullsLast()) { it.expiryDate }
+                        .thenBy(nullsLast()) { it.createdAt },
+                )
             for (batch in batches) {
                 if (left <= EPSILON) break
                 if (left >= batch.quantity - EPSILON) {

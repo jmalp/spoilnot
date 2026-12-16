@@ -71,4 +71,32 @@ class CookingTest {
         val line = Cooking.lines(recipe("r1", ingredients = listOf("1/8 tsp salt")), withSalt, TEST_WORDS, 0.1).single()
         assertEquals(listOf("a pinch of salt"), line.lines)
     }
+
+    @Test
+    fun `converts compatible mass and volume units between recipe and pantry`() {
+        val flour = product("flour", "Flour", unit = QuantityUnit.Kilograms)
+        val broth = product("broth", "Broth", unit = QuantityUnit.Milliliters)
+        val butter = product("butter", "Butter", unit = QuantityUnit.Pounds)
+        val data = PantryData(
+            listOf(flour, broth, butter),
+            listOf(
+                batch("f1", "flour", quantity = 2.0),
+                batch("b1", "broth", quantity = 1000.0),
+                batch("bt1", "butter", quantity = 2.0),
+            ),
+            fromCache = false,
+        )
+        val r = recipe("r1", ingredients = listOf("500 g flour", "2 cups broth", "8 oz butter"))
+        val lines = Cooking.lines(r, data, TEST_WORDS)
+        assertEquals(
+            listOf("flour" to 0.5, "broth" to 480.0, "butter" to 0.5),
+            lines.map {
+                it.product.id to
+                    it.suggested
+            },
+        )
+        // Mass <-> volume does not convert.
+        val bad = Cooking.lines(recipe("r2", ingredients = listOf("2 cups flour")), data, TEST_WORDS).single()
+        assertNull(bad.suggested)
+    }
 }

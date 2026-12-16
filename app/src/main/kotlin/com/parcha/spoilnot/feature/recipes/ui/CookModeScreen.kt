@@ -23,19 +23,23 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,13 +64,20 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.BackButton
+import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.MaxContentWidth
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberSaveableList
+import com.parcha.spoilnot.feature.pantry.domain.Category
+import com.parcha.spoilnot.feature.pantry.domain.Location
+import com.parcha.spoilnot.feature.pantry.ui.AddItemSheet
+import com.parcha.spoilnot.feature.pantry.ui.InitialItem
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.Scaling
 import kotlinx.coroutines.launch
@@ -84,11 +95,15 @@ fun CookModeScreen(
     ),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val cook by viewModel.cook.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var savingLeftovers by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+    MessageEffect(viewModel.messages, snackbar, viewModel::undo)
     val recipe = state.recipe
     Box(
         modifier
@@ -105,9 +120,55 @@ fun CookModeScreen(
                     if (state.loading) CircularProgressIndicator() else Text(stringResource(R.string.recipe_gone))
                 }
             } else {
-                CookSteps(recipe, servings, onBack = onBack)
+                CookSteps(
+                    recipe = recipe,
+                    servings = servings,
+                    onBack = onBack,
+                    onDoneCooked = { viewModel.openCookSheet(Scaling.factor(recipe.content.servings, servings)) },
+                )
             }
+            SpoilNotSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
+    }
+    if (!cook.loading && recipe != null) {
+        CookedSheet(
+            lines = cook.lines,
+            onUse = viewModel::cooked,
+            offerLeftovers = true,
+            onUseWithLeftovers = { amounts, leftovers ->
+                viewModel.cooked(amounts) {
+                    if (leftovers) savingLeftovers = true else onBack()
+                }
+            },
+            onDismiss = { viewModel.openCookSheet(null) },
+        )
+    }
+    if (savingLeftovers && recipe != null) {
+        val today = viewModel.today()
+        val pantryData = cook.pantry
+        AddItemSheet(
+            products = pantryData.products,
+            productsWithStock = remember(pantryData.batches) {
+                pantryData.batches.filter { it.quantity > 0 }.mapTo(HashSet()) { it.productId }
+            },
+            today = today,
+            initial = InitialItem(
+                name = stringResource(R.string.leftover_name, recipe.title),
+                category = Category.Cooked,
+                location = Location.Fridge,
+                expiry = today.plusDays(3),
+            ),
+            onSave = { draft ->
+                viewModel.saveLeftover(draft, pantryData) {
+                    savingLeftovers = false
+                    onBack()
+                }
+            },
+            onDismiss = {
+                savingLeftovers = false
+                onBack()
+            },
+        )
     }
 }
 
@@ -117,8 +178,37 @@ fun CookModeScreen(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CookSteps(recipe: Recipe, servings: Int?, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
+internal fun CookSteps(
+    recipe: Recipe,
+    servings: Int?,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
+    onDoneCooked: (() -> Unit)? = null,
+) {
     val steps = recipe.content.steps
+    if (steps.isEmpty()) {
+        Column(modifier.fillMaxSize()) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BackButton(onBack)
+                Text(
+                    recipe.title,
+                    style = SpoilNotText.RowTitle,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+            }
+            EmptyState(
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
+                message = stringResource(R.string.cook_no_steps),
+            )
+        }
+        return
+    }
     val pager = rememberPagerState { steps.size }
     val scope = rememberCoroutineScope()
     var showIngredients by rememberSaveable { mutableStateOf(false) }
@@ -185,6 +275,7 @@ internal fun CookSteps(recipe: Recipe, servings: Int?, modifier: Modifier = Modi
             onBack = { scope.launch { pager.animateScrollToPage(current - 1) } },
             onIngredients = { showIngredients = true },
             onNext = { scope.launch { pager.animateScrollToPage(current + 1) } },
+            onDoneCooked = onDoneCooked,
         )
     }
     if (showIngredients) {
@@ -248,6 +339,7 @@ private fun CookControls(
     onBack: () -> Unit,
     onIngredients: () -> Unit,
     onNext: () -> Unit,
+    onDoneCooked: (() -> Unit)? = null,
 ) {
     val round = CornerSize(percent = 50)
     val joined = CornerSize(SpoilNotCorners.Connected)
@@ -267,16 +359,29 @@ private fun CookControls(
         )
     }
     val next = @Composable { buttonModifier: Modifier, shape: Shape ->
-        CookButton(
-            text = stringResource(R.string.recipe_step_next),
-            icon = Icons.AutoMirrored.Rounded.ArrowForward,
-            iconAfter = true,
-            onClick = onNext,
-            enabled = canGoNext,
-            shape = shape,
-            filled = true,
-            modifier = buttonModifier.testTag("cook_next"),
-        )
+        if (!canGoNext && onDoneCooked != null) {
+            CookButton(
+                text = stringResource(R.string.cook_done_cooked),
+                icon = Icons.Rounded.Done,
+                iconAfter = true,
+                onClick = onDoneCooked,
+                enabled = true,
+                shape = shape,
+                filled = true,
+                modifier = buttonModifier.testTag("cook_done"),
+            )
+        } else {
+            CookButton(
+                text = stringResource(R.string.recipe_step_next),
+                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                iconAfter = true,
+                onClick = onNext,
+                enabled = canGoNext,
+                shape = shape,
+                filled = true,
+                modifier = buttonModifier.testTag("cook_next"),
+            )
+        }
     }
     val ingredients = @Composable { buttonModifier: Modifier, shape: Shape ->
         CookButton(
