@@ -24,6 +24,8 @@ export type Preferences = {
   keyboardShortcuts: boolean;
   /** Normalized grocery nameKeys previously skipped in Add to pantry (non-food items remembered on this device). */
   skippedGroceryKeys: readonly string[];
+  /** Last selected grocery list ID on this device (persisted across reloads). */
+  selectedGroceryListId: string | null;
 };
 
 export const PREFERENCE_KEYS = {
@@ -35,6 +37,7 @@ export const PREFERENCE_KEYS = {
   aisleHintDone: 'spoilnot.aisleHintDone',
   keyboardShortcuts: 'spoilnot.keyboardShortcuts',
   skippedGroceryKeys: 'spoilnot.skippedGroceryKeys',
+  selectedGroceryListId: 'spoilnot.selectedGroceryListId',
 } as const;
 
 const MAX_SKIPPED_KEYS = 200;
@@ -111,6 +114,7 @@ export class AppPreferences {
       aisleHintDone: read(PREFERENCE_KEYS.aisleHintDone) === 'true',
       keyboardShortcuts: read(PREFERENCE_KEYS.keyboardShortcuts) !== 'false',
       skippedGroceryKeys: parseStringList(read(PREFERENCE_KEYS.skippedGroceryKeys)),
+      selectedGroceryListId: read(PREFERENCE_KEYS.selectedGroceryListId) || null,
     };
   }
 
@@ -125,8 +129,13 @@ export class AppPreferences {
     this.value = { ...this.value, ...change };
     for (const [key, value] of Object.entries(change)) {
       try {
-        const encoded = Array.isArray(value) ? JSON.stringify(value) : String(value);
-        this.storage?.setItem(PREFERENCE_KEYS[key as keyof Preferences], encoded);
+        const storageKey = PREFERENCE_KEYS[key as keyof Preferences];
+        if (value === null) {
+          this.storage?.removeItem(storageKey);
+        } else {
+          const encoded = Array.isArray(value) ? JSON.stringify(value) : String(value);
+          this.storage?.setItem(storageKey, encoded);
+        }
       } catch {
         // Full or unavailable storage: the choice lasts until the app closes.
       }

@@ -149,15 +149,23 @@ export function PantryScreen({
   useEffect(() => {
     latest.current = data;
   }, [data]);
-  const resolveDefaultListId = useCallback(async () => {
-    const lists = await firstValueFrom(
-      grocery.observeLists(hid).pipe(
-        timeout(MEMBER_NAME_WAIT_MS),
-        catchError(() => of([])),
-      ),
-    );
-    return (lists.find((l) => l.isDefault) ?? lists[0])?.id ?? null;
-  }, [grocery, hid]);
+  const cachedLists = useObservable(
+    useMemo(() => grocery.observeCachedLists(hid).pipe(catchError(() => of([]))), [grocery, hid]),
+    [],
+  );
+  const resolveTargetListId = useCallback(
+    async (preferredListId: string | null = null) => {
+      const lists = await firstValueFrom(
+        grocery.observeLists(hid).pipe(
+          timeout(MEMBER_NAME_WAIT_MS),
+          catchError(() => of([])),
+        ),
+      );
+      if (preferredListId && lists.some((l) => l.id === preferredListId)) return preferredListId;
+      return (lists.find((l) => l.isDefault) ?? lists[0])?.id ?? null;
+    },
+    [grocery, hid],
+  );
   // The same handlers across snapshots, so memoized rows skip what didn't change (review WEB-13).
   const actions: BatchActions = useMemo(
     () => ({
@@ -176,8 +184,8 @@ export function PantryScreen({
       onUsedUpAndAdd: (b) =>
         act(
           async () => {
-            const listId = await resolveDefaultListId();
             const product = latest.current?.products.find((p) => p.id === b.productId) ?? null;
+            const listId = await resolveTargetListId(product?.preferredListId ?? null);
             const quick = listId ? groceryService.quickAddBatchChanges(listId, actor, b, product) : null;
             return pantryService.usedUp(hid, actor, b, quick?.changes ?? [], quick?.undo ?? []);
           },
@@ -187,7 +195,7 @@ export function PantryScreen({
       onMove: setMoving,
       onOpened: setOpening,
     }),
-    [act, pantryService, groceryService, resolveDefaultListId, hid, actor],
+    [act, pantryService, groceryService, resolveTargetListId, hid, actor],
   );
   const onOpen = useCallback(
     (item: PantryItem) =>
@@ -285,6 +293,7 @@ export function PantryScreen({
       }
       today={today}
       imperialFirst={me.units === 'imperial'}
+      groceryLists={cachedLists}
       paneHost={wide && !empty ? asideHost : null}
       onDismiss={dismissEdit}
       onSave={(edit) => {
@@ -418,6 +427,7 @@ export function PantryScreen({
           today={today}
           imperialFirst={me.units === 'imperial'}
           prefill={adding.prefill}
+          groceryLists={cachedLists}
           onDismiss={() => setAdding(null)}
           onSave={(draft) => {
             void pantryService.add(hid, actor, draft, data).then(
@@ -446,8 +456,8 @@ export function PantryScreen({
           onReason={(reason, addToList) =>
             act(
               async () => {
-                const listId = addToList ? await resolveDefaultListId() : null;
                 const product = data?.products.find((p) => p.id === throwing.productId) ?? null;
+                const listId = addToList ? await resolveTargetListId(product?.preferredListId ?? null) : null;
                 const quick = listId ? groceryService.quickAddBatchChanges(listId, actor, throwing, product) : null;
                 return pantryService.throwAway(hid, actor, throwing, reason, quick?.changes ?? [], quick?.undo ?? []);
               },

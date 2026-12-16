@@ -996,7 +996,9 @@ quotas cap what a burst of accounts can cost.
 
 ## Rules-first deployments for new fields
 
-Whenever a release adds a new optional Firestore document field (for example `products.shelfLifeByLocation`),
+Whenever a release adds a new optional Firestore document field (for example `products.shelfLifeByLocation`,
+`products.preferredListId`, `products.thrownCount`, `inviteCodes.ownerName`, `stats.usedRescued`,
+`stats.lastThrownDate`, or `stats.thrownByCategory`),
 **deploy `firebase/firestore.rules` to `spoilnot-dev` and `spoilnot-prod` before publishing the new Android or Web
 build**. Older builds omit the new field and continue working under the new rules; newer builds writing the new field
 would be rejected by older rules.

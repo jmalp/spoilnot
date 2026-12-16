@@ -18,6 +18,24 @@ private val Context.dataStore by preferencesDataStore(name = "app_preferences")
 /** Settings > Appearance (DESIGN 5.6). */
 enum class ThemeMode { System, Light, Dark }
 
+/** Settings > Appearance > Week starts on (Plan). */
+enum class WeekStart(val wire: String) {
+    Auto("auto"),
+    Sunday("sunday"),
+    Monday("monday"),
+    ;
+
+    fun firstDayOfWeek(locale: java.util.Locale = java.util.Locale.getDefault()): java.time.DayOfWeek = when (this) {
+        Auto -> java.time.temporal.WeekFields.of(locale).firstDayOfWeek
+        Sunday -> java.time.DayOfWeek.SUNDAY
+        Monday -> java.time.DayOfWeek.MONDAY
+    }
+
+    companion object {
+        fun fromWire(value: String?): WeekStart = entries.firstOrNull { it.wire == value } ?: Auto
+    }
+}
+
 /** Small on-device settings that are not household data (DESIGN 7.3: androidx.datastore). */
 @Singleton
 class AppPreferences @Inject constructor(@param:ApplicationContext private val context: Context) {
@@ -86,6 +104,31 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
     }
 
     private val skippedGroceryKeysKey = stringSetPreferencesKey("skipped_grocery_keys")
+    private val weekStartKey = stringPreferencesKey("week_start")
+    private val selectedGroceryListIdKey = stringPreferencesKey("selected_grocery_list_id")
+
+    /** First day of each week in Plan; Auto follows the device's locale. */
+    val weekStart: Flow<WeekStart> = context.dataStore.data.map { WeekStart.fromWire(it[weekStartKey]) }
+
+    suspend fun setWeekStart(start: WeekStart) {
+        context.dataStore.edit { it[weekStartKey] = start.wire }
+    }
+
+    /** Last selected grocery list ID on this phone (persisted across process death). */
+    val selectedGroceryListId: Flow<String?> = context.dataStore.data.map {
+        it[selectedGroceryListIdKey]?.takeIf { id -> id.isNotBlank() }
+    }
+
+    suspend fun setSelectedGroceryListId(listId: String?) {
+        context.dataStore.edit { prefs ->
+            if (listId.isNullOrBlank()) {
+                prefs.remove(selectedGroceryListIdKey)
+            } else {
+                prefs[selectedGroceryListIdKey] =
+                    listId
+            }
+        }
+    }
 
     /** Normalized grocery nameKeys previously skipped as non-food in Add to pantry on this phone. */
     val skippedGroceryKeys: Flow<Set<String>> = context.dataStore.data.map {

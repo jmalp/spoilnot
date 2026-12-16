@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,7 +27,10 @@ import com.parcha.spoilnot.core.designsystem.component.SwitchRow
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.prefs.ThemeMode
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.feature.auth.domain.Units
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 
 /** A choice's label on the Appearance card: the field label's style, in `onSurfaceVariant`. */
 @Composable
@@ -45,6 +49,7 @@ fun AppearanceCard(
     onThemeMode: (ThemeMode) -> Unit,
     onColorTheme: (ColorTheme) -> Unit,
     onUnits: (Units) -> Unit,
+    onWeekStart: (WeekStart) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         GroupHeading(stringResource(R.string.settings_appearance))
@@ -78,6 +83,29 @@ fun AppearanceCard(
                     },
                     onPick = onUnits,
                     optionTag = { "units_${it.name.lowercase()}" },
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceLabel(stringResource(R.string.settings_week_start))
+                val locale = LocalLocale.current.platformLocale
+                val autoDay = WeekStart.Auto.firstDayOfWeek(locale).getDisplayName(TextStyle.FULL, locale)
+                ConnectedButtonGroup(
+                    options = WeekStart.entries,
+                    selected = device.weekStart,
+                    optionLabel = { choice ->
+                        when (choice) {
+                            WeekStart.Auto -> stringResource(R.string.settings_week_start_auto, autoDay)
+                            WeekStart.Sunday -> DayOfWeek.SUNDAY.getDisplayName(TextStyle.FULL, locale)
+                            WeekStart.Monday -> DayOfWeek.MONDAY.getDisplayName(TextStyle.FULL, locale)
+                        }
+                    },
+                    onPick = onWeekStart,
+                    optionTag = { "week_start_${it.wire}" },
+                )
+                Text(
+                    stringResource(R.string.settings_week_start_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

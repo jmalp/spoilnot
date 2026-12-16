@@ -14,17 +14,22 @@ import com.parcha.spoilnot.core.firebase.retryAfterOwnWrites
 import com.parcha.spoilnot.core.firebase.snapshotFlow
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.HouseholdChange
+import com.parcha.spoilnot.feature.insights.data.FirestoreStatsRepository.Companion.FIELD_BY_CATEGORY
 import com.parcha.spoilnot.feature.insights.data.FirestoreStatsRepository.Companion.FIELD_BY_DAY
+import com.parcha.spoilnot.feature.insights.data.FirestoreStatsRepository.Companion.FIELD_LAST_THROWN
 import com.parcha.spoilnot.feature.insights.data.FirestoreStatsRepository.Companion.FIELD_USED
+import com.parcha.spoilnot.feature.insights.data.FirestoreStatsRepository.Companion.FIELD_USED_RESCUED
 import com.parcha.spoilnot.feature.insights.domain.MonthStats
 import com.parcha.spoilnot.feature.insights.domain.StatsChange
 import com.parcha.spoilnot.feature.insights.domain.StatsRepository
+import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,11 +58,22 @@ class FirestoreStatsRepository @Inject constructor(private val firestore: Firest
             .mapNotNull { (day, count) -> (day as? String)?.toIntOrNull()?.let { it to count.asCount() } }
             .filter { (day, count) -> day in 1..31 && count > 0 }
             .toMap()
+        val byCategory = (get(FIELD_BY_CATEGORY) as? Map<*, *>).orEmpty()
+            .mapNotNull { (cat, count) ->
+                val parsed = Category.entries.firstOrNull { it.wire == cat } ?: return@mapNotNull null
+                parsed to count.asCount()
+            }
+            .filter { (_, count) -> count > 0 }
+            .toMap()
+        val lastThrown = (get(FIELD_LAST_THROWN) as? String)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         return MonthStats(
             month = month,
             used = get(FIELD_USED).asCount(),
             thrown = DiscardReason.entries.associateWith { get(it.wire).asCount() }.filterValues { it > 0 },
             thrownByDay = byDay,
+            usedRescued = get(FIELD_USED_RESCUED).asCount(),
+            thrownByCategory = byCategory,
+            lastThrownDate = lastThrown,
         )
     }
 
@@ -66,7 +82,10 @@ class FirestoreStatsRepository @Inject constructor(private val firestore: Firest
 
     companion object {
         const val FIELD_USED = "used"
+        const val FIELD_USED_RESCUED = "usedRescued"
         const val FIELD_BY_DAY = "thrownByDay"
+        const val FIELD_BY_CATEGORY = "thrownByCategory"
+        const val FIELD_LAST_THROWN = "lastThrownDate"
 
         fun stats(hid: String) = "households/$hid/stats"
     }
@@ -83,11 +102,17 @@ class StatsChangeMapper @Inject constructor() : FirestoreChangeMapper {
     ): Boolean {
         if (change !is StatsChange) return false
         val fields: Map<String, Any> = when (change) {
-            is StatsChange.CountUsedUp -> mapOf(FIELD_USED to FieldValue.increment(change.delta.toLong()))
+            is StatsChange.CountUsedUp -> buildMap {
+                put(FIELD_USED, FieldValue.increment(change.delta.toLong()))
+                if (change.rescued) put(FIELD_USED_RESCUED, FieldValue.increment(change.delta.toLong()))
+            }
 
-            is StatsChange.CountThrownAway -> {
+            is StatsChange.CountThrownAway -> buildMap {
                 val by = FieldValue.increment(change.delta.toLong())
-                mapOf(change.reason.wire to by, FIELD_BY_DAY to mapOf(change.day.toString() to by))
+                put(change.reason.wire, by)
+                put(FIELD_BY_DAY, mapOf(change.day.toString() to by))
+                change.category?.let { put(FIELD_BY_CATEGORY, mapOf(it.wire to by)) }
+                if (change.delta > 0 && change.date != null) put(FIELD_LAST_THROWN, change.date.toString())
             }
         }
         batch.set(

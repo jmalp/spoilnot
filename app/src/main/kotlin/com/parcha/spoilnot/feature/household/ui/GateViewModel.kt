@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.core.error.AppError
+import com.parcha.spoilnot.core.navigation.DeepLink
+import com.parcha.spoilnot.core.navigation.DeepLinkRouter
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.feature.auth.domain.PendingJoin
 import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
@@ -17,6 +19,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -25,6 +29,7 @@ import kotlinx.coroutines.launch
 class GateViewModel @Inject constructor(
     private val session: SessionManager,
     private val households: HouseholdRepository,
+    private val deepLinks: DeepLinkRouter,
 ) : ViewModel() {
     data class UiState(
         val busy: Boolean = false,
@@ -33,6 +38,8 @@ class GateViewModel @Inject constructor(
         @StringRes val requestError: Int? = null,
         /** A found, active code waiting for "Send a request to join?" confirmation. */
         val confirm: InviteCode? = null,
+        /** Invite code pre-filled from a `?join=CODE` link. */
+        val prefilledCode: String? = null,
         /** Delete account's password dialog is open. */
         val deletingAccount: Boolean = false,
         @StringRes val deleteError: Int? = null,
@@ -42,6 +49,19 @@ class GateViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    init {
+        deepLinks.pending.onEach { link ->
+            if (link is DeepLink.JoinHousehold) {
+                val normalized = InviteCodes.normalize(link.code)
+                if (normalized.isNotEmpty()) _state.update { it.copy(prefilledCode = normalized) }
+                deepLinks.consume(link)
+                deepLinks.consumeNavigation(link)
+            }
+        }.launchIn(viewModelScope)
+    }
+
+    fun consumePrefilledCode() = _state.update { it.copy(prefilledCode = null) }
 
     fun createHousehold(name: String) = launch(onError = { e -> copy(createError = e.messageRes()) }) {
         val me = signedIn()

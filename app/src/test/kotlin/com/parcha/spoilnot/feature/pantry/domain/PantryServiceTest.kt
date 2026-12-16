@@ -106,7 +106,7 @@ class PantryServiceTest {
         assertEquals(
             listOf(
                 PantryChange.DeleteBatch("e1"),
-                StatsChange.CountUsedUp(month, 1),
+                StatsChange.CountUsedUp(month, 1, rescued = true),
                 PantryChange.AddToBatch("e2", -3.0),
                 extra,
             ),
@@ -115,7 +115,7 @@ class PantryServiceTest {
         assertEquals(
             listOf(
                 PantryChange.RestoreBatch(soon),
-                StatsChange.CountUsedUp(month, -1),
+                StatsChange.CountUsedUp(month, -1, rescued = true),
                 PantryChange.AddToBatch("e2", 3.0),
                 extra,
             ),
@@ -252,25 +252,40 @@ class PantryServiceTest {
         assertEquals(PantryEvent.Type.Discarded, event.type)
         assertEquals(DiscardReason.Spoiled, event.reason)
         assertEquals(2.0, event.quantity!!, 0.0)
-        val counted = StatsChange.CountThrownAway(YearMonth.from(TODAY), TODAY.dayOfMonth, DiscardReason.Spoiled, 1)
+        val counted = StatsChange.CountThrownAway(
+            YearMonth.from(TODAY),
+            TODAY.dayOfMonth,
+            DiscardReason.Spoiled,
+            1,
+            b.category,
+            TODAY,
+        )
         assertEquals(counted, repo.last[2])
+        assertEquals(PantryChange.CountThrown("milk", 1), repo.last[3])
         assertEquals(
             listOf(
                 PantryChange.RestoreBatch(b),
                 PantryChange.DeleteEvent(event.eventId),
-                counted.copy(delta = -1),
+                StatsChange.undo(counted),
+                PantryChange.CountThrown("milk", -1),
             ),
             undo.changes,
         )
     }
 
     @Test
-    fun `throwing away several is one write, counted once, and one undo`() = runTest {
+    fun `throwing away several is one write, counted per batch, and one undo`() = runTest {
         val a = batch("m1", "milk", inDays = -1)
         val b = batch("y1", "yogurt", inDays = -3)
         val undo = service.throwAwayAll("h", actor, listOf(a, b), DiscardReason.Expired)!!
-        val counted = StatsChange.CountThrownAway(YearMonth.from(TODAY), TODAY.dayOfMonth, DiscardReason.Expired, 2)
-        assertEquals(5, repo.last.size)
+        val counted = StatsChange.CountThrownAway(
+            YearMonth.from(TODAY),
+            TODAY.dayOfMonth,
+            DiscardReason.Expired,
+            1,
+            a.category,
+            TODAY,
+        )
         assertEquals(
             listOf(PantryChange.DeleteBatch("m1"), PantryChange.DeleteBatch("y1")),
             repo.last.filterIsInstance<PantryChange.DeleteBatch>(),
@@ -281,12 +296,19 @@ class PantryServiceTest {
                 it.reason == DiscardReason.Expired
             },
         )
-        assertEquals(counted, repo.last.last())
+        assertEquals(listOf(counted, counted), repo.last.filterIsInstance<StatsChange.CountThrownAway>())
+        assertEquals(
+            listOf(PantryChange.CountThrown("milk", 1), PantryChange.CountThrown("yogurt", 1)),
+            repo.last.filterIsInstance<PantryChange.CountThrown>(),
+        )
         assertEquals(
             listOf(PantryChange.RestoreBatch(a), PantryChange.RestoreBatch(b)),
             undo.changes.filterIsInstance<PantryChange.RestoreBatch>(),
         )
-        assertEquals(counted.copy(delta = -2), undo.changes.last())
+        assertEquals(
+            listOf(StatsChange.undo(counted), StatsChange.undo(counted)),
+            undo.changes.filterIsInstance<StatsChange.CountThrownAway>(),
+        )
         assertNull(service.throwAwayAll("h", actor, emptyList(), DiscardReason.Expired))
     }
 

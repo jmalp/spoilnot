@@ -173,6 +173,7 @@ fun PantryScreen(
                 addingForId = null
             },
             prefill = addingFor,
+            groceryLists = state.groceryLists,
         )
     }
     throwing?.let { batch ->
@@ -229,6 +230,7 @@ fun PantryScreen(
                 changed = edit.changed,
                 changedBy = edit.changedBy,
                 onReviewed = viewModel::reviewEdit,
+                groceryLists = state.groceryLists,
             )
         }
     }

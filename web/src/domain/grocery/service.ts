@@ -267,6 +267,33 @@ export class GroceryService {
     return this.write(householdId, actor, [{ type: 'grocery.setAisleOrder', listId: list.id, order }]);
   }
 
+  /** Resets [list]'s learned store order back to default, with Undo. */
+  async resetAisleOrder(householdId: string, actor: Actor, list: GroceryList): Promise<Undo | null> {
+    if (list.aisleOrder.length === 0) return null;
+    await this.write(householdId, actor, [{ type: 'grocery.setAisleOrder', listId: list.id, order: [] }]);
+    const restore: Change = { type: 'grocery.setAisleOrder', listId: list.id, order: list.aisleOrder };
+    return { changes: [restore] };
+  }
+
+  /** Moves [item] from [fromListId] to [toListId] in one batch, with Undo. */
+  async moveItem(
+    householdId: string,
+    actor: Actor,
+    fromListId: string,
+    toListId: string,
+    item: GroceryItem,
+  ): Promise<Undo | null> {
+    if (fromListId === toListId) return null;
+    const copy: GroceryItem = { ...item, id: this.writer.newId(), createdAt: null, pendingSync: false };
+    await this.write(householdId, actor, [
+      { type: 'grocery.createItem', listId: toListId, item: copy },
+      { type: 'grocery.deleteItem', listId: fromListId, itemId: item.id, tombstone: true },
+    ]);
+    const undoRemove: Change = { type: 'grocery.deleteItem', listId: toListId, itemId: copy.id, tombstone: true };
+    const undoRestore: Change = { type: 'grocery.restoreItem', listId: fromListId, item };
+    return { changes: [undoRemove, undoRestore] };
+  }
+
   /**
    * Checking off or unchecking. Not logged in Recent activity since after v1 (R15): the list shows who checked what,
    * and one shopping trip pushed everything else out of the card.

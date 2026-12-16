@@ -270,18 +270,82 @@ function cookingLine(meals: Meal[]): string {
   return `You're cooking: ${meals.map((m) => `${shorten(m.title)} (${m.slot})`).join(', ')}.`;
 }
 
+/** A saved recipe as the reminder job reads it, for a Use it up suggestion. */
+export interface DigestRecipe {
+  title: string;
+  ingredients: string[];
+  favorite: boolean;
+}
+
+const WORD_RE = /[a-z0-9]+/g;
+
+function normalizeWords(text: string): string[] {
+  return (text.toLowerCase().match(WORD_RE) ?? []).filter((w) => w.length >= 2);
+}
+
+function singular(word: string): string {
+  return word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
+}
+
 /**
- * The digest with the user's meals for today (DESIGN 5.9). With food to report the title stays and the meals are a
- * last line; with only meals the title says what is cooked ("You're cooking Tacos for dinner").
+ * Picks the best saved recipe that uses usable expiring items (stage !== 'expired'), preferring the most matched
+ * expiring items, then favorites, then alphabetical title. Returns null when nothing matches.
+ */
+export function suggestUseItUp(items: DigestItem[], recipes: DigestRecipe[]): DigestRecipe | null {
+  const usable = [...new Set(items.filter((i) => i.stage !== 'expired').map((i) => i.name.trim()).filter(Boolean))];
+  if (usable.length === 0 || recipes.length === 0) return null;
+  const itemTerms = usable.map((name) => {
+    const words = normalizeWords(name).map(singular);
+    return { phrase: name.toLowerCase(), words };
+  }).filter((t) => t.words.length > 0);
+  if (itemTerms.length === 0) return null;
+
+  let best: { recipe: DigestRecipe; count: number } | null = null;
+  for (const recipe of recipes) {
+    if (!recipe.title.trim() || recipe.ingredients.length === 0) continue;
+    const ingLines = recipe.ingredients.map((line) => ({
+      lower: line.toLowerCase(),
+      words: new Set(normalizeWords(line).map(singular)),
+    }));
+    let matched = 0;
+    for (const term of itemTerms) {
+      const hit = ingLines.some((ing) =>
+        ing.lower.includes(term.phrase) || term.words.every((w) => ing.words.has(w)),
+      );
+      if (hit) matched++;
+    }
+    if (matched === 0) continue;
+    if (
+      best === null
+      || matched > best.count
+      || (matched === best.count && recipe.favorite && !best.recipe.favorite)
+      || (matched === best.count && recipe.favorite === best.recipe.favorite
+        && recipe.title.localeCompare(best.recipe.title) < 0)
+    ) {
+      best = { recipe, count: matched };
+    }
+  }
+  return best?.recipe ?? null;
+}
+
+/**
+ * The digest with the user's meals for today (DESIGN 5.9) and an optional Use it up recipe suggestion. With food to
+ * report the title stays and the recipe / meals are trailing lines; with only meals the title says what is cooked
+ * ("You're cooking Tacos for dinner").
  */
 export function buildDigestWithMeals(
   items: DigestItem[],
   meals: Meal[],
+  recipe: DigestRecipe | null = null,
 ): { title: string; body: string; mealsOnly: boolean } | null {
   const food = buildDigest(items);
-  if (meals.length === 0) return food && { ...food, mealsOnly: false };
+  const parts: string[] = [];
+  if (food) parts.push(food.body);
+  if (food && recipe) parts.push(`Use it up: try ${shorten(recipe.title)}.`);
+  if (meals.length > 0) parts.push(cookingLine(meals));
+  if (food) return { title: food.title, body: capBytes(parts.join(' ')), mealsOnly: false };
+  if (meals.length === 0) return null;
   const line = cookingLine(meals);
-  if (food) return { title: food.title, body: capBytes(`${food.body} ${line}`), mealsOnly: false };
   const title = meals.length === 1
     ? `You're cooking ${shorten(meals[0]!.title)} for ${meals[0]!.slot}`
     : `You're cooking ${meals.length} meals today`;

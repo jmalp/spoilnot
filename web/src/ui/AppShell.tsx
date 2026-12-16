@@ -256,7 +256,12 @@ function Screen({
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
   }, [showRoot]);
-  const [groceryListId, setGroceryListId] = useState<string | null>(null);
+  const { preferences } = useServices();
+  const [groceryListId, setGroceryListIdState] = useState<string | null>(() => preferences.get().selectedGroceryListId);
+  const setGroceryListId = (id: string | null) => {
+    setGroceryListIdState(id);
+    preferences.set({ selectedGroceryListId: id });
+  };
   const [pantryOpenBatchId, setPantryOpenBatchId] = useState<string | null>(null);
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);

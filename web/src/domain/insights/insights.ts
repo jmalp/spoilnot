@@ -1,7 +1,7 @@
 // Insights (DESIGN 5.7), ported from feature/insights/domain: monthly counts, the mood line, the streak and the best
 // month. Counts are of batches (one per purchase), not quantities, because units differ.
 import type { Observable } from 'rxjs';
-import { DISCARD_REASONS, type DiscardReason } from '../pantry/models';
+import { CATEGORIES, DISCARD_REASONS, type Category, type DiscardReason } from '../pantry/models';
 import { daysBetween, plusMonths, yearMonthOf, type LocalDate, type YearMonth } from '../time';
 
 export type MonthStats = {
@@ -10,6 +10,12 @@ export type MonthStats = {
   thrown: Partial<Record<DiscardReason, number>>;
   /** Day of the month to batches thrown away that day, for the streak. */
   thrownByDay: Record<number, number>;
+  /** Batches used up 0–3 days before their expiry date ("rescued in time"). */
+  usedRescued?: number;
+  /** Thrown-away batches by category, for repeat-waste insights. */
+  thrownByCategory?: Partial<Record<Category, number>>;
+  /** Exact latest throw-away date recorded on this month doc (fixes the 6-month streak cap). */
+  lastThrownDate?: LocalDate | null;
 };
 
 export const monthStats = (
@@ -17,7 +23,22 @@ export const monthStats = (
   used = 0,
   thrown: Partial<Record<DiscardReason, number>> = {},
   thrownByDay: Record<number, number> = {},
-): MonthStats => ({ month, used, thrown, thrownByDay });
+  extra: {
+    usedRescued?: number;
+    thrownByCategory?: Partial<Record<Category, number>>;
+    lastThrownDate?: LocalDate | null;
+  } = {},
+): MonthStats => ({
+  month,
+  used,
+  thrown,
+  thrownByDay,
+  ...(extra.usedRescued ? { usedRescued: extra.usedRescued } : {}),
+  ...(extra.thrownByCategory && Object.keys(extra.thrownByCategory).length > 0
+    ? { thrownByCategory: extra.thrownByCategory }
+    : {}),
+  ...(extra.lastThrownDate ? { lastThrownDate: extra.lastThrownDate } : {}),
+});
 
 export const MonthTotals = {
   thrown: (m: MonthStats): number => Object.values(m.thrown).reduce((sum, n) => sum + (n ?? 0), 0),
@@ -52,6 +73,10 @@ export type InsightsSummary = {
   daysWithoutWaste: number | null;
   /** True when [daysWithoutWaste] counts from the start of the tracked period (nothing thrown away yet). */
   neverThrown: boolean;
+  /** Longest consecutive waste-free streak in days across all stored months; null when nothing was tracked. */
+  bestStreak: number | null;
+  /** Thrown-away batches over the 6-month window by category, most first. */
+  thrownByCategory: [Category, number][];
   /** The month with the highest used share (at least [Insights.BEST_MONTH_MIN] batches), if two months qualify. */
   bestMonth: MonthStats | null;
 };
@@ -63,8 +88,10 @@ export const Insights = {
   MONTHS: 6,
   /** A month needs this many finished batches to be the best month. */
   BEST_MONTH_MIN: 5,
+  /** Earliest month ID queried by Insights so streaks aren't capped at 6 months (1 tiny doc per month). */
+  ALL_TIME: '2020-01' as YearMonth,
 
-  /** The first month the Insights screen reads. */
+  /** The first month the chart covers. */
   firstMonth: (today: LocalDate): YearMonth => plusMonths(yearMonthOf(today), -(Insights.MONTHS - 1)),
 
   mood(stats: MonthStats): Mood {
@@ -90,7 +117,14 @@ export const Insights = {
     ])
       .filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1]);
-    const [days, never] = daysWithoutWaste(months, today);
+    const thrownByCategory = CATEGORIES.map((category): [Category, number] => [
+      category,
+      months.reduce((sum, m) => sum + (m.thrownByCategory?.[category] ?? 0), 0),
+    ])
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1]);
+    const allSorted = [...stored].sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
+    const [days, never, bestStreak] = streakStats(allSorted, today);
     const qualifying = months.filter((m) => MonthTotals.total(m) >= Insights.BEST_MONTH_MIN);
     const best =
       qualifying.length >= 2
@@ -103,23 +137,53 @@ export const Insights = {
       reasons,
       daysWithoutWaste: days,
       neverThrown: never,
+      bestStreak,
+      thrownByCategory,
       bestMonth: best,
     };
   },
 };
 
-function daysWithoutWaste(months: MonthStats[], today: LocalDate): [number | null, boolean] {
-  const lastThrown = months
-    .flatMap((m) =>
-      Object.entries(m.thrownByDay)
-        .filter(([, n]) => n > 0)
-        .map(([day]) => dayOf(m.month, Number(day))),
-    )
-    .filter((d) => d <= today)
-    .sort()
-    .pop();
-  if (lastThrown !== undefined) return [daysBetween(lastThrown, today), false];
+function throwDatesOf(months: MonthStats[], today: LocalDate): LocalDate[] {
+  const dates = new Set<LocalDate>();
+  for (const m of months) {
+    let anyDay = false;
+    for (const [day, n] of Object.entries(m.thrownByDay)) {
+      if (n > 0) {
+        const d = dayOf(m.month, Number(day));
+        if (d <= today) {
+          dates.add(d);
+          anyDay = true;
+        }
+      }
+    }
+    if (!anyDay && MonthTotals.thrown(m) > 0 && m.lastThrownDate && m.lastThrownDate <= today) {
+      dates.add(m.lastThrownDate);
+    }
+  }
+  return [...dates].sort();
+}
+
+function streakStats(months: MonthStats[], today: LocalDate): [number | null, boolean, number | null] {
+  const throws = throwDatesOf(months, today);
   const first = months.find((m) => MonthTotals.total(m) > 0);
-  if (!first) return [null, false];
-  return [daysBetween(dayOf(first.month, 1), today) + 1, true];
+  if (throws.length === 0) {
+    if (!first) return [null, false, null];
+    const start = dayOf(first.month, 1);
+    const run = start <= today ? daysBetween(start, today) + 1 : 0;
+    return [run, true, run];
+  }
+  const lastThrown = throws[throws.length - 1]!;
+  const current = daysBetween(lastThrown, today);
+  let best = current;
+  // Gap before the first recorded throw (from the first active month's start).
+  if (first) {
+    const start = dayOf(first.month, 1);
+    if (start < throws[0]!) best = Math.max(best, daysBetween(start, throws[0]!));
+  }
+  // Gaps between consecutive throw dates (strictly between them: throw on day 1 and day 10 -> 8 waste-free days).
+  for (let i = 1; i < throws.length; i++) {
+    best = Math.max(best, Math.max(0, daysBetween(throws[i - 1]!, throws[i]!) - 1));
+  }
+  return [current, false, best];
 }

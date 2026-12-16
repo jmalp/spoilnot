@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { afterSend, buildDigest, buildDigestWithMeals, capBytes, cookingFor, DEFAULT_PREFS, MAX_BODY_BYTES, needsAttention, shorten, type Meal, dueAt, nextDigestAt, readPrefs, selectItems, stockWindow, type Batch, type UserDoc } from '../src/digest.ts';
+import { afterSend, buildDigest, buildDigestWithMeals, capBytes, cookingFor, DEFAULT_PREFS, MAX_BODY_BYTES, needsAttention, shorten, suggestUseItUp, type DigestRecipe, type Meal, dueAt, nextDigestAt, readPrefs, selectItems, stockWindow, type Batch, type UserDoc } from '../src/digest.ts';
 
 const user = (over: Partial<UserDoc> = {}, prefs: Partial<UserDoc['prefs']> = {}): UserDoc => ({
   uid: 'u1',
@@ -258,6 +258,21 @@ describe('digest text', () => {
     const cut = capBytes('🥛'.repeat(300));
     assert.ok(new TextEncoder().encode(cut).length <= MAX_BODY_BYTES);
     assert.equal(cut, `${'🥛'.repeat(249)}…`);
+  });
+
+  it('suggests a matching Use it up recipe for usable expiring items only', () => {
+    const recipes: DigestRecipe[] = [
+      { title: 'Pancakes', ingredients: ['1 cup milk', '2 eggs'], favorite: false },
+      { title: 'Omelette', ingredients: ['3 eggs', '1 tbsp butter'], favorite: true },
+    ];
+    const twoItems = selectItems(user(), today, [batch('Milk', '2026-10-13'), batch('Eggs', '2026-10-13')]);
+    assert.equal(suggestUseItUp(twoItems, recipes)?.title, 'Pancakes');
+    const oneItem = selectItems(user(), today, [batch('Eggs', '2026-10-13')]);
+    assert.equal(suggestUseItUp(oneItem, recipes)?.title, 'Omelette');
+    const expiredOnly = selectItems(user(), today, [batch('Milk', '2026-10-10')]);
+    assert.equal(suggestUseItUp(expiredOnly, recipes), null);
+    const digest = buildDigestWithMeals(twoItems, [], suggestUseItUp(twoItems, recipes));
+    assert.equal(digest?.body, 'Tomorrow: Milk, Eggs. Use it up: try Pancakes.');
   });
 
   it('nothing to report means no digest', () => {

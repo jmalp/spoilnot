@@ -21,14 +21,24 @@ sealed interface DeepLink {
     /** A link shared from another app; null when the shared text had none. */
     data class ImportRecipe(val url: String?) : DeepLink
 
+    /** An invite link (`?join=CODE`) tapped to join a household. */
+    data class JoinHousehold(val code: String) : DeepLink
+
     companion object {
         const val EXTRA_ROUTE = "route"
         const val PANTRY_EXPIRING = "/pantry?filter=expiring"
         const val PLAN = "/plan"
 
-        fun parse(route: String?): DeepLink? = when (route) {
-            PANTRY_EXPIRING -> Pantry(PantryFilter.NeedsAttention)
-            PLAN -> Plan
+        fun parse(route: String?): DeepLink? = when {
+            route == PANTRY_EXPIRING -> Pantry(PantryFilter.NeedsAttention)
+
+            route == PLAN -> Plan
+
+            route != null && route.contains("join=") -> {
+                val code = route.substringAfter("join=").substringBefore('&').trim()
+                if (code.isNotEmpty()) JoinHousehold(code) else null
+            }
+
             else -> null
         }
     }

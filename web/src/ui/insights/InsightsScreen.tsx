@@ -1,8 +1,8 @@
 import { useId, useMemo, useState } from 'react';
-import { combineLatest, distinctUntilChanged, map, of, switchMap, type Observable } from 'rxjs';
+import { catchError, combineLatest, distinctUntilChanged, map, of, switchMap, type Observable } from 'rxjs';
 import { useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
-import { str } from '../../core/i18n';
+import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
 import {
   Insights,
@@ -11,10 +11,10 @@ import {
   type MonthStats,
   type StatsRepository,
 } from '../../domain/insights/insights';
-import { DISCARD_REASONS } from '../../domain/pantry/models';
+import { DISCARD_REASONS, type Product } from '../../domain/pantry/models';
 import type { LocalDate, YearMonth } from '../../domain/time';
 import { AccentCard, Icon, LeafBadge, PlainCard, Progress } from '../kit';
-import { reasonLabel } from '../pantry/labels';
+import { categoryLabel, reasonLabel } from '../pantry/labels';
 import { DetailScaffold } from '../Scaffold';
 import { LegendItem, MonthBars, ON_PRIMARY_RING, OnPrimaryLegend, ReasonBars, UsageRing } from './Charts';
 import { monthName, moodText, percent, streakParts } from './labels';
@@ -45,11 +45,33 @@ export function insights$(
  */
 export function InsightsScreen({ onBack }: { onBack: () => void }) {
   const me = useHouseholdSession();
-  const { stats, clock } = useServices();
+  const { stats, pantry, clock } = useServices();
   const today = useToday(clock);
+  // Read all stored months (1 tiny doc per month) so streaks are never capped at 6 months.
   const summary = useObservable(
-    useMemo(() => insights$(stats, me.householdId, of(today), Insights.firstMonth), [stats, me.householdId, today]),
+    useMemo(() => insights$(stats, me.householdId, of(today), () => Insights.ALL_TIME), [stats, me.householdId, today]),
     null,
+  );
+  // Cached products only (zero extra server reads) for top repeat-wasted items.
+  const cachedProducts = useObservable<Product[]>(
+    useMemo(
+      () =>
+        pantry.observeCached(me.householdId).pipe(
+          map((d) => d.products),
+          catchError(() => of([] as Product[])),
+        ),
+      [pantry, me.householdId],
+    ),
+    [],
+  );
+  const repeatProducts = useMemo(
+    () =>
+      cachedProducts
+        .filter((p) => (p.thrownCount ?? 0) > 0)
+        .sort((a, b) => (b.thrownCount ?? 0) - (a.thrownCount ?? 0) || a.name.localeCompare(b.name))
+        .slice(0, 3)
+        .map((p): [string, number] => [p.name, p.thrownCount ?? 0]),
+    [cachedProducts],
   );
   return (
     <DetailScaffold
@@ -64,13 +86,19 @@ export function InsightsScreen({ onBack }: { onBack: () => void }) {
           <Progress />
         </div>
       ) : (
-        <InsightsContent summary={summary} />
+        <InsightsContent summary={summary} repeatProducts={repeatProducts} />
       )}
     </DetailScaffold>
   );
 }
 
-export function InsightsContent({ summary }: { summary: InsightsSummary }) {
+export function InsightsContent({
+  summary,
+  repeatProducts = [],
+}: {
+  summary: InsightsSummary;
+  repeatProducts?: [string, number][];
+}) {
   const thisMonth = summary.current.month;
   // The latest month is selected first; tapping another shows its details (after v1).
   const [selected, setSelected] = useState(summary.months.length - 1);
@@ -142,6 +170,23 @@ export function InsightsContent({ summary }: { summary: InsightsSummary }) {
           <ReasonBars reasons={summary.reasons.map(([reason, n]) => [reasonLabel(reason), n])} />
         )}
       </PlainCard>
+      {(summary.thrownByCategory.length > 0 || repeatProducts.length > 0) && (
+        <PlainCard className="sn-insights-card" data-testid="card_insights_repeat_waste">
+          <h2 className="t-section-title">{str('insights_section_repeat_waste')}</h2>
+          {summary.thrownByCategory.length > 0 && (
+            <>
+              <h3 className="t-row-supporting c-on-surface-variant">{str('insights_repeat_waste_categories')}</h3>
+              <ReasonBars reasons={summary.thrownByCategory.slice(0, 4).map(([cat, n]) => [categoryLabel(cat), n])} />
+            </>
+          )}
+          {repeatProducts.length > 0 && (
+            <>
+              <h3 className="t-row-supporting c-on-surface-variant">{str('insights_repeat_waste_products')}</h3>
+              <ReasonBars reasons={repeatProducts} />
+            </>
+          )}
+        </PlainCard>
+      )}
       <p className="t-body-small c-on-surface-variant sn-insights__note">{str('insights_counting_note')}</p>
     </div>
   );
@@ -181,6 +226,11 @@ function MonthCard({ summary }: { summary: InsightsSummary }) {
         />
       </div>
       <p className="t-body-large sn-month-card__mood">{moodText(summary.mood)}</p>
+      {(month.usedRescued ?? 0) > 0 && (
+        <p className="t-row-supporting sn-month-card__rescued" data-testid="insights_rescued">
+          {plural('insights_rescued_in_time', month.usedRescued!, month.usedRescued!)}
+        </p>
+      )}
     </section>
   );
 }
@@ -247,6 +297,11 @@ function StreakCard({ summary }: { summary: InsightsSummary }) {
           </p>
         ) : (
           <p className="t-body-medium sn-streak__sentence">{streak.sentence}</p>
+        )}
+        {summary.bestStreak !== null && summary.bestStreak > 0 && summary.bestStreak !== summary.daysWithoutWaste && (
+          <p className="t-row-supporting sn-streak__best" data-testid="insights_best_streak">
+            {plural('insights_best_streak', summary.bestStreak, summary.bestStreak)}
+          </p>
         )}
       </div>
     </AccentCard>

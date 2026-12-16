@@ -144,6 +144,12 @@ fun AppShell(
                 shellViewModel.consume(link)
             }
 
+            // Already inside a household, so a join link doesn't navigate away from the shell.
+            is DeepLink.JoinHousehold -> {
+                shellViewModel.navigated(link)
+                shellViewModel.consume(link)
+            }
+
             null -> Unit
         }
     }

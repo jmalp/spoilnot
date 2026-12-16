@@ -12,6 +12,7 @@ import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
+import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
 import com.parcha.spoilnot.feature.grocery.domain.GroceryService
 import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
@@ -104,6 +105,8 @@ class PantryViewModel @Inject constructor(
         val edit: EditWindow? = null,
         /** Members by uid, while the Edit window is open. */
         val memberNames: Map<String, String> = emptyMap(),
+        /** Cached grocery lists for optional preferred-list selection on staples (zero extra server reads). */
+        val groceryLists: List<GroceryList> = emptyList(),
         /** The pantry failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     )
@@ -155,6 +158,12 @@ class PantryViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val cachedLists: Flow<List<GroceryList>> = me
+        .map { it?.householdId }
+        .distinctUntilChanged()
+        .flatMapLatest { hid -> if (hid == null) flowOf(emptyList()) else grocery.observeCachedLists(hid) }
+        .retryLoading(fallback = emptyList())
+
     val state: StateFlow<UiState> = combine(data, query, todayFlow(clock), editing, memberNames) {
             data,
             query,
@@ -180,6 +189,7 @@ class PantryViewModel @Inject constructor(
             )
         }
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
+        .combine(cachedLists) { s, lists -> s.copy(groceryLists = lists) }
         .onEach { s -> s.edit?.removedBy?.let { closeRemoved(s.edit.base, it, s.memberNames) } }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -289,10 +299,10 @@ class PantryViewModel @Inject constructor(
         _messages.send(UiMessage(R.string.undo_used_up, batch.productName, service.usedUp(hid, actor, batch)))
     }
 
-    /** Uses up [batch] and adds it to the household's default grocery list in one write, with one Undo. */
+    /** Uses up [batch] and adds it to the household's target grocery list in one write, with one Undo. */
     fun usedUpAndAdd(batch: StockBatch) = act { hid, actor ->
-        val listId = resolveDefaultListId(hid)
         val product = data.value?.products?.firstOrNull { it.id == batch.productId }
+        val listId = resolveTargetListId(hid, product?.preferredListId)
         val quick = listId?.let { groceryService.quickAddBatchChanges(it, actor, batch, product) }
         val undo = service.usedUp(
             hid,
@@ -311,8 +321,8 @@ class PantryViewModel @Inject constructor(
     }
 
     fun throwAway(batch: StockBatch, reason: DiscardReason, addToGrocery: Boolean = false) = act { hid, actor ->
-        val listId = if (addToGrocery) resolveDefaultListId(hid) else null
         val product = data.value?.products?.firstOrNull { it.id == batch.productId }
+        val listId = if (addToGrocery) resolveTargetListId(hid, product?.preferredListId) else null
         val quick = listId?.let { groceryService.quickAddBatchChanges(it, actor, batch, product) }
         val undo = service.throwAway(
             hid,
@@ -365,13 +375,18 @@ class PantryViewModel @Inject constructor(
         }
     }
 
-    /** Looks up the default grocery list on-demand so Pantry holds no standing grocery listener. */
-    private suspend fun resolveDefaultListId(hid: String): String? = withTimeoutOrNull(MEMBER_NAME_WAIT_MS) {
-        runCatching {
-            val lists = grocery.observeLists(hid).first()
-            (lists.firstOrNull { it.isDefault } ?: lists.firstOrNull())?.id
-        }.getOrNull()
-    }
+    /** Looks up the preferred or default grocery list on-demand so Pantry holds no standing grocery listener. */
+    private suspend fun resolveTargetListId(hid: String, preferredListId: String? = null): String? =
+        withTimeoutOrNull(MEMBER_NAME_WAIT_MS) {
+            runCatching {
+                val lists = grocery.observeLists(hid).first()
+                if (preferredListId != null && lists.any { it.id == preferredListId }) {
+                    preferredListId
+                } else {
+                    (lists.firstOrNull { it.isDefault } ?: lists.firstOrNull())?.id
+                }
+            }.getOrNull()
+        }
 
     fun undo(undo: Undo) = act { hid, actor -> service.undo(hid, actor, undo) }
 

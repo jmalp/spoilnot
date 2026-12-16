@@ -2,6 +2,8 @@ package com.parcha.spoilnot.feature.recipes.ui
 
 import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.core.coroutines.retryLoading
+import com.parcha.spoilnot.core.prefs.AppPreferences
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.core.write.Undo
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
@@ -18,9 +20,6 @@ import com.parcha.spoilnot.feature.recipes.domain.RecipeSort
 import com.parcha.spoilnot.feature.recipes.domain.RecipeStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
-import java.time.DayOfWeek
-import java.time.temporal.WeekFields
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +44,7 @@ class RecipesViewModel @Inject constructor(
     private val store: RecipeStore,
     private val service: RecipeService,
     private val mealPlan: MealPlanRepository,
+    preferences: AppPreferences,
     clock: Clock,
     events: RecipeEvents,
 ) : RecipeScopeViewModel(session) {
@@ -64,19 +64,23 @@ class RecipesViewModel @Inject constructor(
         val loadFailed: Boolean = false,
     )
 
-    private val firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    private val firstDayFlow = preferences.weekStart
+        .map { it.firstDayOfWeek() }
+        .onStart { emit(WeekStart.Auto.firstDayOfWeek()) }
+        .distinctUntilChanged()
 
     private val query = MutableStateFlow(RecipeQuery())
 
     private val plannedIds = combine(
         session.session.map { (it as? Session.InHousehold)?.householdId }.distinctUntilChanged(),
         todayFlow(clock),
-    ) { hid, today -> hid to today }
-        .flatMapLatest { (hid, today) ->
+        firstDayFlow,
+    ) { hid, today, fd -> Triple(hid, today, fd) }
+        .flatMapLatest { (hid, today, fd) ->
             if (hid == null) {
                 flowOf(emptySet())
             } else {
-                val start = MealWeek.start(today, firstDay)
+                val start = MealWeek.start(today, fd)
                 mealPlan.observe(hid, start, MealWeek.end(start))
                     .map { MealWeek.plannedFrom(it.meals, today) }
                     .retryLoading(fallback = emptySet())

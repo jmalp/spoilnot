@@ -54,8 +54,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -178,13 +180,32 @@ private fun PurchaseRow(
                 scope.launch { swipe.reset() }
             },
         ) {
+            val usedUpLabel = stringResource(R.string.action_used_up)
+            val throwAwayLabel = stringResource(R.string.action_throw_away)
+            val moveLabel = stringResource(R.string.action_move)
             // The row's surface is opaque, so the swipe background only shows where the row has moved away. The
             // sentence names the node TalkBack activates, as on Out rows; ⋮ stays its own stop.
             ListSegment(
                 position = position,
                 onClick = { onOpen(item) },
                 onClickLabel = stringResource(R.string.action_edit),
-                modifier = Modifier.semantics { contentDescription = description },
+                modifier = Modifier.semantics {
+                    contentDescription = description
+                    customActions = listOf(
+                        CustomAccessibilityAction(usedUpLabel) {
+                            actions.onUsedUp(batch)
+                            true
+                        },
+                        CustomAccessibilityAction(throwAwayLabel) {
+                            actions.onThrowAway(batch)
+                            true
+                        },
+                        CustomAccessibilityAction(moveLabel) {
+                            actions.onMove(batch)
+                            true
+                        },
+                    )
+                },
                 contentPadding = PaddingValues(start = 12.dp, top = 10.dp, bottom = 10.dp),
             ) {
                 StatusTile(status.tone(), status.icon())
@@ -350,7 +371,7 @@ private fun PurchaseMenu(batch: StockBatch, isStaple: Boolean, actions: BatchAct
         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("menu_${batch.id}")) {
             Icon(
                 Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.batch_options),
+                contentDescription = stringResource(R.string.pantry_more_for, batch.productName),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

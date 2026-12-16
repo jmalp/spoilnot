@@ -62,10 +62,20 @@ class MainActivity : ComponentActivity() {
         deepLinks.open(linkFrom(intent))
     }
 
-    private fun linkFrom(intent: Intent): DeepLink? = if (intent.action == Intent.ACTION_SEND) {
-        DeepLink.ImportRecipe(SourceUrl.fromSharedText(intent.getStringExtra(Intent.EXTRA_TEXT)))
-    } else {
-        DeepLink.parse(intent.getStringExtra(DeepLink.EXTRA_ROUTE))
+    private fun linkFrom(intent: Intent): DeepLink? = when {
+        intent.action == Intent.ACTION_SEND ->
+            DeepLink.ImportRecipe(SourceUrl.fromSharedText(intent.getStringExtra(Intent.EXTRA_TEXT)))
+
+        intent.data != null -> {
+            val joinCode = intent.data?.getQueryParameter("join") ?: intent.data?.getQueryParameter("code")
+            if (!joinCode.isNullOrBlank()) {
+                DeepLink.JoinHousehold(joinCode)
+            } else {
+                DeepLink.parse(intent.getStringExtra(DeepLink.EXTRA_ROUTE))
+            }
+        }
+
+        else -> DeepLink.parse(intent.getStringExtra(DeepLink.EXTRA_ROUTE))
     }
 
     private companion object {

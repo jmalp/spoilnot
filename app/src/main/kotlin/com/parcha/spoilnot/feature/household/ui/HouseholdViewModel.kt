@@ -45,6 +45,7 @@ class HouseholdViewModel @Inject constructor(
         val members: List<Member>,
         /** Waiting requests; always empty for members. */
         val requests: List<JoinRequest>,
+        val myDisplayName: String = "",
     ) {
         val isOwner get() = myRole == Role.Owner
     }
@@ -63,7 +64,7 @@ class HouseholdViewModel @Inject constructor(
                 flowOf(emptyList())
             }
             combine(household, households.observeMembers(hid), requests) { h, members, pending ->
-                Content(me.user.uid, me.role, h, members, pending)
+                Content(me.user.uid, me.role, h, members, pending, me.displayName)
             }
         }
         // Listens again after a failure (DESIGN 6.7). Losing access moves the session to the gate, which ends them.
@@ -81,12 +82,13 @@ class HouseholdViewModel @Inject constructor(
 
     fun regenerateCode() = run {
         val c = checkNotNull(content.value)
-        households.regenerateInviteCode(household(), c.myUid, InviteCodes.generate())
+        households.regenerateInviteCode(household(), c.myUid, InviteCodes.generate(), c.myDisplayName)
     }
 
     /** Also replaces the invite code, which the removed person knows (after v1, S5). */
     fun remove(member: Member) = run {
-        households.removeMember(household(), member.uid, myUid(), InviteCodes.generate())
+        val c = checkNotNull(content.value)
+        households.removeMember(household(), member.uid, c.myUid, InviteCodes.generate(), c.myDisplayName)
     }
 
     fun makeOwner(member: Member) = run { households.transferOwnership(hid(), myUid(), member.uid) }

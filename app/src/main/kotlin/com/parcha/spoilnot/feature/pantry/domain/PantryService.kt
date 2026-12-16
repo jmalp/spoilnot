@@ -72,6 +72,7 @@ class PantryService @Inject constructor(
                 createdAt = null,
                 shelfLifeByLocation = byLocation,
                 lastAddedQuantity = draft.quantity,
+                preferredListId = draft.preferredListId,
             ).also { changes += PantryChange.CreateProduct(it) }
         } else {
             val recent = ShelfLife.record(existing.recentShelfLifeDays, today(), draft.expiryDate)
@@ -91,6 +92,7 @@ class PantryService @Inject constructor(
                 typicalShelfLifeDays = ShelfLife.median(recent) ?: existing.typicalShelfLifeDays,
                 // An amount in another unit would be meaningless in this one.
                 lastAddedQuantity = if (unit == draft.unit) draft.quantity else existing.lastAddedQuantity,
+                preferredListId = draft.preferredListId ?: existing.preferredListId,
             ).withKeepAtLeast(draft.minQuantity, draft.autoAddToGrocery, draft.buyQuantity, existing)
             if (updated != existing) changes += PantryChange.UpdateProduct(updated, existing)
             updated
@@ -155,9 +157,15 @@ class PantryService @Inject constructor(
         return takeTheRest(householdId, actor, batch, batch.quantity)
     }
 
+    private fun isRescued(expiryDate: LocalDate?, today: LocalDate): Boolean {
+        if (expiryDate == null || expiryDate.isBefore(today)) return false
+        return java.time.temporal.ChronoUnit.DAYS.between(today, expiryDate) <= 3L
+    }
+
     /** Takes [amount] off [batch], which this phone's copy says is all of it; Undo puts it back. */
     private suspend fun takeTheRest(householdId: String, actor: Actor, batch: StockBatch, amount: Double): Undo {
-        val counted = StatsChange.usedUp(today())
+        val today = today()
+        val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
         writer.apply(householdId, actor, listOf(PantryChange.AddToBatch(batch.id, -amount), counted))
         return Undo(listOf(PantryChange.AddToBatch(batch.id, amount, revive = true), StatsChange.undo(counted)))
     }
@@ -170,7 +178,8 @@ class PantryService @Inject constructor(
         extra: List<HouseholdChange> = emptyList(),
         undoExtra: List<HouseholdChange> = emptyList(),
     ): Undo {
-        val counted = StatsChange.usedUp(today())
+        val today = today()
+        val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
         writer.apply(householdId, actor, listOf(PantryChange.DeleteBatch(batch.id), counted) + extra)
         return Undo(listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted)) + undoExtra)
     }
@@ -246,7 +255,8 @@ class PantryService @Inject constructor(
             for (batch in batches) {
                 if (left <= EPSILON) break
                 if (left >= batch.quantity - EPSILON) {
-                    val counted = StatsChange.usedUp(today())
+                    val today = today()
+                    val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
                     changes += listOf(PantryChange.DeleteBatch(batch.id), counted)
                     undo += listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted))
                     left -= batch.quantity
@@ -290,8 +300,11 @@ class PantryService @Inject constructor(
         if (batches.isEmpty()) return null
         val changes = mutableListOf<HouseholdChange>()
         val undo = mutableListOf<HouseholdChange>()
+        val today = today()
+        val thrownPerProduct = linkedMapOf<String, Int>()
         for (batch in batches) {
             val eventId = writer.newId()
+            val counted = StatsChange.thrownAway(today, reason, 1, batch.category)
             changes += listOf(
                 PantryChange.DeleteBatch(batch.id),
                 PantryChange.LogEvent(
@@ -302,14 +315,22 @@ class PantryService @Inject constructor(
                     batch.quantity,
                     reason,
                 ),
+                counted,
             )
-            undo += listOf(PantryChange.RestoreBatch(batch), PantryChange.DeleteEvent(eventId))
+            undo += listOf(
+                PantryChange.RestoreBatch(batch),
+                PantryChange.DeleteEvent(eventId),
+                StatsChange.undo(counted),
+            )
+            if (batch.productId.isNotEmpty()) {
+                thrownPerProduct[batch.productId] = (thrownPerProduct[batch.productId] ?: 0) + 1
+            }
         }
-        // One count for all of them: one write to this month's stats instead of one each.
-        val counted = StatsChange.thrownAway(today(), reason, batches.size)
-        changes += counted
+        for ((productId, delta) in thrownPerProduct) {
+            changes += PantryChange.CountThrown(productId, delta)
+            undo += PantryChange.CountThrown(productId, -delta)
+        }
         changes += extra
-        undo += StatsChange.undo(counted)
         undo += undoExtra
         writer.apply(householdId, actor, changes)
         return Undo(undo)
@@ -406,6 +427,7 @@ class PantryService @Inject constructor(
             if (renamed) p = p.copy(name = name, nameKey = key)
             if (unitChanged) p = p.copy(unit = edit.unit)
             if (categoryChanged) p = p.copy(category = edit.category)
+            if (edit.preferredListId != was.preferredListId) p = p.copy(preferredListId = edit.preferredListId)
             if (keepChanged) {
                 // An older staple (Keep at least without automatic add, from before the beta) keeps its Keep at least
                 // while the switch stays off: the form never showed it (DECISIONS 2026-11-09).

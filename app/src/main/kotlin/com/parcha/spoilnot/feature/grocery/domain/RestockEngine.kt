@@ -17,7 +17,12 @@ import kotlin.math.max
  * Deleting the item therefore does not bring it back until stock recovers and drops again.
  */
 object RestockEngine {
-    fun plan(data: PantryData, defaultListId: String?, cachedLowStockIds: Set<String>): List<HouseholdChange> {
+    fun plan(
+        data: PantryData,
+        defaultListId: String?,
+        cachedLowStockIds: Set<String>,
+        validListIds: Set<String>? = null,
+    ): List<HouseholdChange> {
         val changes = mutableListOf<HouseholdChange>()
         for (product in data.products) {
             val min = product.minQuantity ?: continue
@@ -26,9 +31,12 @@ object RestockEngine {
             if (total >= min) {
                 if (!product.restockArmed) changes += PantryChange.SetRestockArmed(product.id, true)
             } else if (product.restockArmed && defaultListId != null) {
+                val targetListId = product.preferredListId
+                    ?.takeIf { validListIds == null || it in validListIds }
+                    ?: defaultListId
                 val itemId = GroceryRules.lowStockItemId(product.id)
                 changes += GroceryChange.UpsertLowStock(
-                    listId = defaultListId,
+                    listId = targetListId,
                     productId = product.id,
                     name = product.name,
                     nameKey = product.nameKey,

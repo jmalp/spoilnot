@@ -242,6 +242,39 @@ class GroceryService @Inject constructor(
     suspend fun setAisleOrder(householdId: String, actor: Actor, list: GroceryList, order: List<Category>) =
         writer.apply(householdId, actor, listOf(GroceryChange.SetAisleOrder(list.id, order)))
 
+    /** Resets [list]'s learned store order back to default, with Undo. */
+    suspend fun resetAisleOrder(householdId: String, actor: Actor, list: GroceryList): Undo? {
+        if (list.aisleOrder.isEmpty()) return null
+        writer.apply(householdId, actor, listOf(GroceryChange.SetAisleOrder(list.id, emptyList())))
+        return Undo(listOf(GroceryChange.SetAisleOrder(list.id, list.aisleOrder)))
+    }
+
+    /** Moves [item] from [fromListId] to [toListId] in one batch, with Undo. */
+    suspend fun moveItem(
+        householdId: String,
+        actor: Actor,
+        fromListId: String,
+        toListId: String,
+        item: GroceryItem,
+    ): Undo? {
+        if (fromListId == toListId) return null
+        val copy = item.copy(id = writer.newId(), createdAt = null, pendingSync = false)
+        writer.apply(
+            householdId,
+            actor,
+            listOf(
+                GroceryChange.CreateItem(toListId, copy),
+                GroceryChange.DeleteItem(fromListId, item.id, tombstone = true),
+            ),
+        )
+        return Undo(
+            listOf(
+                GroceryChange.DeleteItem(toListId, copy.id, tombstone = true),
+                GroceryChange.RestoreItem(fromListId, item),
+            ),
+        )
+    }
+
     /**
      * Checking off or unchecking. Not logged in Recent activity since after v1 (R15): the list shows who checked what,
      * and one shopping trip pushed everything else out of the card.

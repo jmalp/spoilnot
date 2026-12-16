@@ -213,6 +213,25 @@ describe('RestockEngine', () => {
     expect(RestockEngine.plan(data([milk()], [batch('b1', 'milk', { quantity: 1 })]), null, new Set())).toEqual([]);
   });
 
+  it('routes low-stock restock to a product preferredListId when it exists, else falls back to default', () => {
+    const costcoMilk: Product = { ...milk(), preferredListId: 'costco' };
+    const planToPreferred = RestockEngine.plan(
+      data([costcoMilk], [batch('b1', 'milk', { quantity: 1 })]),
+      LIST,
+      new Set(),
+      new Set([LIST, 'costco']),
+    );
+    expect(planToPreferred[0]).toMatchObject({ type: 'grocery.upsertLowStock', listId: 'costco' });
+
+    const planFallback = RestockEngine.plan(
+      data([costcoMilk], [batch('b1', 'milk', { quantity: 1 })]),
+      LIST,
+      new Set(),
+      new Set([LIST]),
+    );
+    expect(planFallback[0]).toMatchObject({ type: 'grocery.upsertLowStock', listId: LIST });
+  });
+
   it('back in stock shows for an unchecked low-stock item once stock recovers', () => {
     const item: GroceryItem = {
       id: 'low_milk',

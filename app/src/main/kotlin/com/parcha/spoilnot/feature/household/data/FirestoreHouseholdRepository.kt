@@ -40,6 +40,7 @@ import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.household.domain.Membership
 import com.parcha.spoilnot.feature.household.domain.ResetOutcome
 import com.parcha.spoilnot.feature.household.domain.Role
+import com.parcha.spoilnot.feature.household.domain.sortedForDisplay
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -80,7 +81,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
         .map { snapshot ->
             snapshot.documents
                 .mapEach { it.toMember() }
-                .sortedWith(compareBy(nullsLast()) { it.joinedAt })
+                .sortedForDisplay()
         }
         .distinctUntilChanged()
 
@@ -121,7 +122,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
                 db.document(memberPath(household.id, uid)),
                 mapOf("role" to ROLE_OWNER, "displayName" to displayName, "joinedAt" to FieldValue.serverTimestamp()),
             )
-            .set(db.document(codePath(inviteCode)), codeDoc(household.id, name.trim(), uid))
+            .set(db.document(codePath(inviteCode)), codeDoc(household.id, name.trim(), uid, displayName))
             .set(
                 defaultList,
                 mapOf(
@@ -238,27 +239,38 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             .commitQueued()
     }
 
-    override suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String) {
+    override suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String, ownerName: String?) {
         val db = firestore.current
-        db.batch().replaceCode(db, household, uid, newCode).commitQueued()
+        db.batch().replaceCode(db, household, uid, newCode, ownerName).commitQueued()
     }
 
-    override suspend fun removeMember(household: Household, memberUid: String, ownerUid: String, newCode: String) {
+    override suspend fun removeMember(
+        household: Household,
+        memberUid: String,
+        ownerUid: String,
+        newCode: String,
+        ownerName: String?,
+    ) {
         val db = firestore.current
         db.batch()
             .delete(db.document(memberPath(household.id, memberUid)))
-            .replaceCode(db, household, ownerUid, newCode)
+            .replaceCode(db, household, ownerUid, newCode, ownerName)
             .commitQueued()
     }
 
     /** Writes [newCode] for the household and deletes its current code (New code, and Remove member after S5). */
-    private fun WriteBatch.replaceCode(db: FirebaseFirestore, household: Household, uid: String, newCode: String) =
-        set(db.document(codePath(newCode)), codeDoc(household.id, household.name, uid))
-            .update(
-                db.document(householdPath(household.id)),
-                mapOf("inviteCode" to newCode, "updatedAt" to FieldValue.serverTimestamp()),
-            )
-            .delete(db.document(codePath(household.inviteCode)))
+    private fun WriteBatch.replaceCode(
+        db: FirebaseFirestore,
+        household: Household,
+        uid: String,
+        newCode: String,
+        ownerName: String? = null,
+    ) = set(db.document(codePath(newCode)), codeDoc(household.id, household.name, uid, ownerName))
+        .update(
+            db.document(householdPath(household.id)),
+            mapOf("inviteCode" to newCode, "updatedAt" to FieldValue.serverTimestamp()),
+        )
+        .delete(db.document(codePath(household.inviteCode)))
 
     override suspend fun transferOwnership(householdId: String, fromUid: String, toUid: String) {
         val db = firestore.current
@@ -390,13 +402,14 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
      * `active` is always true (after v1, R12 removed Pause joining): builds before it still refuse a code without it.
      * Nothing reads it any more.
      */
-    private fun codeDoc(householdId: String, householdName: String, uid: String) = mapOf(
-        "householdId" to householdId,
-        "householdName" to householdName,
-        "active" to true,
-        "createdBy" to uid,
-        "createdAt" to FieldValue.serverTimestamp(),
-    )
+    private fun codeDoc(householdId: String, householdName: String, uid: String, ownerName: String? = null) = buildMap {
+        put("householdId", householdId)
+        put("householdName", householdName)
+        ownerName?.trim()?.takeIf { it.isNotEmpty() }?.let { put("ownerName", it.capTo(ReadCaps.PERSON)) }
+        put("active", true)
+        put("createdBy", uid)
+        put("createdAt", FieldValue.serverTimestamp())
+    }
 
     internal companion object {
         const val SCHEMA_VERSION = 1
@@ -442,6 +455,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             code = id,
             householdId = string("householdId").orEmpty(),
             householdName = string("householdName").orEmpty().capTo(ReadCaps.LIST_NAME),
+            ownerName = string("ownerName")?.takeIf { it.isNotBlank() }?.capTo(ReadCaps.PERSON),
         )
 
         fun DocumentSnapshot.toJoinRequest(): JoinRequest? {

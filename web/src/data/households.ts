@@ -27,6 +27,7 @@ import {
   type Membership,
   type ResetOutcome,
   type Role,
+  sortMembers,
 } from '../domain/household';
 import type { Actor } from '../domain/write';
 import { Tombstones, type SyncLog } from './delta-sync';
@@ -84,10 +85,12 @@ export function toMember(d: DocumentSnapshot): Member {
 }
 
 export function toInviteCode(s: DocumentSnapshot): InviteCode {
+  const ownerName = text(s, 'ownerName');
   return {
     code: s.id,
     householdId: text(s, 'householdId'),
     householdName: capTo(text(s, 'householdName'), ReadCaps.LIST_NAME),
+    ...(ownerName ? { ownerName: capTo(ownerName, ReadCaps.PERSON) } : {}),
   };
 }
 
@@ -113,17 +116,25 @@ const profilePointer = (householdId: string | null) => ({
 
 // `active` is always true (after v1, R12 removed Pause joining): builds before it still refuse a code without it.
 // Nothing reads it any more.
-const codeDoc = (householdId: string, householdName: string, uid: string) => ({
+const codeDoc = (householdId: string, householdName: string, uid: string, ownerName?: string) => ({
   householdId,
   householdName,
+  ...(ownerName?.trim() ? { ownerName: capTo(ownerName.trim(), ReadCaps.PERSON) } : {}),
   active: true,
   createdBy: uid,
   createdAt: serverTimestamp(),
 });
 
 /** Writes [newCode] for the household and deletes its current code (New code, and Remove member after S5). */
-function replaceCode(db: Firestore, batch: WriteBatch, household: Household, uid: string, newCode: string): void {
-  batch.set(doc(db, codePath(newCode)), codeDoc(household.id, household.name, uid));
+function replaceCode(
+  db: Firestore,
+  batch: WriteBatch,
+  household: Household,
+  uid: string,
+  newCode: string,
+  ownerName?: string,
+): void {
+  batch.set(doc(db, codePath(newCode)), codeDoc(household.id, household.name, uid, ownerName));
   batch.update(doc(db, householdPath(household.id)), { inviteCode: newCode, updatedAt: serverTimestamp() });
   batch.delete(doc(db, codePath(household.inviteCode)));
 }
@@ -161,11 +172,7 @@ export class FirestoreHouseholdRepository implements HouseholdRepository {
     return this.follow((db) =>
       querySnapshots(collection(db, `${householdPath(householdId)}/members`)).pipe(retryAfterOwnWrites(db)),
     ).pipe(
-      map((snapshot) =>
-        mapEach(snapshot.docs, toMember)
-          // Ordered by join date; a join not yet stamped by the server goes last.
-          .sort((a, b) => (a.joinedAt?.getTime() ?? Infinity) - (b.joinedAt?.getTime() ?? Infinity)),
-      ),
+      map((snapshot) => sortMembers(mapEach(snapshot.docs, toMember))),
       distinctUntilChanged(same),
     );
   }
@@ -205,7 +212,7 @@ export class FirestoreHouseholdRepository implements HouseholdRepository {
       updatedAt: serverTimestamp(),
     });
     batch.set(doc(db, memberPath(household.id, uid)), { role: 'owner', displayName, joinedAt: serverTimestamp() });
-    batch.set(doc(db, codePath(inviteCode)), codeDoc(household.id, name.trim(), uid));
+    batch.set(doc(db, codePath(inviteCode)), codeDoc(household.id, name.trim(), uid, displayName));
     batch.set(defaultList, {
       name: HouseholdRules.DEFAULT_GROCERY_LIST_NAME,
       isDefault: true,
@@ -312,18 +319,24 @@ export class FirestoreHouseholdRepository implements HouseholdRepository {
     await commitQueued(batch);
   }
 
-  async regenerateInviteCode(household: Household, uid: string, newCode: string): Promise<void> {
+  async regenerateInviteCode(household: Household, uid: string, newCode: string, ownerName?: string): Promise<void> {
     const db = this.sdk.current;
     const batch = writeBatch(db);
-    replaceCode(db, batch, household, uid, newCode);
+    replaceCode(db, batch, household, uid, newCode, ownerName);
     await commitQueued(batch);
   }
 
-  async removeMember(household: Household, memberUid: string, ownerUid: string, newCode: string): Promise<void> {
+  async removeMember(
+    household: Household,
+    memberUid: string,
+    ownerUid: string,
+    newCode: string,
+    ownerName?: string,
+  ): Promise<void> {
     const db = this.sdk.current;
     const batch = writeBatch(db);
     batch.delete(doc(db, memberPath(household.id, memberUid)));
-    replaceCode(db, batch, household, ownerUid, newCode);
+    replaceCode(db, batch, household, ownerUid, newCode, ownerName);
     await commitQueued(batch);
   }
 

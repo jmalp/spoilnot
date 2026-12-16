@@ -175,7 +175,7 @@ class PantryComponentsTest {
             SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) { PantryItemRow(item, TODAY, actions, {}) }
         }
         listOf("Use 1", "Add 1", "Used up", "Throw away", "Move").forEach { entry ->
-            compose.onNodeWithContentDescription("Options for this batch").performClick()
+            compose.onNodeWithContentDescription("More actions for Milk").performClick()
             compose.onNodeWithText(entry).performClick()
         }
         assertEquals(listOf("minus", "plus", "used", "throw", "move"), calls)

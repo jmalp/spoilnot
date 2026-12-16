@@ -59,6 +59,7 @@ class RestockRunner @Inject constructor(
         val actor: Actor,
         val data: PantryData,
         val defaultListId: String?,
+        val listIds: Set<String>,
     )
 
     /** Starts the engine once; later calls do nothing. */
@@ -80,10 +81,12 @@ class RestockRunner @Inject constructor(
                 emptyFlow()
             } else {
                 val (hid, actor) = context
-                val defaultList = grocery.observeCachedLists(hid).map { lists ->
-                    lists.firstOrNull { it.isDefault }?.id
+                val listInfo = grocery.observeCachedLists(hid).map { lists ->
+                    (lists.firstOrNull { it.isDefault }?.id) to lists.map { it.id }.toSet()
                 }.distinctUntilChanged()
-                combine(pantry.observeCached(hid), defaultList) { data, listId -> Input(hid, actor, data, listId) }
+                combine(pantry.observeCached(hid), listInfo) { data, (listId, ids) ->
+                    Input(hid, actor, data, listId, ids)
+                }
                     // A refused or failed listener (quota, a membership the server does not have yet) listens again
                     // later instead of stopping the engine until the app restarts.
                     .retryWhen { cause, attempt ->
@@ -98,16 +101,21 @@ class RestockRunner @Inject constructor(
         try {
             // A first sync can deliver the products before the stock: every staple would look empty (DESIGN 9.6).
             if (!input.data.serverRead) return
-            val draft = RestockEngine.plan(input.data, input.defaultListId, cachedLowStockIds = emptySet())
+            val draft = RestockEngine.plan(
+                input.data,
+                input.defaultListId,
+                cachedLowStockIds = emptySet(),
+                validListIds = input.listIds,
+            )
             if (draft.isEmpty()) return
             // Collected by collectLatest: a newer snapshot during the wait (another phone's write) cancels this one.
             delay(RestockEngine.delayMillis(lastOwnChangeAt, clock.millis()))
             // createdAt/createdBy are written only for items not already in the local cache (DESIGN 9.6).
             val cached = draft.filterIsInstance<GroceryChange.UpsertLowStock>()
+                .filter { grocery.isCached(input.householdId, it.listId, GroceryRules.lowStockItemId(it.productId)) }
                 .map { GroceryRules.lowStockItemId(it.productId) }
-                .filter { grocery.isCached(input.householdId, input.defaultListId!!, it) }
                 .toSet()
-            val plan = RestockEngine.plan(input.data, input.defaultListId, cached)
+            val plan = RestockEngine.plan(input.data, input.defaultListId, cached, validListIds = input.listIds)
             // A plan the server rejected comes back after the local rollback; do not resend it in a tight loop.
             val now = clock.millis()
             if (plan == lastPlan && now - lastPlanAt < REPEAT_GUARD_MS) return

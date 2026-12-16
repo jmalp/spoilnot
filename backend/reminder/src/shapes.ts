@@ -18,10 +18,11 @@ const AUDIT = ['createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deletedAt'];
 export const FIELDS = {
   products: ['name', 'nameKey', 'category', 'defaultLocation', 'unit', 'minQuantity', 'autoAddToGrocery', 'buyQuantity',
     'restockArmed', 'typicalShelfLifeDays', 'recentShelfLifeDays', 'shelfLifeByLocation', 'lastAddedQuantity',
-    'openedShelfLifeDays', 'aliases', ...AUDIT],
+    'openedShelfLifeDays', 'aliases', 'preferredListId', 'thrownCount', ...AUDIT],
   stock: ['productId', 'productName', 'unit', 'category', 'quantity', 'expiryDate', 'dateType', 'location', 'note',
     'openedOn', ...AUDIT],
-  stats: ['used', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'updatedAt', 'updatedBy'],
+  stats: ['used', 'usedRescued', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'thrownByCategory',
+    'lastThrownDate', 'updatedAt', 'updatedBy'],
   groceryLists: ['name', 'isDefault', 'aisleOrder', 'createdAt', 'updatedAt'],
   items: ['name', 'nameKey', 'quantity', 'unit', 'note', 'category', 'checked', 'checkedBy', 'checkedAt', 'source',
     'productId', 'recipeId', 'aliasOf', ...AUDIT],
@@ -34,6 +35,7 @@ export const FIELDS = {
 export type Collection = keyof typeof FIELDS;
 
 const LOCATIONS = ['fridge', 'freezer', 'pantry', 'other'];
+const CATEGORIES = ['produce', 'dairy', 'meat_fish', 'bakery', 'frozen', 'pantry_staples', 'drinks', 'snacks', 'cooked', 'other'];
 const MAX_QUANTITY = 1_000_000_000;
 const UID = 128;
 
@@ -88,6 +90,8 @@ const CHECKS: Record<Collection, Check[]> = {
     ))],
     ['aliases', (v) => optStrList(v, 30, 30 * 80)],
     ['openedShelfLifeDays', (v) => optInt(v, 1, 365)],
+    ['preferredListId', (v) => optStr(v, 1, 100)],
+    ['thrownCount', (v) => optInt(v, 0, 100_000)],
     ...audit,
   ],
   stock: [
@@ -104,12 +108,16 @@ const CHECKS: Record<Collection, Check[]> = {
     ...audit,
   ],
   stats: [
-    ...(['used', 'expired', 'spoiled', 'didnt_like', 'other'] as const).map(
+    ...(['used', 'usedRescued', 'expired', 'spoiled', 'didnt_like', 'other'] as const).map(
       (f): Check => [f, (v) => absent(v) || int(v, 0, 100_000)],
     ),
     ['thrownByDay', (v) => absent(v) || (isPlainObject(v) && Object.entries(v).every(
       ([day, n]) => /^([1-9]|[12][0-9]|3[01])$/.test(day) && int(n, 0, Number.MAX_SAFE_INTEGER),
     ))],
+    ['thrownByCategory', (v) => absent(v) || (isPlainObject(v) && Object.entries(v).every(
+      ([cat, n]) => CATEGORIES.includes(cat) && int(n, 0, Number.MAX_SAFE_INTEGER),
+    ))],
+    ['lastThrownDate', optDate],
   ],
   groceryLists: [
     ['name', (v) => str(v, 1, 60)],

@@ -1,6 +1,7 @@
 package com.parcha.spoilnot.feature.insights.domain
 
 import com.parcha.spoilnot.core.write.CounterChange
+import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import java.time.LocalDate
 import java.time.YearMonth
@@ -17,6 +18,12 @@ data class MonthStats(
     val thrown: Map<DiscardReason, Int> = emptyMap(),
     /** Day of the month to batches thrown away that day, for the streak. */
     val thrownByDay: Map<Int, Int> = emptyMap(),
+    /** Batches used up 0–3 days before their expiry date ("rescued in time"). */
+    val usedRescued: Int = 0,
+    /** Thrown-away batches by category, for repeat-waste insights. */
+    val thrownByCategory: Map<Category, Int> = emptyMap(),
+    /** Exact latest throw-away date recorded on this month doc (fixes the 6-month streak cap). */
+    val lastThrownDate: LocalDate? = null,
 ) {
     val thrownTotal: Int get() = thrown.values.sum()
     val total: Int get() = used + thrownTotal
@@ -34,7 +41,8 @@ sealed interface StatsChange : CounterChange {
 
     override val counter: String get() = month.toString()
 
-    data class CountUsedUp(override val month: YearMonth, override val delta: Int) : StatsChange {
+    data class CountUsedUp(override val month: YearMonth, override val delta: Int, val rescued: Boolean = false) :
+        StatsChange {
         override fun withDelta(delta: Int) = copy(delta = delta)
     }
 
@@ -43,15 +51,25 @@ sealed interface StatsChange : CounterChange {
         val day: Int,
         val reason: DiscardReason,
         override val delta: Int,
+        val category: Category? = null,
+        val date: LocalDate? = null,
     ) : StatsChange {
         override fun withDelta(delta: Int) = copy(delta = delta)
     }
 
     companion object {
-        fun usedUp(today: LocalDate, delta: Int = 1) = CountUsedUp(YearMonth.from(today), delta)
+        fun usedUp(today: LocalDate, delta: Int = 1, rescued: Boolean = false) =
+            CountUsedUp(YearMonth.from(today), delta, rescued)
 
-        fun thrownAway(today: LocalDate, reason: DiscardReason, delta: Int = 1) =
-            CountThrownAway(YearMonth.from(today), today.dayOfMonth, reason, delta)
+        fun thrownAway(today: LocalDate, reason: DiscardReason, delta: Int = 1, category: Category? = null) =
+            CountThrownAway(
+                month = YearMonth.from(today),
+                day = today.dayOfMonth,
+                reason = reason,
+                delta = delta,
+                category = category,
+                date = if (category != null) today else null,
+            )
 
         /** The change that takes [change] back. */
         fun undo(change: StatsChange): StatsChange = when (change) {
@@ -87,6 +105,10 @@ data class InsightsSummary(
     val neverThrown: Boolean,
     /** The month with the highest used share (at least [Insights.BEST_MONTH_MIN] batches), if two months qualify. */
     val bestMonth: MonthStats?,
+    /** Longest consecutive waste-free streak in days across all stored months; null when nothing was tracked. */
+    val bestStreak: Int? = null,
+    /** Thrown-away batches over the 6-month window by category, most first. */
+    val thrownByCategory: List<Pair<Category, Int>> = emptyList(),
 )
 
 /** Pure calculations for Insights (DESIGN 5.7). */
@@ -97,7 +119,10 @@ object Insights {
     /** A month needs this many finished batches to be the best month. */
     const val BEST_MONTH_MIN = 5
 
-    /** The first month the Insights screen reads. */
+    /** Earliest month ID queried by Insights so streaks aren't capped at 6 months (1 tiny doc per month). */
+    val ALL_TIME: YearMonth = YearMonth.of(2020, 1)
+
+    /** The first month the chart covers. */
     fun firstMonth(today: LocalDate): YearMonth = YearMonth.from(today).minusMonths((MONTHS - 1).toLong())
 
     fun mood(stats: MonthStats): Mood {
@@ -122,19 +147,58 @@ object Insights {
             .map { reason -> reason to months.sumOf { it.thrown[reason] ?: 0 } }
             .filter { it.second > 0 }
             .sortedByDescending { it.second }
-        val (days, never) = daysWithoutWaste(months, today)
+        val thrownByCategory = Category.entries
+            .map { cat -> cat to months.sumOf { it.thrownByCategory[cat] ?: 0 } }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+        val allSorted = stored.sortedBy { it.month }
+        val (days, never, bestStreak) = streakStats(allSorted, today)
         val qualifying = months.filter { it.total >= BEST_MONTH_MIN }
         val best = if (qualifying.size >= 2) qualifying.maxBy { it.usedShare ?: 0f } else null
-        return InsightsSummary(current, mood(current), months, reasons, days, never, best)
+        return InsightsSummary(current, mood(current), months, reasons, days, never, best, bestStreak, thrownByCategory)
     }
 
-    private fun daysWithoutWaste(months: List<MonthStats>, today: LocalDate): Pair<Int?, Boolean> {
-        val lastThrown = months
-            .flatMap { m -> m.thrownByDay.filterValues { it > 0 }.keys.map { day -> m.month.atDay(day) } }
-            .filter { !it.isAfter(today) }
-            .maxOrNull()
-        if (lastThrown != null) return ChronoUnit.DAYS.between(lastThrown, today).toInt() to false
-        val start = months.firstOrNull { it.total > 0 }?.month?.atDay(1) ?: return null to false
-        return ChronoUnit.DAYS.between(start, today).toInt() + 1 to true
+    private fun throwDatesOf(months: List<MonthStats>, today: LocalDate): List<LocalDate> {
+        val dates = sortedSetOf<LocalDate>()
+        for (m in months) {
+            var anyDay = false
+            for ((day, n) in m.thrownByDay) {
+                if (n > 0) {
+                    val d = m.month.atDay(day)
+                    if (!d.isAfter(today)) {
+                        dates.add(d)
+                        anyDay = true
+                    }
+                }
+            }
+            if (!anyDay && m.thrownTotal > 0 && m.lastThrownDate != null && !m.lastThrownDate.isAfter(today)) {
+                dates.add(m.lastThrownDate)
+            }
+        }
+        return dates.toList()
+    }
+
+    private fun streakStats(months: List<MonthStats>, today: LocalDate): Triple<Int?, Boolean, Int?> {
+        val throws = throwDatesOf(months, today)
+        val first = months.firstOrNull { it.total > 0 }
+        if (throws.isEmpty()) {
+            if (first == null) return Triple(null, false, null)
+            val start = first.month.atDay(1)
+            val run = if (!start.isAfter(today)) ChronoUnit.DAYS.between(start, today).toInt() + 1 else 0
+            return Triple(run, true, run)
+        }
+        val lastThrown = throws.last()
+        val current = ChronoUnit.DAYS.between(lastThrown, today).toInt()
+        var best = current
+        if (first != null) {
+            val start = first.month.atDay(1)
+            if (start.isBefore(throws.first())) {
+                best = maxOf(best, ChronoUnit.DAYS.between(start, throws.first()).toInt())
+            }
+        }
+        for (i in 1 until throws.size) {
+            best = maxOf(best, (ChronoUnit.DAYS.between(throws[i - 1], throws[i]).toInt() - 1).coerceAtLeast(0))
+        }
+        return Triple(current, false, best)
     }
 }

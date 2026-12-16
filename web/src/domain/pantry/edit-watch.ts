@@ -24,6 +24,7 @@ export function itemEditOf({ batch, product }: ItemEditBase): ItemEdit {
     autoAddToGrocery: autoAdd,
     minQuantity: autoAdd ? (product?.minQuantity ?? null) : null,
     buyQuantity: autoAdd ? (product?.buyQuantity ?? null) : null,
+    preferredListId: product?.preferredListId ?? null,
   };
 }
 
@@ -78,5 +79,9 @@ export function rebaseEdit(draft: ItemEdit, base: ItemEdit, live: ItemEdit): Ite
     autoAddToGrocery: keepTouched ? draft.autoAddToGrocery : live.autoAddToGrocery,
     minQuantity: keepTouched ? draft.minQuantity : live.minQuantity,
     buyQuantity: keepTouched ? draft.buyQuantity : live.buyQuantity,
+    preferredListId:
+      (draft.preferredListId ?? null) === (base.preferredListId ?? null)
+        ? (live.preferredListId ?? null)
+        : (draft.preferredListId ?? null),
   };
 }

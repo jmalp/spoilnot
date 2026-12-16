@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.coroutines.LoadRetry
 import com.parcha.spoilnot.core.coroutines.retryLoading
+import com.parcha.spoilnot.core.prefs.AppPreferences
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
@@ -42,8 +44,6 @@ import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.WeekFields
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +83,7 @@ class HomeViewModel @Inject constructor(
     private val mealPlan: MealPlanRepository,
     private val mealPlanService: MealPlanService,
     households: HouseholdRepository,
+    preferences: AppPreferences,
     private val clock: Clock,
 ) : ViewModel() {
     data class UiState(
@@ -112,9 +113,11 @@ class HomeViewModel @Inject constructor(
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
 
     /** The same week window as the Plan tab, so both share one full read (DESIGN 9.8). */
-    private val firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    private val firstDayState: StateFlow<DayOfWeek> = preferences.weekStart
+        .map { it.firstDayOfWeek() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, WeekStart.Auto.firstDayOfWeek())
 
-    fun weekStart(): LocalDate = MealWeek.start(LocalDate.now(clock), firstDay)
+    fun weekStart(): LocalDate = MealWeek.start(LocalDate.now(clock), firstDayState.value)
 
     /** Only the current month: one document per open (DESIGN 9.7). */
     private val insights = insightsFlow(session, stats, clock, YearMonth::from).onStart { emit(null) }
@@ -156,8 +159,10 @@ class HomeViewModel @Inject constructor(
                         }
                     }
                 // Today's meals, and the recipes planned from today to the end of the week (Use it up, UX-05).
-                val week = todayFlow(clock).flatMapLatest { day ->
-                    val start = MealWeek.start(day, firstDay)
+                val week = combine(todayFlow(clock), firstDayState) { day, fd ->
+                    day to fd
+                }.flatMapLatest { (day, fd) ->
+                    val start = MealWeek.start(day, fd)
                     mealPlan.observe(hid, start, MealWeek.end(start))
                         .map { plan ->
                             PlanToday(
@@ -195,7 +200,7 @@ class HomeViewModel @Inject constructor(
         val actor = Actor(current.user.uid, current.displayName)
         viewModelScope.launch {
             try {
-                val start = MealWeek.start(date, firstDay)
+                val start = MealWeek.start(date, firstDayState.value)
                 val inSlot = withTimeoutOrNull(2_000L) {
                     runCatching {
                         mealPlan.observe(current.householdId, start, MealWeek.end(start)).first()

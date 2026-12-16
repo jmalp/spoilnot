@@ -137,7 +137,10 @@ export function GateScreen({ session }: { session: NoHousehold }) {
             </>
           }
         >
-          {str('join_confirm_body')}
+          <div className="sn-col" style={{ gap: '8px' }}>
+            {confirm.ownerName && <p className="t-row-title">{str('join_owner_label', confirm.ownerName)}</p>}
+            <p className="t-body-medium c-on-surface-variant">{str('join_confirm_body')}</p>
+          </div>
         </Dialog>
       )}
       {askUnsynced && <UnsyncedSignOutDialog onSignOut={() => signOut(true)} onDismiss={() => setAskUnsynced(false)} />}
@@ -211,6 +214,20 @@ function CreateCard({
   );
 }
 
+function consumePendingInviteCode(): string {
+  try {
+    const raw = sessionStorage.getItem('spoilnot.pendingInviteCode');
+    if (raw) {
+      sessionStorage.removeItem('spoilnot.pendingInviteCode');
+      return InviteCodes.normalize(raw);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  const urlCode = new URLSearchParams(window.location.search).get('join');
+  return urlCode ? InviteCodes.normalize(urlCode) : '';
+}
+
 function JoinCard({
   busy,
   error,
@@ -220,7 +237,7 @@ function JoinCard({
   error: string | null;
   onContinue: (code: string) => void;
 }) {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(consumePendingInviteCode);
   return (
     <GateCard title={str('gate_join_title')} body={str('gate_join_body')} testId="card_join">
       <form

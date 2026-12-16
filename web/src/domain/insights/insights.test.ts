@@ -84,5 +84,43 @@ describe('Insights', () => {
       counter: october,
       delta: -1,
     });
+    expect(StatsChanges.undo(StatsChanges.usedUp(today, 1, true))).toEqual({
+      type: 'stats.countUsedUp',
+      month: october,
+      counter: october,
+      delta: -1,
+      rescued: true,
+    });
+    expect(StatsChanges.undo(StatsChanges.thrownAway('2026-10-31', 'expired', 1, 'dairy'))).toEqual({
+      type: 'stats.countThrownAway',
+      month: october,
+      counter: october,
+      day: 31,
+      reason: 'expired',
+      category: 'dairy',
+      date: '2026-10-31',
+      delta: -1,
+    });
+  });
+
+  it('tracks streaks past 6 months, best streak across gaps, and thrownByCategory', () => {
+    const oldMonth = monthStats('2026-01', 4, { expired: 1 }, { 10: 1 });
+    const recentMonth = monthStats('2026-09', 5, { spoiled: 1 }, { 20: 1 }, { thrownByCategory: { dairy: 2 } });
+    const curr = monthStats(
+      october,
+      3,
+      { expired: 1 },
+      { 15: 1 },
+      { usedRescued: 2, thrownByCategory: { dairy: 1, produce: 2 } },
+    );
+    const summary = Insights.summary([oldMonth, recentMonth, curr], today);
+    // Current streak is Oct 15 -> Oct 18 = 3 days; best streak is Jan 10 -> Sep 20 minus 1 = 252 days!
+    expect(summary.daysWithoutWaste).toBe(3);
+    expect(summary.bestStreak).toBe(252);
+    expect(summary.current.usedRescued).toBe(2);
+    expect(summary.thrownByCategory).toEqual([
+      ['dairy', 3],
+      ['produce', 2],
+    ]);
   });
 });

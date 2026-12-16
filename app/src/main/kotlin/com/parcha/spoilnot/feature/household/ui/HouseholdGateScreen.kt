@@ -130,6 +130,7 @@ fun HouseholdGateScreen(
                     onCreate = viewModel::createHousehold,
                     onLookUp = viewModel::lookUpCode,
                     onAbandon = viewModel::abandonRequest,
+                    onPrefilledConsumed = viewModel::consumePrefilledCode,
                 )
             }
         }
@@ -160,7 +161,14 @@ fun HouseholdGateScreen(
                     style = SpoilNotText.DialogTitle,
                 )
             },
-            text = { Text(stringResource(R.string.join_confirm_body)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    invite.ownerName?.let { owner ->
+                        Text(stringResource(R.string.join_owner_label, owner), style = SpoilNotText.RowTitle)
+                    }
+                    Text(stringResource(R.string.join_confirm_body))
+                }
+            },
             confirmButton = {
                 TextButton(onClick = viewModel::sendRequest, enabled = !state.busy) {
                     Text(stringResource(R.string.action_send_request), style = SpoilNotText.ButtonMedium)
@@ -186,6 +194,7 @@ internal fun GateCards(
     onCreate: (String) -> Unit,
     onLookUp: (String) -> Unit,
     onAbandon: (PendingJoin) -> Unit,
+    onPrefilledConsumed: () -> Unit = {},
 ) {
     when (join) {
         null -> {
@@ -196,7 +205,7 @@ internal fun GateCards(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
             CreateCard(state.busy, state.createError, onCreate)
-            JoinCard(state.busy, state.joinError, onLookUp)
+            JoinCard(state.busy, state.joinError, state.prefilledCode, onPrefilledConsumed, onLookUp)
         }
 
         else -> JoinStatusCard(join, state.busy, state.requestError) { onAbandon(join.pending) }
@@ -234,8 +243,20 @@ private fun CreateCard(busy: Boolean, error: Int?, onCreate: (String) -> Unit) {
 }
 
 @Composable
-private fun JoinCard(busy: Boolean, error: Int?, onContinue: (String) -> Unit) {
+private fun JoinCard(
+    busy: Boolean,
+    error: Int?,
+    prefilledCode: String?,
+    onPrefilledConsumed: () -> Unit,
+    onContinue: (String) -> Unit,
+) {
     var code by rememberSaveable { mutableStateOf("") }
+    androidx.compose.runtime.LaunchedEffect(prefilledCode) {
+        if (!prefilledCode.isNullOrBlank()) {
+            code = InviteCodes.normalize(prefilledCode)
+            onPrefilledConsumed()
+        }
+    }
     GateCard(
         title = stringResource(R.string.gate_join_title),
         body = stringResource(R.string.gate_join_body),

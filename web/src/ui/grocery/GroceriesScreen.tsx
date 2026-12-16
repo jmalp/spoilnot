@@ -130,6 +130,7 @@ export function GroceriesScreen({
     else setShopping(null);
   }, [lists, list, shopping, onSelectList, setShopping]);
   const [editing, setEditing] = useState<GroceryItem | null>(null);
+  const [moving, setMoving] = useState<GroceryItem | null>(null);
   const [dialog, setDialog] = useState<ListDialog | null>(null);
   const [duplicate, setDuplicate] = useState<{
     result: Extract<QuickAddResult, { kind: 'alreadyOnList' }>;
@@ -248,15 +249,24 @@ export function GroceriesScreen({
     item.createdBy && item.createdBy !== me.user.uid && item.source === 'manual'
       ? (members.get(item.createdBy) ?? null)
       : null;
+  const checkedBy = (item: GroceryItem) =>
+    item.checked && item.checkedBy
+      ? item.checkedBy === me.user.uid
+        ? str('activity_you')
+        : (members.get(item.checkedBy) ?? null)
+      : null;
+  const hasOtherLists = (lists?.length ?? 0) > 1;
   // Each row gets only its own facts and the same handlers every time, so it redraws only when they change (WEB-13).
   const rowProps = (item: GroceryItem) => ({
     item,
     backInStock: RestockEngine.isBackInStock(item, pantryData),
     addedBy: addedBy(item),
+    checkedBy: checkedBy(item),
     highlight: remote.has(item.id),
     onToggle: toggle,
     onDelete: remove,
     onEdit: setEditing,
+    onMove: hasOtherLists ? setMoving : undefined,
   });
   // Worked out when what is typed or the list changes, not on every render (review PERF-04's web half).
   const suggestions = useMemo(() => GroceryLayout.suggestions(text, shown, pantryData), [text, shown, pantryData]);
@@ -266,7 +276,20 @@ export function GroceriesScreen({
   const wide = useWide();
   return (
     <TabScaffold
-      title={<ListMenu lists={lists ?? []} current={list} onSelect={(l) => onSelectList(l.id)} onDialog={setDialog} />}
+      title={
+        <ListMenu
+          lists={lists ?? []}
+          current={list}
+          activeUncheckedCount={items !== null ? shown.length - checkedCount : null}
+          onSelect={(l) => onSelectList(l.id)}
+          onDialog={setDialog}
+          onResetAisles={
+            list && list.aisleOrder.length > 0
+              ? () => actUndo(() => groceryService.resetAisleOrder(hid, actor, list), str('grocery_aisles_reset'))
+              : undefined
+          }
+        />
+      }
       // What is left to buy (DESIGN 19.7).
       eyebrow={
         items !== null
@@ -410,6 +433,40 @@ export function GroceriesScreen({
             act(() => groceryService.edit(hid, actor, list.id, item, edit, pantryData.products));
           }}
         />
+      )}
+      {moving && list && lists && (
+        <Dialog
+          title={str('grocery_move_dialog_title', moving.name)}
+          titleClassName="t-dialog-title"
+          onDismiss={() => setMoving(null)}
+          actions={
+            <Button variant="text" onClick={() => setMoving(null)}>
+              {str('action_cancel')}
+            </Button>
+          }
+        >
+          <div className="sn-col" style={{ gap: '6px' }}>
+            {lists
+              .filter((target) => target.id !== list.id)
+              .map((target) => (
+                <Button
+                  key={target.id}
+                  variant="tonal"
+                  data-testid={`move_to_list_${target.id}`}
+                  onClick={() => {
+                    const item = moving;
+                    setMoving(null);
+                    actUndo(
+                      () => groceryService.moveItem(hid, actor, list.id, target.id, item),
+                      str('grocery_moved_to_list', item.name, target.name),
+                    );
+                  }}
+                >
+                  {target.name}
+                </Button>
+              ))}
+          </div>
+        </Dialog>
       )}
       {dialog && (
         <ListDialogs
@@ -619,13 +676,17 @@ function QuickAddField({
 function ListMenu({
   lists,
   current,
+  activeUncheckedCount,
   onSelect,
   onDialog,
+  onResetAisles,
 }: {
   lists: GroceryList[];
   current: GroceryList | null;
+  activeUncheckedCount: number | null;
   onSelect: (list: GroceryList) => void;
   onDialog: (dialog: ListDialog) => void;
+  onResetAisles?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const name = current?.name ?? str('tab_groceries');
@@ -648,17 +709,24 @@ function ListMenu({
         <Icon name="round/arrow_drop_down" />
       </button>
       <Menu open={open} onDismiss={() => setOpen(false)} align="start">
-        {lists.map((list) => (
-          <MenuItem
-            key={list.id}
-            label={list.name}
-            leading={list.id === current?.id ? <Icon name="round/check" /> : <span className="sn-menu-spacer" />}
-            onClick={pick(() => onSelect(list))}
-          />
-        ))}
+        {lists.map((list) => {
+          const label =
+            list.id === current?.id && activeUncheckedCount !== null
+              ? `${list.name} (${activeUncheckedCount})`
+              : list.name;
+          return (
+            <MenuItem
+              key={list.id}
+              label={label}
+              leading={list.id === current?.id ? <Icon name="round/check" /> : <span className="sn-menu-spacer" />}
+              onClick={pick(() => onSelect(list))}
+            />
+          );
+        })}
         <MenuDivider />
         <MenuItem label={str('grocery_new_list')} onClick={pick(() => onDialog('create'))} />
         <MenuItem label={str('grocery_rename_list')} onClick={pick(() => onDialog('rename'))} />
+        {onResetAisles && <MenuItem label={str('grocery_reset_aisles')} onClick={pick(onResetAisles)} />}
         {current && !current.isDefault && (
           <MenuItem label={str('grocery_delete_list')} onClick={pick(() => onDialog('delete'))} />
         )}

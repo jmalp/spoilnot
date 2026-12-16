@@ -174,7 +174,7 @@ fun SpoilNotFilterChip(
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
-            borderColor = Color.Transparent,
+            borderColor = colors.outlineVariant,
             selectedBorderColor = Color.Transparent,
         ),
     )

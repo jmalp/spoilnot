@@ -3,8 +3,8 @@
 import { FieldValue, GrpcStatus, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { bulkWrites } from './bulk.ts';
 import {
-  afterSend, buildDigestWithMeals, cookingFor, dueAt, nextDigestAt, readPrefs, selectItems, stockWindow, type Batch,
-  type Meal, type UserDoc,
+  afterSend, buildDigestWithMeals, cookingFor, dueAt, nextDigestAt, readPrefs, selectItems, stockWindow,
+  suggestUseItUp, type Batch, type DigestRecipe, type Meal, type UserDoc,
 } from './digest.ts';
 import { errorCode } from './errors.ts';
 import { isCalendarDate, type LocalTime } from './time.ts';
@@ -103,6 +103,8 @@ export const SEND_CHUNK = 500;
 export const MAX_STOCK = 500;
 /** And its meals query at most this many planned meals. */
 export const MAX_MEALS = 100;
+/** And its recipes query (only when expiring items exist) at most this many saved recipes. */
+export const MAX_RECIPES = 100;
 /** After this many runs in one local day without a delivered digest, the user is done for the day. */
 export const MAX_SEND_ATTEMPTS = 3;
 /** The job's own document: the rules match no such path, so clients can neither read nor write it. */
@@ -227,6 +229,21 @@ function toBatch(data: FirebaseFirestore.DocumentData): Batch | null {
     dateType: data.dateType === 'best_before' ? 'best_before' : 'use_by',
     quantity: typeof data.quantity === 'number' ? data.quantity : 0,
   };
+}
+
+function toRecipe(data: FirebaseFirestore.DocumentData): DigestRecipe | null {
+  if (data.deletedAt != null || typeof data.title !== 'string' || !data.title.trim()) return null;
+  const rawList = Array.isArray(data.ingredients) ? data.ingredients : [];
+  const ingredients: string[] = [];
+  for (const item of rawList) {
+    if (typeof item === 'string' && item.trim()) ingredients.push(item);
+    else if (item && typeof item === 'object' && typeof (item as { raw?: unknown }).raw === 'string') {
+      const raw = (item as { raw: string }).raw.trim();
+      if (raw) ingredients.push(raw);
+    }
+  }
+  if (ingredients.length === 0) return null;
+  return { title: data.title.trim(), ingredients, favorite: data.favorite === true };
 }
 
 type Due = { user: UserDoc; local: LocalTime; profile: Profile };
@@ -441,10 +458,18 @@ async function household(db: Firestore, sender: Sender, householdId: string, ent
     meals = planned.docs.map((d) => toMeal(d.data())).filter((m): m is Meal => m !== null);
   }
 
+  // Saved recipes for Use it up: read only when at least one ready member actually has usable expiring items.
+  let recipes: DigestRecipe[] = [];
+  const hasExpiring = ready.some((m) => selectItems(m.user, m.local.date, batches).some((i) => i.stage !== 'expired'));
+  if (hasExpiring) {
+    const saved = await db.collection(`households/${householdId}/recipes`).limit(MAX_RECIPES).get();
+    recipes = saved.docs.map((d) => toRecipe(d.data())).filter((r): r is DigestRecipe => r !== null);
+  }
+
   // Each user on their own: one failed send is counted and the household's other members still get theirs.
   for (const entry of ready) {
     try {
-      await digestFor(db, sender, entry, batches, meals, ctx);
+      await digestFor(db, sender, entry, batches, meals, recipes, ctx);
     } catch (error) {
       if (isNotFound(error)) {
         // The profile was deleted during the run: an account deletion, not a failure.
@@ -495,6 +520,7 @@ async function digestFor(
   { user, local, profile, tokens }: Due & { tokens: Token[] },
   batches: Batch[],
   meals: Meal[],
+  recipes: DigestRecipe[],
   ctx: Context,
 ): Promise<void> {
   const { dryRun, log, summary, now, settled } = ctx;
@@ -503,8 +529,9 @@ async function digestFor(
   // 4. Each user's digest from their own stages and local date.
   const items = selectItems(user, local.date, batches);
   const cooking = cookingFor(user, local.date, meals);
+  const suggestion = suggestUseItUp(items, recipes);
   const userRef = profile.ref;
-  const digest = buildDigestWithMeals(items, cooking);
+  const digest = buildDigestWithMeals(items, cooking, suggestion);
   if (!digest) {
     summary.emptyDigests++;
     if (!dryRun) {

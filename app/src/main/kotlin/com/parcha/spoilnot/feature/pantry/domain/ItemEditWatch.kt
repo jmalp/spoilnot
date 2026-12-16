@@ -61,6 +61,13 @@ object ItemEditWatch {
             minQuantity = if (keepTouched) draft.minQuantity else live.minQuantity,
             buyQuantity = if (keepTouched) draft.buyQuantity else live.buyQuantity,
             note = if (draft.note == base.note) live.note else draft.note,
+            preferredListId = if (draft.preferredListId ==
+                base.preferredListId
+            ) {
+                live.preferredListId
+            } else {
+                draft.preferredListId
+            },
         )
     }
 }

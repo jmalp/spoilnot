@@ -9,6 +9,15 @@ export type Household = { id: string; name: string; ownerUid: string; inviteCode
 
 export type Member = { uid: string; displayName: string; role: Role; joinedAt: Date | null };
 
+/** Sorts household members owner-first, then alphabetically by display name (tie-broken by uid). */
+export function sortMembers(members: readonly Member[]): Member[] {
+  return [...members].sort((a, b) => {
+    if (a.role !== b.role) return a.role === 'owner' ? -1 : 1;
+    const byName = a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' });
+    return byName !== 0 ? byName : a.uid.localeCompare(b.uid);
+  });
+}
+
 export type JoinRequestStatus = 'pending' | 'approved' | 'declined';
 
 export type JoinRequest = {
@@ -41,7 +50,7 @@ export function maskEmail(email: string | null | undefined): string | null {
 export type ResetOutcome = 'cleared' | 'finishesWhenOnline';
 
 /** inviteCodes/{code}: what a person sees after typing a code. */
-export type InviteCode = { code: string; householdId: string; householdName: string };
+export type InviteCode = { code: string; householdId: string; householdName: string; ownerName?: string | null };
 
 /** The current user's own membership; Gone is confirmed by the server (removed, left, or deleted). */
 export type Membership = { kind: 'active'; role: Role } | { kind: 'gone' };
@@ -116,12 +125,18 @@ export interface HouseholdRepository {
   decline(householdId: string, requesterUid: string): Promise<void>;
   rename(household: Household, newName: string): Promise<void>;
   /** A new code for the household; the old one stops working (after v1 there is no Pause joining, R12). */
-  regenerateInviteCode(household: Household, uid: string, newCode: string): Promise<void>;
+  regenerateInviteCode(household: Household, uid: string, newCode: string, ownerName?: string): Promise<void>;
   /**
    * Owner only. Removes the member and, in the same batch, replaces the invite code with [newCode] (after v1, S5):
    * the removed person knows the old one. Requests already sent stay.
    */
-  removeMember(household: Household, memberUid: string, ownerUid: string, newCode: string): Promise<void>;
+  removeMember(
+    household: Household,
+    memberUid: string,
+    ownerUid: string,
+    newCode: string,
+    ownerName?: string,
+  ): Promise<void>;
   transferOwnership(householdId: string, fromUid: string, toUid: string): Promise<void>;
   /** Requires a connection: the cache is cleared right after. */
   leave(householdId: string, uid: string): Promise<void>;

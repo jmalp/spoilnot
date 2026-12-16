@@ -843,4 +843,36 @@
     <string name="recipe_cooked_amount_description">Amount of %1$s to use, in %2$s</string>
     <string name="join_request_approve_description">Approve %1$s</string>
     <string name="join_request_decline_description">Decline %1$s</string>
+    <!-- Household collaboration, multi-store groceries, Insights and Android polish (Batch 7). -->
+    <string name="grocery_checked_by">checked by %1$s</string>
+    <string name="grocery_move_to_list">Move to another list</string>
+    <string name="grocery_move_dialog_title">Move %1$s</string>
+    <string name="grocery_moved_to_list">Moved %1$s to %2$s.</string>
+    <string name="grocery_reset_aisles">Reset aisle order</string>
+    <string name="grocery_aisles_reset">Aisle order reset.</string>
+    <string name="field_preferred_list">Grocery list</string>
+    <string name="preferred_list_default">Default (%1$s)</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="invite_link_copied">Invite link copied.</string>
+    <string name="invite_qr_show">Show QR code</string>
+    <string name="invite_qr_hide">Hide QR code</string>
+    <string name="invite_qr_description">QR code to join %1$s</string>
+    <string name="join_owner_label">Owner: %1$s</string>
+    <plurals name="insights_best_streak">
+        <item quantity="one">Best streak: %1$d day</item>
+        <item quantity="other">Best streak: %1$d days</item>
+    </plurals>
+    <plurals name="insights_rescued_in_time">
+        <item quantity="one">%1$d item rescued in time</item>
+        <item quantity="other">%1$d items rescued in time</item>
+    </plurals>
+    <string name="insights_section_repeat_waste">Most often thrown away</string>
+    <string name="insights_repeat_waste_categories">By category</string>
+    <string name="insights_repeat_waste_products">By item</string>
+    <string name="settings_week_start">Week starts on</string>
+    <string name="settings_week_start_auto">Automatic (%1$s)</string>
+    <string name="settings_week_start_help">The first day of each week in Plan. Automatic follows this phone\'s region.</string>
+    <string name="settings_day_sunday">Sunday</string>
+    <string name="settings_day_monday">Monday</string>
+    <string name="pantry_more_for">More actions for %1$s</string>
 </resources>

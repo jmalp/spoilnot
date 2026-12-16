@@ -115,6 +115,10 @@ data class Product(
     val aliases: List<String> = emptyList(),
     /** How many days it keeps once opened, as last chosen in Mark opened (after v1, DESIGN 5.2). */
     val openedShelfLifeDays: Int? = null,
+    /** Optional grocery list ID that restock / quick-add targets instead of the default list. */
+    val preferredListId: String? = null,
+    /** How many batches of this product have been thrown away (for repeat-waste insights). */
+    val thrownCount: Int = 0,
     /** Who wrote it last (DESIGN 8.1); the Edit window names them (after v1, 9.2). */
     val updatedBy: String? = null,
 ) {
@@ -155,6 +159,7 @@ data class StockDraft(
     val minQuantity: Double?,
     val autoAddToGrocery: Boolean,
     val buyQuantity: Double?,
+    val preferredListId: String? = null,
 )
 
 /**
@@ -182,6 +187,7 @@ data class ItemEdit(
     val minQuantity: Double?,
     val buyQuantity: Double?,
     val note: String? = null,
+    val preferredListId: String? = null,
 ) {
     companion object {
         /** What the Edit window shows for [batch] and its [product], as the form would hand it back unchanged. */
@@ -198,6 +204,7 @@ data class ItemEdit(
                 minQuantity = product?.minQuantity?.takeIf { autoAdd },
                 buyQuantity = product?.buyQuantity?.takeIf { autoAdd },
                 note = batch.note,
+                preferredListId = product?.preferredListId,
             )
         }
     }

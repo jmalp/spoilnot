@@ -280,6 +280,14 @@
 .sn-streak__sentence {
   font-weight: 600;
 }
+.sn-streak__best {
+  margin-top: 4px;
+  opacity: 0.9;
+}
+.sn-month-card__rescued {
+  margin-top: 6px;
+  opacity: 0.92;
+}
 .sn-insights__note {
   padding: 0 6px;
 }

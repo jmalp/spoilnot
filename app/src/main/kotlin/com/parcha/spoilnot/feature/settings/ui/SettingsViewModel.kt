@@ -9,6 +9,7 @@ import com.parcha.spoilnot.core.coroutines.retryLoading
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.prefs.ThemeMode
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.feature.auth.domain.AuthRepository
@@ -63,10 +64,17 @@ class SettingsViewModel @Inject constructor(
         val themeMode: ThemeMode = ThemeMode.System,
         val colorTheme: ColorTheme = ColorTheme.Wallpaper,
         val crashReports: Boolean = true,
+        val weekStart: WeekStart = WeekStart.Auto,
     )
 
     val device: StateFlow<Device> =
-        combine(preferences.themeMode, preferences.colorTheme, preferences.crashReports, ::Device)
+        combine(
+            preferences.themeMode,
+            preferences.colorTheme,
+            preferences.crashReports,
+            preferences.weekStart,
+            ::Device,
+        )
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Device())
 
     val units: StateFlow<Units> = session.session
@@ -77,6 +85,8 @@ class SettingsViewModel @Inject constructor(
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
 
     fun setColorTheme(theme: ColorTheme) = viewModelScope.launch { preferences.setColorTheme(theme) }
+
+    fun setWeekStart(start: WeekStart) = viewModelScope.launch { preferences.setWeekStart(start) }
 
     fun setCrashReports(enabled: Boolean) = viewModelScope.launch { preferences.setCrashReports(enabled) }
 

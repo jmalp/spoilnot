@@ -3,6 +3,7 @@ import { drafts } from './core/drafts';
 import { useObservable } from './core/hooks';
 import { str } from './core/i18n';
 import { NavProvider } from './core/NavProvider';
+import { InviteCodes } from './domain/household';
 import { quotaSignal } from './domain/quota';
 import { HouseholdSessionProvider, useServices } from './core/services';
 import { AppShell } from './ui/AppShell';
@@ -11,8 +12,30 @@ import { GateScreen } from './ui/household/GateScreen';
 import { Progress } from './ui/kit';
 import { QuotaBanner } from './ui/Scaffold';
 
+const PENDING_INVITE_KEY = 'spoilnot.pendingInviteCode';
+
+function captureJoinCodeFromUrl(): void {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('join');
+  if (!raw) return;
+  const code = InviteCodes.normalize(raw);
+  if (InviteCodes.isWellFormed(code)) {
+    try {
+      sessionStorage.setItem(PENDING_INVITE_KEY, code);
+    } catch {
+      // Private browsing without sessionStorage: GateScreen can still read the URL if not stripped.
+    }
+  }
+  params.delete('join');
+  const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+  history.replaceState(history.state, '', next);
+}
+
 /** Chooses the top-level screen from the session (SpoilNotRoot): sign-in, the household gate, or the app. */
 export function App() {
+  useEffect(() => {
+    captureJoinCodeFromUrl();
+  }, []);
   const quotaReached = useObservable(quotaSignal.banner$, quotaSignal.isExhausted());
   // The quota banner (DESIGN 6.7) above whichever top-level screen shows (after v1, WEB-09): inside the shell it
   // could not show while the session reconnected, and the gate or sign-in had none.

@@ -63,7 +63,8 @@ import kotlin.math.roundToInt
 @Composable
 fun InsightsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: InsightsViewModel = hiltViewModel()) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
-    InsightsPage(summary, onBack, modifier)
+    val repeatProducts by viewModel.repeatProducts.collectAsStateWithLifecycle()
+    InsightsPage(summary, onBack, modifier, repeatProducts)
 }
 
 /**
@@ -71,7 +72,12 @@ fun InsightsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel:
  * `primary` card, the last six months, the streak and why things were thrown away.
  */
 @Composable
-internal fun InsightsPage(summary: InsightsSummary?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun InsightsPage(
+    summary: InsightsSummary?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    repeatProducts: List<Pair<String, Int>> = emptyList(),
+) {
     PushedScaffold(
         title = stringResource(R.string.insights_title),
         onBack = onBack,
@@ -81,13 +87,17 @@ internal fun InsightsPage(summary: InsightsSummary?, onBack: () -> Unit, modifie
         if (summary == null) {
             Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         } else {
-            InsightsContent(summary, Modifier.padding(padding))
+            InsightsContent(summary, Modifier.padding(padding), repeatProducts)
         }
     }
 }
 
 @Composable
-internal fun InsightsContent(summary: InsightsSummary, modifier: Modifier = Modifier) {
+internal fun InsightsContent(
+    summary: InsightsSummary,
+    modifier: Modifier = Modifier,
+    repeatProducts: List<Pair<String, Int>> = emptyList(),
+) {
     Column(
         modifier
             .fillMaxSize()
@@ -104,6 +114,29 @@ internal fun InsightsContent(summary: InsightsSummary, modifier: Modifier = Modi
                 Text(stringResource(R.string.insights_reasons_none), style = MaterialTheme.typography.bodyLarge)
             } else {
                 ReasonBars(summary.reasons.map { (reason, count) -> stringResource(reason.label()) to count })
+            }
+        }
+        if (summary.thrownByCategory.isNotEmpty() || repeatProducts.isNotEmpty()) {
+            PlainCard(Modifier.testTag("card_insights_repeat_waste")) {
+                CardHeading(stringResource(R.string.insights_section_repeat_waste))
+                if (summary.thrownByCategory.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.insights_repeat_waste_categories),
+                        style = SpoilNotText.RowSupporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ReasonBars(
+                        summary.thrownByCategory.take(4).map { (cat, count) -> stringResource(cat.label()) to count },
+                    )
+                }
+                if (repeatProducts.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.insights_repeat_waste_products),
+                        style = SpoilNotText.RowSupporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ReasonBars(repeatProducts)
+                }
             }
         }
         Text(
@@ -185,6 +218,13 @@ private fun MonthCard(summary: InsightsSummary) {
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
+            if (month.usedRescued > 0) {
+                Text(
+                    pluralStringResource(R.plurals.insights_rescued_in_time, month.usedRescued, month.usedRescued),
+                    style = SpoilNotText.RowSupporting,
+                    modifier = Modifier.testTag("insights_rescued"),
+                )
+            }
         }
     }
 }
@@ -336,6 +376,14 @@ private fun StreakCard(summary: InsightsSummary) {
                     }
                     StreakSentence(stringResource(rest))
                 }
+            }
+            val best = summary.bestStreak
+            if (best != null && best > 0 && best != summary.daysWithoutWaste) {
+                Text(
+                    pluralStringResource(R.plurals.insights_best_streak, best, best),
+                    style = SpoilNotText.RowSupporting,
+                    modifier = Modifier.padding(top = 4.dp).testTag("insights_best_streak"),
+                )
             }
         }
     }

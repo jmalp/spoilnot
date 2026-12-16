@@ -663,6 +663,29 @@ export const STRINGS = {
   "recipe_cooked_amount_description": "Amount of %1$s to use, in %2$s",
   "join_request_approve_description": "Approve %1$s",
   "join_request_decline_description": "Decline %1$s",
+  "grocery_checked_by": "checked by %1$s",
+  "grocery_move_to_list": "Move to another list",
+  "grocery_move_dialog_title": "Move %1$s",
+  "grocery_moved_to_list": "Moved %1$s to %2$s.",
+  "grocery_reset_aisles": "Reset aisle order",
+  "grocery_aisles_reset": "Aisle order reset.",
+  "field_preferred_list": "Grocery list",
+  "preferred_list_default": "Default (%1$s)",
+  "action_copy_link": "Copy link",
+  "invite_link_copied": "Invite link copied.",
+  "invite_qr_show": "Show QR code",
+  "invite_qr_hide": "Hide QR code",
+  "invite_qr_description": "QR code to join %1$s",
+  "join_owner_label": "Owner: %1$s",
+  "insights_section_repeat_waste": "Most often thrown away",
+  "insights_repeat_waste_categories": "By category",
+  "insights_repeat_waste_products": "By item",
+  "settings_week_start": "Week starts on",
+  "settings_week_start_auto": "Automatic (%1$s)",
+  "settings_week_start_help": "The first day of each week in Plan. Automatic follows this phone's region.",
+  "settings_day_sunday": "Sunday",
+  "settings_day_monday": "Monday",
+  "pantry_more_for": "More actions for %1$s",
   "web_app_name": "Spoil Not",
   "web_coming_soon": "This part of Spoil Not for iPhone is on its way.",
   "web_update_ready": "A new version of Spoil Not is ready",
@@ -829,5 +852,13 @@ export const PLURALS = {
   "plan_copied_meals": {
     "one": "Copied %d meal from last week",
     "other": "Copied %d meals from last week"
+  },
+  "insights_best_streak": {
+    "one": "Best streak: %1$d day",
+    "other": "Best streak: %1$d days"
+  },
+  "insights_rescued_in_time": {
+    "one": "%1$d item rescued in time",
+    "other": "%1$d items rescued in time"
   }
 } as const;

@@ -252,13 +252,15 @@ for (let h = 0; h < HOUSEHOLDS; h++) {
 // document once, tombstones included. Before B25 every run read every user with reminders on: RUNS × (users + 1).
 const users = HOUSEHOLDS * PHONES;
 const TODAY_MEALS = 2;
+// Conditional recipes read when a household has expiring items on that day (15 recipes once per household).
+const DIGEST_RECIPES = 15;
 const pruned = TOMBSTONES_PER_DAY + EVENTS_PER_DAY + MEALS_EXPIRING_PER_DAY;
 const housekeeping = HOUSEHOLDS + HOUSEHOLDS * (3 + 1 + 4 + 2) + HOUSEHOLDS * pruned;
 const perHousehold = 1 + PHONES + 30 + 60 + 2 + 25 + 15 + 1 + TOMBSTONES + WEEK_MEALS + OTHER_MEALS; // + stats, meals
 const PROFILE_CHANGES = 1;
 const jobs = {
   runs: REMINDER_RUNS_PER_DAY * 3 + users + HOUSEHOLDS * PROFILE_CHANGES * 2,
-  digests: users * (1 + 3 + TODAY_MEALS),
+  digests: users * (1 + 3 + TODAY_MEALS) + HOUSEHOLDS * DIGEST_RECIPES,
   housekeeping,
   export: HOUSEHOLDS * perHousehold,
 };

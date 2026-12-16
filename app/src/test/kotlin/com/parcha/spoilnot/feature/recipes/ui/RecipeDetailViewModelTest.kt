@@ -1,6 +1,8 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
 import com.parcha.spoilnot.core.error.AppError
+import com.parcha.spoilnot.core.prefs.AppPreferences
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.HouseholdChange
 import com.parcha.spoilnot.core.write.HouseholdWriter
@@ -99,6 +101,9 @@ class RecipeDetailViewModelTest {
             val clock = java.time.Clock.systemUTC()
             val recipeService = RecipeService(writer)
             val pantryService = PantryService(writer, clock = clock)
+            val preferences = mockk<AppPreferences> {
+                every { weekStart } returns flowOf(WeekStart.Auto)
+            }
             val model = RecipeDetailViewModel(
                 recipeId = "r1",
                 session = session,
@@ -111,6 +116,7 @@ class RecipeDetailViewModelTest {
                 mealPlanService = MealPlanService(writer, pantryService, recipeService),
                 events = RecipeEvents(),
                 words = TEST_WORDS,
+                preferences = preferences,
                 clock = clock,
             )
             backgroundScope.launch { model.state.collect {} }

@@ -132,7 +132,10 @@ class GroceriesViewModel @Inject constructor(
             grocery.observeLists(it)
         }
     }.retryLoading(load, fallback = emptyList())
-    private val currentList = combine(lists, selectedListId) { all, selected ->
+    private val effectiveListId = combine(selectedListId, preferences.selectedGroceryListId) { chosen, saved ->
+        chosen ?: saved
+    }.distinctUntilChanged()
+    private val currentList = combine(lists, effectiveListId) { all, selected ->
         all.firstOrNull { it.id == selected } ?: all.firstOrNull { it.isDefault } ?: all.firstOrNull()
     }.distinctUntilChanged()
 
@@ -226,7 +229,10 @@ class GroceriesViewModel @Inject constructor(
     /** Retry on "Couldn't load": listens again at once. */
     fun retryLoad() = load.retry()
 
-    fun selectList(list: GroceryList) = selectedListId.update { list.id }
+    fun selectList(list: GroceryList) {
+        selectedListId.update { list.id }
+        viewModelScope.launch { preferences.setSelectedGroceryListId(list.id) }
+    }
 
     /** A quick add typed before the list and its own items loaded, flushed once ready (parity with web #192). */
     private val pendingQuickAdd = AtomicReference<Pair<String, () -> Unit>?>(null)
@@ -315,6 +321,20 @@ class GroceriesViewModel @Inject constructor(
         _messages.send(UiMessage(R.string.grocery_deleted, item.name, service.delete(hid, actor, id, item)))
     }
 
+    fun moveItem(item: GroceryItem, target: GroceryList) = act { hid, actor ->
+        val fromId = activeItemsListId() ?: return@act
+        service.moveItem(hid, actor, fromId, target.id, item)?.let { undo ->
+            _messages.send(UiMessage(R.string.grocery_moved_to_list, listOf(item.name, target.name), undo))
+        }
+    }
+
+    fun resetAisleOrder() = act { hid, actor ->
+        val list = state.value.list ?: return@act
+        service.resetAisleOrder(hid, actor, list)?.let { undo ->
+            _messages.send(UiMessage(R.string.grocery_aisles_reset, null, undo))
+        }
+    }
+
     fun clearChecked() = act { hid, actor ->
         val id = activeItemsListId() ?: return@act
         service.clearChecked(hid, actor, id, state.value.items)?.let {
@@ -334,7 +354,11 @@ class GroceriesViewModel @Inject constructor(
         service.edit(hid, actor, id, item, quantity, unit, note, category, name, state.value.pantry.products)
     }
 
-    fun createList(name: String) = act { hid, actor -> selectedListId.value = service.createList(hid, actor, name) }
+    fun createList(name: String) = act { hid, actor ->
+        val id = service.createList(hid, actor, name)
+        selectedListId.value = id
+        preferences.setSelectedGroceryListId(id)
+    }
 
     fun renameList(name: String) = act { hid, actor ->
         state.value.list?.let { service.renameList(hid, actor, it, name) }
@@ -344,6 +368,7 @@ class GroceriesViewModel @Inject constructor(
         val list = state.value.list ?: return@act
         service.deleteList(hid, actor, list)
         selectedListId.value = null
+        preferences.setSelectedGroceryListId(null)
     }
 
     /** Done shopping; the snackbar offers Undo (after v1, LOGIC-10). */

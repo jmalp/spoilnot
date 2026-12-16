@@ -99,6 +99,7 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.grocery.domain.AisleGuess
+import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.pantry.domain.Amounts
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DateType
@@ -139,6 +140,7 @@ fun AddItemSheet(
     prefill: Product? = null,
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
     initial: InitialItem? = null,
+    groceryLists: List<GroceryList> = emptyList(),
 ) {
     val sheet = rememberFormSheet()
     SpoilNotSheet(
@@ -153,6 +155,7 @@ fun AddItemSheet(
             today = today,
             prefill = prefill,
             initial = initial,
+            groceryLists = groceryLists,
             onSaveAndAddAnother = onSaveAndAddAnother,
             onSave = onSave,
         )
@@ -171,6 +174,7 @@ private class ItemFormState(
     keepAtLeast: String,
     buyQuantity: String,
     note: String = "",
+    preferredListId: String? = null,
 ) {
     var name by mutableStateOf(name)
     var quantity by mutableStateOf(quantity)
@@ -182,6 +186,7 @@ private class ItemFormState(
     var autoAdd by mutableStateOf(autoAdd)
     var keepAtLeast by mutableStateOf(keepAtLeast)
     var buyQuantity by mutableStateOf(buyQuantity)
+    var preferredListId by mutableStateOf(preferredListId)
     var submitted by mutableStateOf(false)
 
     /** Category was picked by hand, so the aisle guess no longer changes it (after v1, UX-09). */
@@ -205,6 +210,7 @@ private class ItemFormState(
         autoAdd = product.autoAddToGrocery
         keepAtLeast = product.minQuantity?.let(::formatQuantity).orEmpty()
         buyQuantity = product.buyQuantity?.let(::formatQuantity).orEmpty()
+        preferredListId = product.preferredListId
     }
 
     fun reset() {
@@ -218,6 +224,7 @@ private class ItemFormState(
         autoAdd = false
         keepAtLeast = ""
         buyQuantity = ""
+        preferredListId = null
         submitted = false
         categoryChosen = false
         locationChosen = false
@@ -245,7 +252,7 @@ private class ItemFormState(
                 listOf(
                     it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(), it.location.name,
                     it.autoAdd, it.keepAtLeast, it.buyQuantity, it.submitted, it.categoryChosen, it.locationChosen,
-                    it.note, it.expiryEdited,
+                    it.note, it.expiryEdited, it.preferredListId,
                 )
             },
             restore = { v ->
@@ -254,6 +261,7 @@ private class ItemFormState(
                     Category.valueOf(v[3] as String), (v[4] as String?)?.let(LocalDate::parse),
                     Location.valueOf(v[5] as String), v[6] as Boolean, v[7] as String, v[8] as String,
                     note = v.getOrNull(12) as? String ?: "",
+                    preferredListId = v.getOrNull(14) as? String,
                 ).also {
                     it.submitted = v[9] as Boolean
                     it.categoryChosen = v[10] as Boolean
@@ -274,6 +282,7 @@ fun AddItemForm(
     prefill: Product? = null,
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
     initial: InitialItem? = null,
+    groceryLists: List<GroceryList> = emptyList(),
     onSave: (StockDraft) -> Unit,
 ) {
     val form = rememberSaveable(saver = ItemFormState.Saver) {
@@ -322,6 +331,7 @@ fun AddItemForm(
             minQuantity = form.min.takeIf { form.autoAdd },
             autoAddToGrocery = form.autoAdd,
             buyQuantity = form.buy.takeIf { form.autoAdd },
+            preferredListId = form.preferredListId,
         )
     }
     FormSheetColumn(
@@ -363,6 +373,7 @@ fun AddItemForm(
             focusTrigger = focusTrigger,
             smartLocation = match == null,
             matchedProduct = match,
+            groceryLists = groceryLists,
         )
     }
 }
@@ -388,6 +399,7 @@ fun EditItemSheet(
     changed: ItemEditBase? = null,
     changedBy: String? = null,
     onReviewed: (ItemEditBase) -> Unit = {},
+    groceryLists: List<GroceryList> = emptyList(),
 ) {
     val sheet = rememberFormSheet()
     val form = rememberSaveable(saver = ItemFormState.Saver) {
@@ -402,6 +414,7 @@ fun EditItemSheet(
             keepAtLeast = product?.minQuantity?.let(::formatQuantity).orEmpty(),
             buyQuantity = product?.buyQuantity?.let(::formatQuantity).orEmpty(),
             note = batch.note.orEmpty(),
+            preferredListId = product?.preferredListId,
         ).also {
             it.categoryChosen = true
             it.locationChosen = true
@@ -434,6 +447,7 @@ fun EditItemSheet(
                                     autoAddToGrocery = form.autoAdd,
                                     minQuantity = form.min.takeIf { form.autoAdd },
                                     buyQuantity = form.buy.takeIf { form.autoAdd },
+                                    preferredListId = form.preferredListId,
                                 ),
                             )
                         }
@@ -459,6 +473,7 @@ fun EditItemSheet(
                 unitLockedTo = if (canChangeUnit) null else (product?.unit ?: batch.unit),
                 onChooseProduct = {},
                 allowZero = true,
+                groceryLists = groceryLists,
             )
         }
     }
@@ -503,6 +518,7 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
         autoAddToGrocery = autoAdd,
         minQuantity = min.takeIf { autoAdd },
         buyQuantity = buy.takeIf { autoAdd },
+        preferredListId = preferredListId,
     )
     val rebased = ItemEditWatch.rebase(draft, base, now)
     if (rebased.name != draft.name) name = rebased.name
@@ -512,6 +528,7 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
     expiry = rebased.expiryDate
     location = rebased.location
     note = rebased.note.orEmpty()
+    preferredListId = rebased.preferredListId
     val keepUntouched = draft.autoAddToGrocery == base.autoAddToGrocery && draft.minQuantity == base.minQuantity &&
         draft.buyQuantity == base.buyQuantity
     if (keepUntouched) {
@@ -534,6 +551,7 @@ private fun ItemFields(
     focusTrigger: Int = 0,
     smartLocation: Boolean = false,
     matchedProduct: Product? = null,
+    groceryLists: List<GroceryList> = emptyList(),
 ) {
     var noteOpen by rememberSaveable { mutableStateOf(form.note.isNotEmpty()) }
     val nameError = when {
@@ -614,7 +632,7 @@ private fun ItemFields(
             if (smartLocation && !form.locationChosen) form.location = it.defaultLocation()
         },
     )
-    AutoAddFields(form)
+    AutoAddFields(form, groceryLists)
     if (noteOpen || form.note.isNotEmpty()) {
         FormTextField(
             value = form.note,
@@ -648,7 +666,7 @@ private fun ItemFields(
  * while off, then Keep at least and Buy quantity while it is on.
  */
 @Composable
-private fun AutoAddFields(form: ItemFormState) {
+private fun AutoAddFields(form: ItemFormState, groceryLists: List<GroceryList> = emptyList()) {
     // The whole row toggles, so the label is a touch target too (DESIGN 6.8).
     Row(
         Modifier
@@ -690,6 +708,27 @@ private fun AutoAddFields(form: ItemFormState) {
                 error = if (form.submitted && !form.buyOk()) stringResource(R.string.error_number) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             )
+            if (groceryLists.size > 1) {
+                val defaultList = groceryLists.firstOrNull { it.isDefault }
+                val options: List<String?> = listOf(null) + groceryLists.filter { !it.isDefault }.map { it.id }
+                val current = form.preferredListId?.takeIf { id -> groceryLists.any { it.id == id } }
+                EnumDropdown(
+                    label = stringResource(R.string.field_preferred_list),
+                    value = current,
+                    options = options,
+                    optionLabel = { id ->
+                        if (id == null) {
+                            stringResource(
+                                R.string.preferred_list_default,
+                                defaultList?.name ?: stringResource(R.string.tab_groceries),
+                            )
+                        } else {
+                            groceryLists.firstOrNull { it.id == id }?.name ?: id
+                        }
+                    },
+                    onPick = { form.preferredListId = it },
+                )
+            }
         }
     }
 }
@@ -1028,6 +1067,9 @@ private fun LocationTile(location: Location, selected: Boolean, onClick: () -> U
         modifier
             .clip(shape)
             .background(if (selected) colors.primaryContainer else SpoilNotSurfaces.current.field)
+            .then(
+                if (selected) Modifier else Modifier.border(1.dp, colors.outlineVariant, shape),
+            )
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = LocationTileHeight)
             .padding(vertical = 8.dp, horizontal = 4.dp)

@@ -111,6 +111,15 @@
 .sn-invite-code {
   font-variant-numeric: tabular-nums;
 }
+.sn-invite-qr {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+.sn-invite-qr svg {
+  border-radius: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
 .sn-member {
   display: flex;
   align-items: center;

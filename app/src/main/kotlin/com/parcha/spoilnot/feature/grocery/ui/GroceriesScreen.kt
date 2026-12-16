@@ -143,8 +143,10 @@ fun GroceriesScreen(
     val snackbar = remember { SnackbarHostState() }
     var shopping by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var movingId by rememberSaveable { mutableStateOf<String?>(null) }
     var listDialog by rememberSaveable { mutableStateOf<ListDialog?>(null) }
     val editing = editingId?.let { id -> state.items.firstOrNull { it.id == id } }
+    val moving = movingId?.let { id -> state.items.firstOrNull { it.id == id } }
     val listState = rememberLazyListState()
     val clearText = { viewModel.setQuickAddText("") }
 
@@ -171,6 +173,8 @@ fun GroceriesScreen(
             onToggle = viewModel::toggle,
             onDelete = viewModel::delete,
             onEdit = { editingId = it.id },
+            onMove = { movingId = it.id },
+            onResetAisles = viewModel::resetAisleOrder,
         ),
     )
 
@@ -237,6 +241,34 @@ fun GroceriesScreen(
             reason = RestockEngine.reason(item, state.pantry),
         )
     }
+    moving?.let { item ->
+        val targets = state.lists.filter { it.id != state.list?.id }
+        AlertDialog(
+            onDismissRequest = { movingId = null },
+            title = {
+                Text(stringResource(R.string.grocery_move_dialog_title, item.name), style = SpoilNotText.DialogTitle)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    targets.forEach { target ->
+                        TextButton(
+                            onClick = {
+                                viewModel.moveItem(item, target)
+                                movingId = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(target.name, style = SpoilNotText.ButtonMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { movingId = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
     listDialog?.let { dialog ->
         ListDialogs(
             dialog,
@@ -262,6 +294,8 @@ internal data class GroceriesHandlers(
     val onToggle: (GroceryItem) -> Unit,
     val onDelete: (GroceryItem) -> Unit,
     val onEdit: (GroceryItem) -> Unit,
+    val onMove: (GroceryItem) -> Unit = {},
+    val onResetAisles: () -> Unit = {},
 )
 
 /**
@@ -293,7 +327,7 @@ internal fun GroceriesTab(
         onOpenSettings = onOpenSettings,
         modifier = modifier.testTag("screen_groceries"),
         // The list's name is the switcher (after v1; a bare list icon did not say which list this is).
-        titleContent = { ListMenu(state, handlers.onSelectList, handlers.onListDialog) },
+        titleContent = { ListMenu(state, handlers.onSelectList, handlers.onListDialog, handlers.onResetAisles) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
             if (checkedCount > 0) {
@@ -332,6 +366,7 @@ internal fun GroceriesTab(
                     onToggle = handlers.onToggle,
                     onDelete = handlers.onDelete,
                     onEdit = handlers.onEdit,
+                    onMove = if (state.lists.size > 1) handlers.onMove else null,
                 )
             }
         }
@@ -356,6 +391,7 @@ private fun GroceryList(
     onToggle: (GroceryItem) -> Unit,
     onDelete: (GroceryItem) -> Unit,
     onEdit: (GroceryItem) -> Unit,
+    onMove: ((GroceryItem) -> Unit)? = null,
 ) {
     // Held with the list the rows belong to, so both change in the same frame.
     val (view, viewListId) = rememberHeldWhileScrolling(state.view to state.itemsListId, listState)
@@ -370,15 +406,23 @@ private fun GroceryList(
         content = { it.copy(pendingSync = false) },
     )
     val page = SpoilNotSurfaces.current.page
+    val youLabel = stringResource(R.string.activity_you)
     val row = @Composable { item: GroceryItem, index: Int, count: Int, modifier: Modifier ->
         val position = segmentPosition(index, count)
+        val checkedByName = if (item.checked && item.checkedBy != null) {
+            if (item.checkedBy == state.myUid) youLabel else state.memberNames[item.checkedBy]
+        } else {
+            null
+        }
         GroceryRow(
             item = item,
             backInStock = item.id in state.backInStock,
             addedBy = state.addedBy[item.id],
+            checkedBy = checkedByName,
             onToggle = onToggle,
             onDelete = onDelete,
             onEdit = onEdit,
+            onMove = onMove,
             modifier = modifier
                 .padding(top = if (index > 0) ListGroupGap else 0.dp)
                 .remoteHighlight(item.id in remote, segmentShape(position)),
@@ -453,6 +497,8 @@ internal fun GroceryRow(
     onEdit: (GroceryItem) -> Unit,
     modifier: Modifier = Modifier,
     position: SegmentPosition = SegmentPosition.Only,
+    checkedBy: String? = null,
+    onMove: ((GroceryItem) -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -476,6 +522,7 @@ internal fun GroceryRow(
         },
         if (backInStock) stringResource(R.string.grocery_back_in_stock) else null,
         addedBy?.let { stringResource(R.string.grocery_added_by, it) },
+        checkedBy?.let { stringResource(R.string.grocery_checked_by, it) },
         item.note,
     ).joinToString(", ")
     val shape = segmentShape(position)
@@ -511,9 +558,9 @@ internal fun GroceryRow(
             Checkbox(checked = item.checked, onCheckedChange = null, modifier = Modifier.padding(4.dp))
             Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 NameLine(item)
-                SecondLine(item, backInStock, addedBy, onRemove = { onDelete(item) })
+                SecondLine(item, backInStock, addedBy, checkedBy, onRemove = { onDelete(item) })
             }
-            ItemMenu(item, onEdit, onDelete)
+            ItemMenu(item, onEdit, onDelete, onMove)
         }
     }
 }
@@ -552,7 +599,13 @@ private fun NameLine(item: GroceryItem) {
 
 /** Where the item came from as a label chip, Back in stock, who added it and its note (DESIGN 19.10). */
 @Composable
-private fun SecondLine(item: GroceryItem, backInStock: Boolean, addedBy: String?, onRemove: () -> Unit) {
+private fun SecondLine(
+    item: GroceryItem,
+    backInStock: Boolean,
+    addedBy: String?,
+    checkedBy: String? = null,
+    onRemove: () -> Unit,
+) {
     val source = when (item.source) {
         // What the app did by itself says so (after v1, UX-08; it said "Low stock", which read as a status). Back
         // in stock replaces it: one line, "Back in stock · Remove".
@@ -569,7 +622,7 @@ private fun SecondLine(item: GroceryItem, backInStock: Boolean, addedBy: String?
 
         ItemSource.Manual -> null
     }
-    if (source == null && !backInStock && addedBy == null && item.note == null) return
+    if (source == null && !backInStock && addedBy == null && checkedBy == null && item.note == null) return
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -581,6 +634,13 @@ private fun SecondLine(item: GroceryItem, backInStock: Boolean, addedBy: String?
         addedBy?.let {
             Text(
                 stringResource(R.string.grocery_added_by, it),
+                style = SpoilNotText.RowSupporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        checkedBy?.let {
+            Text(
+                stringResource(R.string.grocery_checked_by, it),
                 style = SpoilNotText.RowSupporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -694,7 +754,12 @@ private fun swipeAlignment(direction: SwipeToDismissBoxValue) =
 private fun existingAmount(existing: GroceryItem): String = amountText(existing.quantity ?: 1.0, existing.unit)
 
 @Composable
-private fun ItemMenu(item: GroceryItem, onEdit: (GroceryItem) -> Unit, onDelete: (GroceryItem) -> Unit) {
+private fun ItemMenu(
+    item: GroceryItem,
+    onEdit: (GroceryItem) -> Unit,
+    onDelete: (GroceryItem) -> Unit,
+    onMove: ((GroceryItem) -> Unit)? = null,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -709,6 +774,12 @@ private fun ItemMenu(item: GroceryItem, onEdit: (GroceryItem) -> Unit, onDelete:
                 open = false
                 onEdit(item)
             })
+            if (onMove != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.grocery_move_to_list)) }, onClick = {
+                    open = false
+                    onMove(item)
+                })
+            }
             DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = {
                 open = false
                 onDelete(item)
@@ -823,6 +894,7 @@ private fun ListMenu(
     state: GroceriesViewModel.UiState,
     onSelect: (GroceryList) -> Unit,
     onDialog: (ListDialog) -> Unit,
+    onResetAisles: () -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val name = state.list?.name ?: stringResource(R.string.tab_groceries)
@@ -863,8 +935,13 @@ private fun ListMenu(
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             state.lists.forEach { list ->
+                val label = if (list.id == state.list?.id && !state.loading) {
+                    "${list.name} (${state.toBuy})"
+                } else {
+                    list.name
+                }
                 DropdownMenuItem(
-                    text = { Text(list.name) },
+                    text = { Text(label) },
                     leadingIcon = {
                         if (list.id == state.list?.id) Icon(Icons.Rounded.Check, null) else Box(Modifier.size(24.dp))
                     },
@@ -883,6 +960,12 @@ private fun ListMenu(
                 open = false
                 onDialog(ListDialog.Rename)
             })
+            if (state.list?.aisleOrder.orEmpty().isNotEmpty()) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.grocery_reset_aisles)) }, onClick = {
+                    open = false
+                    onResetAisles()
+                })
+            }
             if (state.list?.isDefault == false) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.grocery_delete_list)) }, onClick = {
                     open = false

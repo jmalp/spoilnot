@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.feature.insights.domain
 
+import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import java.time.LocalDate
 import java.time.YearMonth
@@ -91,8 +92,39 @@ class InsightsTest {
 
     @Test
     fun `undo reverses a count in the same month`() {
-        val counted = StatsChange.thrownAway(LocalDate.of(2026, 10, 31), DiscardReason.Expired)
-        assertEquals(StatsChange.CountThrownAway(october, 31, DiscardReason.Expired, -1), StatsChange.undo(counted))
-        assertEquals(StatsChange.CountUsedUp(october, -1), StatsChange.undo(StatsChange.usedUp(today)))
+        val date = LocalDate.of(2026, 10, 31)
+        val counted = StatsChange.thrownAway(date, DiscardReason.Expired, category = Category.Dairy)
+        assertEquals(
+            StatsChange.CountThrownAway(october, 31, DiscardReason.Expired, -1, Category.Dairy, date),
+            StatsChange.undo(counted),
+        )
+        assertEquals(
+            StatsChange.CountUsedUp(october, -1, rescued = true),
+            StatsChange.undo(StatsChange.usedUp(today, rescued = true)),
+        )
+    }
+
+    @Test
+    fun `streak exceeds 6 months, tracks best streak, rescued count, and repeat categories`() {
+        val jan = MonthStats(
+            YearMonth.of(2026, 1),
+            used = 4,
+            thrown = mapOf(DiscardReason.Expired to 1),
+            thrownByDay = mapOf(10 to 1),
+            thrownByCategory = mapOf(Category.Produce to 1),
+        )
+        val oct = MonthStats(
+            october,
+            used = 6,
+            usedRescued = 3,
+            thrown = mapOf(DiscardReason.Spoiled to 2),
+            thrownByDay = mapOf(15 to 2),
+            thrownByCategory = mapOf(Category.Produce to 2, Category.Dairy to 1),
+        )
+        val summary = Insights.summary(listOf(jan, oct), today)
+        assertEquals(3, summary.daysWithoutWaste) // Oct 15 -> Oct 18
+        assertEquals(277, summary.bestStreak) // Jan 11..Oct 14 inclusive
+        assertEquals(3, summary.current.usedRescued)
+        assertEquals(listOf(Category.Produce to 2, Category.Dairy to 1), summary.thrownByCategory)
     }
 }

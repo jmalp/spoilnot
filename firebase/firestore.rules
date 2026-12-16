@@ -131,16 +131,18 @@ service cloud.firestore {
       allow get: if signedIn() && codeOk(code);
       allow list: if false;
       allow create: if signedIn() && codeOk(code)
-        && request.resource.data.keys().hasOnly(['householdId', 'householdName', 'active', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['householdId', 'householdName', 'ownerName', 'active', 'createdBy', 'createdAt'])
         && request.resource.data.createdBy == me()
         && request.resource.data.active is bool
         && s(request.resource.data.householdName, 1, 60)
+        && optS(request.resource.data, 'ownerName', 1, 40)
         && getAfter(hhPath(request.resource.data.householdId)).data.ownerUid == me()
         && getAfter(hhPath(request.resource.data.householdId)).data.inviteCode == code;
       allow update: if isOwner(resource.data.householdId)
-        && onlyChanges(['active', 'householdName'])
+        && onlyChanges(['active', 'householdName', 'ownerName'])
         && request.resource.data.active is bool
-        && s(request.resource.data.householdName, 1, 60);
+        && s(request.resource.data.householdName, 1, 60)
+        && optS(request.resource.data, 'ownerName', 1, 40);
       allow delete: if isOwner(resource.data.householdId);
     }
 
@@ -237,7 +239,8 @@ service cloud.firestore {
           let d = request.resource.data;
           return d.keys().hasOnly(['name', 'nameKey', 'category', 'defaultLocation', 'unit', 'minQuantity',
                 'autoAddToGrocery', 'buyQuantity', 'restockArmed', 'typicalShelfLifeDays', 'recentShelfLifeDays',
-                'shelfLifeByLocation', 'lastAddedQuantity', 'openedShelfLifeDays', 'aliases'].concat(auditFields()))
+                'shelfLifeByLocation', 'lastAddedQuantity', 'openedShelfLifeDays', 'aliases',
+                'preferredListId', 'thrownCount'].concat(auditFields()))
             && s(d.name, 1, 80)
             && optS(d, 'nameKey', 0, 200)
             && optS(d, 'category', 1, 40) && optS(d, 'unit', 1, 20)
@@ -251,7 +254,9 @@ service cloud.firestore {
             // After v1 (DESIGN 5.5): recipe names the household taught this product, each a name.
             && optStrList(d, 'aliases', 30, 30 * 80)
             // After v1 (DESIGN 5.2): days a product keeps once opened.
-            && optInt(d, 'openedShelfLifeDays', 1, 365);
+            && optInt(d, 'openedShelfLifeDays', 1, 365)
+            && optS(d, 'preferredListId', 1, 100)
+            && optInt(d, 'thrownCount', 0, 100000);
         }
         allow read: if isMember(hid);
         allow create, update: if memberWriteOk(hid) && productOk();
@@ -337,14 +342,39 @@ service cloud.firestore {
                 && (nd == od || (nd.diff(od).affectedKeys().size() == 1
                     && oneDayOk(nd, od, nd.diff(od).affectedKeys()))));
         }
+        function oneCategoryOk(nc, oc, c) {
+          return ('produce' in c && day(nc, oc, 'produce'))
+            || ('dairy' in c && day(nc, oc, 'dairy'))
+            || ('meat_fish' in c && day(nc, oc, 'meat_fish'))
+            || ('bakery' in c && day(nc, oc, 'bakery'))
+            || ('frozen' in c && day(nc, oc, 'frozen'))
+            || ('pantry_staples' in c && day(nc, oc, 'pantry_staples'))
+            || ('drinks' in c && day(nc, oc, 'drinks'))
+            || ('snacks' in c && day(nc, oc, 'snacks'))
+            || ('cooked' in c && day(nc, oc, 'cooked'))
+            || ('other' in c && day(nc, oc, 'other'));
+        }
+        function byCategoryOk(n, o) {
+          let nc = n.get('thrownByCategory', {});
+          let oc = o.get('thrownByCategory', {});
+          return !('thrownByCategory' in n)
+            || (nc is map
+                && nc.keys().hasOnly(['produce', 'dairy', 'meat_fish', 'bakery', 'frozen', 'pantry_staples', 'drinks', 'snacks', 'cooked', 'other'])
+                && (nc == oc || (nc.diff(oc).affectedKeys().size() == 1
+                    && oneCategoryOk(nc, oc, nc.diff(oc).affectedKeys()))));
+        }
         function statsOk() {
           let n = request.resource.data;
           let o = resource == null ? {} : resource.data;
           return n.keys().hasOnly(
-               ['used', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'updatedAt', 'updatedBy'])
-            && count(n, o, 'used') && count(n, o, 'expired') && count(n, o, 'spoiled')
+               ['used', 'usedRescued', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'thrownByCategory',
+                'lastThrownDate', 'updatedAt', 'updatedBy'])
+            && count(n, o, 'used') && count(n, o, 'usedRescued')
+            && count(n, o, 'expired') && count(n, o, 'spoiled')
             && count(n, o, 'didnt_like') && count(n, o, 'other')
-            && byDayOk(n, o);
+            && optDate(n, 'lastThrownDate')
+            && byDayOk(n, o)
+            && byCategoryOk(n, o);
         }
         allow read: if isMember(hid);
         allow create, update: if isMember(hid) && stamped()

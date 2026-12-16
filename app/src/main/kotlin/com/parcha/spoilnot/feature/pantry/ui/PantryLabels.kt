@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
+import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 
 /** Fixed status palette tones (DESIGN 6.4): week counts as fresh. */
@@ -107,10 +109,17 @@ fun chipText(expiry: LocalDate?, dateType: DateType, today: LocalDate): String {
     }
 }
 
-/** "Oct 20", or "Mar 2027" for a date in another year. */
-fun formatDate(date: LocalDate, today: LocalDate): String = date.format(
-    if (date.year == today.year) DateTimeFormatter.ofPattern("MMM d") else DateTimeFormatter.ofPattern("MMM yyyy"),
-)
+/** Localized short date: "Oct 20" (or "20 Oct" in en-GB), or "Mar 2027" for a date in another year. */
+fun formatDate(date: LocalDate, today: LocalDate): String {
+    val locale = Locale.getDefault()
+    val skeleton = if (date.year == today.year) "MMMd" else "MMMyyyy"
+    val fallback = if (date.year == today.year) "MMM d" else "MMM yyyy"
+    val pattern = runCatching { DateFormat.getBestDateTimePattern(locale, skeleton) }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?: fallback
+    return date.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
 
 @StringRes
 fun Location.label(): Int = when (this) {

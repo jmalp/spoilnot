@@ -40,6 +40,9 @@ sealed interface PantryChange : HouseholdChange {
     /** Remembers how long [productId] keeps once opened, without touching its other fields. */
     data class SetOpenedShelfLife(val productId: String, val days: Int) : PantryChange
 
+    /** Increments or decrements a product's repeat-waste counter. */
+    data class CountThrown(val productId: String, val delta: Int) : PantryChange
+
     /** Remembers that recipes call [productId] [alias] (a name key), without touching its other fields. */
     data class AddAlias(val productId: String, val alias: String) : PantryChange
 

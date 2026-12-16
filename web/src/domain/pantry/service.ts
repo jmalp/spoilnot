@@ -5,6 +5,7 @@ import { StatsChanges, type StatsChange } from '../insights/stats';
 import {
   addDays,
   compareStrings,
+  daysBetween,
   minDate,
   nullsLast,
   sortedWith,
@@ -46,6 +47,7 @@ export type StockDraft = {
   minQuantity: number | null;
   autoAddToGrocery: boolean;
   buyQuantity: number | null;
+  preferredListId?: string | null;
 };
 
 /** The Edit window: one purchase and its product together. */
@@ -60,6 +62,7 @@ export type ItemEdit = {
   autoAddToGrocery: boolean;
   minQuantity: number | null;
   buyQuantity: number | null;
+  preferredListId?: string | null;
 };
 
 /** Changes to a product from its detail screen. */
@@ -72,6 +75,7 @@ export type ProductEdit = {
   autoAddToGrocery: boolean;
   buyQuantity: number | null;
   typicalShelfLifeDays: number | null;
+  preferredListId?: string | null;
 };
 
 export type AddResult = { productId: string; batchId: string; merged: boolean };
@@ -87,6 +91,12 @@ const EPSILON = 1e-9;
 const undoOf = (...changes: Change[]): Undo => ({ changes });
 
 const cleanNote = (note: string | null) => note?.trim().slice(0, PantryLimits.MAX_NOTE_LENGTH).trim() || null;
+
+/** Used up within 0–3 days before expiry counts as "rescued in time". */
+function isRescued(expiryDate: LocalDate | null, today: LocalDate): boolean {
+  if (expiryDate === null || expiryDate < today) return false;
+  return daysBetween(today, expiryDate) <= 3;
+}
 
 function requireName(name: string): void {
   if (name === '' || name.length > PantryLimits.MAX_NAME_LENGTH) throw new Error('Invalid name');
@@ -152,6 +162,7 @@ export class PantryService {
         lastAddedQuantity: draft.quantity,
         aliases: [],
         openedShelfLifeDays: null,
+        ...(draft.preferredListId ? { preferredListId: draft.preferredListId } : {}),
       };
       changes.push({ type: 'pantry.createProduct', product });
     } else {
@@ -174,6 +185,7 @@ export class PantryService {
           typicalShelfLifeDays: ShelfLife.median(recent) ?? existing.typicalShelfLifeDays,
           // An amount in another unit would be meaningless in this one.
           lastAddedQuantity: unit === draft.unit ? draft.quantity : existing.lastAddedQuantity,
+          ...(draft.preferredListId !== undefined ? { preferredListId: draft.preferredListId } : {}),
         },
         draft.minQuantity,
         draft.autoAddToGrocery,
@@ -252,7 +264,8 @@ export class PantryService {
 
   /** Takes [amount] off [batch], which this phone's copy says is all of it; Undo puts it back. */
   private async takeTheRest(householdId: string, actor: Actor, batch: StockBatch, amount: number): Promise<Undo> {
-    const counted = StatsChanges.usedUp(this.today());
+    const today = this.today();
+    const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
     await this.write(householdId, actor, [{ type: 'pantry.addToBatch', batchId: batch.id, delta: -amount }, counted]);
     return undoOf(
       { type: 'pantry.addToBatch', batchId: batch.id, delta: amount, revive: true },
@@ -268,7 +281,8 @@ export class PantryService {
     extra: HouseholdChange[] = [],
     undoExtra: HouseholdChange[] = [],
   ): Promise<Undo> {
-    const counted = StatsChanges.usedUp(this.today());
+    const today = this.today();
+    const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
     const del: PantryChange = { type: 'pantry.deleteBatch', batchId: batch.id };
     const restore: PantryChange = { type: 'pantry.restoreBatch', batch };
     await this.writer.apply(householdId, actor, [del, counted, ...extra]);
@@ -352,7 +366,8 @@ export class PantryService {
       for (const batch of batches) {
         if (left <= EPSILON) break;
         if (left >= batch.quantity - EPSILON) {
-          const counted = StatsChanges.usedUp(this.today());
+          const today = this.today();
+          const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
           changes.push({ type: 'pantry.deleteBatch', batchId: batch.id }, counted);
           undo.push({ type: 'pantry.restoreBatch', batch }, StatsChanges.undo(counted));
           left -= batch.quantity;
@@ -392,6 +407,8 @@ export class PantryService {
     if (batches.length === 0) return null;
     const changes: HouseholdChange[] = [];
     const undo: HouseholdChange[] = [];
+    const today = this.today();
+    const thrownPerProduct = new Map<string, number>();
     for (const batch of batches) {
       const eventId = this.writer.newId();
       const del: PantryChange = { type: 'pantry.deleteBatch', batchId: batch.id };
@@ -404,15 +421,21 @@ export class PantryService {
         quantity: batch.quantity,
         reason,
       };
+      const counted = StatsChanges.thrownAway(today, reason, 1, batch.category);
       const restore: PantryChange = { type: 'pantry.restoreBatch', batch };
       const delEvent: PantryChange = { type: 'pantry.deleteEvent', eventId };
-      changes.push(del, log);
-      undo.push(restore, delEvent);
+      changes.push(del, log, counted);
+      undo.push(restore, delEvent, StatsChanges.undo(counted));
+      if (batch.productId) thrownPerProduct.set(batch.productId, (thrownPerProduct.get(batch.productId) ?? 0) + 1);
     }
-    // One count for all of them: one write to this month's stats instead of one each.
-    const counted = StatsChanges.thrownAway(this.today(), reason, batches.length);
-    changes.push(counted, ...extra);
-    undo.push(StatsChanges.undo(counted), ...undoExtra);
+    for (const [productId, delta] of thrownPerProduct) {
+      const bump: PantryChange = { type: 'pantry.countThrown', productId, delta };
+      const unbump: PantryChange = { type: 'pantry.countThrown', productId, delta: -delta };
+      changes.push(bump);
+      undo.push(unbump);
+    }
+    changes.push(...extra);
+    undo.push(...undoExtra);
     await this.writer.apply(householdId, actor, changes);
     return { changes: undo };
   }
@@ -487,6 +510,7 @@ export class PantryService {
       buyQuantity: edit.minQuantity !== null ? edit.buyQuantity : null,
       restockArmed: product.restockArmed || raised,
       typicalShelfLifeDays: edit.typicalShelfLifeDays,
+      ...(edit.preferredListId !== undefined ? { preferredListId: edit.preferredListId } : {}),
     };
     const changes: PantryChange[] = [];
     if (JSON.stringify(updated) !== JSON.stringify(product))
@@ -565,6 +589,9 @@ export class PantryService {
       if (renamed) p = { ...p, name, nameKey: key };
       if (unitChanged) p = { ...p, unit: edit.unit };
       if (categoryChanged) p = { ...p, category: edit.category };
+      if (edit.preferredListId !== undefined && (edit.preferredListId ?? null) !== (was.preferredListId ?? null)) {
+        p = { ...p, preferredListId: edit.preferredListId };
+      }
       if (keepChanged) {
         // An older staple (Keep at least without automatic add, from before the beta) keeps its Keep at least while
         // the switch stays off: the form never showed it (DECISIONS 2026-11-09).

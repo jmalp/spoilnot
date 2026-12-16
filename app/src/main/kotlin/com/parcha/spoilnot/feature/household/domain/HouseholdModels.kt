@@ -8,6 +8,13 @@ data class Household(val id: String, val name: String, val ownerUid: String, val
 
 data class Member(val uid: String, val displayName: String, val role: Role, val joinedAt: Instant?)
 
+/** Sorts household members owner-first, then alphabetically by display name (tie-broken by uid). */
+fun List<Member>.sortedForDisplay(): List<Member> = sortedWith(
+    compareBy<Member> { if (it.role == Role.Owner) 0 else 1 }
+        .thenBy { it.displayName.lowercase() }
+        .thenBy { it.uid },
+)
+
 enum class JoinRequestStatus { Pending, Approved, Declined }
 
 data class JoinRequest(
@@ -21,7 +28,12 @@ data class JoinRequest(
 )
 
 /** inviteCodes/{code}: what a person sees after typing a code. */
-data class InviteCode(val code: String, val householdId: String, val householdName: String)
+data class InviteCode(
+    val code: String,
+    val householdId: String,
+    val householdName: String,
+    val ownerName: String? = null,
+)
 
 /** The current user's own membership document, as watched by the membership watcher (DESIGN 9.1). */
 sealed interface Membership {

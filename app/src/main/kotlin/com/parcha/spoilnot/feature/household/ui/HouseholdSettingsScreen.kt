@@ -2,7 +2,9 @@ package com.parcha.spoilnot.feature.household.ui
 
 import android.content.Intent
 import android.text.format.DateUtils
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -82,6 +87,7 @@ import com.parcha.spoilnot.feature.household.domain.HouseholdRules
 import com.parcha.spoilnot.feature.household.domain.InviteCodes
 import com.parcha.spoilnot.feature.household.domain.JoinRequest
 import com.parcha.spoilnot.feature.household.domain.Member
+import com.parcha.spoilnot.feature.household.domain.QrCode
 import com.parcha.spoilnot.feature.household.domain.Role
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -379,10 +385,14 @@ private fun InviteCard(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val formatted = InviteCodes.format(code)
+    val inviteUrl = "https://spoilnot-prod.web.app/?join=$code"
     val copied = stringResource(R.string.code_copied)
+    val linkCopied = stringResource(R.string.invite_link_copied)
     val clipLabel = stringResource(R.string.invite_code_clip_label)
-    val shareText = stringResource(R.string.share_message, householdName, formatted)
+    val shareText = "${stringResource(R.string.share_message, householdName, formatted)}\n$inviteUrl"
     val codeDescription = stringResource(R.string.invite_code_description, formatted.toList().joinToString(" "))
+    val qrDescription = stringResource(R.string.invite_qr_description, householdName)
+    var showQr by rememberSaveable { mutableStateOf(false) }
 
     PlainCard(Modifier.testTag("card_invite")) {
         Text(
@@ -424,10 +434,65 @@ private fun InviteCard(
                 },
             )
         }
-        // New code only (after v1, R12 removed Pause joining): approval already guards joining.
-        if (isOwner) {
-            TextButton(onClick = onRegenerate, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.action_regenerate), style = SpoilNotText.ButtonMedium)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        clipboard.setClipEntry(ClipEntry(sensitiveClip(clipLabel, inviteUrl)))
+                        snackbar.showSnackbar(linkCopied)
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("button_copy_invite_link"),
+            ) {
+                Text(stringResource(R.string.action_copy_link), style = SpoilNotText.ButtonMedium)
+            }
+            TextButton(
+                onClick = { showQr = !showQr },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("button_toggle_qr"),
+            ) {
+                Text(
+                    stringResource(if (showQr) R.string.invite_qr_hide else R.string.invite_qr_show),
+                    style = SpoilNotText.ButtonMedium,
+                )
+            }
+            // New code only (after v1, R12 removed Pause joining): approval already guards joining.
+            if (isOwner) {
+                TextButton(onClick = onRegenerate, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_regenerate), style = SpoilNotText.ButtonMedium)
+                }
+            }
+        }
+        if (showQr) {
+            val matrix = remember(inviteUrl) { QrCode.encode(inviteUrl) }
+            Box(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .size(184.dp)
+                        .background(Color.White, RoundedCornerShape(12.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                        .semantics { contentDescription = qrDescription }
+                        .testTag("invite_qr"),
+                ) {
+                    val cell = size.minDimension / matrix.size
+                    for (r in 0 until matrix.size) {
+                        for (c in 0 until matrix.size) {
+                            if (matrix.isDark(r, c)) {
+                                drawRect(
+                                    color = Color.Black,
+                                    topLeft = Offset(c * cell, r * cell),
+                                    size = Size(cell + 0.5f, cell + 0.5f),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

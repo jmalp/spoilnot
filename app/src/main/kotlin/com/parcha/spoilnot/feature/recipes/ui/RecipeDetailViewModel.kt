@@ -3,6 +3,8 @@ package com.parcha.spoilnot.feature.recipes.ui
 import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.coroutines.retryLoading
+import com.parcha.spoilnot.core.prefs.AppPreferences
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.write.Undo
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
@@ -33,8 +35,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.WeekFields
-import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,13 +64,16 @@ class RecipeDetailViewModel @AssistedInject constructor(
     private val pantryService: PantryService,
     private val events: RecipeEvents,
     private val words: RecipeWords,
+    preferences: AppPreferences,
     private val clock: Clock,
 ) : RecipeScopeViewModel(session) {
-    private val firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    private val firstDayState: StateFlow<DayOfWeek> = preferences.weekStart
+        .map { it.firstDayOfWeek() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, WeekStart.Auto.firstDayOfWeek())
 
     fun today(): LocalDate = LocalDate.now(clock)
 
-    fun weekStart(): LocalDate = MealWeek.start(today(), firstDay)
+    fun weekStart(): LocalDate = MealWeek.start(today(), firstDayState.value)
 
     @AssistedFactory
     interface Factory {
@@ -169,7 +172,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
         val pantryData = cook.value.pantry
         act { hid, actor ->
             val today = today()
-            val start = MealWeek.start(today, firstDay)
+            val start = MealWeek.start(today, firstDayState.value)
             val todayMeal = withTimeoutOrNull(2_000L) {
                 runCatching { mealPlan.observe(hid, start, MealWeek.end(start)).first() }.getOrNull()
             }?.meals?.firstOrNull { it.date == today && it.recipeId == recipe.id && it.cookedAt == null }
@@ -201,7 +204,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
     fun planRecipe(date: LocalDate, slot: MealSlot, slotLabel: String, dayLabel: String) {
         val recipe = state.value.recipe ?: return
         act { hid, actor ->
-            val start = MealWeek.start(date, firstDay)
+            val start = MealWeek.start(date, firstDayState.value)
             val inSlot = withTimeoutOrNull(2_000L) {
                 runCatching { mealPlan.observe(hid, start, MealWeek.end(start)).first() }.getOrNull()
             }?.meals?.filter { it.date == date && it.slot == slot }.orEmpty()

@@ -399,6 +399,30 @@ describe('GroceryService', () => {
     ).rejects.toThrow();
     expect(writer.last).toEqual([]);
   });
+
+  it('moveItem moves an item to another list with Undo', async () => {
+    const milk = item('i1', 'Milk', { category: 'dairy' });
+    const undo = await service.moveItem('h', actor, 'g1', 'g2', milk);
+    expect(undo).not.toBeNull();
+    expect(writer.last).toEqual([
+      { type: 'grocery.createItem', listId: 'g2', item: { ...milk, id: 'id0', createdAt: null } },
+      { type: 'grocery.deleteItem', listId: 'g1', itemId: 'i1', tombstone: true },
+    ]);
+    expect(undo!.changes).toEqual([
+      { type: 'grocery.deleteItem', listId: 'g2', itemId: 'id0', tombstone: true },
+      { type: 'grocery.restoreItem', listId: 'g1', item: milk },
+    ]);
+    expect(await service.moveItem('h', actor, 'g1', 'g1', milk)).toBeNull();
+  });
+
+  it('resetAisleOrder clears a custom order with Undo and no-ops when already default', async () => {
+    const list = { id: 'g1', name: 'Groceries', isDefault: true, aisleOrder: ['dairy', 'produce'] as Category[] };
+    const undo = await service.resetAisleOrder('h', actor, list);
+    expect(undo).not.toBeNull();
+    expect(writer.last).toEqual([{ type: 'grocery.setAisleOrder', listId: 'g1', order: [] }]);
+    expect(undo!.changes).toEqual([{ type: 'grocery.setAisleOrder', listId: 'g1', order: ['dairy', 'produce'] }]);
+    expect(await service.resetAisleOrder('h', actor, { ...list, aisleOrder: [] })).toBeNull();
+  });
 });
 
 describe('GroceryLayout', () => {

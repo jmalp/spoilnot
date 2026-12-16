@@ -4,6 +4,7 @@ import { useAction, useNow, useObservable } from '../../core/hooks';
 import { str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
 import { HouseholdRules, InviteCodes, type Household, type JoinRequest, type Member } from '../../domain/household';
+import { encodeQr } from '../../domain/qr';
 import {
   Button,
   Dialog,
@@ -105,6 +106,7 @@ export function HouseholdSettingsScreen({ onBack }: { onBack: () => void }) {
             isOwner={isOwner}
             busy={action.busy}
             onCopied={() => snackbars.show(str('code_copied'))}
+            onLinkCopied={() => snackbars.show(str('invite_link_copied'))}
             onRegenerate={() => setConfirm({ kind: 'regenerate' })}
           />
           <MembersGroup
@@ -142,11 +144,13 @@ export function HouseholdSettingsScreen({ onBack }: { onBack: () => void }) {
             const uid = me.user.uid;
             switch (confirm.kind) {
               case 'regenerate':
-                return void action.run(() => households.regenerateInviteCode(household, uid, InviteCodes.generate()));
+                return void action.run(() =>
+                  households.regenerateInviteCode(household, uid, InviteCodes.generate(), me.displayName),
+                );
               case 'remove':
                 // The removed person knows the code, so it is replaced too (after v1, S5).
                 return void action.run(() =>
-                  households.removeMember(household, confirm.member.uid, uid, InviteCodes.generate()),
+                  households.removeMember(household, confirm.member.uid, uid, InviteCodes.generate(), me.displayName),
                 );
               case 'transfer':
                 return void action.run(() => households.transferOwnership(hid, uid, confirm.member.uid));
@@ -241,16 +245,21 @@ function InviteCard({
   isOwner,
   busy,
   onCopied,
+  onLinkCopied,
   onRegenerate,
 }: {
   household: Household;
   isOwner: boolean;
   busy: boolean;
   onCopied: () => void;
+  onLinkCopied: () => void;
   onRegenerate: () => void;
 }) {
+  const [showQr, setShowQr] = useState(false);
   const formatted = InviteCodes.format(household.inviteCode);
-  const shareText = str('share_message', household.name, formatted);
+  const inviteUrl = `${window.location.origin}/?join=${encodeURIComponent(household.inviteCode)}`;
+  const shareText = `${str('share_message', household.name, formatted)}\n${inviteUrl}`;
+  const qr = useMemo(() => (showQr ? encodeQr(inviteUrl) : null), [showQr, inviteUrl]);
   return (
     <PlainCard className="sn-invite" data-testid="card_invite">
       <h2 className="t-section-title">{str('invite_title')}</h2>
@@ -279,18 +288,55 @@ function InviteCard({
           className="t-button-medium"
           onClick={() => {
             // The iPhone's share sheet; browsers without one copy the message instead.
-            if (navigator.share) void navigator.share({ text: shareText }).catch(() => undefined);
+            if (navigator.share) void navigator.share({ text: shareText, url: inviteUrl }).catch(() => undefined);
             else void navigator.clipboard.writeText(shareText).then(onCopied, () => undefined);
           }}
         >
           {str('action_share')}
         </Button>
       </div>
-      {isOwner && (
-        <div className="sn-row">
+      <div className="sn-row">
+        <Button
+          variant="text"
+          large
+          className="t-button-medium"
+          data-testid="button_copy_invite_link"
+          onClick={() => void navigator.clipboard.writeText(inviteUrl).then(onLinkCopied, () => undefined)}
+        >
+          {str('action_copy_link')}
+        </Button>
+        <Button
+          variant="text"
+          large
+          className="t-button-medium"
+          data-testid="button_toggle_qr"
+          onClick={() => setShowQr((s) => !s)}
+        >
+          {str(showQr ? 'invite_qr_hide' : 'invite_qr_show')}
+        </Button>
+        {isOwner && (
           <Button variant="text" large className="t-button-medium" disabled={busy} onClick={onRegenerate}>
             {str('action_regenerate')}
           </Button>
+        )}
+      </div>
+      {qr && (
+        <div className="sn-invite-qr" data-testid="invite_qr">
+          <svg
+            viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`}
+            width={184}
+            height={184}
+            role="img"
+            aria-label={str('invite_qr_description', household.name)}
+            shapeRendering="crispEdges"
+          >
+            <rect x={-4} y={-4} width={qr.size + 8} height={qr.size + 8} fill="#ffffff" />
+            {qr.modules.map((dark, idx) =>
+              dark ? (
+                <rect key={idx} x={idx % qr.size} y={Math.floor(idx / qr.size)} width={1} height={1} fill="#000000" />
+              ) : null,
+            )}
+          </svg>
         </div>
       )}
     </PlainCard>

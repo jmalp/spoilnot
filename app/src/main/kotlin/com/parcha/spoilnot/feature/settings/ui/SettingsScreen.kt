@@ -60,6 +60,7 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.prefs.ThemeMode
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.feature.auth.domain.Units
 import com.parcha.spoilnot.feature.household.domain.ResetOutcome
 import com.parcha.spoilnot.feature.household.ui.DeleteAccountDialog
@@ -140,6 +141,7 @@ fun SettingsScreen(
             onThemeMode = { viewModel.setThemeMode(it) },
             onColorTheme = { viewModel.setColorTheme(it) },
             onUnits = viewModel::setUnits,
+            onWeekStart = { viewModel.setWeekStart(it) },
             onExport = viewModel::export,
             onCrashReports = { viewModel.setCrashReports(it) },
             onTakeTour = { viewModel.takeTour() },
@@ -221,6 +223,7 @@ internal class SettingsActions(
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onColorTheme: (ColorTheme) -> Unit = {},
     val onUnits: (Units) -> Unit = {},
+    val onWeekStart: (WeekStart) -> Unit = {},
     val onExport: () -> Unit = {},
     val onCrashReports: (Boolean) -> Unit = {},
     val onTakeTour: () -> Unit = {},
@@ -292,6 +295,7 @@ internal fun SettingsPage(
                 onThemeMode = actions.onThemeMode,
                 onColorTheme = actions.onColorTheme,
                 onUnits = actions.onUnits,
+                onWeekStart = actions.onWeekStart,
             )
             DataSection(
                 busy = state.busy,

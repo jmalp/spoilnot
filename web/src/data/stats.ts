@@ -13,14 +13,14 @@ import {
 import { distinctUntilChanged, map, switchMap, type Observable } from 'rxjs';
 import { monthStats, type MonthStats, type StatsRepository } from '../domain/insights/insights';
 import type { StatsChange } from '../domain/insights/stats';
-import { DISCARD_REASONS, type DiscardReason } from '../domain/pantry/models';
+import { CATEGORIES, DISCARD_REASONS, type Category, type DiscardReason } from '../domain/pantry/models';
 import type { YearMonth } from '../domain/time';
 import type { Actor, HouseholdChange } from '../domain/write';
 import { Stamps } from './delta-sync';
 import type { FirebaseSdk } from './firebase';
 import { querySnapshots, retryAfterOwnWrites } from './firestore-rx';
 import type { ChangeMapper } from './writer';
-import { mapEach, record } from './fields';
+import { date, mapEach, record } from './fields';
 
 export const statsPath = (hid: string) => `households/${hid}/stats`;
 
@@ -34,9 +34,17 @@ function toMonthStats(s: DocumentSnapshot): MonthStats | null {
     const d = Number(day);
     if (Number.isInteger(d) && d >= 1 && d <= 31 && count(n) > 0) byDay[d] = count(n);
   }
+  const byCategory: Partial<Record<Category, number>> = {};
+  for (const [cat, n] of Object.entries(record(s.get('thrownByCategory')) ?? {})) {
+    if (CATEGORIES.includes(cat as Category) && count(n) > 0) byCategory[cat as Category] = count(n);
+  }
   const thrown: Partial<Record<DiscardReason, number>> = {};
   for (const reason of DISCARD_REASONS) if (count(s.get(reason)) > 0) thrown[reason] = count(s.get(reason));
-  return monthStats(s.id, count(s.get('used')), thrown, byDay);
+  return monthStats(s.id, count(s.get('used')), thrown, byDay, {
+    usedRescued: count(s.get('usedRescued')),
+    thrownByCategory: byCategory,
+    lastThrownDate: date(s.get('lastThrownDate')),
+  });
 }
 
 export class FirestoreStatsRepository implements StatsRepository {
@@ -63,8 +71,16 @@ export const statsMapper: ChangeMapper = {
     if (!isStatsChange(change)) return false;
     const fields =
       change.type === 'stats.countUsedUp'
-        ? { used: increment(change.delta) }
-        : { [change.reason]: increment(change.delta), thrownByDay: { [String(change.day)]: increment(change.delta) } };
+        ? {
+            used: increment(change.delta),
+            ...(change.rescued ? { usedRescued: increment(change.delta) } : {}),
+          }
+        : {
+            [change.reason]: increment(change.delta),
+            thrownByDay: { [String(change.day)]: increment(change.delta) },
+            ...(change.category ? { thrownByCategory: { [change.category]: increment(change.delta) } } : {}),
+            ...(change.delta > 0 && change.date ? { lastThrownDate: change.date } : {}),
+          };
     batch.set(doc(db, statsPath(hid), change.month), { ...fields, ...Stamps.updated(actor) }, { merge: true });
     return true;
   },

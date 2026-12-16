@@ -21,19 +21,24 @@ export const GroceryRow = memo(function GroceryRow({
   item,
   backInStock,
   addedBy,
+  checkedBy,
   highlight,
   onToggle,
   onDelete,
   onEdit,
+  onMove,
 }: {
   item: GroceryItem;
   backInStock: boolean;
   /** The member who typed it in, when that was someone else. */
   addedBy: string | null;
+  /** The member who checked it off, shown in In cart. */
+  checkedBy: string | null;
   highlight: boolean;
   onToggle: (item: GroceryItem) => void;
   onDelete: (item: GroceryItem) => void;
   onEdit: (item: GroceryItem) => void;
+  onMove?: (item: GroceryItem) => void;
 }) {
   const wide = useWide();
   const swipe = useSwipe((direction) => (direction === 'right' ? onToggle(item) : onDelete(item)), {
@@ -64,6 +69,7 @@ export const GroceryRow = memo(function GroceryRow({
           : null,
     backInStock ? str('grocery_back_in_stock') : null,
     addedBy ? str('grocery_added_by', addedBy) : null,
+    checkedBy ? str('grocery_checked_by', checkedBy) : null,
     item.note,
     item.pendingSync ? str('pending_sync') : null,
   ]
@@ -101,7 +107,7 @@ export const GroceryRow = memo(function GroceryRow({
                 </span>
               )}
             </span>
-            {(source || backInStock || addedBy || item.note) && (
+            {(source || backInStock || addedBy || checkedBy || item.note) && (
               <span className="sn-grocery-row__details">
                 {source && <Chip text={str(source[0])} icon={source[1]} />}
                 {backInStock && (
@@ -125,6 +131,11 @@ export const GroceryRow = memo(function GroceryRow({
                     {str('grocery_added_by', addedBy)}
                   </span>
                 )}
+                {checkedBy && (
+                  <span className="t-row-supporting c-on-surface-variant" aria-hidden>
+                    {str('grocery_checked_by', checkedBy)}
+                  </span>
+                )}
                 {item.note && (
                   <span className="t-row-supporting c-on-surface-variant" aria-hidden>
                     {item.note}
@@ -146,7 +157,7 @@ export const GroceryRow = memo(function GroceryRow({
             />
           </span>
         )}
-        <ItemMenu item={item} onEdit={onEdit} onDelete={onDelete} />
+        <ItemMenu item={item} onEdit={onEdit} onDelete={onDelete} onMove={onMove} />
       </div>
     </div>
   );
@@ -190,10 +201,12 @@ function ItemMenu({
   item,
   onEdit,
   onDelete,
+  onMove,
 }: {
   item: GroceryItem;
   onEdit: (item: GroceryItem) => void;
   onDelete: (item: GroceryItem) => void;
+  onMove?: (item: GroceryItem) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -212,6 +225,15 @@ function ItemMenu({
             onEdit(item);
           }}
         />
+        {onMove && (
+          <MenuItem
+            label={str('grocery_move_to_list')}
+            onClick={() => {
+              setOpen(false);
+              onMove(item);
+            }}
+          />
+        )}
         <MenuItem
           label={str('action_delete')}
           onClick={() => {

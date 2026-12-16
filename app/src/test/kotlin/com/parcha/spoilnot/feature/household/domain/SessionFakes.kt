@@ -168,9 +168,16 @@ internal class FakeHouseholds(private val users: FakeUsers) : HouseholdRepositor
 
     override suspend fun rename(household: Household, newName: String) = error("unused")
 
-    override suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String) = error("unused")
+    override suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String, ownerName: String?) =
+        error("unused")
 
-    override suspend fun removeMember(household: Household, memberUid: String, ownerUid: String, newCode: String) {
+    override suspend fun removeMember(
+        household: Household,
+        memberUid: String,
+        ownerUid: String,
+        newCode: String,
+        ownerName: String?,
+    ) {
         removals += listOf(household.id, memberUid, ownerUid, newCode)
         members(household.id).value = members(household.id).value.filterNot { it.uid == memberUid }
         household(household.id).value = household.copy(inviteCode = newCode)

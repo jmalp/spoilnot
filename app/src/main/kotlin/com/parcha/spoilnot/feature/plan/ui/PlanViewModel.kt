@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.coroutines.LoadRetry
 import com.parcha.spoilnot.core.coroutines.retryLoading
+import com.parcha.spoilnot.core.prefs.AppPreferences
+import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
@@ -43,8 +45,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.WeekFields
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +88,7 @@ class PlanViewModel @Inject constructor(
     groceries: GroceryRepository,
     private val service: MealPlanService,
     private val recipeService: RecipeService,
+    preferences: AppPreferences,
     clock: Clock,
     private val words: RecipeWords,
 ) : ViewModel() {
@@ -113,8 +114,11 @@ class PlanViewModel @Inject constructor(
         }
     }
 
-    /** The phone's region decides the first day of the week (Sunday in the US, Monday in most places). */
-    private val firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    /** Settings > Appearance > Week starts on; Auto follows the phone's region. */
+    private val firstDayFlow: Flow<DayOfWeek> = preferences.weekStart
+        .map { it.firstDayOfWeek() }
+        .onStart { emit(WeekStart.Auto.firstDayOfWeek()) }
+        .distinctUntilChanged()
 
     /** How many weeks from this one are shown (0 = this week). */
     private val weekOffset = MutableStateFlow(0L)
@@ -125,9 +129,16 @@ class PlanViewModel @Inject constructor(
     /** "Couldn't load. Retry" (DESIGN 6.7): the week listens again instead of ending (after v1, REL-04). */
     private val load = LoadRetry()
 
-    val state: StateFlow<UiState> = combine(me, weekOffset, todayFlow(clock)) { me, offset, today ->
-        Triple(me, MealWeek.start(today, firstDay).plusWeeks(offset), today)
-    }.flatMapLatest { (me, start, today) ->
+    private data class WeekWindow(
+        val me: Session.InHousehold?,
+        val start: LocalDate,
+        val today: LocalDate,
+        val firstDay: DayOfWeek,
+    )
+
+    val state: StateFlow<UiState> = combine(me, weekOffset, todayFlow(clock), firstDayFlow) { me, offset, today, fd ->
+        WeekWindow(me, MealWeek.start(today, fd).plusWeeks(offset), today, fd)
+    }.flatMapLatest { (me, start, today, fd) ->
         if (me == null) return@flatMapLatest flowOf(UiState())
         combine(
             // Null only when the first listen fails, so the screen can say "Couldn't load" (DESIGN 6.7).
@@ -139,7 +150,7 @@ class PlanViewModel @Inject constructor(
             UiState(
                 loading = false,
                 weekStart = start,
-                isThisWeek = start == MealWeek.start(today, firstDay),
+                isThisWeek = start == MealWeek.start(today, fd),
                 days = MealWeek.build(start, plan.meals, today),
                 members = members.sortedWith(compareBy(NaturalOrder) { it.displayName }),
                 recipes = box,

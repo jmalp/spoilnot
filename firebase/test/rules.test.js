@@ -803,6 +803,15 @@ describe('insights stats', () => {
     await assertFails(setDoc(doc(db, path()), { used: 1 }));
     await assertFails(setDoc(doc(db, path()), counted('alice', { used: 1 })));
     await assertSucceeds(setDoc(doc(db, path()), counted('bob', { used: 0 })));
+    await assertSucceeds(setDoc(doc(db, path()), counted('bob', {
+      used: increment(1), usedRescued: increment(1),
+    }), { merge: true }));
+    await assertSucceeds(setDoc(doc(db, path()), counted('bob', {
+      expired: increment(1), thrownByDay: { 5: increment(1) }, thrownByCategory: { dairy: increment(1) },
+      lastThrownDate: '2026-10-05',
+    }), { merge: true }));
+    await assertFails(setDoc(doc(db, path()), counted('bob', { thrownByCategory: { unknown_cat: 1 } }), { merge: true }));
+    await assertFails(setDoc(doc(db, path()), counted('bob', { lastThrownDate: 'not-a-date' }), { merge: true }));
   });
 
   it('only the owner deletes counts (with the household)', async () => {
@@ -911,6 +920,12 @@ describe('opened batches', () => {
     })));
     await assertFails(setDoc(doc(db, `households/${HID}/products/sl4`), product('bob', {
       shelfLifeByLocation: { fridge: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    })));
+    await assertSucceeds(setDoc(doc(db, `households/${HID}/products/pref1`), product('bob', {
+      preferredListId: 'costco', thrownCount: 3,
+    })));
+    await assertFails(setDoc(doc(db, `households/${HID}/products/pref2`), product('bob', {
+      thrownCount: -1,
     })));
   });
 });

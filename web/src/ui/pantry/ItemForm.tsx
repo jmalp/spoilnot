@@ -14,6 +14,7 @@ import {
   type StockBatch,
 } from '../../domain/pantry/models';
 import { guessCategoryForNewProduct } from '../../domain/grocery/aisles';
+import type { GroceryList } from '../../domain/grocery/models';
 import { Amounts } from '../../domain/pantry/amounts';
 import { NameKey, ShelfLife } from '../../domain/pantry/rules';
 import { itemEditOf, rebaseEdit, type ItemEditBase } from '../../domain/pantry/edit-watch';
@@ -66,6 +67,7 @@ type FormState = {
   autoAdd: boolean;
   keepAtLeast: string;
   buyQuantity: string;
+  preferredListId: string | null;
   submitted: boolean;
 };
 
@@ -83,6 +85,7 @@ const emptyForm = (): FormState => ({
   autoAdd: false,
   keepAtLeast: '',
   buyQuantity: '',
+  preferredListId: null,
   submitted: false,
 });
 
@@ -101,6 +104,7 @@ function fillFrom(form: FormState, product: Product, today: LocalDate): FormStat
     autoAdd: product.autoAddToGrocery,
     keepAtLeast: product.minQuantity !== null ? formatQuantity(product.minQuantity) : '',
     buyQuantity: product.buyQuantity !== null ? formatQuantity(product.buyQuantity) : '',
+    preferredListId: product.preferredListId ?? null,
   };
 }
 
@@ -132,6 +136,7 @@ export function AddItemSheet({
   imperialFirst,
   prefill,
   initial = null,
+  groceryLists = [],
   onSave,
   onSaveAndAddAnother,
   onDismiss,
@@ -142,6 +147,7 @@ export function AddItemSheet({
   imperialFirst: boolean;
   prefill: Product | null;
   initial?: InitialItem | null;
+  groceryLists?: GroceryList[];
   onSave: (draft: StockDraft) => void;
   /** Optional rapid-entry action: saves the item, resets the form, and keeps the sheet open. */
   onSaveAndAddAnother?: (draft: StockDraft) => void;
@@ -209,6 +215,7 @@ export function AddItemSheet({
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       autoAddToGrocery: form.autoAdd,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
+      preferredListId: form.preferredListId,
     };
     if (addAnother && onSaveAndAddAnother) {
       onSaveAndAddAnother(draft);
@@ -243,6 +250,7 @@ export function AddItemSheet({
           today={today}
           imperialFirst={imperialFirst}
           unitLockedTo={unitLockedTo}
+          groceryLists={groceryLists}
           onChooseProduct={(p) => setForm(fillFrom(form, p, today))}
           allowZero={false}
           // The keyboard opens on Name (after v1, UX-09), except for a product chosen beforehand (an Out row).
@@ -269,6 +277,7 @@ export function EditItemSheet({
   canChangeUnit,
   today,
   imperialFirst,
+  groceryLists = [],
   onSave,
   onDismiss,
   base = itemEditOf({ batch, product }),
@@ -282,6 +291,7 @@ export function EditItemSheet({
   canChangeUnit: boolean;
   today: LocalDate;
   imperialFirst: boolean;
+  groceryLists?: GroceryList[];
   onSave: (edit: ItemEdit) => void;
   onDismiss: () => void;
   base?: ItemEdit;
@@ -303,6 +313,7 @@ export function EditItemSheet({
     autoAdd: product?.autoAddToGrocery === true,
     keepAtLeast: product?.minQuantity != null ? formatQuantity(product.minQuantity) : '',
     buyQuantity: product?.buyQuantity != null ? formatQuantity(product.buyQuantity) : '',
+    preferredListId: product?.preferredListId ?? null,
     submitted: false,
   });
   const save = () => {
@@ -321,6 +332,7 @@ export function EditItemSheet({
       autoAddToGrocery: form.autoAdd,
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
+      preferredListId: form.preferredListId,
     });
   };
   return (
@@ -350,6 +362,7 @@ export function EditItemSheet({
           today={today}
           imperialFirst={imperialFirst}
           unitLockedTo={canChangeUnit ? null : (product?.unit ?? batch.unit)}
+          groceryLists={groceryLists}
           onChooseProduct={() => undefined}
           allowZero
         />
@@ -389,6 +402,7 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     autoAddToGrocery: form.autoAdd,
     minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
     buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
+    preferredListId: form.preferredListId,
   };
   const rebased = rebaseEdit(draft, base, now);
   const keepUntouched =
@@ -404,6 +418,7 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     expiry: rebased.expiryDate,
     location: rebased.location,
     note: rebased.note ?? '',
+    preferredListId: rebased.preferredListId ?? null,
     ...(keepUntouched
       ? {
           autoAdd: now.autoAddToGrocery,
@@ -449,6 +464,7 @@ function ItemFields({
   today,
   imperialFirst,
   unitLockedTo,
+  groceryLists = [],
   onChooseProduct,
   allowZero,
   focusName = false,
@@ -460,6 +476,7 @@ function ItemFields({
   today: LocalDate;
   imperialFirst: boolean;
   unitLockedTo: QuantityUnit | null;
+  groceryLists?: GroceryList[];
   onChooseProduct: (p: Product) => void;
   allowZero: boolean;
   focusName?: boolean;
@@ -569,6 +586,26 @@ function ItemFields({
             supportingText={str('optional')}
             error={form.submitted && !buyOk(form) ? str('error_number') : undefined}
           />
+          {groceryLists.length > 1 && (
+            <SelectField
+              label={str('field_preferred_list')}
+              value={
+                form.preferredListId && groceryLists.some((l) => l.id === form.preferredListId)
+                  ? form.preferredListId
+                  : ''
+              }
+              options={['', ...groceryLists.filter((l) => !l.isDefault).map((l) => l.id)]}
+              optionLabel={(listId) => {
+                if (!listId) {
+                  const def = groceryLists.find((l) => l.isDefault);
+                  return str('preferred_list_default', def?.name ?? str('tab_groceries'));
+                }
+                return groceryLists.find((l) => l.id === listId)?.name ?? listId;
+              }}
+              onPick={(listId) => set({ preferredListId: listId === '' ? null : listId })}
+              testId="field_preferred_list"
+            />
+          )}
         </>
       )}
       {noteOpen || form.note !== '' ? (

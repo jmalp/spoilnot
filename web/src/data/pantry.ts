@@ -80,6 +80,8 @@ export function toProduct(s: DocumentSnapshot): Product {
     lastAddedQuantity: num(s.get('lastAddedQuantity')),
     aliases: strings(s.get('aliases')).map(NameKey.of),
     openedShelfLifeDays: num(s.get('openedShelfLifeDays')),
+    ...(str(s.get('preferredListId')) ? { preferredListId: str(s.get('preferredListId')) } : {}),
+    ...(num(s.get('thrownCount')) ? { thrownCount: Math.max(0, Math.trunc(num(s.get('thrownCount')) ?? 0)) } : {}),
     updatedBy: str(s.get('updatedBy')),
   };
 }
@@ -212,6 +214,7 @@ const productFields = (p: Product) => ({
   shelfLifeByLocation: p.shelfLifeByLocation ?? {},
   lastAddedQuantity: p.lastAddedQuantity,
   openedShelfLifeDays: p.openedShelfLifeDays,
+  preferredListId: p.preferredListId ?? null,
 });
 
 const batchFields = (b: StockBatch) => ({
@@ -282,6 +285,9 @@ export const pantryMapper: ChangeMapper = {
         break;
       case 'pantry.setOpenedShelfLife':
         batch.update(product(change.productId), { openedShelfLifeDays: change.days, ...stamp });
+        break;
+      case 'pantry.countThrown':
+        batch.update(product(change.productId), { thrownCount: increment(change.delta), ...stamp });
         break;
       case 'pantry.syncBatchProduct':
         batch.update(batchDoc(change.batchId), {

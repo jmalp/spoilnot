@@ -121,13 +121,13 @@ describe('PantryService', () => {
     );
     expect(repo.last).toEqual([
       { type: 'pantry.deleteBatch', batchId: 'e1' },
-      { type: 'stats.countUsedUp', month: MONTH, counter: MONTH, delta: 1 } satisfies StatsChange,
+      { type: 'stats.countUsedUp', month: MONTH, counter: MONTH, delta: 1, rescued: true } satisfies StatsChange,
       { type: 'pantry.addToBatch', batchId: 'e2', delta: -3 },
       extra,
     ]);
     expect(undo!.changes).toEqual([
       { type: 'pantry.restoreBatch', batch: soon },
-      { type: 'stats.countUsedUp', month: MONTH, counter: MONTH, delta: -1 },
+      { type: 'stats.countUsedUp', month: MONTH, counter: MONTH, delta: -1, rescued: true },
       { type: 'pantry.addToBatch', batchId: 'e2', delta: 3 },
       extra,
     ]);
@@ -244,34 +244,33 @@ describe('PantryService', () => {
       counter: MONTH,
       day: 12,
       reason: 'spoiled',
+      category: 'dairy',
+      date: '2026-10-12',
       delta: 1,
     };
     expect(repo.last[2]).toEqual(counted);
+    expect(repo.last[3]).toEqual({ type: 'pantry.countThrown', productId: 'milk', delta: 1 });
     expect(undo.changes).toEqual([
       { type: 'pantry.restoreBatch', batch: b },
       { type: 'pantry.deleteEvent', eventId: event.eventId },
       { ...counted, delta: -1 },
+      { type: 'pantry.countThrown', productId: 'milk', delta: -1 },
     ]);
   });
 
-  it('throwing away several is one plan, counted once (the writer sends it a step at a time), and one undo', async () => {
+  it('throwing away several is one plan, counted per batch category, and one undo', async () => {
     const a = batch('m1', 'milk', { inDays: -1 });
     const b = batch('y1', 'yogurt', { inDays: -3 });
     const undo = await service.throwAwayAll('h', actor, [a, b], 'expired');
-    const counted: StatsChange = {
-      type: 'stats.countThrownAway',
-      month: MONTH,
-      counter: MONTH,
-      day: 12,
-      reason: 'expired',
-      delta: 2,
-    };
-    expect(repo.last).toHaveLength(5);
     expect(ofType(repo.last, 'pantry.deleteBatch').map((c) => c.batchId)).toEqual(['m1', 'y1']);
     expect(ofType(repo.last, 'pantry.logEvent').filter((e) => e.reason === 'expired')).toHaveLength(2);
-    expect(repo.last.at(-1)).toEqual(counted);
+    expect(repo.last.filter((c) => c.type === 'stats.countThrownAway')).toHaveLength(2);
+    expect(ofType(repo.last, 'pantry.countThrown')).toEqual([
+      { type: 'pantry.countThrown', productId: 'milk', delta: 1 },
+      { type: 'pantry.countThrown', productId: 'yogurt', delta: 1 },
+    ]);
     expect(ofType(undo!.changes, 'pantry.restoreBatch').map((c) => c.batch)).toEqual([a, b]);
-    expect(undo!.changes.at(-1)).toEqual({ ...counted, delta: -2 });
+    expect(undo!.changes.filter((c) => c.type === 'stats.countThrownAway')).toHaveLength(2);
     expect(await service.throwAwayAll('h', actor, [], 'expired')).toBeNull();
   });
 

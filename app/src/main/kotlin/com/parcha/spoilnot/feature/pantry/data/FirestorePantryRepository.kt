@@ -160,6 +160,7 @@ class FirestorePantryRepository(
             "shelfLifeByLocation" to p.shelfLifeByLocation.entries.associate { (loc, list) -> loc.wire to list },
             "lastAddedQuantity" to p.lastAddedQuantity,
             "openedShelfLifeDays" to p.openedShelfLifeDays,
+            "preferredListId" to p.preferredListId,
         )
 
         fun batchFields(b: StockBatch) = mapOf(
@@ -195,6 +196,8 @@ class FirestorePantryRepository(
             lastAddedQuantity = double("lastAddedQuantity"),
             aliases = strings("aliases").map(NameKey::of),
             openedShelfLifeDays = long("openedShelfLifeDays")?.toInt(),
+            preferredListId = string("preferredListId"),
+            thrownCount = (long("thrownCount")?.toInt() ?: 0).coerceAtLeast(0),
             updatedBy = string("updatedBy"),
         )
 

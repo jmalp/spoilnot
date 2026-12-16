@@ -50,8 +50,8 @@ describe('the shapes a restore checks (DESIGN 13.4)', () => {
       name: 'Milk', nameKey: 'milk', category: 'Dairy', defaultLocation: 'fridge', unit: 'l', minQuantity: 1,
       autoAddToGrocery: true, buyQuantity: 2, restockArmed: false, typicalShelfLifeDays: 7, recentShelfLifeDays: [7, 6],
       shelfLifeByLocation: { fridge: [7, 6], freezer: [90] },
-      lastAddedQuantity: 1, openedShelfLifeDays: 4, aliases: ['whole milk'], createdAt: at, createdBy: 'u1',
-      updatedAt: at, updatedBy: 'u1', deletedAt: null,
+      lastAddedQuantity: 1, openedShelfLifeDays: 4, aliases: ['whole milk'], preferredListId: 'costco', thrownCount: 2,
+      createdAt: at, createdBy: 'u1', updatedAt: at, updatedBy: 'u1', deletedAt: null,
     }), null);
     assert.equal(refusal('stock', {
       productId: 'p1', productName: 'Milk', quantity: -1, expiryDate: null, dateType: 'best_before', location: 'other',
@@ -66,7 +66,10 @@ describe('the shapes a restore checks (DESIGN 13.4)', () => {
       date: '2026-11-25', slot: 'lunch', position: 0, recipeId: null, title: 'Soup', servings: null, cooks: ['u1'],
       note: null, cookedAt: at, cookedBy: 'u1',
     }), null);
-    assert.equal(refusal('stats', { used: 3, thrownByDay: { '1': 2, '31': 1 }, updatedBy: 'u1' }), null);
+    assert.equal(refusal('stats', {
+      used: 3, usedRescued: 1, thrownByDay: { '1': 2, '31': 1 }, thrownByCategory: { dairy: 2, produce: 1 },
+      lastThrownDate: '2026-11-25', updatedBy: 'u1',
+    }), null);
     assert.equal(refusal('groceryLists', { name: 'Groceries', isDefault: true, aisleOrder: ['Dairy'] }), null);
     assert.equal(idOk('stats', '2026-11'), true);
     assert.equal(idOk('products', 'aB3xYz'), true);

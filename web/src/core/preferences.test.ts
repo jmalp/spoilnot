@@ -12,6 +12,7 @@ describe('AppPreferences', () => {
       aisleHintDone: false,
       keyboardShortcuts: true,
       skippedGroceryKeys: [],
+      selectedGroceryListId: null,
     });
   });
 
@@ -31,10 +32,12 @@ describe('AppPreferences', () => {
       aisleHintDone: true,
       keyboardShortcuts: false,
       skippedGroceryKeys: ['paper towels', 'dish soap'],
+      selectedGroceryListId: 'costco',
     });
     expect(localStorage.getItem(PREFERENCE_KEYS.aisleHintDone)).toBe('true');
     expect(localStorage.getItem(PREFERENCE_KEYS.weekStart)).toBe('monday');
     expect(localStorage.getItem(PREFERENCE_KEYS.keyboardShortcuts)).toBe('false');
+    expect(localStorage.getItem(PREFERENCE_KEYS.selectedGroceryListId)).toBe('costco');
     expect(new AppPreferences(localStorage).get()).toEqual({
       themeMode: 'dark',
       colorTheme: 'fiery',
@@ -44,6 +47,7 @@ describe('AppPreferences', () => {
       aisleHintDone: true,
       keyboardShortcuts: false,
       skippedGroceryKeys: ['paper towels', 'dish soap'],
+      selectedGroceryListId: 'costco',
     });
   });
 

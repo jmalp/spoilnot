@@ -32,6 +32,7 @@ export const RestockEngine = {
     data: PantryData,
     defaultListId: string | null,
     cachedLowStockIds: Set<string>,
+    validListIds?: ReadonlySet<string>,
   ): (GroceryChange | PantryChange)[] {
     const changes: (GroceryChange | PantryChange)[] = [];
     for (const product of data.products) {
@@ -41,9 +42,13 @@ export const RestockEngine = {
       if (total >= min) {
         if (!product.restockArmed) changes.push({ type: 'pantry.setRestockArmed', productId: product.id, armed: true });
       } else if (product.restockArmed && defaultListId !== null) {
+        const targetListId =
+          product.preferredListId && (validListIds === undefined || validListIds.has(product.preferredListId))
+            ? product.preferredListId
+            : defaultListId;
         changes.push({
           type: 'grocery.upsertLowStock',
-          listId: defaultListId,
+          listId: targetListId,
           productId: product.id,
           name: product.name,
           nameKey: product.nameKey,
@@ -139,7 +144,13 @@ const DEBOUNCE_MS = 300;
 /** 1, 2, 4 … 32 seconds before listening again ([attempt] counts from 1), as the app's runner does. */
 export const resubscribeDelay = (attempt: number): number => 1_000 * 2 ** Math.min(Math.max(attempt - 1, 0), 5);
 
-type Input = { hid: string; actor: Actor; data: PantryData; listId: string | null };
+type Input = {
+  hid: string;
+  actor: Actor;
+  data: PantryData;
+  listId: string | null;
+  listIds: ReadonlySet<string>;
+};
 
 /**
  * Runs the RestockEngine while the user is in a household: on every change of the products and stock, debounced by
@@ -179,12 +190,20 @@ export class RestockRunner {
         distinctUntilChanged((a, b) => a?.hid === b?.hid && a?.actor.uid === b?.actor.uid),
         switchMap((context) => {
           if (!context) return EMPTY;
-          const defaultList = this.grocery.observeCachedLists(context.hid).pipe(
-            map((lists) => lists.find((l) => l.isDefault)?.id ?? null),
-            distinctUntilChanged(),
+          const listInfo = this.grocery.observeCachedLists(context.hid).pipe(
+            map((lists) => ({
+              listId: lists.find((l) => l.isDefault)?.id ?? null,
+              listIds: new Set(lists.map((l) => l.id)),
+            })),
+            distinctUntilChanged(
+              (a, b) =>
+                a.listId === b.listId &&
+                a.listIds.size === b.listIds.size &&
+                [...a.listIds].every((id) => b.listIds.has(id)),
+            ),
           );
-          return combineLatest([this.pantry.observeCached(context.hid), defaultList]).pipe(
-            map(([data, listId]): Input => ({ ...context, data, listId })),
+          return combineLatest([this.pantry.observeCached(context.hid), listInfo]).pipe(
+            map(([data, info]): Input => ({ ...context, data, listId: info.listId, listIds: info.listIds })),
             // A failed cache listener (a cache that can't be read) listens again later instead of stopping the
             // engine for the session.
             retry({ delay: (_error, attempt) => timer(resubscribeDelay(attempt)) }),
@@ -209,22 +228,22 @@ export class RestockRunner {
   private evaluate(input: Input): Observable<void> {
     // A first sync can deliver the products before the stock: every staple would look empty (DESIGN 9.6).
     if (input.data.serverRead !== true) return EMPTY;
-    const draft = RestockEngine.plan(input.data, input.listId, new Set());
+    const draft = RestockEngine.plan(input.data, input.listId, new Set(), input.listIds);
     if (draft.length === 0) return EMPTY;
     const wait = RestockEngine.delayMillis(this.lastOwnChangeAt, this.clock.now());
     return timer(wait).pipe(switchMap(() => from(this.write(input))));
   }
 
-  private async write({ hid, actor, data, listId }: Input): Promise<void> {
+  private async write({ hid, actor, data, listId, listIds }: Input): Promise<void> {
     try {
       // createdAt and createdBy are written only for items not already in the local cache (DESIGN 9.6).
       const cached = new Set<string>();
-      for (const change of RestockEngine.plan(data, listId, new Set())) {
-        if (change.type !== 'grocery.upsertLowStock' || listId === null) continue;
+      for (const change of RestockEngine.plan(data, listId, new Set(), listIds)) {
+        if (change.type !== 'grocery.upsertLowStock') continue;
         const id = GroceryRules.lowStockItemId(change.productId);
-        if (await this.grocery.isCached(hid, listId, id)) cached.add(id);
+        if (await this.grocery.isCached(hid, change.listId, id)) cached.add(id);
       }
-      const plan = RestockEngine.plan(data, listId, cached);
+      const plan = RestockEngine.plan(data, listId, cached, listIds);
       const key = JSON.stringify(plan);
       const now = this.clock.now();
       if (key === this.lastPlan && now - this.lastPlanAt < REPEAT_GUARD_MS) return;
