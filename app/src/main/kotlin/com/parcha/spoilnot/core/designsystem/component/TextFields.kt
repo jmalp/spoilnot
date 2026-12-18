@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
-import kotlinx.coroutines.yield
 
 /** The least height of a text field's box, and of a picker that looks like one. */
 val FieldMinHeight = 56.dp
@@ -61,7 +61,11 @@ val FieldMinHeight = 56.dp
 /** How thick a focused or wrong field's border is. */
 val FieldBorderWidth = 2.dp
 
-/** Bridges a value/onValueChange caller to Compose 1.13's [TextFieldState]-based fields with synchronous updates. */
+/**
+ * Bridges a value/onValueChange caller to Compose 1.13's [TextFieldState]-based fields without dropping fast typing.
+ * [pending] records edits already dispatched from the field so stale recompositions never overwrite newer keystrokes,
+ * while genuine external updates (clear, autocomplete, transformations) and rejected edits still sync back cleanly.
+ */
 @Composable
 internal fun rememberSyncedTextFieldState(
     value: String,
@@ -70,26 +74,44 @@ internal fun rememberSyncedTextFieldState(
     val state = rememberTextFieldState(initialText = value)
     val latestValue by rememberUpdatedState(value)
     val latestOnChange by rememberUpdatedState(onValueChange)
+    val pending = remember { ArrayDeque<String>() }
     val syncInput = remember {
         InputTransformation {
             val next = asCharSequence().toString()
-            if (next != latestValue) latestOnChange(next)
+            if (next != latestValue) {
+                if (pending.size >= 32) pending.removeFirst()
+                pending.addLast(next)
+                latestOnChange(next)
+            }
         }
     }
     LaunchedEffect(state) {
         snapshotFlow { state.text.toString() }.collect { text ->
             if (text != latestValue) {
-                latestOnChange(text)
-                yield()
-                if (state.text.toString() != latestValue) {
+                if (pending.lastOrNull() != text) {
+                    if (pending.size >= 32) pending.removeFirst()
+                    pending.addLast(text)
+                    latestOnChange(text)
+                }
+                // Wait a full frame so any recomposition from latestOnChange delivers the updated value; only revert
+                // if the caller genuinely rejected the edit and no newer keystrokes have arrived since.
+                withFrameNanos {}
+                if (state.text.toString() == text && text != latestValue) {
+                    pending.clear()
                     state.setTextAndPlaceCursorAtEnd(latestValue)
                 }
             }
         }
     }
     LaunchedEffect(value) {
-        if (state.text.toString() != value) {
-            state.setTextAndPlaceCursorAtEnd(value)
+        val idx = pending.indexOf(value)
+        if (idx >= 0) {
+            repeat(idx + 1) { pending.removeFirst() }
+        } else {
+            pending.clear()
+            if (state.text.toString() != value) {
+                state.setTextAndPlaceCursorAtEnd(value)
+            }
         }
     }
     return state to syncInput
