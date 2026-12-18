@@ -37,7 +37,7 @@ import {
   useSnackbars,
 } from '../kit';
 import { amountText, categoryLabel, unitLabel } from '../pantry/labels';
-import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../Scaffold';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { AddToPantryDrafts, type AddToPantryDraft } from './addToPantryDrafts';
@@ -323,8 +323,63 @@ export function GroceriesScreen({
   const suggestions = useMemo(() => GroceryLayout.suggestions(text, shown, pantryData), [text, shown, pantryData]);
 
   const checkedCount = view.inCart.length;
-  // In a wide window Add to pantry sits in In cart's header, by the items it adds, not floating (DESIGN 18.9).
+  // In a wide window In cart stays pinned in a right-hand pane beside the 2-column aisles (with Add to pantry in its header).
   const wide = useWide();
+  const clearChecked = () =>
+    list && actUndo(() => groceryService.clearChecked(hid, actor, list.id, shown), str('grocery_cleared'));
+  const cartAside =
+    wide && items !== null && items.length > 0 ? (
+      <div className="sn-aside-slot">
+        {checkedCount > 0 ? (
+          <section
+            className="sn-cart-pane"
+            aria-label={plural('grocery_in_cart', checkedCount, checkedCount)}
+            data-testid="groceries_cart_pane"
+          >
+            <div className="sn-cart-header sn-cart-pane__header" data-testid="cart_header">
+              <h2 className="sn-cart-header__heading">
+                <button
+                  type="button"
+                  className="sn-cart-header__toggle m3-state"
+                  aria-expanded={cartOpen}
+                  onClick={() => setCartOpen(!cartOpen)}
+                >
+                  <span className="t-group-heading sn-cart-header__label">
+                    {plural('grocery_in_cart', checkedCount, checkedCount)}
+                  </span>
+                  <Icon name={cartOpen ? 'round/expand_less' : 'round/expand_more'} />
+                </button>
+              </h2>
+              <Button variant="text" onClick={clearChecked} data-testid="button_clear_checked">
+                {str('grocery_clear_checked')}
+              </Button>
+              <Button
+                icon="round/inventory_2"
+                data-testid="button_add_to_pantry"
+                onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
+              >
+                {plural('grocery_add_to_pantry', checkedCount, checkedCount)}
+              </Button>
+            </div>
+            {cartOpen && (
+              <div className="sn-cart-pane__list">
+                <div className="sn-group">
+                  {view.inCart.map((item) => (
+                    <GroceryRow key={item.id} {...rowProps(item)} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        ) : (
+          <PaneHint
+            icon="outlined/shopping_cart"
+            message={str('web_groceries_cart_pane_hint')}
+            testId="groceries_cart_hint"
+          />
+        )}
+      </div>
+    ) : undefined;
   return (
     <TabScaffold
       title={
@@ -352,6 +407,7 @@ export function GroceriesScreen({
       innerScroll
       testId="screen_groceries"
       wide
+      aside={cartAside}
       bottomBar={
         !wide && checkedCount > 0 ? (
           <div className="sn-grocery-cart-bar">
@@ -372,44 +428,36 @@ export function GroceriesScreen({
       ) : (
         <OfflineBanner offline={pantryData.fromCache && items !== null} />
       )}
-      {lists && lists.length > 1 && (
-        <div className="sn-filter-row sn-filter-row--look" data-testid="grocery_list_chips">
-          {lists.map((l) => (
-            <SpoilNotFilterChip
-              key={l.id}
-              label={l.name}
-              selected={l.id === list?.id}
-              data-testid={`grocery_list_chip_${l.id}`}
-              onClick={() => onSelectList(l.id)}
-            />
-          ))}
-        </div>
-      )}
-      <QuickAddField text={text} onText={setText} suggestions={suggestions} onAdd={(value) => quickAdd(value)} />
+      <div className="sn-grocery-toolbar">
+        {lists && lists.length > 1 && (
+          <div className="sn-filter-row sn-filter-row--look sn-grocery-toolbar__chips" data-testid="grocery_list_chips">
+            {lists.map((l) => (
+              <SpoilNotFilterChip
+                key={l.id}
+                label={l.name}
+                selected={l.id === list?.id}
+                data-testid={`grocery_list_chip_${l.id}`}
+                onClick={() => onSelectList(l.id)}
+              />
+            ))}
+          </div>
+        )}
+        <QuickAddField text={text} onText={setText} suggestions={suggestions} onAdd={(value) => quickAdd(value)} />
+      </div>
       {items === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
       ) : items.length === 0 ? (
         <EmptyState icon="outlined/shopping_cart" message={str('grocery_empty')} />
+      ) : wide && view.aisles.length === 0 && checkedCount > 0 ? (
+        <EmptyState icon="round/check" message={plural('grocery_in_cart', checkedCount, checkedCount)} />
       ) : (
         <GroceryListView
           view={view}
           cartOpen={cartOpen}
+          showCart={!wide}
           onToggleCart={() => setCartOpen(!cartOpen)}
-          onClear={() =>
-            list && actUndo(() => groceryService.clearChecked(hid, actor, list.id, shown), str('grocery_cleared'))
-          }
+          onClear={clearChecked}
           row={rowProps}
-          addToPantry={
-            wide && checkedCount > 0 ? (
-              <Button
-                icon="round/inventory_2"
-                data-testid="button_add_to_pantry"
-                onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
-              >
-                {plural('grocery_add_to_pantry', checkedCount, checkedCount)}
-              </Button>
-            ) : undefined
-          }
           aisleHint={aisleHint}
           onAisleHintDone={() => preferences.set({ aisleHintDone: true })}
         />
@@ -649,6 +697,7 @@ function alreadyBody(request: QuickAdd, existing: GroceryItem): string {
 function GroceryListView({
   view,
   cartOpen,
+  showCart = true,
   onToggleCart,
   onClear,
   row,
@@ -658,6 +707,7 @@ function GroceryListView({
 }: {
   view: ReturnType<typeof GroceryLayout.of>;
   cartOpen: boolean;
+  showCart?: boolean;
   onToggleCart: () => void;
   onClear: () => void;
   row: (item: GroceryItem) => Parameters<typeof GroceryRow>[0];
@@ -688,7 +738,7 @@ function GroceryListView({
           </section>
         );
       })}
-      {inCart.length > 0 && (
+      {showCart && inCart.length > 0 && (
         <section
           className="sn-pantry-block sn-cart-block"
           aria-label={plural('grocery_in_cart', inCart.length, inCart.length)}

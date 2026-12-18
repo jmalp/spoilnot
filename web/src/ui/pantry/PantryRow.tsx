@@ -88,7 +88,7 @@ export const PantryItemRow = memo(function PantryItemRow({
   selected?: boolean;
   selectionMode?: boolean;
   multiSelected?: boolean;
-  onToggleSelect?: (b: StockBatch) => void;
+  onToggleSelect?: (b: StockBatch, shiftKey?: boolean) => void;
   qtyExpanded?: boolean;
   onToggleQty?: (batchId: string | null) => void;
 }) {
@@ -134,7 +134,7 @@ function PurchaseRow({
   selected: boolean;
   selectionMode: boolean;
   multiSelected: boolean;
-  onToggleSelect?: (b: StockBatch) => void;
+  onToggleSelect?: (b: StockBatch, shiftKey?: boolean) => void;
   qtyExpanded: boolean;
   onToggleQty?: (batchId: string | null) => void;
 }) {
@@ -197,13 +197,18 @@ function PurchaseRow({
           onPointerMove={cancelLongPress}
           onPointerUp={cancelLongPress}
           onPointerCancel={cancelLongPress}
-          onClick={() => {
+          onClick={(e) => {
             if (longPressed.current) {
               longPressed.current = false;
               return;
             }
+            if (e.shiftKey && onToggleSelect) {
+              e.preventDefault();
+              onToggleSelect(batch, true);
+              return;
+            }
             if (selectionMode) {
-              onToggleSelect?.(batch);
+              onToggleSelect?.(batch, false);
               return;
             }
             if (!swipe.wasDragged()) {

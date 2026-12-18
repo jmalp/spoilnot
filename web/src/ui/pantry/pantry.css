@@ -67,6 +67,11 @@
 
 /* Pantry in the 2026-11 look (step 3): the round search field and the chips on the page, the list as groups 12 px
    apart, 16 px from the sides. */
+.sn-pantry-toolbar {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
 .sn-pantry-search.sn-pantry-search--look {
   padding: 8px 16px 0;
   flex: none;

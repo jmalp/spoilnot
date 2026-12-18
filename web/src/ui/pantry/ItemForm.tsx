@@ -139,6 +139,7 @@ export function AddItemSheet({
   initial = null,
   groceryLists = [],
   customLocations = [],
+  paneHost = null,
   onSave,
   onSaveAndAddAnother,
   onDismiss,
@@ -151,6 +152,7 @@ export function AddItemSheet({
   initial?: InitialItem | null;
   groceryLists?: GroceryList[];
   customLocations?: readonly string[];
+  paneHost?: HTMLElement | null;
   onSave: (draft: StockDraft) => void;
   /** Optional rapid-entry action: saves the item, resets the form, and keeps the sheet open. */
   onSaveAndAddAnother?: (draft: StockDraft) => void;
@@ -229,7 +231,7 @@ export function AddItemSheet({
     }
   };
   return (
-    <BottomSheet label={str('add_item_title')} onDismiss={onDismiss} testId="sheet_add_item">
+    <BottomSheet label={str('add_item_title')} onDismiss={onDismiss} testId="sheet_add_item" paneHost={paneHost}>
       <FormSheetColumn
         look
         title={str('add_item_title')}

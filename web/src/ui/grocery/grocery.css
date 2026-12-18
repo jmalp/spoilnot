@@ -34,6 +34,11 @@
 }
 
 /* The quick-add field (DESIGN 19.10): the page's round field with a filled + at its end. */
+.sn-grocery-toolbar {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
 .sn-quick-add.sn-anchor {
   display: flex;
   flex: none;

@@ -21,6 +21,7 @@ import {
 } from '../../domain/pantry/items';
 import { checkEdit, itemEditOf, type ItemEditBase } from '../../domain/pantry/edit-watch';
 import { stepDelta, type Location, type PantryData, type Product, type StockBatch } from '../../domain/pantry/models';
+import { parsePantryQuickAdd } from '../../domain/pantry/quickAdd';
 import type { Undo } from '../../domain/write';
 import {
   Button,
@@ -29,6 +30,7 @@ import {
   IconButton,
   Menu,
   MenuItem,
+  PillField,
   Progress,
   SearchField,
   SpoilNotFilterChip,
@@ -174,31 +176,52 @@ export function PantryScreen({
     [] as string[],
   );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectToggle, setSelectToggle] = useState(false);
   const [bulkThrowing, setBulkThrowing] = useState(false);
   const [expandedQtyId, setExpandedQtyId] = useState<string | null>(null);
   const [listScrolled, setListScrolled] = useState(false);
+  const [quickText, setQuickText] = useState('');
+  const lastSelectedIdRef = useRef<string | null>(null);
+  const visibleOrderRef = useRef<string[]>([]);
   const liveBatchIds = useMemo(
     () => new Set((data?.batches ?? []).filter((b) => b.quantity > 0).map((b) => b.id)),
     [data],
   );
   const activeSelected = useMemo(() => selectedIds.filter((id) => liveBatchIds.has(id)), [selectedIds, liveBatchIds]);
-  const selectionMode = activeSelected.length > 0;
+  const selectionMode = selectToggle || activeSelected.length > 0;
   const selectedBatches = useMemo(() => {
     const set = new Set(activeSelected);
     return (data?.batches ?? []).filter((b) => set.has(b.id) && b.quantity > 0);
   }, [activeSelected, data]);
-  const toggleSelect = useCallback((b: StockBatch) => {
+  const clearSelection = useCallback(() => {
+    setSelectedIds([]);
+    setSelectToggle(false);
+    lastSelectedIdRef.current = null;
+  }, []);
+  const toggleSelect = useCallback((b: StockBatch, shiftKey = false) => {
     setExpandedQtyId(null);
+    const order = visibleOrderRef.current;
+    const anchor = lastSelectedIdRef.current;
+    if (shiftKey && anchor && order.includes(anchor) && order.includes(b.id)) {
+      const a = order.indexOf(anchor);
+      const c = order.indexOf(b.id);
+      const [start, end] = a < c ? [a, c] : [c, a];
+      const range = order.slice(start, end + 1);
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...range])));
+      lastSelectedIdRef.current = b.id;
+      return;
+    }
     setSelectedIds((prev) => (prev.includes(b.id) ? prev.filter((id) => id !== b.id) : [...prev, b.id]));
+    lastSelectedIdRef.current = b.id;
   }, []);
   useEffect(() => {
     if (!selectionMode) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedIds([]);
+      if (e.key === 'Escape') clearSelection();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectionMode]);
+  }, [selectionMode, clearSelection]);
   const resolveTargetListId = useCallback(
     async (preferredListId: string | null = null) => {
       const lists = await firstValueFrom(
@@ -249,15 +272,23 @@ export function PantryScreen({
     }),
     [act, pantryService, groceryService, resolveTargetListId, hid, actor, nav],
   );
+  const openAdd = useCallback((prefill: Product | null = null) => {
+    setEditing(null);
+    setAdding({ prefill });
+  }, []);
   const onOpen = useCallback(
-    (item: PantryItem) =>
-      item.kind === 'purchase'
-        ? setEditing({
-            batch: item.batch,
-            product: latest.current?.products.find((p) => p.id === item.batch.productId) ?? null,
-          })
-        : setAdding({ prefill: item.product }),
-    [],
+    (item: PantryItem) => {
+      if (item.kind === 'purchase') {
+        setAdding(null);
+        setEditing({
+          batch: item.batch,
+          product: latest.current?.products.find((p) => p.id === item.batch.productId) ?? null,
+        });
+      } else {
+        openAdd(item.product);
+      }
+    },
+    [openAdd],
   );
 
   // Members' names, only while the Edit window is open (it names who changed its item).
@@ -320,6 +351,7 @@ export function PantryScreen({
   const wide = useWide();
   const [asideHost, setAsideHost] = useState<HTMLDivElement | null>(null);
   const showingEdit = Boolean(editing && data && watch?.kind !== 'removed');
+  const showingAddInPane = Boolean(adding && data && wide && !empty);
   const dismissEdit = () => {
     const id = editing?.batch.id;
     setEditing(null);
@@ -365,11 +397,24 @@ export function PantryScreen({
   const aside =
     wide && data && !empty ? (
       <div className="sn-aside-slot" ref={setAsideHost}>
-        {!showingEdit && (
+        {!showingEdit && !showingAddInPane && (
           <PaneHint icon="outlined/kitchen" message={str('web_pantry_pane_hint')} testId="pantry_pane_hint" />
         )}
       </div>
     ) : undefined;
+
+  const submitQuickAdd = () => {
+    if (!data || quickText.trim() === '') return;
+    const draft = parsePantryQuickAdd(quickText, today, data.products, productsWithStock, customLocations);
+    if (!draft) return;
+    void pantryService.add(hid, actor, draft, data).then(
+      (result) => {
+        setQuickText('');
+        snackbars.show(str(result.merged ? 'added_merged_message' : 'added_message', draft.name));
+      },
+      (e: unknown) => snackbars.show(str(messageId(e))),
+    );
+  };
 
   return (
     <TabScaffold
@@ -396,7 +441,7 @@ export function PantryScreen({
               data-testid="button_add_item"
               title={str('web_shortcut_tooltip', str('action_add_item'), SHORTCUTS.add)}
               {...shortcutProps(SHORTCUTS.add, true)}
-              onClick={() => setAdding({ prefill: null })}
+              onClick={() => openAdd(null)}
             >
               {str('action_add_item')}
             </Button>
@@ -410,7 +455,7 @@ export function PantryScreen({
             label={str('action_add_item')}
             compact={listScrolled}
             data-testid="fab_add_item"
-            onClick={() => setAdding({ prefill: null })}
+            onClick={() => openAdd(null)}
           />
         ) : undefined
       }
@@ -429,7 +474,7 @@ export function PantryScreen({
             data-testid="button_add_first_item"
             title={wide ? str('web_shortcut_tooltip', str('action_add_first_item'), SHORTCUTS.add) : undefined}
             {...shortcutProps(SHORTCUTS.add, wide)}
-            onClick={() => setAdding({ prefill: null })}
+            onClick={() => openAdd(null)}
           >
             {str('action_add_first_item')}
           </Button>
@@ -443,7 +488,7 @@ export function PantryScreen({
                   icon="round/close"
                   label={str('action_clear_selection')}
                   data-testid="selection_clear"
-                  onClick={() => setSelectedIds([])}
+                  onClick={clearSelection}
                 />
                 <span className="t-card-title">
                   {plural('pantry_selected_count', activeSelected.length, activeSelected.length)}
@@ -453,10 +498,11 @@ export function PantryScreen({
                 <Button
                   variant="tonal"
                   icon="round/done"
+                  disabled={selectedBatches.length === 0}
                   data-testid="bulk_used_up"
                   onClick={() => {
                     const batchList = selectedBatches;
-                    setSelectedIds([]);
+                    clearSelection();
                     act(
                       () => pantryService.usedUpAll(hid, actor, batchList),
                       () => plural('undo_used_up_bulk', batchList.length, batchList.length),
@@ -468,6 +514,7 @@ export function PantryScreen({
                 <Button
                   variant="tonal"
                   icon="round/delete_outline"
+                  disabled={selectedBatches.length === 0}
                   data-testid="bulk_throw_away"
                   onClick={() => setBulkThrowing(true)}
                 >
@@ -476,10 +523,11 @@ export function PantryScreen({
                 <Button
                   variant="tonal"
                   icon="outlined/ac_unit"
+                  disabled={selectedBatches.length === 0}
                   data-testid="bulk_move_freezer"
                   onClick={() => {
                     const movable = selectedBatches.filter((b) => b.location !== 'freezer');
-                    setSelectedIds([]);
+                    clearSelection();
                     if (movable.length === 0) return;
                     act(
                       () => pantryService.moveAll(hid, actor, movable, 'freezer'),
@@ -493,16 +541,60 @@ export function PantryScreen({
             </div>
           ) : (
             <>
-              <div className="sn-pantry-search sn-pantry-search--look">
-                <SearchField
-                  value={query.search}
-                  onValueChange={(search) => setQuery({ ...query, search })}
-                  placeholder={str('pantry_search')}
-                  clearLabel={str('action_cancel')}
-                  testId="pantry_search"
-                  title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
-                  {...shortcutProps(SHORTCUTS.search, wide)}
-                />
+              <div className="sn-pantry-toolbar">
+                <div className="sn-pantry-search sn-pantry-search--look">
+                  <SearchField
+                    value={query.search}
+                    onValueChange={(search) => setQuery({ ...query, search })}
+                    placeholder={str('pantry_search')}
+                    clearLabel={str('action_cancel')}
+                    testId="pantry_search"
+                    title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
+                    {...shortcutProps(SHORTCUTS.search, wide)}
+                  />
+                </div>
+                {wide && (
+                  <div className="sn-pantry-quick-add">
+                    <PillField
+                      value={quickText}
+                      onValueChange={setQuickText}
+                      placeholder={str('web_pantry_quick_add_placeholder')}
+                      aria-label={str('web_pantry_quick_add_label')}
+                      autoComplete="off"
+                      data-testid="pantry_quick_add"
+                      leadingIcon="round/bolt"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          submitQuickAdd();
+                        }
+                      }}
+                      trailing={
+                        <button
+                          type="button"
+                          className="sn-pill-add m3-state"
+                          aria-label={str('action_add_item')}
+                          title={str('action_add_item')}
+                          disabled={quickText.trim() === ''}
+                          data-testid="pantry_quick_add_submit"
+                          onClick={submitQuickAdd}
+                        >
+                          <Icon name="round/add" />
+                        </button>
+                      }
+                    />
+                  </div>
+                )}
+                {wide && (
+                  <Button
+                    variant="text"
+                    className="sn-pantry-select-btn"
+                    data-testid="button_select_items"
+                    onClick={() => setSelectToggle(true)}
+                  >
+                    {str('web_pantry_select_items')}
+                  </Button>
+                )}
               </div>
               <div className="sn-filter-row sn-filter-row--look">
                 {/* No All chip: everything is the default, and tapping the chosen filter again goes back to it. */}
@@ -568,8 +660,12 @@ export function PantryScreen({
             actions={actions}
             onOpen={onOpen}
             selectedId={wide && editing ? editing.batch.id : null}
+            selectionMode={selectionMode}
             selectedIds={activeSelected}
             onToggleSelect={toggleSelect}
+            onVisibleOrder={(ids) => {
+              visibleOrderRef.current = ids;
+            }}
             expandedQtyId={selectionMode ? null : expandedQtyId}
             onToggleQty={setExpandedQtyId}
             onScrolledChange={setListScrolled}
@@ -585,6 +681,7 @@ export function PantryScreen({
           prefill={adding.prefill}
           groceryLists={cachedLists}
           customLocations={customLocations}
+          paneHost={wide && !empty ? asideHost : null}
           onDismiss={() => setAdding(null)}
           onSave={(draft) => {
             void pantryService.add(hid, actor, draft, data).then(
@@ -612,7 +709,7 @@ export function PantryScreen({
           titleOverride={plural('throw_away_bulk_title', selectedBatches.length, selectedBatches.length)}
           onReason={(reason) => {
             const batchList = selectedBatches;
-            setSelectedIds([]);
+            clearSelection();
             act(
               () => pantryService.throwAwayAll(hid, actor, batchList, reason),
               () => plural('undo_thrown_away_bulk', batchList.length, batchList.length),
@@ -712,8 +809,10 @@ function PantryList({
   actions,
   onOpen,
   selectedId,
+  selectionMode = false,
   selectedIds = [],
   onToggleSelect,
+  onVisibleOrder,
   expandedQtyId = null,
   onToggleQty,
   onScrolledChange,
@@ -726,14 +825,15 @@ function PantryList({
   onOpen: (item: PantryItem) => void;
   /** The batch open in the Edit pane (DESIGN 18.9). */
   selectedId: string | null;
+  selectionMode?: boolean;
   selectedIds?: readonly string[];
-  onToggleSelect?: (b: StockBatch) => void;
+  onToggleSelect?: (b: StockBatch, shiftKey?: boolean) => void;
+  onVisibleOrder?: (ids: string[]) => void;
   expandedQtyId?: string | null;
   onToggleQty?: (batchId: string | null) => void;
   onScrolledChange?: (scrolled: boolean) => void;
 }) {
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const selectionMode = selectedIds.length > 0;
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!scroller || !onScrolledChange) return;
@@ -767,6 +867,16 @@ function PantryList({
     (b) => ({ ...b, pendingSync: false }),
   );
   const blocks = useMemo(() => pantryBlocks(shown, shownQuery, showExpired), [shown, shownQuery, showExpired]);
+  useEffect(() => {
+    if (!onVisibleOrder) return;
+    const ids: string[] = [];
+    for (const block of blocks) {
+      for (const line of block.lines) {
+        if (line.kind === 'item' && line.item.kind === 'purchase') ids.push(line.item.batch.id);
+      }
+    }
+    onVisibleOrder(ids);
+  }, [blocks, onVisibleOrder]);
   // A new search, filter, sort or grouping starts the list at the top (owner, 2026-11-21), as on Android. Otherwise
   // the list keeps its place, and with nothing in Use first the default view and a filtered one share row keys, so a
   // filter taken off left the list on the filtered list's first row.
