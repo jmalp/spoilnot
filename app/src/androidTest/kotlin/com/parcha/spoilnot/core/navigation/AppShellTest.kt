@@ -33,7 +33,7 @@ class AppShellTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<HiltTestActivity>()
 
-    private val session = Session.InHousehold(AuthUser("u1", "u1@example.com", "Sam", true), "Sam", "h1", Role.Member)
+    private val session = Session.InHousehold(AuthUser("u1", "u1@example.com", "Sam"), "Sam", "h1", Role.Member)
 
     @Before
     fun noTour() = EmulatorSupport.skipAppTour()

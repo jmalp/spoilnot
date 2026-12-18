@@ -38,7 +38,7 @@ class HouseholdViewModelTest {
     private val auth = FakeAuth(events)
     private val users = FakeUsers()
     private val households = FakeHouseholds(users)
-    private val sam = AuthUser("sam", "sam@example.com", "Sam", emailVerified = true)
+    private val sam = AuthUser("sam", "sam@example.com", "Sam")
     private val home = Household("h1", "Home", "sam", "ABCDE23456")
     private val alex = Member("alex", "Alex", Role.Member, null)
 

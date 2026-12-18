@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -46,18 +45,12 @@ import com.parcha.spoilnot.core.designsystem.component.ErrorText
 import com.parcha.spoilnot.core.designsystem.component.HighlightCard
 import com.parcha.spoilnot.core.designsystem.component.LeafBadge
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
-import com.parcha.spoilnot.core.designsystem.component.ListSegment
-import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
 import com.parcha.spoilnot.core.designsystem.component.PasswordField
 import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
-import com.parcha.spoilnot.core.designsystem.component.RowLines
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
-import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.prefs.ThemeMode
 import com.parcha.spoilnot.core.prefs.WeekStart
@@ -137,7 +130,6 @@ fun SettingsScreen(
             onOpenHousehold = onOpenHousehold,
             onOpenNotifications = onOpenNotifications,
             onOpenAbout = onOpenAbout,
-            onResendVerification = viewModel::resendVerification,
             onThemeMode = { viewModel.setThemeMode(it) },
             onColorTheme = { viewModel.setColorTheme(it) },
             onUnits = viewModel::setUnits,
@@ -219,7 +211,6 @@ internal class SettingsActions(
     val onOpenHousehold: () -> Unit = {},
     val onOpenNotifications: () -> Unit = {},
     val onOpenAbout: () -> Unit = {},
-    val onResendVerification: () -> Unit = {},
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onColorTheme: (ColorTheme) -> Unit = {},
     val onUnits: (Units) -> Unit = {},
@@ -264,7 +255,7 @@ internal fun SettingsPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ErrorText(error)
-            AccountCard(content, state, actions.onResendVerification)
+            AccountCard(content)
             Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
                 ActionRow(
                     position = SegmentPosition.First,
@@ -329,11 +320,10 @@ internal fun SettingsPage(
 }
 
 /**
- * The account as Settings' highlight card (DESIGN 19.8, 19.12): the name's initial in a leaf, the name and the email,
- * and while the email isn't verified a nested row with Resend email.
+ * The account as Settings' highlight card (DESIGN 19.8, 19.12): the name's initial in a leaf, the name and the email.
  */
 @Composable
-private fun AccountCard(content: SettingsViewModel.Content?, state: SettingsViewModel.UiState, onResend: () -> Unit) {
+private fun AccountCard(content: SettingsViewModel.Content?) {
     val name = content?.displayName.orEmpty()
     HighlightCard(Modifier.testTag("card_account")) {
         Row(
@@ -360,39 +350,6 @@ private fun AccountCard(content: SettingsViewModel.Content?, state: SettingsView
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-            }
-        }
-        if (!state.emailVerified) {
-            ListSegment(
-                position = SegmentPosition.Only,
-                color = SpoilNotSurfaces.current.nestedRow,
-                outerCorner = SpoilNotCorners.NestedOuter,
-                minHeight = ListSegmentMinHeightOneLine,
-                contentPadding = PaddingValues(start = 16.dp, end = 6.dp),
-                modifier = Modifier.testTag("row_email_unverified"),
-            ) {
-                val lines = @Composable { modifier: Modifier ->
-                    RowLines(
-                        stringResource(R.string.email_unverified),
-                        if (state.verificationSent) stringResource(R.string.verification_sent) else null,
-                        modifier,
-                    )
-                }
-                val resend = @Composable {
-                    TextButton(onClick = onResend, enabled = !state.busy && !state.verificationSent) {
-                        Text(stringResource(R.string.action_resend_verification), style = SpoilNotText.ButtonMedium)
-                    }
-                }
-                // From 1.5× text the button goes under the words, so neither is squeezed (DESIGN 6.4).
-                if (isLargeText()) {
-                    Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
-                        lines(Modifier)
-                        resend()
-                    }
-                } else {
-                    lines(Modifier.weight(1f))
-                    resend()
-                }
             }
         }
     }

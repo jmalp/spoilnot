@@ -49,7 +49,7 @@ class TourUiTest {
 
     @Inject lateinit var preferences: AppPreferences
 
-    private val session = Session.InHousehold(AuthUser("u1", "u1@example.com", "Sam", true), "Sam", "h1", Role.Member)
+    private val session = Session.InHousehold(AuthUser("u1", "u1@example.com", "Sam"), "Sam", "h1", Role.Member)
 
     private fun str(id: Int, vararg args: Any) =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)

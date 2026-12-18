@@ -53,7 +53,7 @@ class RestockRunnerTest {
 
     private val session = mockk<SessionManager> {
         every { session } returns MutableStateFlow(
-            Session.InHousehold(AuthUser("u1", null, "Sam", true), "Sam", "h1", Role.Owner),
+            Session.InHousehold(AuthUser("u1", null, "Sam"), "Sam", "h1", Role.Owner),
         )
     }
 

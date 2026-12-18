@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { combineLatest, map } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useAction, useObservable } from '../../core/hooks';
@@ -65,8 +65,6 @@ export function SettingsScreen({
   const wide = useWide();
   const snackbars = useSnackbars();
   const action = useAction();
-  const [verified, setVerified] = useState(me.user.emailVerified);
-  const [verificationSent, setVerificationSent] = useState(false);
   const deleteAccount = useDeleteAccount();
   const [clearStep, setClearStep] = useState<ClearStep>('none');
   // Sign out asks first when changes haven't synced yet (after v1).
@@ -88,31 +86,12 @@ export function SettingsScreen({
     ),
     null,
   );
-  // A verified email shows once the account is refreshed (reload).
-  useEffect(() => {
-    void auth.reload().then(
-      (user) => user && setVerified(user.emailVerified),
-      () => undefined,
-    );
-  }, [auth]);
 
   return (
     <DetailScaffold title={str('settings')} onBack={onBack} header="pushed" testId="screen_settings">
       <div className="sn-settings">
         <ErrorText text={clearStep === 'none' && action.error ? str(action.error) : null} />
-        <AccountCard
-          name={me.displayName}
-          email={me.user.email ?? ''}
-          verified={verified}
-          verificationSent={verificationSent}
-          busy={action.busy}
-          onResend={() =>
-            void action.run(async () => {
-              await auth.sendEmailVerification();
-              setVerificationSent(true);
-            })
-          }
-        />
+        <AccountCard name={me.displayName} email={me.user.email ?? ''} />
         <ListGroup>
           <ActionRow
             icon="round/group"
@@ -273,24 +252,9 @@ export function SettingsScreen({
 }
 
 /**
- * The account as Settings' highlight card (DESIGN 19.8, 19.12): the name's initial in a leaf, the name and the email,
- * and while the email isn't verified a nested row with Resend email (under the words from 1.5× text).
+ * The account as Settings' highlight card (DESIGN 19.8, 19.12): the name's initial in a leaf, the name and the email.
  */
-function AccountCard({
-  name,
-  email,
-  verified,
-  verificationSent,
-  busy,
-  onResend,
-}: {
-  name: string;
-  email: string;
-  verified: boolean;
-  verificationSent: boolean;
-  busy: boolean;
-  onResend: () => void;
-}) {
+function AccountCard({ name, email }: { name: string; email: string }) {
   const initial = name.trim().charAt(0).toUpperCase();
   return (
     <HighlightCard className="sn-account-card" data-testid="card_account">
@@ -303,21 +267,6 @@ function AccountCard({
           </span>
         </div>
       </div>
-      {!verified && (
-        <ListGroup nested>
-          <div className="sn-segment sn-account-card__unverified" data-testid="row_email_unverified">
-            <span className="sn-row-lines">
-              <span className="t-row-title">{str('email_unverified')}</span>
-              {verificationSent && (
-                <span className="t-row-supporting c-on-surface-variant">{str('verification_sent')}</span>
-              )}
-            </span>
-            <Button variant="text" className="t-button-medium" disabled={busy || verificationSent} onClick={onResend}>
-              {str('action_resend_verification')}
-            </Button>
-          </div>
-        </ListGroup>
-      )}
     </HighlightCard>
   );
 }

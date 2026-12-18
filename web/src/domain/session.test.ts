@@ -14,7 +14,7 @@ import type {
 import { DeviceSync, type PushIdentity, type StoredFlag } from './notifications';
 import { LOADING, SessionManager, SIGNED_OUT, type Session } from './session';
 
-const sam: AuthUser = { uid: 'sam', email: 'sam@example.com', displayName: 'Sam', emailVerified: false };
+const sam: AuthUser = { uid: 'sam', email: 'sam@example.com', displayName: 'Sam' };
 const pending: PendingJoin = { householdId: 'h1', householdName: 'The Smiths', code: 'ABCDE23456' };
 const profile = (householdId: string | null, pendingJoin: PendingJoin | null = null): UserProfile => ({
   uid: 'sam',
@@ -49,8 +49,6 @@ class FakeAuth implements AuthRepository {
     if (this.signInResult) this.user.next(this.signInResult);
   };
   sendPasswordReset = async () => undefined;
-  sendEmailVerification = async () => undefined;
-  reload = async () => this.user.value;
   /** The account signIn signs in to (null keeps the current user). */
   signInResult: AuthUser | null = null;
   verifyPassword = async (password: string) => {

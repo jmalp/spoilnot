@@ -19,7 +19,7 @@
   margin-top: 4px;
 }
 
-/* The account: the initial in a leaf, the name and the email, and Email not verified as a nested row. */
+/* The account: the initial in a leaf, the name and the email. */
 .sn-account-card__who {
   display: flex;
   align-items: center;
@@ -35,19 +35,6 @@
 }
 .sn-account-card__email {
   font-weight: 600;
-}
-.sn-account-card__unverified {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 56px;
-  padding: 0 6px 0 16px;
-}
-/* From 1.5x text Resend email goes under the words, so neither is squeezed (A11Y-04). */
-:root[data-large-text] .sn-account-card__unverified {
-  flex-direction: column;
-  align-items: flex-start;
-  padding-bottom: 6px;
 }
 
 /* Appearance: a plain card, its choices 18 px apart. */

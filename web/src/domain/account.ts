@@ -1,7 +1,7 @@
 // Accounts and profiles (DESIGN 5.1, 8.2), ported from feature/auth/domain.
 
 /** The signed-in account, without Firebase types. */
-export type AuthUser = { uid: string; email: string | null; displayName: string | null; emailVerified: boolean };
+export type AuthUser = { uid: string; email: string | null; displayName: string | null };
 
 export type Units = 'metric' | 'imperial';
 
@@ -57,14 +57,11 @@ export interface AuthRepository {
   /** The signed-in user, or null; emits on sign-in and sign-out. */
   readonly authUser$: import('rxjs').Observable<AuthUser | null>;
   currentUser(): AuthUser | null;
-  /** Creates the account, sets its display name and sends a verification email; leaves the user signed in. */
+  /** Creates the account and sets its display name; leaves the user signed in. */
   signUp(displayName: string, email: string, password: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   /** Succeeds whether or not the address has an account (no email enumeration). */
   sendPasswordReset(email: string): Promise<void>;
-  sendEmailVerification(): Promise<void>;
-  /** Refreshes the current user, for example to pick up a verified email. */
-  reload(): Promise<AuthUser | null>;
   /** Checks the password without touching the current sign-in; throws invalidCredentials when it does not match. */
   verifyPassword(password: string): Promise<void>;
   reauthenticate(password: string): Promise<void>;

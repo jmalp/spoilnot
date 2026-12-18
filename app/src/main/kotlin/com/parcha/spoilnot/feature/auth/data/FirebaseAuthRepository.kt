@@ -36,8 +36,6 @@ class FirebaseAuthRepository @Inject constructor(private val auth: FirebaseAuth)
     override suspend fun signUp(displayName: String, email: String, password: String) = mapped {
         val user = checkNotNull(auth.createUserWithEmailAndPassword(email, password).await().user)
         user.updateProfile(userProfileChangeRequest { this.displayName = displayName }).await()
-        // Verification is encouraged, not required (DESIGN 5.1); a failed send must not fail sign-up.
-        runCatching { user.sendEmailVerification().await() }
         Unit
     }
 
@@ -53,16 +51,6 @@ class FirebaseAuthRepository @Inject constructor(private val auth: FirebaseAuth)
             // Same outcome as success, so the screen never reveals whether an account exists.
         }
         Unit
-    }
-
-    override suspend fun sendEmailVerification() = mapped {
-        auth.currentUser?.sendEmailVerification()?.await()
-        Unit
-    }
-
-    override suspend fun reload(): AuthUser? = mapped {
-        auth.currentUser?.reload()?.await()
-        currentUser
     }
 
     override suspend fun verifyPassword(password: String) = mapped {
@@ -127,4 +115,4 @@ class FirebaseAuthRepository @Inject constructor(private val auth: FirebaseAuth)
     }
 }
 
-private fun FirebaseUser.toAuthUser() = AuthUser(uid, email, displayName, isEmailVerified)
+private fun FirebaseUser.toAuthUser() = AuthUser(uid, email, displayName)

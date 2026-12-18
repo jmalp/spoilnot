@@ -54,7 +54,7 @@ class RecipeBrowserViewModelTest {
         households.membership("h1", "sam").value = Membership.Active(Role.Owner)
         households.household("h1").value = Household("h1", "Home", "sam", "ABCDE23456")
         households.members("h1").value = listOf(Member("sam", "Sam", Role.Owner, null))
-        auth.user.value = AuthUser("sam", "sam@example.com", "Sam", emailVerified = true)
+        auth.user.value = AuthUser("sam", "sam@example.com", "Sam")
     }
 
     @After

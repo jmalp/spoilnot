@@ -29,7 +29,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionManagerTest {
-    private val sam = AuthUser("sam", "sam@example.com", "Sam", emailVerified = false)
+    private val sam = AuthUser("sam", "sam@example.com", "Sam")
     private val pending = PendingJoin("h1", "The Smiths", "ABCDE23456")
 
     /** Calls to auth, devices and local data, in order. */

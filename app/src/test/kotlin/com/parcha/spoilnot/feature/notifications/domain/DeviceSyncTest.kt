@@ -20,7 +20,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceSyncTest {
-    private val sam = AuthUser("sam", "sam@example.com", "Sam", emailVerified = true)
+    private val sam = AuthUser("sam", "sam@example.com", "Sam")
 
     /** Calls to auth, devices and local data, in order. */
     private val events = mutableListOf<String>()

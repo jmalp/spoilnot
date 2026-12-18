@@ -1,7 +1,7 @@
 package com.parcha.spoilnot.feature.auth.domain
 
 /** The signed-in Firebase Auth account, without Firebase types. */
-data class AuthUser(val uid: String, val email: String?, val displayName: String?, val emailVerified: Boolean)
+data class AuthUser(val uid: String, val email: String?, val displayName: String?)
 
 /** users/{uid}: the private profile (DESIGN 8.2). */
 data class UserProfile(

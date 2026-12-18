@@ -9,8 +9,6 @@ import {
   initializeAuth,
   onAuthStateChanged,
   reauthenticateWithCredential,
-  reload,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
@@ -26,7 +24,6 @@ const toAuthUser = (user: User): AuthUser => ({
   uid: user.uid,
   email: user.email,
   displayName: user.displayName,
-  emailVerified: user.emailVerified,
 });
 
 function toAuthError(error: unknown): AppError {
@@ -82,8 +79,6 @@ export class FirebaseAuthRepository implements AuthRepository {
     return authMapped(async () => {
       const { user } = await createUserWithEmailAndPassword(this.sdk.auth, email, password);
       await updateProfile(user, { displayName });
-      // Verification is encouraged, not required (DESIGN 5.1); a failed send must not fail sign-up.
-      await sendEmailVerification(user).catch(() => undefined);
     });
   }
 
@@ -101,21 +96,6 @@ export class FirebaseAuthRepository implements AuthRepository {
         // Same outcome as success, so the screen never reveals whether an account exists.
         if (!(error instanceof FirebaseError && error.code === 'auth/user-not-found')) throw error;
       }
-    });
-  }
-
-  sendEmailVerification(): Promise<void> {
-    return authMapped(async () => {
-      const user = this.sdk.auth.currentUser;
-      if (user) await sendEmailVerification(user);
-    });
-  }
-
-  reload(): Promise<AuthUser | null> {
-    return authMapped(async () => {
-      const user = this.sdk.auth.currentUser;
-      if (user) await reload(user);
-      return this.currentUser();
     });
   }
 

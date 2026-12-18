@@ -35,10 +35,6 @@ internal class FakeAuth(private val log: MutableList<String>) : AuthRepository {
 
     override suspend fun sendPasswordReset(email: String) = Unit
 
-    override suspend fun sendEmailVerification() = Unit
-
-    override suspend fun reload(): AuthUser? = user.value
-
     /** Who signs in: the account [signIn] signs in to (null keeps the current user). */
     var signInResult: AuthUser? = null
 

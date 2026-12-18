@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Settings in the 2026-11 look (DESIGN 5.6, 19.12): the owner's page with an email that isn't verified yet, at the top
+ * Settings in the 2026-11 look (DESIGN 5.6, 19.12): the owner's page at the top
  * and scrolled to its end, light and dark at 1.0× and 2.0× text. Also how screen readers get its rows: one button per
  * row that opens or does something, read with both lines, and the crash reports row as one switch.
  */
@@ -60,7 +60,7 @@ class SettingsScreenshotTest(private val dark: Boolean, private val fontScale: F
                     memberCount = 2,
                     isOwner = true,
                 ),
-                state = SettingsViewModel.UiState(emailVerified = false),
+                state = SettingsViewModel.UiState(),
                 device = SettingsViewModel.Device(ThemeMode.System, ColorTheme.SpoilNot, crashReports = true),
                 units = Units.Metric,
                 notifications = NotificationPrefs(),

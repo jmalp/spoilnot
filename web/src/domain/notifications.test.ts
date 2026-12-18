@@ -15,7 +15,7 @@ import { batch, FIXED_CLOCK, TODAY } from './pantry/fixtures';
 import { addDays, today } from './time';
 import { LOADING, SIGNED_OUT, type Session } from './session';
 
-const user = (uid: string) => ({ uid, email: `${uid}@example.com`, displayName: uid, emailVerified: true });
+const user = (uid: string) => ({ uid, email: `${uid}@example.com`, displayName: uid });
 const inHousehold = (uid: string, units: 'metric' | 'imperial' = 'metric'): Session => ({
   kind: 'inHousehold',
   user: user(uid),

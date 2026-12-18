@@ -9,18 +9,13 @@ interface AuthRepository {
 
     val currentUser: AuthUser?
 
-    /** Creates the account, sets its display name and sends a verification email. Leaves the user signed in. */
+    /** Creates the account and sets its display name. Leaves the user signed in. */
     suspend fun signUp(displayName: String, email: String, password: String)
 
     suspend fun signIn(email: String, password: String)
 
     /** Sends a reset link. Succeeds whether or not the address has an account (no email enumeration). */
     suspend fun sendPasswordReset(email: String)
-
-    suspend fun sendEmailVerification()
-
-    /** Refreshes [currentUser], for example to pick up a verified email. */
-    suspend fun reload(): AuthUser?
 
     /**
      * Checks the password without changing the current sign-in, so a wrong password stops account deletion

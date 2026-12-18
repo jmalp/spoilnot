@@ -551,8 +551,7 @@ its Home Screen, and three accounts are ready.
     charts grow once without stutter, and with Remove animations on they are drawn at once. Last 6 months: tap another
     month, its background turns tinted, and its details in the rounded box below change (TalkBack reads them); the best
     month has a trophy. The streak is a blue card with the fire in a leaf and "15 days" large; the reasons are striped
-    bars. Settings: the account card with the initial in a leaf (and Email not verified with Resend email when it
-    isn't); Household and Notifications as rounded rows with tiles and chevrons ("Off on this phone" when blocked);
+    bars. Settings: the account card with the initial in a leaf; Household and Notifications as rounded rows with tiles and chevrons ("Off on this phone" when blocked);
     Appearance: Theme and Units as joined buttons, the colors in a grid of four with a ring and a check on the choice;
     Data: tap Export household data to save the file, and the crash reports row turns its switch; the tour and About;
     Sign out is a wide tonal button, Delete account and (owner) Clear household data red text buttons. Household: the
@@ -571,8 +570,7 @@ its Home Screen, and three accounts are ready.
     as joined buttons, the colors four to a row, Week starts on under them, Data with Export household data as a row,
     About, and a wide tonal Sign out. Household, Notifications and About: the round Back over the title; Notifications
     in Safari shows the rounded red banner about adding the app to the Home Screen. Settings > Accessibility > Larger
-    Text at the largest size: the ring under the numbers, Theme and Units as radio buttons, the colors two to a row,
-    Resend email under its words.
+    Text at the largest size: the ring under the numbers, Theme and Units as radio buttons, the colors two to a row.
 75. The new look, step 8: signing in and the gate (Android, after v1, 2026-11-17, DESIGN 5.1, 19.12): signed out, Welcome
     shows the jar in a large leaf, Spoil Not in the rounded face and the tagline, with Create account and Sign in as
     tall buttons at the bottom. Sign in with a wrong password: the password field is outlined in red with an icon and
@@ -589,7 +587,7 @@ its Home Screen, and three accounts are ready.
     instead of TalkBack: in Safari, Welcome's line about adding the app to the Home Screen sits under the two buttons;
     a wrong password puts the cursor in Password and VoiceOver reads "Password, Email or password is incorrect.";
     the gate's ⋮ is a round button. Settings > Appearance: Week starts on's box shows on the card. Buttons such as Copy
-    and Share on Household and Resend email on Settings have bold labels.
+    and Share on Household have bold labels.
 77. Pantry's search (Android, after v1, 2026-11-17, DESIGN 6.4): type a few letters in Pantry's search; the rows
     change at once with each letter, without fading or sliding, and nothing keeps moving once you stop. Clear the
     search: every row is back at once and none is highlighted. Pick a filter chip, then a sort from the menu: the same.

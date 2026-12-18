@@ -156,8 +156,6 @@ class SettingsViewModel @Inject constructor(
     data class UiState(
         val busy: Boolean = false,
         @StringRes val error: Int? = null,
-        val emailVerified: Boolean = true,
-        val verificationSent: Boolean = false,
         /** Export was read from the server; the screen opens the Save dialog with this file name. */
         val exportReady: String? = null,
         val exported: Boolean = false,
@@ -179,22 +177,8 @@ class SettingsViewModel @Inject constructor(
         .retryLoading()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _state = MutableStateFlow(UiState(emailVerified = auth.currentUser?.emailVerified ?: true))
+    private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
-
-    init {
-        // Pick up a verification done in the email app since the last sign-in.
-        viewModelScope.launch {
-            runCatching {
-                auth.reload()
-            }.getOrNull()?.let { user -> _state.update { it.copy(emailVerified = user.emailVerified) } }
-        }
-    }
-
-    fun resendVerification() = run {
-        auth.sendEmailVerification()
-        _state.update { it.copy(verificationSent = true) }
-    }
 
     /** Asks first when changes haven't synced yet; [evenIfUnsynced] is the answer "Sign out anyway". */
     fun signOut(evenIfUnsynced: Boolean = false) = run {

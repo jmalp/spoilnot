@@ -102,9 +102,6 @@
         <item quantity="one">%1$s · %2$d member</item>
         <item quantity="other">%1$s · %2$d members</item>
     </plurals>
-    <string name="email_unverified">Email not verified</string>
-    <string name="action_resend_verification">Resend email</string>
-    <string name="verification_sent">Verification email sent.</string>
     <string name="action_delete_account">Delete account</string>
     <string name="delete_account_title">Delete your account?</string>
     <string name="delete_account_body">This deletes your profile and sign-in, and you leave your household. Items you added stay with the household. Enter your password to confirm.</string>
