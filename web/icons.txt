@@ -107,3 +107,9 @@ round/pause
 round/replay
 round/ac_unit
 round/trending_up
+
+# Web UX overhaul (compact list toggle, drag affordance, quick jump)
+round/view_list
+round/grid_view
+round/drag_indicator
+round/bolt

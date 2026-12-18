@@ -6,6 +6,7 @@ import { useLoadRetry, useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { useRemoteChanges } from '../../core/remoteChanges';
 import { plural, str, type StringId } from '../../core/i18n';
+import { useNav } from '../../core/NavProvider';
 import { useHouseholdSession, useServices } from '../../core/services';
 import { pantryBlocks, type PantryHeading } from '../../domain/pantry/blocks';
 import { useKeepUnchanged } from '../../core/keepUnchanged';
@@ -90,6 +91,7 @@ export function PantryScreen({
   openBatchId?: string | null;
   onBatchOpened?: () => void;
 }) {
+  const nav = useNav();
   const me = useHouseholdSession();
   const { pantry, pantryService, grocery, groceryService, clock, households } = useServices();
   const snackbars = useSnackbars();
@@ -134,10 +136,15 @@ export function PantryScreen({
   }, [openBatchId, handledBatchId, onBatchOpened]);
 
   const act = useCallback(
-    (work: () => Promise<Undo | null>, message?: (undo: Undo) => string) => {
+    (
+      work: () => Promise<Undo | null>,
+      message?: (undo: Undo) => string,
+      secondary?: { label: string; run: () => void },
+    ) => {
       work().then(
         (undo) => {
-          if (undo && message) snackbars.showUndo(message(undo), () => void pantryService.undo(hid, actor, undo));
+          if (undo && message)
+            snackbars.showUndo(message(undo), () => void pantryService.undo(hid, actor, undo), secondary);
         },
         (e: unknown) => snackbars.show(str(messageId(e))),
       );
@@ -226,6 +233,7 @@ export function PantryScreen({
             return pantryService.usedUp(hid, actor, b, quick?.changes ?? [], quick?.undo ?? []);
           },
           () => str('undo_used_up_and_added', b.productName),
+          { label: str('web_action_view_list'), run: () => nav.showRoot('groceries') },
         ),
       onThrowAway: setThrowing,
       onMove: setMoving,
@@ -236,7 +244,7 @@ export function PantryScreen({
           () => str('undo_still_good', b.productName),
         ),
     }),
-    [act, pantryService, groceryService, resolveTargetListId, hid, actor],
+    [act, pantryService, groceryService, resolveTargetListId, hid, actor, nav],
   );
   const onOpen = useCallback(
     (item: PantryItem) =>
@@ -609,6 +617,7 @@ export function PantryScreen({
                 return pantryService.throwAway(hid, actor, throwing, reason, quick?.changes ?? [], quick?.undo ?? []);
               },
               () => str(addToList ? 'undo_thrown_away_and_added' : 'undo_thrown_away', throwing.productName),
+              addToList ? { label: str('web_action_view_list'), run: () => nav.showRoot('groceries') } : undefined,
             )
           }
           onDismiss={() => setThrowing(null)}

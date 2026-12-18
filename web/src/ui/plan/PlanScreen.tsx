@@ -5,6 +5,7 @@ import { messageId } from '../../core/errors';
 import { useLoadRetry, useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
+import { useNav } from '../../core/NavProvider';
 import { useHouseholdSession, useServices } from '../../core/services';
 import type { GroceryItem, GroceryList } from '../../domain/grocery/models';
 import type { Member } from '../../domain/household';
@@ -74,6 +75,7 @@ export function PlanScreen({
   onWeekOffset: (offset: number) => void;
   onOpenRecipe: (id: string) => void;
 }) {
+  const nav = useNav();
   const me = useHouseholdSession();
   const { mealPlan, mealPlanService, households, recipes, clock } = useServices();
   const snackbars = useSnackbars();
@@ -389,7 +391,9 @@ export function PlanScreen({
           onDismiss={() => setShopping(false)}
           onAdded={(listName) => {
             setShopping(false);
-            snackbars.show(str('recipe_added_to_list', listName));
+            snackbars.showAction(str('recipe_added_to_list', listName), str('web_action_view_list'), () =>
+              nav.showRoot('groceries'),
+            );
           }}
         />
       )}

@@ -10,14 +10,15 @@ import { MealWeek } from '../../domain/plan/week';
 import { Cooking } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
-import { StepTimers, type DetectedTimer } from '../../domain/recipes/timers';
+import { StepTimers } from '../../domain/recipes/timers';
 import { addDays } from '../../domain/time';
-import { BottomSheet, Icon, IconButton, Progress, RoundIconButton, useSnackbars } from '../kit';
+import { BottomSheet, Button, Icon, IconButton, Progress, RoundIconButton, useSnackbars } from '../kit';
 import { AddItemSheet, type InitialItem } from '../pantry/ItemForm';
 import { useFirstDay } from '../plan/components';
 import { EmptyState } from '../Scaffold';
 import { isTyping } from '../shortcuts';
 import { IngredientChecklist, StepLeaf } from './components';
+import { useCookTimers } from './cookTimers';
 import { CookedSheet } from './RecipeSheets';
 import { recipeWords } from './words';
 import '../pantry/form.css';
@@ -86,46 +87,6 @@ export function CookModeScreen({
   );
 }
 
-/** A running, paused or finished timer started from a recipe step in Cook Mode. */
-type ActiveCookTimer = {
-  id: string;
-  stepNumber: number;
-  label: string;
-  totalSeconds: number;
-  remainingSeconds: number;
-  running: boolean;
-  endAt: number;
-  chimed: boolean;
-};
-
-/** Gentle 3-note chime via Web Audio API (CSP-safe, no external audio asset). */
-function playWebChime() {
-  try {
-    const AudioCtx =
-      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const notes = [587.33, 739.99, 880]; // D5, F#5, A5
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + idx * 0.14;
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.36);
-    });
-    window.setTimeout(() => void ctx.close().catch(() => undefined), 1000);
-  } catch {
-    // Ignore audio context errors in restricted environments.
-  }
-}
-
 /** More steps than this draw their bars closer together. */
 const MANY_STEPS = 12;
 
@@ -148,69 +109,16 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
   const [showCooked, setShowCooked] = useState(false);
   const [leftover, setLeftover] = useState<{ initial: InitialItem; pantry: PantryData } | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
-  const [timers, setTimers] = useState<ActiveCookTimer[]>([]);
+  const {
+    timers: allTimers,
+    start: startCookTimer,
+    toggle: toggleTimer,
+    reset: resetTimer,
+    snooze: snoozeTimer,
+    dismiss: dismissTimer,
+  } = useCookTimers();
+  const timers = useMemo(() => allTimers.filter((t) => t.recipeId === recipe.id), [allTimers, recipe.id]);
   const detectedTimers = useMemo(() => steps.map((s) => StepTimers.detect(s.text)), [steps]);
-  const anyRunning = timers.some((t) => t.running);
-
-  useEffect(() => {
-    if (!anyRunning) return;
-    const interval = window.setInterval(() => {
-      const now = clock.now();
-      let shouldChime = false;
-      setTimers((prev) =>
-        prev.map((t) => {
-          if (!t.running) return t;
-          const rem = Math.max(0, Math.ceil((t.endAt - now) / 1000));
-          if (rem <= 0) {
-            if (!t.chimed) shouldChime = true;
-            return { ...t, remainingSeconds: 0, running: false, chimed: true };
-          }
-          return rem !== t.remainingSeconds ? { ...t, remainingSeconds: rem } : t;
-        }),
-      );
-      if (shouldChime) playWebChime();
-    }, 500);
-    return () => window.clearInterval(interval);
-  }, [anyRunning, clock]);
-
-  const startTimer = (stepNumber: number, detected: DetectedTimer) => {
-    const id = `${stepNumber}_${detected.seconds}_${detected.label}`;
-    const now = clock.now();
-    setTimers((prev) => {
-      const idx = prev.findIndex((t) => t.id === id);
-      if (idx >= 0) {
-        return prev.map((t, i) => {
-          if (i !== idx) return t;
-          if (t.remainingSeconds <= 0) {
-            return {
-              ...t,
-              remainingSeconds: detected.seconds,
-              running: true,
-              endAt: now + detected.seconds * 1000,
-              chimed: false,
-            };
-          }
-          if (!t.running) {
-            return { ...t, running: true, endAt: now + t.remainingSeconds * 1000 };
-          }
-          return t;
-        });
-      }
-      return [
-        ...prev,
-        {
-          id,
-          stepNumber,
-          label: detected.label,
-          totalSeconds: detected.seconds,
-          remainingSeconds: detected.seconds,
-          running: true,
-          endAt: now + detected.seconds * 1000,
-          chimed: false,
-        },
-      ];
-    });
-  };
   const start = useRef<{ x: number; y: number } | null>(null);
   const current = steps.length === 0 ? 0 : Math.min(page, steps.length - 1);
   const step = steps[current];
@@ -349,7 +257,7 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
                 className="sn-cook__timer-pill m3-state t-button-medium"
                 aria-label={str('cook_timer_start', t.label)}
                 data-testid={`cook_timer_pill_${t.seconds}`}
-                onClick={() => startTimer(current + 1, t)}
+                onClick={() => startCookTimer(recipe.id, recipe.content.title, current + 1, t)}
               >
                 <Icon name="round/timer" size={18} />
                 {t.label}
@@ -377,41 +285,24 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
                     {finished ? str('cook_timer_done') : StepTimers.formatCountdown(t.remainingSeconds)}
                   </span>
                 </div>
-                {!finished && (
+                {finished ? (
+                  <Button
+                    variant="tonal"
+                    className="sn-cook__timer-snooze"
+                    data-testid={`cook_timer_snooze_${t.id}`}
+                    onClick={() => snoozeTimer(t.id, 60)}
+                  >
+                    {str('web_cook_timer_snooze')}
+                  </Button>
+                ) : (
                   <IconButton
                     icon={t.running ? 'round/pause' : 'round/play_arrow'}
                     label={str(t.running ? 'cook_timer_pause' : 'cook_timer_resume')}
-                    onClick={() =>
-                      setTimers((prev) =>
-                        prev.map((item) =>
-                          item.id !== t.id
-                            ? item
-                            : item.running
-                              ? { ...item, running: false }
-                              : { ...item, running: true, endAt: clock.now() + item.remainingSeconds * 1000 },
-                        ),
-                      )
-                    }
+                    onClick={() => toggleTimer(t.id)}
                   />
                 )}
-                <IconButton
-                  icon="round/replay"
-                  label={str('cook_timer_reset')}
-                  onClick={() =>
-                    setTimers((prev) =>
-                      prev.map((item) =>
-                        item.id === t.id
-                          ? { ...item, remainingSeconds: item.totalSeconds, running: false, chimed: false }
-                          : item,
-                      ),
-                    )
-                  }
-                />
-                <IconButton
-                  icon="round/close"
-                  label={str('cook_timer_dismiss')}
-                  onClick={() => setTimers((prev) => prev.filter((item) => item.id !== t.id))}
-                />
+                <IconButton icon="round/replay" label={str('cook_timer_reset')} onClick={() => resetTimer(t.id)} />
+                <IconButton icon="round/close" label={str('cook_timer_dismiss')} onClick={() => dismissTimer(t.id)} />
               </div>
             );
           })}

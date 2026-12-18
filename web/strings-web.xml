@@ -61,4 +61,29 @@
     <string name="web_week_start_auto">Automatic (%1$s)</string>
     <string name="web_week_start_help">The first day of each week in Plan. Automatic follows this phone\'s region.</string>
     <string name="web_week_start_help_web">The first day of each week in Plan. Automatic follows this browser\'s region.</string>
+    <!-- Web UX overhaul: persistent Cook Mode timers, cross-tab snackbars, desktop power-ups & command palette. -->
+    <string name="web_cook_timer_snooze">+1 min</string>
+    <string name="web_cook_timer_open">Open Cook mode for %1$s</string>
+    <string name="web_cook_timer_more">+%1$d more</string>
+    <string name="web_action_view_list">View list</string>
+    <string name="web_pantry_quick_add_placeholder">Quick add (e.g. 2 milk fridge +7d)</string>
+    <string name="web_pantry_quick_add_label">Quick add to pantry</string>
+    <string name="web_pantry_select_items">Select</string>
+    <string name="web_groceries_cart_pane_hint">Items you check off appear here, ready to add to your pantry.</string>
+    <string name="web_plan_drag_recipe_drawer">Recipes</string>
+    <string name="web_plan_drag_hint">Drag a recipe onto any day slot to plan it.</string>
+    <string name="web_plan_drop_here">Drop to plan in %1$s on %2$s</string>
+    <string name="web_recipes_view_grid">Grid view</string>
+    <string name="web_recipes_view_list">Compact list view</string>
+    <string name="web_home_snooze_item">Still good (+3 days): %1$s</string>
+    <string name="web_home_quick_add_placeholder">Quick add to list…</string>
+    <string name="web_command_title">Quick jump</string>
+    <string name="web_command_placeholder">Jump to an item, recipe, list, or action…</string>
+    <string name="web_command_empty">No matches.</string>
+    <string name="web_command_group_actions">Actions</string>
+    <string name="web_command_group_pantry">Pantry</string>
+    <string name="web_command_group_recipes">Recipes</string>
+    <string name="web_command_group_lists">Grocery lists</string>
+    <string name="web_shortcut_command">Open Quick jump</string>
+    <string name="web_shortcut_tabs">Switch between the five tabs</string>
 </resources>

@@ -618,6 +618,29 @@ function KitchenCard({ insights, onOpen }: { insights: InsightsSummary; onOpen: 
   const share = MonthTotals.usedShare(month);
   const description =
     share === null ? str('insights_ring_empty') : str('insights_ring_description', month.used, thrown, percent(share));
+  if (share === null) {
+    return (
+      <button
+        type="button"
+        className="sn-kitchen-card sn-kitchen-card--empty m3-state"
+        data-testid="card_home_insights"
+        aria-label={`${str('insights_card_title')}, ${description}`}
+        aria-description={str('insights_see')}
+        onClick={onOpen}
+      >
+        <span className="c-primary sn-icon-wrap" aria-hidden>
+          <Icon name="round/emoji_events" size={22} />
+        </span>
+        <span className="sn-kitchen-card__text" aria-hidden>
+          <span className="t-row-title">{str('insights_card_title')}</span>
+          <span className="t-row-supporting c-on-surface-variant">{moodText(insights.mood)}</span>
+        </span>
+        <span className="c-on-surface-variant sn-icon-wrap" aria-hidden>
+          <Icon name="round/chevron_right" />
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -629,14 +652,8 @@ function KitchenCard({ insights, onOpen }: { insights: InsightsSummary; onOpen: 
     >
       <span className="sn-kitchen-card__text" aria-hidden>
         <span className="t-row-supporting">{str('insights_card_title')}</span>
-        {share === null ? (
-          <span className="t-body-medium">{moodText(insights.mood)}</span>
-        ) : (
-          <>
-            <span className="t-big-number">{str('insights_percent', percent(share))}</span>
-            <OnPrimaryLegend used={month.used} thrown={thrown} />
-          </>
-        )}
+        <span className="t-big-number">{str('insights_percent', percent(share))}</span>
+        <OnPrimaryLegend used={month.used} thrown={thrown} />
       </span>
       <UsageRing
         used={month.used}

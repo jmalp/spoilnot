@@ -4,6 +4,7 @@ import { messageId } from '../../core/errors';
 import { useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
+import { useNav } from '../../core/NavProvider';
 import { useHouseholdSession, useServices } from '../../core/services';
 import type { GroceryItem, GroceryList } from '../../domain/grocery/models';
 import type { PantryData } from '../../domain/pantry/models';
@@ -51,6 +52,7 @@ export function RecipeDetailScreen({
   onEdit: () => void;
   onCook: (servings: number | null) => void;
 }) {
+  const nav = useNav();
   const me = useHouseholdSession();
   const { recipes, recipeService, pantry, pantryService, grocery, mealPlan, mealPlanService, clock } = useServices();
   const snackbars = useSnackbars();
@@ -118,14 +120,18 @@ export function RecipeDetailScreen({
         if (!added) return;
         const [itemName, undo] = added;
         setAddedIndices((prev) => new Set(prev).add(index));
-        snackbars.showUndo(str('recipe_added_ingredient_to_list', itemName, list.name), () => {
-          setAddedIndices((prev) => {
-            const next = new Set(prev);
-            next.delete(index);
-            return next;
-          });
-          void recipeService.undo(hid, actor, undo);
-        });
+        snackbars.showUndo(
+          str('recipe_added_ingredient_to_list', itemName, list.name),
+          () => {
+            setAddedIndices((prev) => {
+              const next = new Set(prev);
+              next.delete(index);
+              return next;
+            });
+            void recipeService.undo(hid, actor, undo);
+          },
+          { label: str('web_action_view_list'), run: () => nav.showRoot('groceries') },
+        );
       } catch (e: unknown) {
         failed(e);
       }
@@ -293,7 +299,10 @@ export function RecipeDetailScreen({
           onAdd={(list, chosen, pantry) =>
             void recipeService.addToGrocery(hid, actor, list.id, recipe, chosen, pantry, list.name).then((count) => {
               setAddingToList(false);
-              if (count > 0) snackbars.show(str('recipe_added_to_list', list.name));
+              if (count > 0)
+                snackbars.showAction(str('recipe_added_to_list', list.name), str('web_action_view_list'), () =>
+                  nav.showRoot('groceries'),
+                );
             }, failed)
           }
         />

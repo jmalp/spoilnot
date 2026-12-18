@@ -789,7 +789,31 @@ export const STRINGS = {
   "web_week_start": "Week starts on",
   "web_week_start_auto": "Automatic (%1$s)",
   "web_week_start_help": "The first day of each week in Plan. Automatic follows this phone's region.",
-  "web_week_start_help_web": "The first day of each week in Plan. Automatic follows this browser's region."
+  "web_week_start_help_web": "The first day of each week in Plan. Automatic follows this browser's region.",
+  "web_cook_timer_snooze": "+1 min",
+  "web_cook_timer_open": "Open Cook mode for %1$s",
+  "web_cook_timer_more": "+%1$d more",
+  "web_action_view_list": "View list",
+  "web_pantry_quick_add_placeholder": "Quick add (e.g. 2 milk fridge +7d)",
+  "web_pantry_quick_add_label": "Quick add to pantry",
+  "web_pantry_select_items": "Select",
+  "web_groceries_cart_pane_hint": "Items you check off appear here, ready to add to your pantry.",
+  "web_plan_drag_recipe_drawer": "Recipes",
+  "web_plan_drag_hint": "Drag a recipe onto any day slot to plan it.",
+  "web_plan_drop_here": "Drop to plan in %1$s on %2$s",
+  "web_recipes_view_grid": "Grid view",
+  "web_recipes_view_list": "Compact list view",
+  "web_home_snooze_item": "Still good (+3 days): %1$s",
+  "web_home_quick_add_placeholder": "Quick add to list…",
+  "web_command_title": "Quick jump",
+  "web_command_placeholder": "Jump to an item, recipe, list, or action…",
+  "web_command_empty": "No matches.",
+  "web_command_group_actions": "Actions",
+  "web_command_group_pantry": "Pantry",
+  "web_command_group_recipes": "Recipes",
+  "web_command_group_lists": "Grocery lists",
+  "web_shortcut_command": "Open Quick jump",
+  "web_shortcut_tabs": "Switch between the five tabs"
 } as const;
 
 export const PLURALS = {

@@ -31,6 +31,7 @@ import {
   type NavigationItem,
 } from './kit';
 import { EmptyState, PaneHint, RailSettingsButton, TabScaffold } from './Scaffold';
+import { CookTimersProvider, FloatingTimerBar } from './recipes/cookTimers';
 import { useShortcuts } from './shortcuts';
 import { useWide, wideLayout } from './wide';
 import './shell.css';
@@ -114,25 +115,31 @@ export function AppShell() {
       {wide && tabs}
       <div className="sn-shell__main">
         <SnackbarProvider>
-          <Suspense
-            fallback={
-              <div className="sn-centered sn-full">
-                <Progress label={str('loading')} />
-              </div>
-            }
-          >
-            <Screen
-              tab={nav.state.tab}
-              route={route}
-              reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
-              joinRequests={joinRequests}
+          <CookTimersProvider>
+            <Suspense
+              fallback={
+                <div className="sn-centered sn-full">
+                  <Progress label={str('loading')} />
+                </div>
+              }
+            >
+              <Screen
+                tab={nav.state.tab}
+                route={route}
+                reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
+                joinRequests={joinRequests}
+              />
+            </Suspense>
+            <FloatingTimerBar
+              hidden={route.name === 'cookMode'}
+              onOpenRecipe={(id) => nav.navigate({ name: 'cookMode', id, servings: null })}
             />
-          </Suspense>
-          {reminders.ask && (
-            <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
-          )}
-          <UpdatePrompt />
-          <WriteRefusals />
+            {reminders.ask && (
+              <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
+            )}
+            <UpdatePrompt />
+            <WriteRefusals />
+          </CookTimersProvider>
         </SnackbarProvider>
       </div>
       {!wide && tabs}

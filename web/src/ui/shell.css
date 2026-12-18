@@ -9,3 +9,56 @@
   flex: 1;
   min-height: 0;
 }
+
+/* Floating Cook Mode timer pill shown across other tabs while a timer is active. */
+.sn-floating-timer {
+  position: absolute;
+  left: calc(16px + var(--sn-safe-left));
+  bottom: 16px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(360px, calc(100% - 32px));
+  padding: 4px 6px 4px 4px;
+  border-radius: 999px;
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+.sn-floating-timer--done {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.sn-floating-timer__main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.sn-floating-timer__time {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.sn-floating-timer__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+.sn-floating-timer__more {
+  flex: none;
+  opacity: 0.85;
+}
+.sn-floating-timer__snooze {
+  min-height: 36px;
+  padding: 0 12px;
+}
