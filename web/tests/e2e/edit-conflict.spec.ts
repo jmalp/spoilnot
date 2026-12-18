@@ -42,7 +42,7 @@ async function pantryWithEggs(page: Page): Promise<{ hid: string; uid: string; p
 test("the Edit window keeps Blake's use, says so, and Review shows it", async ({ page }) => {
   // WEB-03: Alex opens Eggs (8); Blake uses 2; Alex changes only the date and saves.
   const { path } = await pantryWithEggs(page);
-  await eggsRow(page).getByRole('button', { name: /Eggs/ }).click();
+  await eggsRow(page).locator('.sn-pantry-row__main').click();
   const sheet = page.getByTestId('sheet_edit_item');
   await expect(sheet.getByLabel('Quantity')).toHaveValue('8');
 
@@ -74,7 +74,7 @@ test("the Edit window keeps Blake's use, says so, and Review shows it", async ({
 
 test('the Edit window closes when Blake removes the item, and Undo of a delete keeps the creator', async ({ page }) => {
   const { path, uid } = await pantryWithEggs(page);
-  await eggsRow(page).getByRole('button', { name: /Eggs/ }).click();
+  await eggsRow(page).locator('.sn-pantry-row__main').click();
   await expect(page.getByTestId('sheet_edit_item')).toBeVisible();
 
   await patchFields(path, { deletedAt: new Date(), updatedAt: new Date(), updatedBy: BLAKE });

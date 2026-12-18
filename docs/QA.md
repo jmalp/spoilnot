@@ -685,6 +685,29 @@ its Home Screen, and three accounts are ready.
     household, then as fast as you can tap Groceries, type "Eggs" and tap +: Eggs is added once (the text may stay in
     the field for a moment while the list loads, then it clears). Make a second list with Milk on it, switch back to
     the Groceries list and at once add "Milk": it is added without the Already on the list prompt.
+90. Round 2 kitchen, recipes, plan, groceries and insights (both apps, after v1, 2026-12-18, DESIGN 5.2, 5.3, 5.5,
+    5.6, 5.7, 5.9):
+    - **No email verification:** create a fresh account and open Settings: no "Verify your email" row or Resend button.
+    - **Pantry UX:** tap a row's quantity pill (`× 3`): inline `-` / `+` stepper expands and adjusts quantity. On an
+      expiring/expired row, `⋮` > *Still good (+3 days)* extends the expiry by 3 days with Undo. Long-press a row (or
+      `⋮` > *Select*), select two rows, run *Used up*, *Move to Freezer* or *Throw away*: one Undo restores all. In
+      Settings > Household > *Storage locations*, add "Garage Freezer" (up to 6): it syncs to the other phone and shows
+      in Pantry filters, Add/Edit/Move and Add to pantry.
+    - **Recipes & Cook Mode:** on Recipes tap *Ready to cook* and *Uses expiring*: recipes sort by % in stock with
+      "Ready to cook" / "Missing N items" / "Uses N expiring". Open a recipe: tap ingredients to check them off with
+      strikethrough; tap the cart icon on a missing ingredient to add it to the grocery list with Undo. Start Cook mode
+      on a recipe with a timed step ("Simmer 10–15 min"): tap the `10 min` pill, switch steps (timer bar stays visible
+      with Pause/Reset/Dismiss), let a short timer finish and confirm the chime and announcement.
+    - **Meal Plan & Home:** plan a recipe using Freezer-only Chicken for tomorrow: Home shows *Thaw for tomorrow*
+      ("Thaw Chicken for tomorrow's …") with 1-tap *Move to Fridge* and Undo. In Plan > cart, toggle day chips to shop
+      for a subset of days. In Plan `⋮`, test *Copy a previous week…*, *Save week as template*, and *Week templates*
+      (Apply skips duplicates with Undo; Delete has Undo).
+    - **Groceries & Insights:** quick-add `"2 lb chicken - organic"` and `"milk (oat)"`: notes save cleanly while
+      `"stir-fry veggies"` keeps its hyphen. With two lists, switch using the store chips above Quick Add; add an item
+      that is already unchecked on the other list and test *Move here* (with Undo). Check off two items, skip one in
+      Add to pantry, confirm: snackbar shows `"Added 1 · 1 skipped"` with both *View in Pantry* and *Undo*. Open
+      *Your kitchen*: verify the month-over-month waste comparison line and the *Top rescued items* card after using up
+      an expiring item.
 
 ## 3. Conditions
 

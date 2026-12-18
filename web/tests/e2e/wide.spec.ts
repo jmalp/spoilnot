@@ -558,6 +558,8 @@ test("with a mouse, a row's swipe actions show on hover and on focus, named for 
   const rice = page.getByTestId('pantry_item_rice');
   await rice.locator('.sn-pantry-row__main').focus();
   await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('qty_pill_rice')).toBeFocused();
+  await page.keyboard.press('Alt+Tab');
   await expect(page.getByTestId('used_up_rice')).toBeFocused();
   expect(await shown(page.getByTestId('used_up_rice'))).toBe(true);
   await page.keyboard.press('Alt+Tab');

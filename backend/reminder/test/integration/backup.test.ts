@@ -114,8 +114,8 @@ it('refuses to restore into a household that does not exist', async () => {
 
 it('skips a document of the wrong shape, since the Admin SDK skips the rules, and writes the others (S5)', async () => {
   const data = JSON.parse(JSON.stringify(await exportHousehold(db, 'h1', new Date(), 'test')));
-  // An export edited on a computer: a batch with a script for a location, and a product with a field no app writes.
-  data.stock.find((s: { id: string }) => s.id === 's1').location = '<script>';
+  // An export edited on a computer: a batch with an oversized location, and a product with a field no app writes.
+  data.stock.find((s: { id: string }) => s.id === 's1').location = 'x'.repeat(41);
   data.products[0].isAdmin = true;
   data.recipes.push({ id: 'r-bad', title: 'Link', sourceUrl: 'javascript:alert(1)' });
   await db.doc('households/h1/products/p1').delete();

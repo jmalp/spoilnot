@@ -57,7 +57,7 @@ test('Add to pantry offline loses to a phone that added the same items first, an
   await page.context().setOffline(true);
   await page.getByTestId('fab_add_to_pantry').click();
   await page.getByTestId('sheet_add_to_pantry').getByTestId('button_confirm_add_to_pantry').click();
-  await expect(status(page, 'Added to the pantry')).toBeVisible();
+  await expect(status(page, 'Added 2 items to pantry')).toBeVisible();
 
   // Meanwhile Blake presses Add all on Android: one purchase of each, the items tombstoned by Blake.
   await seedPantry(hid, BLAKE, [

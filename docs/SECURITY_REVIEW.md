@@ -87,6 +87,13 @@ last unit at once; every reader treats it as 0. Undo merges a field delete of `d
 12.1: no new data or access; a member could already set any quantity from 0 up, and a negative one only hides the
 purchase, as 0 does. 5 tests ("edits and Undo keep what someone else changed"), 129 in total with 2026-11-10's join request tests.
 
+**After v1:** custom storage locations, meal week templates and rescued counts (2026-12-18, DESIGN 5.2, 5.7, 5.9, 8.2).
+`households/{hid}` accepts `customLocations` (list of up to 6 non-empty strings, 1–40 chars each); `products.defaultLocation`
+and `stock.location` accept any 1–40 char string (matching `shapes.ts`); `products.rescuedCount` is a non-negative integer
+(0..100,000); `households/{hid}/mealTemplates/{id}` allows household members to read/write/delete templates with a 1–80 char
+name and 1–40 meals. Re-reviewed against 12.1: membership is enforced on every path, sizes are bounded, and restore validation
+in `backend/reminder/src/shapes.ts` matches `firestore.rules`. 140 rules tests in total.
+
 Rules are deployed to both projects (spoilnot-dev since M3, spoilnot-prod on 2026-10-18). Rule changes after v1 are
 deployed with the release that needs them (`scripts/release-beta.sh` asks when `firestore.rules` changed). The
 2026-11-08 rules refuse two things the released builds (Android 1.0.0-beta.9, web 55edcc5) do, so they are deployed

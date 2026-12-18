@@ -116,6 +116,10 @@ for (const dark of [false, true]) {
       );
       await detailsTitle.evaluate((el) => (el.textContent = 'October'));
       await eyebrow.evaluate((el) => (el.textContent = 'October'));
+      await page
+        .getByTestId('insights_mom_waste')
+        .locator('span')
+        .evaluate((el) => (el.textContent = '3 fewer items wasted than September (-75%)'));
       await shot(page, `insights_${suffix}`, monthNames);
       await expect(page.getByTestId('card_insights_months')).toHaveScreenshot(`insights_months_${suffix}.png`, {
         mask: monthNames,
@@ -130,7 +134,11 @@ for (const dark of [false, true]) {
 
       await page.getByTestId('row_household').click();
       await expect(page.getByTestId('card_members')).toContainText('Sam (you)');
-      // A fixed code: random letters wrap differently at 200%.
+      // A fixed code and title: random timestamps and codes wrap differently and drift across runs.
+      await page
+        .getByTestId('screen_household')
+        .locator('h1')
+        .evaluate((el) => (el.textContent = 'The Smiths'));
       await page.getByTestId('invite_code').evaluate((el) => (el.textContent = 'ABCDE-FGHJK'));
       await shot(page, `household_${suffix}`, ['member_since']);
 

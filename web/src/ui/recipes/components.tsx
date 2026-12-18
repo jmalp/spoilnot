@@ -243,7 +243,7 @@ export function IngredientChecklist({
             key={index}
             className={`sn-segment sn-checklist__row ${checked.has(index) ? 'sn-checklist__line--done' : ''}`}
           >
-            <label className="sn-checklist__toggle m3-state">
+            <label className="sn-checklist__line sn-checklist__toggle m3-state">
               <Checkbox checked={checked.has(index)} onCheckedChange={() => onToggle(index)} />
               <span className="t-body-large sn-checklist__text">{line}</span>
             </label>

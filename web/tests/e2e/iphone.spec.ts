@@ -79,7 +79,7 @@ test("Add to pantry keeps typed amounts through another phone's check-off and a 
   await expect(entry(page, 'Sugar')).toBeVisible();
   await expect(page.getByTestId('button_confirm_add_to_pantry')).toHaveText('Add all 3 to pantry');
   await page.getByTestId('button_confirm_add_to_pantry').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added to the pantry' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Added 3 items to pantry' })).toBeVisible();
 
   // Closed sheets leave nothing behind: a reload shows the list without it.
   await page.reload();

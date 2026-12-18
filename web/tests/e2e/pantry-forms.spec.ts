@@ -65,7 +65,7 @@ test('add an item, add the same again (merged), fill from a known product, pick 
   await expect(page.getByTestId('pantry_list')).toContainText('Basmati rice');
 
   // Edit to 0 uses the purchase up, with Undo.
-  await yogurt.getByRole('button', { name: /Greek Yogurt/ }).click();
+  await yogurt.locator('.sn-pantry-row__main').click();
   const edit = page.getByTestId('sheet_edit_item');
   await edit.getByLabel('Quantity').fill('0');
   await edit.getByTestId('button_save_item').click();

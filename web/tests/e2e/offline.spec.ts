@@ -66,7 +66,7 @@ test('offline, deletes and Add to pantry leave the screen at once, and sync once
   await expect(page.getByTestId('cart_header')).toContainText('In cart (2)');
   await page.getByTestId('fab_add_to_pantry').click();
   await page.getByTestId('sheet_add_to_pantry').getByTestId('button_confirm_add_to_pantry').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added to the pantry' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Added 2 items to pantry' })).toBeVisible();
   await expect(page.getByTestId('cart_header')).toHaveCount(0);
   await expect(page.getByTestId('fab_add_to_pantry')).toHaveCount(0);
   await expect(row(page, 'Bananas')).toHaveCount(0);
