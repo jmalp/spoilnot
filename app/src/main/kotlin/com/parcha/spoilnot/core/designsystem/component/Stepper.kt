@@ -44,8 +44,8 @@ fun StepButton(
     icon: ImageVector,
     label: String,
     start: Boolean,
-    enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     size: Dp = FieldMinHeight,
     onClick: () -> Unit,
 ) {

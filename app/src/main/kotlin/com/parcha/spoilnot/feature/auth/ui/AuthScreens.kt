@@ -34,12 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -193,7 +195,9 @@ fun SignInScreen(
             onValueChange = { password = it },
             error = error?.takeIf { it == R.string.error_invalid_credentials }?.let { stringResource(it) },
             onImeAction = submit,
-            modifier = Modifier.focusRequester(passwordFocus),
+            modifier = Modifier
+                .focusRequester(passwordFocus)
+                .semantics { contentType = ContentType.Password },
         )
         ErrorText(error?.takeIf { it !in FieldErrors }?.let { stringResource(it) })
         PrimaryButton(
@@ -273,6 +277,7 @@ fun SignUpScreen(
                 capitalization = KeyboardCapitalization.Words,
                 imeAction = ImeAction.Next,
             ),
+            modifier = Modifier.semantics { contentType = ContentType.PersonFullName },
         )
         EmailField(
             email,
@@ -294,7 +299,9 @@ fun SignUpScreen(
                 else -> null
             },
             onImeAction = submit,
-            modifier = Modifier.focusRequester(passwordFocus),
+            modifier = Modifier
+                .focusRequester(passwordFocus)
+                .semantics { contentType = ContentType.NewPassword },
         )
         ErrorText(error?.takeIf { it !in FieldErrors }?.let { stringResource(it) })
         PrimaryButton(
@@ -374,7 +381,7 @@ private fun EmailField(
         error = error,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = modifier,
+        modifier = modifier.semantics { contentType = ContentType.EmailAddress },
     )
 }
 

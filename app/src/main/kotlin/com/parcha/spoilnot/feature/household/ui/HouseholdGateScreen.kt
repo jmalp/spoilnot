@@ -267,7 +267,7 @@ private fun JoinCard(
             // Uppercases as you type and accepts pasted codes with or without the hyphen.
             onValueChange = { code = InviteCodes.normalize(it) },
             label = stringResource(R.string.field_invite_code),
-            visualTransformation = InviteCodeTransformation,
+            outputTransformation = InviteCodeTransformation,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 autoCorrectEnabled = false,

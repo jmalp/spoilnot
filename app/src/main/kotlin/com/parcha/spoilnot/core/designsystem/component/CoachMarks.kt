@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -45,12 +44,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -58,6 +65,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -95,22 +103,57 @@ val LocalCoachMarks = staticCompositionLocalOf<CoachMarks?> { null }
 
 /**
  * Marks this element as [key] for a tour: records its bounds, and reports a tap on it without taking the tap, so
- * the element still does what it always does.
+ * the element still does what it always does. Implemented as a [Modifier.Node] (zero per-item composition overhead).
  */
-fun Modifier.coachMark(key: String): Modifier = composed {
-    val marks = LocalCoachMarks.current ?: return@composed Modifier
-    val owner = remember { Any() }
-    DisposableEffect(marks, key) { onDispose { marks.remove(key, owner) } }
-    Modifier
-        .onGloballyPositioned { marks.place(key, owner, it.boundsInWindow()) }
-        .pointerInput(marks, key) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.type == PointerEventType.Release) marks.tapped(key)
-                }
-            }
+fun Modifier.coachMark(key: String): Modifier = this then CoachMarkElement(key)
+
+private data class CoachMarkElement(val key: String) : ModifierNodeElement<CoachMarkNode>() {
+    override fun create(): CoachMarkNode = CoachMarkNode(key)
+
+    override fun update(node: CoachMarkNode) = node.updateKey(key)
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "coachMark"
+        properties["key"] = key
+    }
+}
+
+private class CoachMarkNode(private var key: String) :
+    Modifier.Node(),
+    CompositionLocalConsumerModifierNode,
+    GlobalPositionAwareModifierNode,
+    PointerInputModifierNode {
+    private val owner = Any()
+    private var lastMarks: CoachMarks? = null
+
+    fun updateKey(newKey: String) {
+        if (newKey != key) {
+            lastMarks?.remove(key, owner)
+            key = newKey
         }
+    }
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        val marks = currentValueOf(LocalCoachMarks)
+        if (marks !== lastMarks) {
+            lastMarks?.remove(key, owner)
+            lastMarks = marks
+        }
+        marks?.place(key, owner, coordinates.boundsInWindow())
+    }
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass == PointerEventPass.Initial && pointerEvent.type == PointerEventType.Release) {
+            currentValueOf(LocalCoachMarks)?.tapped(key)
+        }
+    }
+
+    override fun onCancelPointerInput() = Unit
+
+    override fun onDetach() {
+        lastMarks?.remove(key, owner)
+        lastMarks = null
+    }
 }
 
 /**

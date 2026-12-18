@@ -13,9 +13,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Icon
@@ -24,8 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,18 +47,73 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import kotlinx.coroutines.yield
 
 /** The least height of a text field's box, and of a picker that looks like one. */
 val FieldMinHeight = 56.dp
 
 /** How thick a focused or wrong field's border is. */
 val FieldBorderWidth = 2.dp
+
+/** Bridges a value/onValueChange caller to Compose 1.13's [TextFieldState]-based fields with synchronous updates. */
+@Composable
+internal fun rememberSyncedTextFieldState(
+    value: String,
+    onValueChange: (String) -> Unit,
+): Pair<TextFieldState, InputTransformation> {
+    val state = rememberTextFieldState(initialText = value)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnChange by rememberUpdatedState(onValueChange)
+    val syncInput = remember {
+        InputTransformation {
+            val next = asCharSequence().toString()
+            if (next != latestValue) latestOnChange(next)
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != latestValue) {
+                latestOnChange(text)
+                yield()
+                if (state.text.toString() != latestValue) {
+                    state.setTextAndPlaceCursorAtEnd(latestValue)
+                }
+            }
+        }
+    }
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    return state to syncInput
+}
+
+/** Converts [KeyboardActions] to a [KeyboardActionHandler] for state-based [BasicTextField]. */
+internal fun KeyboardActions.toActionHandler(imeAction: ImeAction): KeyboardActionHandler? {
+    val action = when (imeAction) {
+        ImeAction.Done -> onDone
+        ImeAction.Go -> onGo
+        ImeAction.Next -> onNext
+        ImeAction.Previous -> onPrevious
+        ImeAction.Search -> onSearch
+        ImeAction.Send -> onSend
+        else -> onDone ?: onSearch ?: onGo ?: onSend ?: onNext ?: onPrevious
+    } ?: return null
+    return KeyboardActionHandler { performDefault ->
+        action.invoke(
+            object : androidx.compose.foundation.text.KeyboardActionScope {
+                override fun defaultKeyboardAction(imeAction: ImeAction) = performDefault()
+            },
+        )
+    }
+}
 
 /** A field's label, in [FieldLabel]'s color for its state: `error`, `primary` while focused, else `onSurfaceVariant`. */
 @Composable
@@ -65,11 +133,6 @@ fun FieldLabel(text: String, modifier: Modifier = Modifier, color: Color = Mater
  * A text field of the 2026-11 look (DESIGN 19.10): [label] above a box at least 56 dp tall with 16 dp corners on the
  * `field` color, no outline at rest, a 2 dp `primary` border while focused and a 2 dp `error` border with an icon and
  * the message under it when [error] is set; otherwise [helper] goes under it.
- *
- * Material's text fields put the label inside the box, and only its `TextFieldState` version can put it above, so
- * this is a `BasicTextField` with its own decoration. The label and the message are part of the field's decoration,
- * so screen readers read them with the field, as they do Material's; buttons in [leadingIcon] or [trailingIcon] stay
- * their own stops.
  */
 @Composable
 fun SpoilNotTextField(
@@ -88,63 +151,93 @@ fun SpoilNotTextField(
     textStyle: TextStyle = SpoilNotText.FieldText,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    outputTransformation: OutputTransformation? = null,
+    isPassword: Boolean = false,
+    passwordVisible: Boolean = false,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
 ) {
+    val (state, syncInput) = rememberSyncedTextFieldState(value, onValueChange)
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
     val isError = error != null
     val textColor = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = DISABLED_ALPHA)
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        // One node for screen readers: the label, what is typed and the message, as Material's fields read.
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {}
-            .errorSemantics(error),
-        enabled = enabled,
-        readOnly = readOnly,
-        textStyle = textStyle.merge(TextStyle(color = textColor)),
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        singleLine = singleLine,
-        minLines = if (singleLine) 1 else minLines,
-        visualTransformation = visualTransformation,
-        interactionSource = interactions,
-        cursorBrush = SolidColor(if (isError) colors.error else colors.primary),
-        decorationBox = { inner ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FieldLabel(label, color = fieldLabelColor(focused, isError))
-                FieldBox(
-                    focused = focused,
-                    isError = isError,
-                    enabled = enabled,
-                    startPadding = if (leadingIcon != null) 12.dp else 16.dp,
-                    endPadding = if (trailingIcon != null) 4.dp else 16.dp,
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
-                        leadingIcon?.invoke()
-                        // A multi-line field starts at the top, as typing grows it downwards.
-                        Box(
-                            Modifier.weight(1f).padding(vertical = 14.dp),
-                            contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
-                        ) {
-                            if (value.isEmpty() && placeholder != null) {
-                                Text(placeholder, style = textStyle, color = colors.onSurfaceVariant, maxLines = 1)
-                            }
-                            inner()
+    val fieldModifier = modifier
+        .fillMaxWidth()
+        .semantics(mergeDescendants = true) {}
+        .errorSemantics(error)
+    val mergedStyle = textStyle.merge(TextStyle(color = textColor))
+    val cursorBrush = SolidColor(if (isError) colors.error else colors.primary)
+    val actionHandler = keyboardActions.toActionHandler(keyboardOptions.imeAction)
+    val decorator = TextFieldDecorator { inner ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FieldLabel(label, color = fieldLabelColor(focused, isError))
+            FieldBox(
+                focused = focused,
+                isError = isError,
+                enabled = enabled,
+                startPadding = if (leadingIcon != null) 12.dp else 16.dp,
+                endPadding = if (trailingIcon != null) 4.dp else 16.dp,
+            ) {
+                CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
+                    leadingIcon?.invoke()
+                    // A multi-line field starts at the top, as typing grows it downwards.
+                    Box(
+                        Modifier.weight(1f).padding(vertical = 14.dp),
+                        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+                    ) {
+                        if (state.text.isEmpty() && placeholder != null) {
+                            Text(placeholder, style = textStyle, color = colors.onSurfaceVariant, maxLines = 1)
                         }
-                        trailingIcon?.invoke()
+                        inner()
                     }
+                    trailingIcon?.invoke()
                 }
-                FieldMessage(error = error, helper = helper)
             }
-        },
-    )
+            FieldMessage(error = error, helper = helper)
+        }
+    }
+    if (isPassword) {
+        BasicSecureTextField(
+            state = state,
+            modifier = fieldModifier,
+            enabled = enabled,
+            inputTransformation = syncInput,
+            textStyle = mergedStyle,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = actionHandler,
+            interactionSource = interactions,
+            cursorBrush = cursorBrush,
+            textObfuscationMode = if (passwordVisible) {
+                TextObfuscationMode.Visible
+            } else {
+                TextObfuscationMode.Hidden
+            },
+            decorator = decorator,
+        )
+    } else {
+        BasicTextField(
+            state = state,
+            modifier = fieldModifier,
+            enabled = enabled,
+            readOnly = readOnly,
+            inputTransformation = syncInput,
+            textStyle = mergedStyle,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = actionHandler,
+            lineLimits = if (singleLine) {
+                TextFieldLineLimits.SingleLine
+            } else {
+                TextFieldLineLimits.MultiLine(minHeightInLines = minLines)
+            },
+            outputTransformation = outputTransformation,
+            interactionSource = interactions,
+            cursorBrush = cursorBrush,
+            decorator = decorator,
+        )
+    }
 }
 
 /**

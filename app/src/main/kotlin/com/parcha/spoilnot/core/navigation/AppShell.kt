@@ -3,12 +3,18 @@ package com.parcha.spoilnot.core.navigation
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,7 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +45,10 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.CoachMarks
+import com.parcha.spoilnot.core.designsystem.component.ExpandedMinWidth
 import com.parcha.spoilnot.core.designsystem.component.LocalCoachMarks
+import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
+import com.parcha.spoilnot.core.designsystem.component.SettingsButton
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.rememberScreenReaderOn
@@ -132,6 +143,12 @@ fun AppShell(
 
             is DeepLink.Plan -> {
                 navigator.showRoot(TopLevelDestination.Plan)
+                shellViewModel.navigated(link)
+                shellViewModel.consume(link)
+            }
+
+            is DeepLink.Groceries -> {
+                navigator.showRoot(TopLevelDestination.Groceries)
                 shellViewModel.navigated(link)
                 shellViewModel.consume(link)
             }
@@ -293,40 +310,52 @@ fun AppShell(
         }
     val visibleEntries = navigator.visible(entriesByTab::getValue)
 
-    CompositionLocalProvider(
-        LocalJoinRequestCount provides pendingJoinRequests,
-        LocalUnits provides session.units,
-        LocalCoachMarks provides coachMarks,
-    ) {
-        val reduceMotion = rememberReduceMotion()
-        // TalkBack stays on the tour's card while it shows (review A11Y-10). Only with a screen reader on: a finger
-        // still follows the tour by tapping the highlighted tab, and UI tests do the same through the tree.
-        val screenReader = rememberScreenReaderOn()
-        ShellLayout(
-            modifier = modifier,
-            hideBehindOverlay = tourStep != null && screenReader,
-            bar = { barModifier ->
-                TabBar(currentTab, barModifier) { tab ->
-                    navigator.selectTab(tab)
-                    tourViewModel.on(TourEvent.TabOpened(tab.tourTab()))
-                }
-            },
-            overlay = { tourStep?.let { TourOverlay(it, coachMarks, tourViewModel::on) } },
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val isExpanded = maxWidth >= ExpandedMinWidth
+        CompositionLocalProvider(
+            LocalJoinRequestCount provides pendingJoinRequests,
+            LocalUnits provides session.units,
+            LocalCoachMarks provides coachMarks,
+            LocalIsExpanded provides isExpanded,
         ) {
-            // The quota banner is above the root (SpoilNotRoot), so it shows on every screen (after v1, REL-02).
-            NavDisplay(
-                entries = visibleEntries,
-                onBack = { navigator.goBack() },
+            val reduceMotion = rememberReduceMotion()
+            // TalkBack stays on the tour's card while it shows (review A11Y-10). Only with a screen reader on: a finger
+            // still follows the tour by tapping the highlighted tab, and UI tests do the same through the tree.
+            val screenReader = rememberScreenReaderOn()
+            val onSelectTab: (TopLevelDestination) -> Unit = { tab ->
+                navigator.selectTab(tab)
+                tourViewModel.on(TourEvent.TabOpened(tab.tourTab()))
+            }
+            ShellLayout(
                 modifier = Modifier.fillMaxSize(),
-                transitionSpec = { screenChange(forward = true, newOnTop = true, reduceMotion) },
-                popTransitionSpec = { screenChange(forward = false, newOnTop = false, reduceMotion) },
-                predictivePopTransitionSpec = { screenChange(forward = false, newOnTop = false, reduceMotion) },
-            )
-            // Refused writes from any screen (after v1, REL-13), above the navigation bar.
-            SpoilNotSnackbarHost(shellSnackbar, Modifier.align(Alignment.BottomCenter))
-        }
-        if (reminders.ask && tourStep == null) {
-            NotificationExplainer(reminders.hour, onTurnOn = turnOnReminders, onLater = remindersViewModel::later)
+                expanded = isExpanded,
+                hideBehindOverlay = tourStep != null && screenReader,
+                bar = { barModifier -> TabBar(currentTab, barModifier, onSelectTab) },
+                rail = { railModifier ->
+                    TabRail(
+                        currentTab = currentTab,
+                        onSelect = onSelectTab,
+                        onOpenSettings = openSettings,
+                        modifier = railModifier,
+                    )
+                },
+                overlay = { tourStep?.let { TourOverlay(it, coachMarks, tourViewModel::on) } },
+            ) {
+                // The quota banner is above the root (SpoilNotRoot), so it shows on every screen (after v1, REL-02).
+                NavDisplay(
+                    entries = visibleEntries,
+                    onBack = { navigator.goBack() },
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = { screenChange(forward = true, newOnTop = true, reduceMotion) },
+                    popTransitionSpec = { screenChange(forward = false, newOnTop = false, reduceMotion) },
+                    predictivePopTransitionSpec = { screenChange(forward = false, newOnTop = false, reduceMotion) },
+                )
+                // Refused writes from any screen (after v1, REL-13), above the navigation bar.
+                SpoilNotSnackbarHost(shellSnackbar, Modifier.align(Alignment.BottomCenter))
+            }
+            if (reminders.ask && tourStep == null) {
+                NotificationExplainer(reminders.hour, onTurnOn = turnOnReminders, onLater = remindersViewModel::later)
+            }
         }
     }
 }
@@ -364,6 +393,42 @@ internal fun TabBar(
                 )
             }
         }
+    }
+}
+
+/** Material 3 NavigationRail on expanded screens (>= 840 dp), with Settings at the rail foot. */
+@Composable
+internal fun TabRail(
+    currentTab: TopLevelDestination,
+    onSelect: (TopLevelDestination) -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavigationRailItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    NavigationRail(
+        modifier = modifier.testTag("nav_rail"),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Spacer(Modifier.padding(top = 8.dp))
+        TopLevelDestination.entries.forEach { tab ->
+            val selected = tab == currentTab
+            NavigationRailItem(
+                selected = selected,
+                onClick = { onSelect(tab) },
+                modifier = Modifier.coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}"),
+                icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = null) },
+                label = { TabLabel(stringResource(tab.label)) },
+                colors = colors,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        SettingsButton(onOpenSettings, modifier = Modifier.padding(bottom = 12.dp))
     }
 }
 

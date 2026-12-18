@@ -66,10 +66,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
@@ -94,6 +94,7 @@ import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
 import com.parcha.spoilnot.core.designsystem.component.LoadError
+import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.NameWithTrailing
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
@@ -210,7 +211,7 @@ fun HomeScreen(
                 if (pendingJoinRequests > 0) JoinRequestsCard(pendingJoinRequests, navigation.reviewJoinRequests)
                 val summary = state.summary
                 if (summary == null) {
-                    if (!state.loadFailed) repeat(4) { SkeletonCard() }
+                    if (!state.loadFailed) SkeletonCards()
                 } else {
                     HomeCards(
                         summary = summary,
@@ -265,20 +266,44 @@ internal fun HomeCards(
     if (summary.pantryEmpty && summary.groceryCount == 0 && recipesEmpty) {
         StartHereCard(navigation)
     }
-    NeedsAttentionCard(summary, today, navigation, remindersOff)
-    if (todayMeals.isNotEmpty()) {
-        TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
-    }
-    insights?.let { KitchenCard(it, navigation.openInsights) }
-    if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe, onPlanRecipe)
-    GroceryCard(summary, navigation.openGroceries)
-    PlainCard(
-        title = stringResource(R.string.home_recent_activity),
-        icon = Icons.Rounded.History,
-        tag = "card_home_activity",
-        calm = if (summary.recent.isEmpty()) stringResource(R.string.home_activity_none) else null,
-    ) {
-        summary.recent.forEach { ActivityLine(it, myUid) }
+    if (LocalIsExpanded.current) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                NeedsAttentionCard(summary, today, navigation, remindersOff)
+                if (todayMeals.isNotEmpty()) {
+                    TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
+                }
+                if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe, onPlanRecipe)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                insights?.let { KitchenCard(it, navigation.openInsights) }
+                GroceryCard(summary, navigation.openGroceries)
+                PlainCard(
+                    title = stringResource(R.string.home_recent_activity),
+                    icon = Icons.Rounded.History,
+                    tag = "card_home_activity",
+                    calm = if (summary.recent.isEmpty()) stringResource(R.string.home_activity_none) else null,
+                ) {
+                    summary.recent.forEach { ActivityLine(it, myUid) }
+                }
+            }
+        }
+    } else {
+        NeedsAttentionCard(summary, today, navigation, remindersOff)
+        if (todayMeals.isNotEmpty()) {
+            TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
+        }
+        insights?.let { KitchenCard(it, navigation.openInsights) }
+        if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe, onPlanRecipe)
+        GroceryCard(summary, navigation.openGroceries)
+        PlainCard(
+            title = stringResource(R.string.home_recent_activity),
+            icon = Icons.Rounded.History,
+            tag = "card_home_activity",
+            calm = if (summary.recent.isEmpty()) stringResource(R.string.home_activity_none) else null,
+        ) {
+            summary.recent.forEach { ActivityLine(it, myUid) }
+        }
     }
 }
 
@@ -922,15 +947,14 @@ private fun ActivityLine(event: ActivityEvent, myUid: String) {
     }
 }
 
-/** Shown on the first load only (DESIGN 6.7); still when reduce motion is on. */
+/** Shown on the first load only (DESIGN 6.7); one shared transition and graphicsLayer alpha, still on reduce motion. */
 @Composable
-private fun SkeletonCard() {
+private fun SkeletonCards() {
     val reduceMotion = rememberReduceMotion()
-    val alpha = if (reduceMotion) {
-        0.6f
+    val alphaState = if (reduceMotion) {
+        null
     } else {
-        val transition = rememberInfiniteTransition(label = "skeleton")
-        transition.animateFloat(
+        rememberInfiniteTransition(label = "skeleton").animateFloat(
             initialValue = 0.4f,
             targetValue = 0.9f,
             animationSpec = infiniteRepeatable(
@@ -938,18 +962,23 @@ private fun SkeletonCard() {
                 RepeatMode.Reverse,
             ),
             label = "skeleton alpha",
-        ).value
+        )
     }
     val bar = SpoilNotSurfaces.current.tile
-    Surface(
-        Modifier.fillMaxWidth().testTag("home_skeleton"),
-        shape = RoundedCornerShape(SpoilNotCorners.Card),
-        color = SpoilNotSurfaces.current.row,
-    ) {
-        Column(Modifier.padding(16.dp).alpha(alpha), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.fillMaxWidth(0.4f).height(20.dp).background(bar, MaterialTheme.shapes.small))
-            Box(Modifier.fillMaxWidth(0.9f).height(16.dp).background(bar, MaterialTheme.shapes.small))
-            Box(Modifier.fillMaxWidth(0.7f).height(16.dp).background(bar, MaterialTheme.shapes.small))
+    repeat(4) {
+        Surface(
+            Modifier.fillMaxWidth().testTag("home_skeleton"),
+            shape = RoundedCornerShape(SpoilNotCorners.Card),
+            color = SpoilNotSurfaces.current.row,
+        ) {
+            Column(
+                Modifier.padding(16.dp).graphicsLayer { alpha = alphaState?.value ?: 0.6f },
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.fillMaxWidth(0.4f).height(20.dp).background(bar, MaterialTheme.shapes.small))
+                Box(Modifier.fillMaxWidth(0.9f).height(16.dp).background(bar, MaterialTheme.shapes.small))
+                Box(Modifier.fillMaxWidth(0.7f).height(16.dp).background(bar, MaterialTheme.shapes.small))
+            }
         }
     }
 }

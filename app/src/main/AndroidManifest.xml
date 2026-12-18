@@ -58,6 +58,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Firebase Auth's exported activities for phone numbers (reCAPTCHA) and federated sign-in (OAuthProvider).

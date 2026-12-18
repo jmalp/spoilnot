@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
+import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.core.error.AppError
 import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.prefs.WeekStart
@@ -37,6 +38,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -119,19 +121,24 @@ class RecipeDetailViewModelTest {
                 preferences = preferences,
                 clock = clock,
             )
-            backgroundScope.launch { model.state.collect {} }
-            backgroundScope.launch { model.grocery.collect {} }
-            model.state.first { it.recipe != null }
+            try {
+                backgroundScope.launch { model.state.collect {} }
+                backgroundScope.launch { model.grocery.collect {} }
+                model.state.first { it.recipe != null }
 
-            model.openGrocerySheet(2.0)
-            val openState = model.grocery.first { it.open && !it.loading }
-            assertEquals(4.0, openState.candidates.single().quantity!!, 1e-9)
+                model.openGrocerySheet(2.0)
+                val openState = model.grocery.first { it.open && !it.loading }
+                assertEquals(4.0, openState.candidates.single().quantity!!, 1e-9)
 
-            model.addToGrocery(openState.candidates)
-            advanceUntilIdle()
+                model.addToGrocery(openState.candidates)
+                advanceUntilIdle()
 
-            assertFalse(model.grocery.value.open)
-            assertTrue(writer.applied.isNotEmpty())
+                model.grocery.first { !it.open }
+                assertFalse(model.grocery.value.open)
+                assertTrue(writer.applied.isNotEmpty())
+            } finally {
+                model.viewModelScope.cancel()
+            }
         }
 
     private class RecordingWriter : HouseholdWriter {

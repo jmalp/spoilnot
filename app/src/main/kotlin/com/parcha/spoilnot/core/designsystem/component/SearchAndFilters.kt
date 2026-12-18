@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Clear
@@ -30,9 +31,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +88,31 @@ fun SearchField(
     }
 }
 
+/** Hardware keyboard shortcuts: "/" focuses search and optional "N" opens Add, when not typing in a field. */
+fun Modifier.hardwareShortcuts(
+    searchFocus: FocusRequester?,
+    onNew: (() -> Unit)? = null,
+    typingInField: () -> Boolean = { false },
+): Modifier = onPreviewKeyEvent { event ->
+    if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) {
+        return@onPreviewKeyEvent false
+    }
+    if (typingInField()) return@onPreviewKeyEvent false
+    when {
+        event.key == Key.Slash && searchFocus != null -> {
+            runCatching { searchFocus.requestFocus() }
+            true
+        }
+
+        event.key == Key.N && onNew != null -> {
+            onNew()
+            true
+        }
+
+        else -> false
+    }
+}
+
 /**
  * The round field of a page (DESIGN 19.10), under the search field and the quick-add field: 56 dp, fully round, on the
  * `row` color without an outline, a 2 dp `primary` border while it has the keyboard, an optional [leadingIcon], and
@@ -94,21 +129,22 @@ fun PillField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     trailing: @Composable () -> Unit = {},
 ) {
+    val (state, syncInput) = rememberSyncedTextFieldState(value, onValueChange)
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyLarge.merge(TextStyle(fontWeight = FontWeight.Medium))
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        singleLine = true,
+        inputTransformation = syncInput,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = style.merge(TextStyle(color = colors.onSurface)),
         cursorBrush = SolidColor(colors.primary),
         keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
+        onKeyboardAction = keyboardActions.toActionHandler(keyboardOptions.imeAction),
         interactionSource = interactions,
-        decorationBox = { inner ->
+        decorator = { inner ->
             Row(
                 Modifier
                     .heightIn(min = FieldMinHeight)
@@ -124,7 +160,14 @@ fun PillField(
                         .padding(start = if (leadingIcon != null) 12.dp else 0.dp, end = 12.dp)
                         .padding(vertical = 14.dp),
                 ) {
-                    if (value.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant, maxLines = 1)
+                    if (state.text.isEmpty()) {
+                        Text(
+                            placeholder,
+                            style = style,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                     inner()
                 }
                 trailing()

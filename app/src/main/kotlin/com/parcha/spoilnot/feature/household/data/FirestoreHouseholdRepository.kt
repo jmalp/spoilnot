@@ -11,6 +11,7 @@ import com.google.firebase.firestore.WriteBatch
 import com.parcha.spoilnot.core.cache.DeviceCaches
 import com.parcha.spoilnot.core.error.AppError
 import com.parcha.spoilnot.core.firebase.FirestoreProvider
+import com.parcha.spoilnot.core.firebase.LateRefusals
 import com.parcha.spoilnot.core.firebase.SyncLog
 import com.parcha.spoilnot.core.firebase.Tombstones
 import com.parcha.spoilnot.core.firebase.awaitMapped
@@ -365,7 +366,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             val batch = db.batch()
             chunk.forEach { op -> op(batch) }
             if (queued) {
-                batch.commit()
+                LateRefusals.watch(batch.commit())
             } else {
                 try {
                     batch.commitConfirmed()

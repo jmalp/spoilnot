@@ -45,6 +45,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
@@ -68,6 +71,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.coachMark
+import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
@@ -116,6 +120,9 @@ fun PantryScreen(
     val usingSome = usingSomeId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
+    LaunchedEffect(Unit) {
+        viewModel.openAddRequests.collect { adding = true }
+    }
 
     PantryTab(
         state = state,
@@ -256,13 +263,15 @@ internal data class PantryHandlers(
 internal fun PantryTab(
     state: PantryViewModel.UiState,
     snackbar: SnackbarHostState,
-    // The view model's own copy, never `state`'s, which comes back later (PantryViewModel.searchText).
-    searchText: String = state.query.search,
     onOpenSettings: () -> Unit,
     handlers: PantryHandlers,
     modifier: Modifier = Modifier,
+    // The view model's own copy, never `state`'s, which comes back later (PantryViewModel.searchText).
+    searchText: String = state.query.search,
     listState: LazyListState = rememberLazyListState(),
 ) {
+    val searchFocus = remember { FocusRequester() }
+    var searchFocused by remember { mutableStateOf(false) }
     TabScaffold(
         title = stringResource(R.string.tab_pantry),
         eyebrow = if (state.loading) {
@@ -271,7 +280,13 @@ internal fun PantryTab(
             pluralStringResource(R.plurals.pantry_eyebrow_items, state.itemCount, state.itemCount)
         },
         onOpenSettings = onOpenSettings,
-        modifier = modifier.testTag("screen_pantry"),
+        modifier = modifier
+            .hardwareShortcuts(
+                searchFocus = searchFocus.takeIf { !state.pantryEmpty },
+                onNew = handlers.onAdd,
+                typingInField = { searchFocused },
+            )
+            .testTag("screen_pantry"),
         actions = { SortGroupMenu(state.query.sort, state.query.grouping, handlers.onSort, handlers.onGroup) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
@@ -304,7 +319,11 @@ internal fun PantryTab(
                         onValueChange = handlers.onSearch,
                         placeholder = stringResource(R.string.pantry_search),
                         clearLabel = stringResource(R.string.action_cancel),
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).testTag("pantry_search"),
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                            .focusRequester(searchFocus)
+                            .onFocusChanged { searchFocused = it.hasFocus }
+                            .testTag("pantry_search"),
                     )
                     FilterRow(state.query.filter, handlers.onFilter)
                     PantryList(

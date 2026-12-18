@@ -72,6 +72,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
@@ -108,6 +111,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.coachMark
+import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
@@ -316,6 +320,8 @@ internal fun GroceriesTab(
 ) {
     var cartOpen by rememberSaveable { mutableStateOf(true) }
     val checkedCount = state.view.inCart.size
+    val quickAddFocus = remember { FocusRequester() }
+    var quickAddFocused by remember { mutableStateOf(false) }
     TabScaffold(
         title = state.list?.name ?: stringResource(R.string.tab_groceries),
         // What is left to buy (DESIGN 19.7).
@@ -325,7 +331,9 @@ internal fun GroceriesTab(
             pluralStringResource(R.plurals.grocery_eyebrow_to_buy, state.toBuy, state.toBuy)
         },
         onOpenSettings = onOpenSettings,
-        modifier = modifier.testTag("screen_groceries"),
+        modifier = modifier
+            .hardwareShortcuts(searchFocus = quickAddFocus, typingInField = { quickAddFocused })
+            .testTag("screen_groceries"),
         // The list's name is the switcher (after v1; a bare list icon did not say which list this is).
         titleContent = { ListMenu(state, handlers.onSelectList, handlers.onListDialog, handlers.onResetAisles) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
@@ -346,7 +354,14 @@ internal fun GroceriesTab(
             } else {
                 OfflineBanner(offline = state.offline)
             }
-            QuickAddField(text = text, onText = handlers.onText, suggestions = suggestions, onAdd = handlers.onAdd)
+            QuickAddField(
+                text = text,
+                onText = handlers.onText,
+                suggestions = suggestions,
+                onAdd = handlers.onAdd,
+                focusRequester = quickAddFocus,
+                onFocusChange = { quickAddFocused = it },
+            )
             when {
                 state.loading -> Box(
                     Modifier.fillMaxSize(),
@@ -842,7 +857,14 @@ private fun CartHeader(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickAddField(text: String, onText: (String) -> Unit, suggestions: List<String>, onAdd: (String) -> Unit) {
+private fun QuickAddField(
+    text: String,
+    onText: (String) -> Unit,
+    suggestions: List<String>,
+    onAdd: (String) -> Unit,
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    onFocusChange: (Boolean) -> Unit = {},
+) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open && suggestions.isNotEmpty(), onExpandedChange = { open = it }) {
         PillField(
@@ -859,6 +881,8 @@ private fun QuickAddField(text: String, onText: (String) -> Unit, suggestions: L
             keyboardActions = KeyboardActions(onDone = { onAdd(text) }),
             modifier = Modifier
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+                .focusRequester(focusRequester)
+                .onFocusChanged { onFocusChange(it.hasFocus) }
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
                 .testTag("grocery_quick_add")
                 .coachMark(TourTarget.QuickAdd.key),

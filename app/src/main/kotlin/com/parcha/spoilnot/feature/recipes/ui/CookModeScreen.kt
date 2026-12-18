@@ -65,7 +65,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.BackButton
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
+import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.MaxContentWidth
+import com.parcha.spoilnot.core.designsystem.component.MaxExpandedContentWidth
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
@@ -113,7 +115,8 @@ fun CookModeScreen(
             .testTag("screen_cook_mode"),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Box(Modifier.widthIn(max = MaxContentWidth).fillMaxSize()) {
+        val maxWidth = if (LocalIsExpanded.current) MaxExpandedContentWidth else MaxContentWidth
+        Box(Modifier.widthIn(max = maxWidth).fillMaxSize()) {
             if (recipe == null) {
                 BackButton(onBack, Modifier.padding(start = 16.dp, top = 8.dp))
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -243,29 +246,86 @@ internal fun CookSteps(
             }
             StepBars(steps.size, current)
         }
-        HorizontalPager(state = pager, modifier = Modifier.weight(1f).testTag("cook_pager")) { page ->
-            val step = steps[page]
-            Surface(
-                Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                shape = RoundedCornerShape(SpoilNotCorners.Highlight),
-                color = SpoilNotSurfaces.current.row,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+        val expanded = LocalIsExpanded.current
+        if (expanded && recipe.content.ingredients.isNotEmpty()) {
+            val factor = Scaling.factor(recipe.content.servings, servings)
+            val pinch = stringResource(R.string.recipe_scaled_pinch)
+            Row(
+                Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                Surface(
+                    Modifier.weight(0.38f).fillMaxSize(),
+                    shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+                    color = SpoilNotSurfaces.current.row,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
-                    // The chip says the step; the leaf is a picture of it.
-                    StepLeaf(page + 1, 64.dp, Modifier.clearAndSetSemantics { })
-                    step.group?.let {
-                        Text(it, style = SpoilNotText.GroupHeading, color = MaterialTheme.colorScheme.primary)
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(stringResource(R.string.recipe_ingredients), style = SpoilNotText.CardTitle)
+                        IngredientChecklist(
+                            recipe.content.ingredients.map { it.group to Scaling.line(it.raw, factor, pinch) },
+                            checked,
+                            color = SpoilNotSurfaces.current.field,
+                        )
                     }
-                    Text(
-                        step.text,
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.testTag("cook_step"),
-                    )
+                }
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.weight(0.62f).fillMaxSize().testTag("cook_pager"),
+                ) { page ->
+                    val step = steps[page]
+                    Surface(
+                        Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+                        color = SpoilNotSurfaces.current.row,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ) {
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            StepLeaf(page + 1, 64.dp, Modifier.clearAndSetSemantics { })
+                            step.group?.let {
+                                Text(it, style = SpoilNotText.GroupHeading, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(
+                                step.text,
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.testTag("cook_step"),
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            HorizontalPager(state = pager, modifier = Modifier.weight(1f).testTag("cook_pager")) { page ->
+                val step = steps[page]
+                Surface(
+                    Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+                    color = SpoilNotSurfaces.current.row,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        // The chip says the step; the leaf is a picture of it.
+                        StepLeaf(page + 1, 64.dp, Modifier.clearAndSetSemantics { })
+                        step.group?.let {
+                            Text(it, style = SpoilNotText.GroupHeading, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(
+                            step.text,
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.testTag("cook_step"),
+                        )
+                    }
                 }
             }
         }

@@ -57,6 +57,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
@@ -86,6 +89,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.coachMark
+import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -190,6 +194,8 @@ internal fun RecipesTab(
     modifier: Modifier = Modifier,
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
+    val searchFocus = remember { FocusRequester() }
+    var searchFocused by remember { mutableStateOf(false) }
     TabScaffold(
         title = stringResource(R.string.tab_recipes),
         // How many recipes the box holds (DESIGN 19.7).
@@ -199,7 +205,9 @@ internal fun RecipesTab(
             pluralStringResource(R.plurals.recipe_eyebrow_count, state.total, state.total)
         },
         onOpenSettings = navigation.openSettings,
-        modifier = modifier.testTag("screen_recipes"),
+        modifier = modifier
+            .hardwareShortcuts(searchFocus = searchFocus.takeIf { !state.boxEmpty }, typingInField = { searchFocused })
+            .testTag("screen_recipes"),
         actions = { if (!state.boxEmpty) SortMenu(state.query.sort, handlers.onSort) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
@@ -253,7 +261,11 @@ internal fun RecipesTab(
                         onValueChange = handlers.onSearch,
                         placeholder = stringResource(R.string.recipe_search),
                         clearLabel = stringResource(R.string.action_clear_search),
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).testTag("recipe_search"),
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                            .focusRequester(searchFocus)
+                            .onFocusChanged { searchFocused = it.hasFocus }
+                            .testTag("recipe_search"),
                     )
                     FilterRow(state.query.filter, state.tags, handlers.onFilter)
                     if (state.recipes.isEmpty()) {

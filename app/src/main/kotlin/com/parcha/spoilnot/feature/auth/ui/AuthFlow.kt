@@ -9,6 +9,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.parcha.spoilnot.core.designsystem.motion.Motion
+import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -37,10 +39,14 @@ fun AuthFlow(modifier: Modifier = Modifier, viewModel: AuthViewModel = hiltViewM
         backStack.removeLastOrNull()
     }
 
+    val reduceMotion = rememberReduceMotion()
     NavDisplay(
         backStack = backStack,
         onBack = ::back,
         modifier = modifier,
+        transitionSpec = { Motion.sharedAxis(forward = true, reduceMotion) },
+        popTransitionSpec = { Motion.sharedAxis(forward = false, reduceMotion) },
+        predictivePopTransitionSpec = { Motion.sharedAxis(forward = false, reduceMotion) },
         entryProvider = entryProvider {
             entry<WelcomeRoute> { WelcomeScreen(onCreateAccount = { go(SignUpRoute) }, onSignIn = { go(SignInRoute) }) }
             entry<SignInRoute> {

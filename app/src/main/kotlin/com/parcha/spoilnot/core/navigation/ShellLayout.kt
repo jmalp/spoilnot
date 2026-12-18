@@ -4,8 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,6 +40,8 @@ import com.parcha.spoilnot.core.designsystem.component.hiddenFromScreenReaders
 internal fun ShellLayout(
     bar: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    rail: (@Composable (Modifier) -> Unit)? = null,
     hideBehindOverlay: Boolean = false,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
@@ -42,10 +50,27 @@ internal fun ShellLayout(
     val barPadding = with(LocalDensity.current) { PaddingValues(bottom = barHeight.toDp()) }
     Box(modifier) {
         FocusRing(Modifier.fillMaxSize().hiddenFromScreenReaders(hideBehindOverlay)) {
-            Column(Modifier.fillMaxSize()) {
-                // The bar takes the navigation bar's inset; the screens above it don't pad for it again.
-                Box(Modifier.weight(1f).consumeWindowInsets(barPadding), content = content)
-                bar(Modifier.onSizeChanged { barHeight = it.height })
+            if (expanded && rail != null) {
+                Row(Modifier.fillMaxSize()) {
+                    rail(
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
+                        ),
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
+                        content = content,
+                    )
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    // The bar takes the navigation bar's inset; the screens above it don't pad for it again.
+                    Box(Modifier.weight(1f).consumeWindowInsets(barPadding), content = content)
+                    bar(Modifier.onSizeChanged { barHeight = it.height })
+                }
             }
         }
         overlay()

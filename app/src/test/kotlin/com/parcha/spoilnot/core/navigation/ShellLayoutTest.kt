@@ -108,6 +108,22 @@ class ShellLayoutTest {
         compose.onNodeWithTag("first").assertExists()
         compose.onNode(hasText("Pantry") and isSelectable()).assertExists()
     }
+
+    @Test
+    @Config(qualifiers = "w1024dp-h768dp-xxhdpi")
+    fun expandedWidthRendersNavigationRail() {
+        compose.setThemed(dark = false, fontScale = 1f) {
+            ShellLayout(
+                expanded = true,
+                bar = { TabBar(TopLevelDestination.Home, it) {} },
+                rail = { TabRail(TopLevelDestination.Home, {}, {}, it) },
+            ) {
+                Text("Expanded content", Modifier.testTag("expanded_body"))
+            }
+        }
+        compose.onNodeWithTag("nav_rail").assertExists()
+        compose.onNodeWithTag("expanded_body").assertExists()
+    }
 }
 
 /** The tab bar in light and dark at 1.0× and 2.0× text: one line per label (after v1, review UX-14). */

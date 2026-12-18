@@ -7,10 +7,13 @@ import org.junit.Test
 
 class DeepLinkTest {
     @Test
-    fun `digest routes open Needs attention or, with only meals, the Plan tab`() {
+    fun `digest, shortcut, and invite routes parse cleanly`() {
         // The path keeps its old name, which released builds still read as Expiring soon (after v1, R8).
         assertEquals(DeepLink.Pantry(PantryFilter.NeedsAttention), DeepLink.parse("/pantry?filter=expiring"))
+        assertEquals(DeepLink.Pantry(PantryFilter.All, openAdd = true), DeepLink.parse("/pantry/add"))
+        assertEquals(DeepLink.Groceries, DeepLink.parse("/groceries"))
         assertEquals(DeepLink.Plan, DeepLink.parse("/plan"))
+        assertEquals(DeepLink.JoinHousehold("ABCDE23456"), DeepLink.parse("/?join=ABCDE23456"))
         assertNull(DeepLink.parse("/somewhere-else"))
         assertNull(DeepLink.parse(null))
     }

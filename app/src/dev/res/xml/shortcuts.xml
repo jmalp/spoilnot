@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_item"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/action_add_item"
+        android:shortcutLongLabel="@string/action_add_item">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.parcha.spoilnot.dev"
+            android:targetClass="com.parcha.spoilnot.MainActivity">
+            <extra android:name="route" android:value="/pantry/add" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="groceries"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_groceries"
+        android:shortcutShortLabel="@string/tab_groceries"
+        android:shortcutLongLabel="@string/tab_groceries">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.parcha.spoilnot.dev"
+            android:targetClass="com.parcha.spoilnot.MainActivity">
+            <extra android:name="route" android:value="/groceries" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="plan"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_plan"
+        android:shortcutShortLabel="@string/tab_plan"
+        android:shortcutLongLabel="@string/tab_plan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.parcha.spoilnot.dev"
+            android:targetClass="com.parcha.spoilnot.MainActivity">
+            <extra android:name="route" android:value="/plan" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -95,6 +96,7 @@ import com.parcha.spoilnot.core.designsystem.component.errorSemantics
 import com.parcha.spoilnot.core.designsystem.component.fieldLabelColor
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
+import com.parcha.spoilnot.core.designsystem.component.rememberSyncedTextFieldState
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -833,25 +835,26 @@ internal fun QuantityStepper(
     step: Double = 1.0,
     tag: String = "field_quantity",
 ) {
+    val (state, syncInput) = rememberSyncedTextFieldState(value, onChange)
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
     val boxShape = RoundedCornerShape(SpoilNotCorners.Connected)
     fun roundStep(n: Double) = kotlin.math.round(n * 1000.0) / 1000.0
     BasicTextField(
-        value = value,
-        onValueChange = onChange,
+        state = state,
         modifier = Modifier
             .then(if (fill) Modifier.fillMaxWidth() else Modifier)
             .semantics(mergeDescendants = true) {}
             .errorSemantics(error)
             .testTag(tag),
-        singleLine = true,
+        inputTransformation = syncInput,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = StepperValue.merge(TextStyle(color = colors.onSurface, textAlign = TextAlign.Center)),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
         interactionSource = interactions,
         cursorBrush = SolidColor(if (error != null) colors.error else colors.primary),
-        decorationBox = { inner ->
+        decorator = { inner ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FieldLabel(stringResource(R.string.field_quantity), color = fieldLabelColor(focused, error != null))
                 Row(

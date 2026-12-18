@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Visibility
@@ -35,8 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
@@ -53,7 +52,7 @@ fun FormTextField(
     error: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    outputTransformation: OutputTransformation? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
@@ -65,7 +64,7 @@ fun FormTextField(
         error = error,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        visualTransformation = visualTransformation,
+        outputTransformation = outputTransformation,
         trailingIcon = trailingIcon,
         enabled = enabled,
         modifier = modifier,
@@ -84,7 +83,7 @@ fun PasswordField(
     onImeAction: () -> Unit = {},
 ) {
     var visible by remember { mutableStateOf(false) }
-    FormTextField(
+    SpoilNotTextField(
         value = value,
         onValueChange = onValueChange,
         label = label,
@@ -92,7 +91,8 @@ fun PasswordField(
         error = error,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onAny = { onImeAction() }),
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        isPassword = true,
+        passwordVisible = visible,
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(

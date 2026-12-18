@@ -13,7 +13,10 @@ sealed interface DeepLink {
      * The Pantry tab with a filter: a digest opens Needs attention, Home's card too. The path keeps its old name
      * (`/pantry?filter=expiring`), so released builds, which open Expiring soon, still understand it (after v1, R8).
      */
-    data class Pantry(val filter: PantryFilter, val batchId: String? = null) : DeepLink
+    data class Pantry(val filter: PantryFilter, val batchId: String? = null, val openAdd: Boolean = false) : DeepLink
+
+    /** The Groceries tab (launcher shortcut `/groceries`). */
+    data object Groceries : DeepLink
 
     /** The Plan tab: a digest with only today's meals (`/plan`, after v1, DESIGN 5.9). */
     data object Plan : DeepLink
@@ -27,10 +30,16 @@ sealed interface DeepLink {
     companion object {
         const val EXTRA_ROUTE = "route"
         const val PANTRY_EXPIRING = "/pantry?filter=expiring"
+        const val PANTRY_ADD = "/pantry/add"
+        const val GROCERIES = "/groceries"
         const val PLAN = "/plan"
 
         fun parse(route: String?): DeepLink? = when {
             route == PANTRY_EXPIRING -> Pantry(PantryFilter.NeedsAttention)
+
+            route == PANTRY_ADD -> Pantry(PantryFilter.All, openAdd = true)
+
+            route == GROCERIES -> Groceries
 
             route == PLAN -> Plan
 

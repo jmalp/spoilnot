@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -48,8 +49,17 @@ import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.navigation.LocalJoinRequestCount
 
-/** Content never grows wider than this on tablets and landscape (DESIGN 6.2). */
+/** Content never grows wider than this on compact screens (DESIGN 6.2). */
 val MaxContentWidth = 640.dp
+
+/** Material 3 expanded window width threshold (tablets, foldables, desktop). */
+val ExpandedMinWidth = 840.dp
+
+/** Content column cap on expanded screens (aligned with Web wide layout). */
+val MaxExpandedContentWidth = 1280.dp
+
+/** True when the shell width is at least [ExpandedMinWidth] (840 dp); compact screens stay false. */
+val LocalIsExpanded = compositionLocalOf { false }
 
 /** The least room under a list's last row: a floating button at 1.0× text with its margins. */
 private val MinListBottomPadding = 96.dp
@@ -94,6 +104,7 @@ fun TabScaffold(
     val density = LocalDensity.current
     val listPadding = max(MinListBottomPadding, with(density) { fabHeight.toDp() } + 16.dp + FloatingButtonGap)
     val page = SpoilNotSurfaces.current.page
+    val expanded = LocalIsExpanded.current
     Scaffold(
         modifier = modifier,
         containerColor = page,
@@ -103,18 +114,37 @@ fun TabScaffold(
         snackbarHost = snackbarHost,
         topBar = {
             // Pinned, on the page's color: the header never moves or changes color while the list scrolls under it.
-            ScreenHeader(
-                title = title,
-                eyebrow = eyebrow,
-                titleContent = titleContent,
-                modifier = Modifier
-                    .background(page)
-                    .windowInsetsPadding(
-                        WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                    ),
-            ) {
-                actions()
-                SettingsButton(onOpenSettings)
+            if (expanded) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(page)
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    ScreenHeader(
+                        title = title,
+                        eyebrow = eyebrow,
+                        titleContent = titleContent,
+                        modifier = Modifier.widthIn(max = MaxExpandedContentWidth),
+                    ) {
+                        actions()
+                    }
+                }
+            } else {
+                ScreenHeader(
+                    title = title,
+                    eyebrow = eyebrow,
+                    titleContent = titleContent,
+                    modifier = Modifier
+                        .background(page)
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                        ),
+                ) {
+                    actions()
+                    SettingsButton(onOpenSettings)
+                }
             }
         },
     ) { padding ->
@@ -128,7 +158,7 @@ fun TabScaffold(
  * A11Y-08).
  */
 @Composable
-private fun SettingsButton(onOpenSettings: () -> Unit) {
+internal fun SettingsButton(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val requests = LocalJoinRequestCount.current
     val description = if (requests > 0) {
         pluralStringResource(R.plurals.open_settings_with_requests, requests, requests)
@@ -136,7 +166,7 @@ private fun SettingsButton(onOpenSettings: () -> Unit) {
         stringResource(R.string.open_settings)
     }
     // The tour's last step points here (DESIGN 5.8); the key matches TourTarget.Settings.
-    FilledTonalIconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp).coachMark("tour_settings")) {
+    FilledTonalIconButton(onClick = onOpenSettings, modifier = modifier.size(48.dp).coachMark("tour_settings")) {
         BadgedBox(
             badge = {
                 if (requests > 0) {
@@ -191,7 +221,8 @@ fun DetailScaffold(
 
 @Composable
 internal fun CenteredContent(padding: PaddingValues, content: @Composable (PaddingValues) -> Unit) {
+    val maxWidth = if (LocalIsExpanded.current) MaxExpandedContentWidth else MaxContentWidth
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = MaxContentWidth).fillMaxSize()) { content(padding) }
+        Box(Modifier.widthIn(max = maxWidth).fillMaxSize()) { content(padding) }
     }
 }

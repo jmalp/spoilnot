@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -78,6 +79,7 @@ import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
 import com.parcha.spoilnot.core.designsystem.component.LoadError
+import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.NameWithTrailing
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
@@ -360,6 +362,7 @@ internal fun PlanWeek(
                 }
             }
         }
+        val expanded = LocalIsExpanded.current
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
@@ -367,19 +370,40 @@ internal fun PlanWeek(
             modifier = Modifier.fillMaxSize().testTag("plan_days"),
         ) {
             if (empty) item(key = "empty", contentType = "empty") { EmptyWeek(handlers.onCopyLastWeek) }
-            items(
-                state.days,
-                key = { it.date.toString() },
-                contentType = { if (it.isToday) "today" else "day" },
-            ) { day ->
-                DayCard(
-                    day = day,
-                    members = state.members,
-                    myUid = state.myUid,
-                    recipeIds = recipeIds,
-                    onAdd = { slot -> handlers.onAdd(day.date, slot) },
-                    onOpen = handlers.onOpen,
-                )
+            if (expanded) {
+                val rows = state.days.chunked(2)
+                items(rows, key = { row -> row.joinToString(",") { it.date.toString() } }) { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { day ->
+                            Box(Modifier.weight(1f)) {
+                                DayCard(
+                                    day = day,
+                                    members = state.members,
+                                    myUid = state.myUid,
+                                    recipeIds = recipeIds,
+                                    onAdd = { slot -> handlers.onAdd(day.date, slot) },
+                                    onOpen = handlers.onOpen,
+                                )
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else {
+                items(
+                    state.days,
+                    key = { it.date.toString() },
+                    contentType = { if (it.isToday) "today" else "day" },
+                ) { day ->
+                    DayCard(
+                        day = day,
+                        members = state.members,
+                        myUid = state.myUid,
+                        recipeIds = recipeIds,
+                        onAdd = { slot -> handlers.onAdd(day.date, slot) },
+                        onOpen = handlers.onOpen,
+                    )
+                }
             }
         }
     }

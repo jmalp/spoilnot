@@ -236,6 +236,9 @@ class PantryViewModel @Inject constructor(
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
 
+    private val _openAddRequests = Channel<Unit>(Channel.BUFFERED)
+    val openAddRequests: Flow<Unit> = _openAddRequests.receiveAsFlow()
+
     private val pendingOpenBatchId = MutableStateFlow<String?>(null)
 
     init {
@@ -244,6 +247,7 @@ class PantryViewModel @Inject constructor(
             if (link is DeepLink.Pantry) {
                 setFilter(link.filter)
                 if (link.batchId != null) pendingOpenBatchId.value = link.batchId
+                if (link.openAdd) _openAddRequests.trySend(Unit)
                 deepLinks.consume(link)
             }
         }.launchIn(viewModelScope)
