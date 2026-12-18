@@ -78,9 +78,18 @@ jobs:
         run: |
           [ -n "$EXPORT_ENCRYPTION_KEY" ] || { echo "::error::EXPORT_ENCRYPTION_KEY is not set"; exit 1; }
           mkdir -p "$RUNNER_TEMP/plain"
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:EXPORT_ENCRYPTION_KEY \
-              -in "$RUNNER_TEMP/exports/household-exports.tar.gz.enc" \
-            | tar -C "$RUNNER_TEMP/plain" -xzf -
+          if node backend/reminder/dist/crypto-main.js is-gcm "$RUNNER_TEMP/exports/household-exports.tar.gz.enc"; then
+            node backend/reminder/dist/crypto-main.js decrypt \
+              "$RUNNER_TEMP/exports/household-exports.tar.gz.enc" \
+              "$RUNNER_TEMP/exports/household-exports.tar.gz"
+            tar -C "$RUNNER_TEMP/plain" -xzf "$RUNNER_TEMP/exports/household-exports.tar.gz"
+            rm -f "$RUNNER_TEMP/exports/household-exports.tar.gz"
+          else
+            # Automatic fallback for legacy OpenSSL AES-256-CBC backup artifacts.
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:EXPORT_ENCRYPTION_KEY \
+                -in "$RUNNER_TEMP/exports/household-exports.tar.gz.enc" \
+              | tar -C "$RUNNER_TEMP/plain" -xzf -
+          fi
       - name: Restore
         working-directory: backend/reminder
         env:

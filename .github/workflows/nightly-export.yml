@@ -3,7 +3,7 @@ name: nightly-export
 # DESIGN 13.4 (M7): every night, each household's data as JSON (the app's export format), kept as an Actions
 # artifact for 14 days. Read-only. Restore with the restore workflow (docs/RUNBOOK.md).
 # The repository is public, so anyone signed in to GitHub can download artifacts: the exports are encrypted with
-# the EXPORT_ENCRYPTION_KEY secret (AES-256, PBKDF2) and the job refuses to upload them unencrypted.
+# the EXPORT_ENCRYPTION_KEY secret (AES-256-GCM, PBKDF2-SHA256) and the job refuses to upload them unencrypted.
 on:
   schedule:
     - cron: '17 7 * * *'
@@ -65,10 +65,11 @@ jobs:
             echo "::error::EXPORT_ENCRYPTION_KEY is not set; refusing to upload unencrypted exports (docs/RUNBOOK.md)."
             exit 1
           fi
-          tar -C "$EXPORT_DIR" -czf - . \
-            | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:EXPORT_ENCRYPTION_KEY \
-                -out "$RUNNER_TEMP/household-exports.tar.gz.enc"
-          rm -rf "$EXPORT_DIR"
+          tar -C "$EXPORT_DIR" -czf "$RUNNER_TEMP/household-exports.tar.gz" .
+          node backend/reminder/dist/crypto-main.js encrypt \
+            "$RUNNER_TEMP/household-exports.tar.gz" \
+            "$RUNNER_TEMP/household-exports.tar.gz.enc"
+          rm -rf "$EXPORT_DIR" "$RUNNER_TEMP/household-exports.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: household-exports

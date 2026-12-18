@@ -163,7 +163,7 @@ jobs:
     # v1, review EFF-08). Its version follows web/package.json's @playwright/test by hand (Dependabot doesn't update
     # images); the browser step warns when they differ.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-resolute@sha256:dcf385f7a31aa1cbb0a7a0c97a539142bf70480b661f89f26a774ec1fe2edd1d
+      image: mcr.microsoft.com/playwright:v1.65.2-resolute@sha256:c424a656aef80684464f8cf7d7b44317454ebe9899aeb231fc887767fcb28fab
     defaults:
       run:
         working-directory: web
@@ -197,7 +197,7 @@ jobs:
         run: npm run check
       - name: Browser tests in WebKit against the emulators (screenshots are compared locally, DESIGN 18.7), then the build under the hosting headers (18.6)
         run: |
-          image=1.65.1 package=$(node -p "require('@playwright/test/package.json').version")
+          image=1.65.2 package=$(node -p "require('@playwright/test/package.json').version")
           if [ "$image" != "$package" ]; then
             echo "::warning::@playwright/test is $package but the image is $image: update the web job's image"
             npx playwright install --with-deps webkit

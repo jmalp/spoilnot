@@ -527,8 +527,9 @@ entirely (`HiltTestRunner` adds them to `notAnnotation`), so its report counts o
 `<householdId>.json`, encrypted together as `household-exports.tar.gz.enc` in an artifact called `household-exports`,
 kept 14 days. The format inside is the same as the app's Settings > Export file, without the two parts only the apps
 add: the person's own profile and the activity log. The repository is public, and anyone
-signed in to GitHub can download artifacts, so the job encrypts with the `EXPORT_ENCRYPTION_KEY` secret (AES-256,
-PBKDF2) and fails rather than upload anything unencrypted. Its steps run with `shell: bash` (`pipefail`), so it also
+signed in to GitHub can download artifacts, so the job encrypts with the `EXPORT_ENCRYPTION_KEY` secret (AES-256-GCM
+with PBKDF2-SHA256 600,000 iterations and an AAD-authenticated header via `backend/reminder/dist/crypto-main.js`) and
+fails rather than upload anything unencrypted. Its steps run with `shell: bash` (`pipefail`), so it also
 fails rather than upload an archive that `tar` didn't finish.
 
 **Set up the key once** (and again only to rotate it; older exports then need the old key):
@@ -537,9 +538,18 @@ fails rather than upload an archive that `tar` didn't finish.
 openssl rand -base64 32 | tee /dev/tty | gh secret set EXPORT_ENCRYPTION_KEY --repo jmalp/spoilnot
 ```
 
-Save the printed key in your password manager: it is the only way to open an export outside GitHub. To open one on a
-computer: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in household-exports.tar.gz.enc | tar -xzf -` (it asks
-for the key).
+Save the printed key in your password manager: it is the only way to open an export outside GitHub. To open a
+current (AES-256-GCM) export on a computer:
+
+```bash
+cd backend/reminder && npm run build
+EXPORT_ENCRYPTION_KEY='<key>' node dist/crypto-main.js decrypt /path/to/household-exports.tar.gz.enc /tmp/exports.tar.gz
+tar -xzf /tmp/exports.tar.gz
+```
+
+`restore.yml` detects legacy OpenSSL AES-256-CBC archives (`Salted__` header) automatically during the 14-day
+artifact transition window; to open a legacy archive on a computer, use
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in household-exports.tar.gz.enc | tar -xzf -`.
 
 To find an export: **Actions → nightly-export →** pick a run (its URL ends with the run ID) **→ Artifacts**.
 
