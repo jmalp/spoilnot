@@ -14,10 +14,10 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "firebase-admin": "14.5.1"
+    "firebase-admin": "14.6.0"
   },
   "devDependencies": {
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "typescript": "7.0.2"
   }
 }

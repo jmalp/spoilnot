@@ -229,6 +229,12 @@ describe('BottomSheet', () => {
   it('a drag down that dismisses takes the focus out of the field at once, so the keyboard leaves with the sheet', () => {
     const capture = HTMLElement.prototype.setPointerCapture;
     HTMLElement.prototype.setPointerCapture = () => {};
+    // jsdom 31.2+ implements matchMedia at its default 1024 px width; force narrow (phone) mode to test drag-dismiss.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     try {
       const onDismiss = vi.fn();
       render(
@@ -249,6 +255,7 @@ describe('BottomSheet', () => {
       act(() => vi.advanceTimersByTime(200));
       expect(onDismiss).toHaveBeenCalledTimes(1);
     } finally {
+      vi.unstubAllGlobals();
       HTMLElement.prototype.setPointerCapture = capture;
     }
   });
