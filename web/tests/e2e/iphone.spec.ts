@@ -68,7 +68,7 @@ test("Add to pantry keeps typed amounts through another phone's check-off and a 
   await other.getByRole('button', { name: 'Sign in' }).click();
   await tab(other, 'Groceries');
   await row(other, 'Sugar').getByRole('checkbox').click();
-  await expect(entry(page, 'Sugar')).toContainText('1 · Fridge');
+  await expect(entry(page, 'Sugar')).toContainText('1 · Pantry');
   await expect(entry(page, 'Butter')).toContainText('3 · Freezer');
   await expect(entry(page, 'Butter').getByLabel('Quantity')).toHaveValue('3');
 

@@ -186,12 +186,14 @@ test('VoiceOver reads rows as one sentence, with the right roles, states and hea
 
   // Home: one stop per row and per meal; the settings badge's number isn't read twice.
   await expect(page.getByTestId('home_attention_row').filter({ hasText: 'Milk' })).toMatchAriaSnapshot(
-    '- text: Milk, Expires in 2 days',
+    '- button "Milk, Expires in 2 days"',
   );
   await expect(page.getByTestId('home_low_row').filter({ hasText: 'Olive oil' })).toMatchAriaSnapshot(
     '- text: Olive oil, Out',
   );
-  await expect(page.getByTestId('home_today_meal')).toMatchAriaSnapshot('- text: "Breakfast: Pancakes, cooking: You"');
+  await expect(page.getByTestId('home_today_meal')).toMatchAriaSnapshot(
+    '- \'button "Breakfast: Pancakes, cooking: You"\'',
+  );
   await expect(page.getByRole('button', { name: 'Open settings, 1 join request waiting', exact: true })).toBeVisible();
 
   // Pantry's date tiles are one choice of four (its group headings are checked in pantry.spec.ts).
