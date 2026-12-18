@@ -6,6 +6,8 @@ import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -87,6 +89,16 @@ interface StatsRepository {
 /** How this month went, for the friendly line on the Home card and Insights. */
 enum class Mood { NothingYet, Great, Good, Okay, Low }
 
+/** Month-over-month waste comparison between the current month and the immediately preceding month. */
+data class WasteComparison(val previousMonth: YearMonth, val currentThrown: Int, val previousThrown: Int) {
+    /** Positive means more waste than last month; negative means fewer items wasted. */
+    val diff: Int get() = currentThrown - previousThrown
+
+    /** Absolute percentage change relative to [previousThrown], or null when [previousThrown] == 0. */
+    val percentChange: Int?
+        get() = if (previousThrown <= 0) null else ((abs(diff).toDouble() / previousThrown) * 100.0).roundToInt()
+}
+
 /** What the Insights screen and the Home card show. */
 data class InsightsSummary(
     val current: MonthStats,
@@ -109,6 +121,8 @@ data class InsightsSummary(
     val bestStreak: Int? = null,
     /** Thrown-away batches over the 6-month window by category, most first. */
     val thrownByCategory: List<Pair<Category, Int>> = emptyList(),
+    /** Month-over-month waste comparison when both this month and last month have tracked activity. */
+    val wasteComparison: WasteComparison? = null,
 )
 
 /** Pure calculations for Insights (DESIGN 5.7). */
@@ -155,7 +169,24 @@ object Insights {
         val (days, never, bestStreak) = streakStats(allSorted, today)
         val qualifying = months.filter { it.total >= BEST_MONTH_MIN }
         val best = if (qualifying.size >= 2) qualifying.maxBy { it.usedShare ?: 0f } else null
-        return InsightsSummary(current, mood(current), months, reasons, days, never, best, bestStreak, thrownByCategory)
+        val previous = months.getOrNull(months.size - 2)
+        val comparison = if (previous != null && previous.total > 0 && current.total > 0) {
+            WasteComparison(previous.month, current.thrownTotal, previous.thrownTotal)
+        } else {
+            null
+        }
+        return InsightsSummary(
+            current,
+            mood(current),
+            months,
+            reasons,
+            days,
+            never,
+            best,
+            bestStreak,
+            thrownByCategory,
+            comparison,
+        )
     }
 
     private fun throwDatesOf(months: List<MonthStats>, today: LocalDate): List<LocalDate> {

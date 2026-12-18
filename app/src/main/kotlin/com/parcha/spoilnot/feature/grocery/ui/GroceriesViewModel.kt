@@ -19,6 +19,7 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryService
 import com.parcha.spoilnot.feature.grocery.domain.GroceryView
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
 import com.parcha.spoilnot.feature.grocery.domain.PantryEntry
+import com.parcha.spoilnot.feature.grocery.domain.QuickAddParser
 import com.parcha.spoilnot.feature.grocery.domain.QuickAddResult
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
 import com.parcha.spoilnot.feature.grocery.domain.ShoppingTrip
@@ -27,6 +28,7 @@ import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.pantry.domain.Category
+import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
@@ -49,6 +51,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -59,13 +62,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Groceries tab (DESIGN 5.3). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class GroceriesViewModel @Inject constructor(
     session: SessionManager,
-    grocery: GroceryRepository,
+    private val grocery: GroceryRepository,
     pantry: PantryRepository,
     households: HouseholdRepository,
     private val service: GroceryService,
@@ -231,9 +235,18 @@ class GroceriesViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LIST_LINGER_MS), emptyList())
 
+    /** Unchecked item found on another grocery list when adding via Quick Add. */
+    data class CrossListMatch(val otherList: GroceryList, val existing: GroceryItem, val text: String)
+
     /** "Already on the list" waiting for an answer, and the text that was typed. */
     val duplicate = MutableStateFlow<QuickAddResult.AlreadyOnList?>(null)
     private var duplicateText = ""
+
+    /** "Already on another list" waiting for Move here / Add here anyway / Cancel. */
+    val otherListDuplicate = MutableStateFlow<CrossListMatch?>(null)
+
+    /** True while the most recent snackbar is an "Added to pantry" summary that can jump to Pantry. */
+    val canViewInPantry = MutableStateFlow(false)
 
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
@@ -276,6 +289,24 @@ class GroceriesViewModel @Inject constructor(
         addAnyway: Boolean,
         onAdded: () -> Unit,
     ) = act { hid, actor ->
+        if (!addAnyway) {
+            val parsed = QuickAddParser.parse(text)
+            val key = NameKey.of(parsed.name)
+            val onCurrent = items.any { !it.checked && it.nameKey == key }
+            if (!onCurrent && key.isNotEmpty()) {
+                val otherLists = state.value.lists.filter { it.id != list.id }
+                for (other in otherLists) {
+                    val otherItems = withTimeoutOrNull(1_500L) {
+                        runCatching { grocery.observeItems(hid, other.id).first() }.getOrNull()
+                    }.orEmpty()
+                    val match = otherItems.firstOrNull { !it.checked && it.nameKey == key }
+                    if (match != null) {
+                        otherListDuplicate.value = CrossListMatch(other, match, text)
+                        return@act
+                    }
+                }
+            }
+        }
         when (
             val result = service.quickAdd(
                 hid,
@@ -295,6 +326,25 @@ class GroceriesViewModel @Inject constructor(
                 duplicate.value = result
             }
         }
+    }
+
+    fun moveCrossListDuplicateHere(onDone: () -> Unit) = act { hid, actor ->
+        val pending = otherListDuplicate.value ?: return@act
+        val target = state.value.list ?: return@act
+        otherListDuplicate.value = null
+        val undo = service.moveItem(hid, actor, pending.otherList.id, target.id, pending.existing) ?: return@act
+        onDone()
+        _messages.send(UiMessage(R.string.grocery_moved_to_list, listOf(pending.existing.name, target.name), undo))
+    }
+
+    fun addCrossListDuplicateAnyway(onDone: () -> Unit) {
+        val pending = otherListDuplicate.value ?: return
+        otherListDuplicate.value = null
+        quickAdd(pending.text, addAnyway = true, onAdded = onDone)
+    }
+
+    fun dismissCrossListDuplicate() {
+        otherListDuplicate.value = null
     }
 
     fun increaseDuplicate(onDone: () -> Unit) = act { hid, actor ->
@@ -383,15 +433,34 @@ class GroceriesViewModel @Inject constructor(
         preferences.setSelectedGroceryListId(null)
     }
 
-    /** Done shopping; the snackbar offers Undo (after v1, LOGIC-10). */
+    /** Done shopping; the snackbar offers summary ("Added X · Y skipped"), View in Pantry and Undo (LOGIC-10). */
     fun addToPantry(entries: List<PantryEntry>, skipped: List<GroceryItem>, onDone: () -> Unit) = act { hid, actor ->
         val id = activeItemsListId() ?: return@act
         val undo = service.addToPantry(hid, actor, id, entries, skipped, state.value.pantry)
         preferences.updateSkippedGroceryKeys(skipped.map { it.nameKey }, entries.map { it.item.nameKey })
         pantryDrafts.clear()
         onDone()
-        val text = if (entries.isNotEmpty()) R.string.grocery_added_to_pantry else R.string.grocery_skipped_removed
-        if (undo != null) _messages.send(UiMessage(text, null, undo))
+        if (undo != null) {
+            val addedCount = entries.size
+            val skippedCount = skipped.size
+            canViewInPantry.value = addedCount > 0
+            val message = when {
+                addedCount > 0 && skippedCount > 0 -> UiMessage(
+                    text = R.string.grocery_added_skipped_summary,
+                    args = listOf(addedCount.toString(), skippedCount.toString()),
+                    undo = undo,
+                )
+
+                addedCount > 0 -> UiMessage.plural(R.plurals.grocery_added_count, addedCount, undo)
+
+                else -> UiMessage(R.string.grocery_skipped_removed, null, undo)
+            }
+            _messages.send(message)
+        }
+    }
+
+    fun clearViewInPantry() {
+        canViewInPantry.value = false
     }
 
     fun closeAddToPantry() = pantryDrafts.clear()

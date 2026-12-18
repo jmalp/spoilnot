@@ -3,6 +3,7 @@ package com.parcha.spoilnot.feature.grocery.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +56,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
@@ -108,6 +112,7 @@ import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.PillField
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.coachMark
@@ -137,10 +142,13 @@ import kotlinx.coroutines.launch
 fun GroceriesScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPantry: () -> Unit = {},
     viewModel: GroceriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val duplicate by viewModel.duplicate.collectAsStateWithLifecycle()
+    val otherListDuplicate by viewModel.otherListDuplicate.collectAsStateWithLifecycle()
+    val canViewInPantry by viewModel.canViewInPantry.collectAsStateWithLifecycle()
     val aisleHint by viewModel.aisleHint.collectAsStateWithLifecycle()
     val text by viewModel.quickAddText.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
@@ -155,6 +163,9 @@ fun GroceriesScreen(
     val clearText = { viewModel.setQuickAddText("") }
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
+    LaunchedEffect(snackbar.currentSnackbarData) {
+        if (snackbar.currentSnackbarData == null && canViewInPantry) viewModel.clearViewInPantry()
+    }
 
     GroceriesTab(
         state = state,
@@ -165,6 +176,12 @@ fun GroceriesScreen(
         onOpenSettings = onOpenSettings,
         modifier = modifier,
         listState = listState,
+        showViewInPantry = canViewInPantry,
+        onViewInPantry = {
+            viewModel.clearViewInPantry()
+            snackbar.currentSnackbarData?.dismiss()
+            onOpenPantry()
+        },
         handlers = GroceriesHandlers(
             onSelectList = viewModel::selectList,
             onListDialog = { listDialog = it },
@@ -216,6 +233,32 @@ fun GroceriesScreen(
                     TextButton(
                         onClick = { viewModel.addDuplicateAnyway(clearText) },
                     ) { Text(stringResource(R.string.grocery_add_anyway)) }
+                }
+            },
+        )
+    }
+    otherListDuplicate?.let { match ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissCrossListDuplicate,
+            title = { Text(stringResource(R.string.grocery_other_list_title), style = SpoilNotText.DialogTitle) },
+            text = {
+                Text(stringResource(R.string.grocery_other_list_body, match.existing.name, match.otherList.name))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.moveCrossListDuplicateHere(clearText) },
+                    modifier = Modifier.testTag("grocery_other_list_move"),
+                ) { Text(stringResource(R.string.grocery_move_here)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = viewModel::dismissCrossListDuplicate) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    TextButton(
+                        onClick = { viewModel.addCrossListDuplicateAnyway(clearText) },
+                        modifier = Modifier.testTag("grocery_other_list_add_anyway"),
+                    ) { Text(stringResource(R.string.grocery_add_here_anyway)) }
                 }
             },
         )
@@ -318,6 +361,8 @@ internal fun GroceriesTab(
     handlers: GroceriesHandlers,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    showViewInPantry: Boolean = false,
+    onViewInPantry: (() -> Unit)? = null,
 ) {
     var cartOpen by rememberSaveable { mutableStateOf(true) }
     val checkedCount = state.view.inCart.size
@@ -337,7 +382,37 @@ internal fun GroceriesTab(
             .testTag("screen_groceries"),
         // The list's name is the switcher (after v1; a bare list icon did not say which list this is).
         titleContent = { ListMenu(state, handlers.onSelectList, handlers.onListDialog, handlers.onResetAisles) },
-        snackbarHost = { SpoilNotSnackbarHost(snackbar) },
+        snackbarHost = {
+            if (showViewInPantry && onViewInPantry != null) {
+                SnackbarHost(snackbar) { data ->
+                    Snackbar(
+                        modifier = Modifier.padding(12.dp),
+                        action = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = onViewInPantry,
+                                    modifier = Modifier.testTag("snackbar_view_in_pantry"),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.grocery_view_in_pantry),
+                                        color = MaterialTheme.colorScheme.inversePrimary,
+                                    )
+                                }
+                                data.visuals.actionLabel?.let { actionLabel ->
+                                    TextButton(onClick = { data.performAction() }) {
+                                        Text(actionLabel, color = MaterialTheme.colorScheme.inversePrimary)
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        Text(data.visuals.message)
+                    }
+                }
+            } else {
+                SpoilNotSnackbarHost(snackbar)
+            }
+        },
         floatingActionButton = {
             if (checkedCount > 0) {
                 SpoilNotFab(
@@ -354,6 +429,24 @@ internal fun GroceriesTab(
                 LoadError(onRetry = handlers.onRetry)
             } else {
                 OfflineBanner(offline = state.offline)
+            }
+            if (state.lists.size > 1) {
+                Row(
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp)
+                        .testTag("grocery_list_chips"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.lists.forEach { list ->
+                        SpoilNotFilterChip(
+                            text = list.name,
+                            selected = list.id == state.list?.id,
+                            onClick = { handlers.onSelectList(list) },
+                            modifier = Modifier.testTag("grocery_list_chip_${list.id}"),
+                        )
+                    }
+                }
             }
             QuickAddField(
                 text = text,

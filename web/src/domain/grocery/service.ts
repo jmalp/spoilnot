@@ -26,8 +26,8 @@ import {
   type GroceryRepository,
 } from './models';
 
-/** "2 kg rice" in the quick-add field: an optional leading quantity and unit, then the name. */
-export type QuickAdd = { name: string; quantity: number | null; unit: QuantityUnit | null };
+/** "2 kg rice - organic" in the quick-add field: optional leading quantity & unit, name, and optional inline note. */
+export type QuickAdd = { name: string; quantity: number | null; unit: QuantityUnit | null; note?: string | null };
 
 /**
  * Whether "Increase quantity" can add `request` to `existing` (after v1, LOGIC-08): only in the same unit, or when
@@ -56,20 +56,44 @@ const UNIT = new RegExp(
 );
 
 export function parseQuickAdd(text: string): QuickAdd {
-  const clean = NameKey.clean(text);
-  const match = /^(\d+(?:[.,]\d+)?)(\s*)(.*)$/.exec(clean);
-  if (!match) return { name: clean, quantity: null, unit: null };
+  const raw = NameKey.clean(text);
+  let base = raw;
+  let note: string | null = null;
+  const dashMatch = /^(.+?)\s+[-–—]\s+(.+)$/.exec(base);
+  if (dashMatch) {
+    const left = dashMatch[1]!.trim();
+    const right = dashMatch[2]!.trim();
+    if (left !== '' && right !== '') {
+      base = left;
+      note = right;
+    }
+  }
+  if (note === null) {
+    const parenMatch = /^(.+?)\s*\(([^()]+)\)$/.exec(base);
+    if (parenMatch) {
+      const left = parenMatch[1]!.trim();
+      const right = parenMatch[2]!.trim();
+      if (left !== '' && right !== '') {
+        base = left;
+        note = right;
+      }
+    }
+  }
+  const cleanNote = note ? note.slice(0, PantryLimits.MAX_NOTE_LENGTH).trim() || null : null;
+  const withNote = (q: QuickAdd): QuickAdd => (cleanNote !== null ? { ...q, note: cleanNote } : q);
+  const match = /^(\d+(?:[.,]\d+)?)(\s*)(.*)$/.exec(base);
+  if (!match) return withNote({ name: base, quantity: null, unit: null });
   const quantity = Number(match[1]!.replace(',', '.'));
   const rest = match[3]!;
   const unitMatch = UNIT.exec(rest);
   const unit = unitMatch ? (UNIT_WORDS.get(unitMatch[1]!.toLowerCase()) ?? null) : null;
   // A unit may follow the number directly ("2l milk", "500g rice"); a name may not ("7up").
-  if (unit === null && match[2] === '') return { name: clean, quantity: null, unit: null };
+  if (unit === null && match[2] === '') return withNote({ name: base, quantity: null, unit: null });
   const name = unitMatch ? unitMatch[2]!.trim() : rest;
-  if (name === '') return { name: clean, quantity: null, unit: null };
+  if (name === '') return withNote({ name: base, quantity: null, unit: null });
   // "0 eggs" means eggs: an amount of nothing is no amount.
-  if (quantity <= 0) return { name, quantity: null, unit: null };
-  return { name, quantity, unit };
+  if (quantity <= 0) return withNote({ name, quantity: null, unit: null });
+  return withNote({ name, quantity, unit });
 }
 
 /** Outcome of the quick-add field: added, or already on the list unchecked (ask to increase it or add anyway). */
@@ -218,7 +242,7 @@ export class GroceryService {
       nameKey: key,
       quantity: request.quantity,
       unit: request.unit ?? (request.quantity !== null ? (product?.unit ?? null) : null),
-      note: null,
+      note: request.note ?? null,
       // Typed names get a guessed aisle, so they sort into the store order (DESIGN 5.3).
       category: product?.category ?? guessAisle(request.name, pantryData.products),
       checked: false,

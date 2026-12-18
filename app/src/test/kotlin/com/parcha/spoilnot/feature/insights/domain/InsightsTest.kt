@@ -127,4 +127,15 @@ class InsightsTest {
         assertEquals(3, summary.current.usedRescued)
         assertEquals(listOf(Category.Produce to 2, Category.Dairy to 1), summary.thrownByCategory)
     }
+
+    @Test
+    fun `month over month waste comparison compares current and previous month`() {
+        val sept = month(YearMonth.of(2026, 9), used = 5, thrown = mapOf(DiscardReason.Expired to 5))
+        val oct = month(october, used = 7, thrown = mapOf(DiscardReason.Expired to 3))
+        val cmp = Insights.summary(listOf(sept, oct), today).wasteComparison!!
+        assertEquals(YearMonth.of(2026, 9), cmp.previousMonth)
+        assertEquals(-2, cmp.diff)
+        assertEquals(40, cmp.percentChange)
+        assertNull(Insights.summary(listOf(oct), today).wasteComparison)
+    }
 }

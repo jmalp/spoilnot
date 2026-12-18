@@ -732,6 +732,16 @@ export const STRINGS = {
   "plan_template_delete": "Delete template %1$s",
   "plan_template_deleted": "Deleted template “%1$s”",
   "plan_template_already": "Those meals are already in this week",
+  "grocery_other_list_title": "Already on another list",
+  "grocery_other_list_body": "%1$s is already on %2$s.",
+  "grocery_move_here": "Move here",
+  "grocery_add_here_anyway": "Add here anyway",
+  "grocery_added_skipped_summary": "Added %1$d · %2$d skipped",
+  "grocery_view_in_pantry": "View in Pantry",
+  "insights_waste_same": "Same waste as %1$s",
+  "insights_waste_still_zero": "Still 0 wasted — same as %1$s",
+  "insights_section_top_rescued": "Top rescued items",
+  "insights_top_rescued_help": "Used up within 3 days of expiring",
   "web_app_name": "Spoil Not",
   "web_coming_soon": "This part of Spoil Not for iPhone is on its way.",
   "web_update_ready": "A new version of Spoil Not is ready",
@@ -950,5 +960,25 @@ export const PLURALS = {
   "plan_template_applied": {
     "one": "Applied %1$d meal from “%2$s”",
     "other": "Applied %1$d meals from “%2$s”"
+  },
+  "grocery_added_count": {
+    "one": "Added %1$d item to pantry",
+    "other": "Added %1$d items to pantry"
+  },
+  "insights_waste_fewer": {
+    "one": "%1$d fewer item wasted than %2$s",
+    "other": "%1$d fewer items wasted than %2$s"
+  },
+  "insights_waste_fewer_pct": {
+    "one": "%1$d fewer item wasted than %2$s (-%3$d%%)",
+    "other": "%1$d fewer items wasted than %2$s (-%3$d%%)"
+  },
+  "insights_waste_more": {
+    "one": "%1$d more item wasted than %2$s",
+    "other": "%1$d more items wasted than %2$s"
+  },
+  "insights_waste_more_pct": {
+    "one": "%1$d more item wasted than %2$s (+%3$d%%)",
+    "other": "%1$d more items wasted than %2$s (+%3$d%%)"
   }
 } as const;

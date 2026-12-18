@@ -129,6 +129,8 @@ export type Product = {
   preferredListId?: string | null;
   /** How many batches of this product have been thrown away (for repeat-waste insights). */
   thrownCount?: number;
+  /** How many batches of this product were rescued within 3 days of expiring (for top-rescued insights). */
+  rescuedCount?: number;
   /** Who wrote it last (DESIGN 8.1); the Edit window names them (after v1, 9.2). Missing counts as null. */
   updatedBy?: string | null;
 };
@@ -209,6 +211,7 @@ export type PantryChange =
   | { type: 'pantry.markOpened'; batchId: string; openedOn: LocalDate | null; expiryDate: LocalDate | null }
   | { type: 'pantry.setOpenedShelfLife'; productId: string; days: number }
   | { type: 'pantry.countThrown'; productId: string; delta: number }
+  | { type: 'pantry.countRescued'; productId: string; delta: number }
   | { type: 'pantry.addAlias'; productId: string; alias: string }
   | { type: 'pantry.createBatch'; batch: StockBatch }
   /**

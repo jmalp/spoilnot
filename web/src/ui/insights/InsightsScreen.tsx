@@ -3,7 +3,13 @@ import { catchError, map, of } from 'rxjs';
 import { useObservable, useToday } from '../../core/hooks';
 import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
-import { Insights, MonthTotals, type InsightsSummary, type MonthStats } from '../../domain/insights/insights';
+import {
+  Insights,
+  MonthTotals,
+  type InsightsSummary,
+  type MonthStats,
+  type WasteComparison,
+} from '../../domain/insights/insights';
 import { DISCARD_REASONS, type Product } from '../../domain/pantry/models';
 import type { YearMonth } from '../../domain/time';
 import { AccentCard, Icon, LeafBadge, PlainCard, Progress } from '../kit';
@@ -48,6 +54,15 @@ export function InsightsScreen({ onBack }: { onBack: () => void }) {
         .map((p): [string, number] => [p.name, p.thrownCount ?? 0]),
     [cachedProducts],
   );
+  const rescuedProducts = useMemo(
+    () =>
+      cachedProducts
+        .filter((p) => (p.rescuedCount ?? 0) > 0)
+        .sort((a, b) => (b.rescuedCount ?? 0) - (a.rescuedCount ?? 0) || a.name.localeCompare(b.name))
+        .slice(0, 5)
+        .map((p): [string, number] => [p.name, p.rescuedCount ?? 0]),
+    [cachedProducts],
+  );
   return (
     <DetailScaffold
       title={str('insights_title')}
@@ -61,7 +76,7 @@ export function InsightsScreen({ onBack }: { onBack: () => void }) {
           <Progress />
         </div>
       ) : (
-        <InsightsContent summary={summary} repeatProducts={repeatProducts} />
+        <InsightsContent summary={summary} repeatProducts={repeatProducts} rescuedProducts={rescuedProducts} />
       )}
     </DetailScaffold>
   );
@@ -70,9 +85,11 @@ export function InsightsScreen({ onBack }: { onBack: () => void }) {
 export function InsightsContent({
   summary,
   repeatProducts = [],
+  rescuedProducts = [],
 }: {
   summary: InsightsSummary;
   repeatProducts?: [string, number][];
+  rescuedProducts?: [string, number][];
 }) {
   const thisMonth = summary.current.month;
   // The latest month is selected first; tapping another shows its details (after v1).
@@ -145,6 +162,13 @@ export function InsightsContent({
           <ReasonBars reasons={summary.reasons.map(([reason, n]) => [reasonLabel(reason), n])} />
         )}
       </PlainCard>
+      {rescuedProducts.length > 0 && (
+        <PlainCard className="sn-insights-card" data-testid="card_insights_top_rescued">
+          <h2 className="t-section-title">{str('insights_section_top_rescued')}</h2>
+          <p className="t-row-supporting c-on-surface-variant">{str('insights_top_rescued_help')}</p>
+          <ReasonBars reasons={rescuedProducts} />
+        </PlainCard>
+      )}
       {(summary.thrownByCategory.length > 0 || repeatProducts.length > 0) && (
         <PlainCard className="sn-insights-card" data-testid="card_insights_repeat_waste">
           <h2 className="t-section-title">{str('insights_section_repeat_waste')}</h2>
@@ -201,12 +225,46 @@ function MonthCard({ summary }: { summary: InsightsSummary }) {
         />
       </div>
       <p className="t-body-large sn-month-card__mood">{moodText(summary.mood)}</p>
+      {summary.wasteComparison && (
+        <WasteComparisonLine cmp={summary.wasteComparison} currentMonth={summary.current.month} />
+      )}
       {(month.usedRescued ?? 0) > 0 && (
         <p className="t-row-supporting sn-month-card__rescued" data-testid="insights_rescued">
           {plural('insights_rescued_in_time', month.usedRescued!, month.usedRescued!)}
         </p>
       )}
     </section>
+  );
+}
+
+function WasteComparisonLine({ cmp, currentMonth }: { cmp: WasteComparison; currentMonth: YearMonth }) {
+  const prevName = monthName(cmp.previousMonth, 'long', currentMonth);
+  const delta = Math.abs(cmp.diff);
+  const pct = cmp.percentChange;
+  let icon: 'round/trending_down' | 'round/trending_up' | 'round/check_circle' = 'round/check_circle';
+  let text: string;
+  if (cmp.diff < 0) {
+    icon = 'round/trending_down';
+    text =
+      pct !== null
+        ? plural('insights_waste_fewer_pct', delta, delta, prevName, pct)
+        : plural('insights_waste_fewer', delta, delta, prevName);
+  } else if (cmp.diff > 0) {
+    icon = 'round/trending_up';
+    text =
+      pct !== null
+        ? plural('insights_waste_more_pct', delta, delta, prevName, pct)
+        : plural('insights_waste_more', delta, delta, prevName);
+  } else if (cmp.currentThrown === 0) {
+    text = str('insights_waste_still_zero', prevName);
+  } else {
+    text = str('insights_waste_same', prevName);
+  }
+  return (
+    <p className="t-row-supporting sn-month-card__mom" data-testid="insights_mom_waste">
+      <Icon name={icon} size={18} />
+      <span>{text}</span>
+    </p>
   );
 }
 

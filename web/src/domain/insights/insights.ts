@@ -58,6 +58,17 @@ export interface StatsRepository {
 /** How this month went, for the friendly line on the Home card and Insights. */
 export type Mood = 'nothingYet' | 'great' | 'good' | 'okay' | 'low';
 
+/** Month-over-month waste comparison between the current month and the immediately preceding month. */
+export type WasteComparison = {
+  previousMonth: YearMonth;
+  currentThrown: number;
+  previousThrown: number;
+  /** Positive means more waste than last month; negative means fewer items wasted. */
+  diff: number;
+  /** Absolute percentage change relative to previousThrown, or null when previousThrown === 0. */
+  percentChange: number | null;
+};
+
 /** What the Insights screen and the Home card show. */
 export type InsightsSummary = {
   current: MonthStats;
@@ -79,6 +90,8 @@ export type InsightsSummary = {
   thrownByCategory: [Category, number][];
   /** The month with the highest used share (at least [Insights.BEST_MONTH_MIN] batches), if two months qualify. */
   bestMonth: MonthStats | null;
+  /** Month-over-month waste comparison when both this month and last month have tracked activity. */
+  wasteComparison?: WasteComparison | null;
 };
 
 const dayOf = (month: YearMonth, day: number): LocalDate => `${month}-${String(day).padStart(2, '0')}`;
@@ -130,6 +143,20 @@ export const Insights = {
       qualifying.length >= 2
         ? qualifying.reduce((a, b) => ((MonthTotals.usedShare(b) ?? 0) > (MonthTotals.usedShare(a) ?? 0) ? b : a))
         : null;
+    const previous = months[months.length - 2];
+    let wasteComparison: WasteComparison | null = null;
+    if (previous && MonthTotals.total(previous) > 0 && MonthTotals.total(current) > 0) {
+      const currentThrown = MonthTotals.thrown(current);
+      const previousThrown = MonthTotals.thrown(previous);
+      const diff = currentThrown - previousThrown;
+      wasteComparison = {
+        previousMonth: previous.month,
+        currentThrown,
+        previousThrown,
+        diff,
+        percentChange: previousThrown <= 0 ? null : Math.round((Math.abs(diff) / previousThrown) * 100),
+      };
+    }
     return {
       current,
       mood: Insights.mood(current),
@@ -140,6 +167,7 @@ export const Insights = {
       bestStreak,
       thrownByCategory,
       bestMonth: best,
+      wasteComparison,
     };
   },
 };

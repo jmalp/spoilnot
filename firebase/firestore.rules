@@ -243,7 +243,7 @@ service cloud.firestore {
           return d.keys().hasOnly(['name', 'nameKey', 'category', 'defaultLocation', 'unit', 'minQuantity',
                 'autoAddToGrocery', 'buyQuantity', 'restockArmed', 'typicalShelfLifeDays', 'recentShelfLifeDays',
                 'shelfLifeByLocation', 'lastAddedQuantity', 'openedShelfLifeDays', 'aliases',
-                'preferredListId', 'thrownCount'].concat(auditFields()))
+                'preferredListId', 'thrownCount', 'rescuedCount'].concat(auditFields()))
             && s(d.name, 1, 80)
             && optS(d, 'nameKey', 0, 200)
             && optS(d, 'category', 1, 40) && optS(d, 'unit', 1, 20)
@@ -259,7 +259,8 @@ service cloud.firestore {
             // After v1 (DESIGN 5.2): days a product keeps once opened.
             && optInt(d, 'openedShelfLifeDays', 1, 365)
             && optS(d, 'preferredListId', 1, 100)
-            && optInt(d, 'thrownCount', 0, 100000);
+            && optInt(d, 'thrownCount', 0, 100000)
+            && optInt(d, 'rescuedCount', 0, 100000);
         }
         allow read: if isMember(hid);
         allow create, update: if memberWriteOk(hid) && productOk();

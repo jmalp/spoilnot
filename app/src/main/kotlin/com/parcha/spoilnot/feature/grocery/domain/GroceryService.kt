@@ -24,8 +24,8 @@ import com.parcha.spoilnot.feature.recipes.domain.IngredientParser
 import java.time.LocalDate
 import javax.inject.Inject
 
-/** "2 kg rice" in the quick-add field: an optional leading quantity and unit, then the name. */
-data class QuickAdd(val name: String, val quantity: Double?, val unit: QuantityUnit?) {
+/** "2 kg rice - organic" in the quick-add field: optional leading quantity & unit, name, and optional inline note. */
+data class QuickAdd(val name: String, val quantity: Double?, val unit: QuantityUnit?, val note: String? = null) {
     /**
      * Whether "Increase quantity" can add this to [existing] (after v1, LOGIC-08): only in the same unit, or when one
      * side has none. There is no unit conversion (DESIGN 2), so 2 kg is never added to 500 g.
@@ -58,23 +58,50 @@ object QuickAddParser {
         RegexOption.IGNORE_CASE,
     )
 
+    /** Trailing parenthetical note: "milk (oat)" or "2 lb chicken (organic)". */
+    private val PAREN_NOTE = Regex("""^(.+?)\s*\(([^()]+)\)$""")
+
+    /** Trailing dash note with surrounding whitespace so hyphenated names ("stir-fry") stay intact. */
+    private val DASH_NOTE = Regex("""^(.+?)\s+[-–—]\s+(.+)$""")
+
     fun parse(text: String): QuickAdd {
-        val clean = NameKey.clean(text)
-        val match = NUMBER.matchEntire(clean) ?: return QuickAdd(clean, null, null)
+        val raw = NameKey.clean(text)
+        var base = raw
+        var note: String? = null
+        DASH_NOTE.matchEntire(base)?.let { m ->
+            val left = m.groupValues[1].trim()
+            val right = m.groupValues[2].trim()
+            if (left.isNotEmpty() && right.isNotEmpty()) {
+                base = left
+                note = right
+            }
+        }
+        if (note == null) {
+            PAREN_NOTE.matchEntire(base)?.let { m ->
+                val left = m.groupValues[1].trim()
+                val right = m.groupValues[2].trim()
+                if (left.isNotEmpty() && right.isNotEmpty()) {
+                    base = left
+                    note = right
+                }
+            }
+        }
+        val cleanNote = note?.take(PantryLimits.MAX_NOTE_LENGTH)?.trim()?.ifEmpty { null }
+        val match = NUMBER.matchEntire(base) ?: return QuickAdd(base, null, null, cleanNote)
         val (number, space, rest) = match.destructured
         val quantity = number.replace(',', '.').toDouble()
         val unitMatch = UNIT.matchEntire(rest)
         val unit = unitMatch?.let { WORDS[it.groupValues[1].lowercase()] }
         // A unit may follow the number directly ("2l milk", "500g rice"); a name may not ("7up").
-        if (unit == null && space.isEmpty()) return QuickAdd(clean, null, null)
+        if (unit == null && space.isEmpty()) return QuickAdd(base, null, null, cleanNote)
         val name = unitMatch?.groupValues?.get(2)?.trim() ?: rest
         return when {
-            name.isEmpty() -> QuickAdd(clean, null, null)
+            name.isEmpty() -> QuickAdd(base, null, null, cleanNote)
 
             // "0 eggs" means eggs: an amount of nothing is no amount.
-            quantity <= 0.0 -> QuickAdd(name, null, null)
+            quantity <= 0.0 -> QuickAdd(name, null, null, cleanNote)
 
-            else -> QuickAdd(name, quantity, unit)
+            else -> QuickAdd(name, quantity, unit, cleanNote)
         }
     }
 }
@@ -198,7 +225,7 @@ class GroceryService @Inject constructor(
             nameKey = key,
             quantity = request.quantity,
             unit = request.unit ?: product?.unit?.takeIf { request.quantity != null },
-            note = null,
+            note = request.note,
             // Typed names get a guessed aisle, so they sort into the store order (DESIGN 5.3).
             category = product?.category ?: AisleGuess.of(request.name, pantryData.products),
             checked = false,

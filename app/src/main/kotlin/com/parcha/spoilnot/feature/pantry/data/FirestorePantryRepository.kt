@@ -198,6 +198,7 @@ class FirestorePantryRepository(
             openedShelfLifeDays = long("openedShelfLifeDays")?.toInt(),
             preferredListId = string("preferredListId"),
             thrownCount = (long("thrownCount")?.toInt() ?: 0).coerceAtLeast(0),
+            rescuedCount = (long("rescuedCount")?.toInt() ?: 0).coerceAtLeast(0),
             updatedBy = string("updatedBy"),
         )
 

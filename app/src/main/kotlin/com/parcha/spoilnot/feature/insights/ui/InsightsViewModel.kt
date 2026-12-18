@@ -64,26 +64,44 @@ class InsightsViewModel @Inject constructor(
     val summary: StateFlow<InsightsSummary?> = insightsFlow(session, stats, clock) { Insights.ALL_TIME }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Top repeat-wasted products from local cached pantry data (zero extra server reads). */
-    val repeatProducts: StateFlow<List<Pair<String, Int>>> = session.session
+    private val cachedProducts = session.session
         .map { (it as? Session.InHousehold)?.householdId }
         .distinctUntilChanged()
         .flatMapLatest { hid ->
             if (hid == null) {
                 flowOf(emptyList())
             } else {
-                pantry.observeCached(hid).map { data ->
-                    data.products
-                        .filter { it.thrownCount > 0 }
-                        .sortedWith(
-                            compareByDescending<com.parcha.spoilnot.feature.pantry.domain.Product> {
-                                it.thrownCount
-                            }.thenBy { it.name },
-                        )
-                        .take(3)
-                        .map { it.name to it.thrownCount }
-                }.retryLoading(fallback = emptyList())
+                pantry.observeCached(hid).map { it.products }.retryLoading(fallback = emptyList())
             }
+        }
+
+    /** Top repeat-wasted products from local cached pantry data (zero extra server reads). */
+    val repeatProducts: StateFlow<List<Pair<String, Int>>> = cachedProducts
+        .map { products ->
+            products
+                .filter { it.thrownCount > 0 }
+                .sortedWith(
+                    compareByDescending<com.parcha.spoilnot.feature.pantry.domain.Product> {
+                        it.thrownCount
+                    }.thenBy { it.name },
+                )
+                .take(3)
+                .map { it.name to it.thrownCount }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Top rescued-in-time products from local cached pantry data (zero extra server reads). */
+    val rescuedProducts: StateFlow<List<Pair<String, Int>>> = cachedProducts
+        .map { products ->
+            products
+                .filter { it.rescuedCount > 0 }
+                .sortedWith(
+                    compareByDescending<com.parcha.spoilnot.feature.pantry.domain.Product> {
+                        it.rescuedCount
+                    }.thenBy { it.name },
+                )
+                .take(5)
+                .map { it.name to it.rescuedCount }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }

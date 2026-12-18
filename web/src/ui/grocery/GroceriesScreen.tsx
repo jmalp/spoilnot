@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { map, of } from 'rxjs';
+import { catchError, firstValueFrom, map, of, timeout } from 'rxjs';
 import { useSessionDraft } from '../../core/drafts';
 import { messageId } from '../../core/errors';
 import { useHeldWhileScrolling } from '../../core/holdWhileScrolling';
@@ -13,8 +13,15 @@ import { useHouseholdSession, usePreferences, useServices } from '../../core/ser
 import { ShoppingTrip, StoreOrder } from '../../domain/grocery/aisles';
 import { GroceryRules, type GroceryItem, type GroceryList } from '../../domain/grocery/models';
 import { RestockEngine } from '../../domain/grocery/restock';
-import { canIncrease, GroceryLayout, type QuickAdd, type QuickAddResult } from '../../domain/grocery/service';
+import {
+  canIncrease,
+  GroceryLayout,
+  parseQuickAdd,
+  type QuickAdd,
+  type QuickAddResult,
+} from '../../domain/grocery/service';
 import type { PantryData } from '../../domain/pantry/models';
+import { NameKey } from '../../domain/pantry/rules';
 import type { Undo } from '../../domain/write';
 import {
   Button,
@@ -26,6 +33,7 @@ import {
   MenuItem,
   PillField,
   Progress,
+  SpoilNotFilterChip,
   TextField,
   useSnackbars,
 } from '../kit';
@@ -54,12 +62,14 @@ export function GroceriesScreen({
   joinRequests,
   listId,
   onSelectList,
+  onOpenPantry,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
   /** The chosen list, kept by the shell as the app's view model keeps it; null for the default list. */
   listId: string | null;
   onSelectList: (id: string | null) => void;
+  onOpenPantry?: () => void;
 }) {
   const me = useHouseholdSession();
   const { grocery, groceryService, pantry, households, clock, preferences } = useServices();
@@ -147,6 +157,11 @@ export function GroceriesScreen({
     result: Extract<QuickAddResult, { kind: 'alreadyOnList' }>;
     text: string;
   } | null>(null);
+  const [otherListDuplicate, setOtherListDuplicate] = useState<{
+    otherList: GroceryList;
+    existing: GroceryItem;
+    text: string;
+  } | null>(null);
   // This phone's shopping trip, for learning the store's aisle order.
   const [trip] = useState(() => new ShoppingTrip(() => clock.now()));
 
@@ -212,12 +227,38 @@ export function GroceriesScreen({
       pendingAdd.current = value;
       return;
     }
-    groceryService
-      .quickAdd(hid, actor, list.id, value, shown, pantryData, { addAnyway, listName: list.name })
-      .then((result) => {
+    void (async () => {
+      try {
+        if (!addAnyway && lists && lists.length > 1) {
+          const parsed = parseQuickAdd(value);
+          const key = NameKey.of(parsed.name);
+          const onCurrent = shown.some((i) => !i.checked && i.nameKey === key);
+          if (!onCurrent && key !== '') {
+            for (const other of lists.filter((l) => l.id !== list.id)) {
+              const otherItems = await firstValueFrom(
+                grocery.observeItems(hid, other.id).pipe(
+                  timeout(1_500),
+                  catchError(() => of([] as GroceryItem[])),
+                ),
+              );
+              const match = otherItems.find((i) => !i.checked && i.nameKey === key);
+              if (match) {
+                setOtherListDuplicate({ otherList: other, existing: match, text: value });
+                return;
+              }
+            }
+          }
+        }
+        const result = await groceryService.quickAdd(hid, actor, list.id, value, shown, pantryData, {
+          addAnyway,
+          listName: list.name,
+        });
         if (result.kind === 'added') setText('');
         else setDuplicate({ result, text: value });
-      }, failed);
+      } catch (e: unknown) {
+        failed(e);
+      }
+    })();
   };
   const latestQuickAdd = useRef(quickAdd);
   useEffect(() => {
@@ -328,6 +369,19 @@ export function GroceriesScreen({
       ) : (
         <OfflineBanner offline={pantryData.fromCache && items !== null} />
       )}
+      {lists && lists.length > 1 && (
+        <div className="sn-filter-row sn-filter-row--look" data-testid="grocery_list_chips">
+          {lists.map((l) => (
+            <SpoilNotFilterChip
+              key={l.id}
+              label={l.name}
+              selected={l.id === list?.id}
+              data-testid={`grocery_list_chip_${l.id}`}
+              onClick={() => onSelectList(l.id)}
+            />
+          ))}
+        </div>
+      )}
       <QuickAddField text={text} onText={setText} suggestions={suggestions} onAdd={(value) => quickAdd(value)} />
       {items === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
@@ -402,6 +456,59 @@ export function GroceriesScreen({
           </p>
         </Dialog>
       )}
+      {otherListDuplicate && list && (
+        <Dialog
+          title={str('grocery_other_list_title')}
+          titleClassName="t-dialog-title"
+          onDismiss={() => setOtherListDuplicate(null)}
+          actions={
+            <>
+              <Button variant="text" onClick={() => setOtherListDuplicate(null)}>
+                {str('action_cancel')}
+              </Button>
+              <Button
+                variant="text"
+                data-testid="grocery_other_list_add_anyway"
+                onClick={() => {
+                  const raw = otherListDuplicate.text;
+                  setOtherListDuplicate(null);
+                  quickAdd(raw, true);
+                }}
+              >
+                {str('grocery_add_here_anyway')}
+              </Button>
+              <Button
+                variant="text"
+                data-testid="grocery_other_list_move"
+                onClick={() => {
+                  const match = otherListDuplicate;
+                  setOtherListDuplicate(null);
+                  actUndo(
+                    async () => {
+                      const undo = await groceryService.moveItem(
+                        hid,
+                        actor,
+                        match.otherList.id,
+                        list.id,
+                        match.existing,
+                      );
+                      setText('');
+                      return undo;
+                    },
+                    str('grocery_moved_to_list', match.existing.name, list.name),
+                  );
+                }}
+              >
+                {str('grocery_move_here')}
+              </Button>
+            </>
+          }
+        >
+          <p className="t-body-medium c-on-surface-variant">
+            {str('grocery_other_list_body', otherListDuplicate.existing.name, otherListDuplicate.otherList.name)}
+          </p>
+        </Dialog>
+      )}
       {shopping && list && shopping.listId === list.id && items !== null && (
         <AddToPantrySheet
           items={view.inCart}
@@ -413,10 +520,17 @@ export function GroceriesScreen({
           customLocations={customLocations}
           onDraft={(change) => setShopping((d) => (d === null ? d : change(d)))}
           onDismiss={() => setShopping(null)}
-          onConfirm={(entries, skipped) =>
-            // Undo removes what was added and puts the items back (after v1, LOGIC-10).
-            actUndo(
-              async () => {
+          onConfirm={(entries, skipped) => {
+            const addedCount = entries.length;
+            const skippedCount = skipped.length;
+            const summaryMsg =
+              addedCount > 0 && skippedCount > 0
+                ? str('grocery_added_skipped_summary', addedCount, skippedCount)
+                : addedCount > 0
+                  ? plural('grocery_added_count', addedCount, addedCount)
+                  : str('grocery_skipped_removed');
+            void (async () => {
+              try {
                 const undo = await groceryService.addToPantry(hid, actor, list.id, entries, skipped, pantryData);
                 preferences.set({
                   skippedGroceryKeys: mergeSkippedGroceryKeys(
@@ -426,11 +540,20 @@ export function GroceriesScreen({
                   ),
                 });
                 setShopping(null);
-                return undo;
-              },
-              str(entries.length > 0 ? 'grocery_added_to_pantry' : 'grocery_skipped_removed'),
-            )
-          }
+                if (undo) {
+                  snackbars.showUndo(
+                    summaryMsg,
+                    () => void groceryService.undo(hid, actor, undo),
+                    addedCount > 0 && onOpenPantry
+                      ? { label: str('grocery_view_in_pantry'), run: onOpenPantry }
+                      : undefined,
+                  );
+                }
+              } catch (e: unknown) {
+                failed(e);
+              }
+            })();
+          }}
         />
       )}
       {editing && list && (

@@ -16,6 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,17 +57,20 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
 import com.parcha.spoilnot.feature.insights.domain.MonthStats
 import com.parcha.spoilnot.feature.insights.domain.Mood
+import com.parcha.spoilnot.feature.insights.domain.WasteComparison
 import com.parcha.spoilnot.feature.pantry.ui.label
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
 fun InsightsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: InsightsViewModel = hiltViewModel()) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val repeatProducts by viewModel.repeatProducts.collectAsStateWithLifecycle()
-    InsightsPage(summary, onBack, modifier, repeatProducts)
+    val rescuedProducts by viewModel.rescuedProducts.collectAsStateWithLifecycle()
+    InsightsPage(summary, onBack, modifier, repeatProducts, rescuedProducts)
 }
 
 /**
@@ -77,6 +83,7 @@ internal fun InsightsPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     repeatProducts: List<Pair<String, Int>> = emptyList(),
+    rescuedProducts: List<Pair<String, Int>> = emptyList(),
 ) {
     PushedScaffold(
         title = stringResource(R.string.insights_title),
@@ -87,7 +94,7 @@ internal fun InsightsPage(
         if (summary == null) {
             Box(Modifier.padding(padding).fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         } else {
-            InsightsContent(summary, Modifier.padding(padding), repeatProducts)
+            InsightsContent(summary, Modifier.padding(padding), repeatProducts, rescuedProducts)
         }
     }
 }
@@ -97,6 +104,7 @@ internal fun InsightsContent(
     summary: InsightsSummary,
     modifier: Modifier = Modifier,
     repeatProducts: List<Pair<String, Int>> = emptyList(),
+    rescuedProducts: List<Pair<String, Int>> = emptyList(),
 ) {
     Column(
         modifier
@@ -114,6 +122,17 @@ internal fun InsightsContent(
                 Text(stringResource(R.string.insights_reasons_none), style = MaterialTheme.typography.bodyLarge)
             } else {
                 ReasonBars(summary.reasons.map { (reason, count) -> stringResource(reason.label()) to count })
+            }
+        }
+        if (rescuedProducts.isNotEmpty()) {
+            PlainCard(Modifier.testTag("card_insights_top_rescued")) {
+                CardHeading(stringResource(R.string.insights_section_top_rescued))
+                Text(
+                    stringResource(R.string.insights_top_rescued_help),
+                    style = SpoilNotText.RowSupporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ReasonBars(rescuedProducts)
             }
         }
         if (summary.thrownByCategory.isNotEmpty() || repeatProducts.isNotEmpty()) {
@@ -218,6 +237,9 @@ private fun MonthCard(summary: InsightsSummary) {
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
+            summary.wasteComparison?.let { cmp ->
+                WasteComparisonLine(cmp, summary.current.month)
+            }
             if (month.usedRescued > 0) {
                 Text(
                     pluralStringResource(R.plurals.insights_rescued_in_time, month.usedRescued, month.usedRescued),
@@ -226,6 +248,40 @@ private fun MonthCard(summary: InsightsSummary) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun WasteComparisonLine(cmp: WasteComparison, currentMonth: YearMonth) {
+    val prevName = monthName(cmp.previousMonth, TextStyle.FULL, currentMonth)
+    val delta = abs(cmp.diff)
+    val pct = cmp.percentChange
+    val (icon, text) = when {
+        cmp.diff < 0 -> Icons.AutoMirrored.Rounded.TrendingDown to if (pct != null) {
+            pluralStringResource(R.plurals.insights_waste_fewer_pct, delta, delta, prevName, pct)
+        } else {
+            pluralStringResource(R.plurals.insights_waste_fewer, delta, delta, prevName)
+        }
+
+        cmp.diff > 0 -> Icons.AutoMirrored.Rounded.TrendingUp to if (pct != null) {
+            pluralStringResource(R.plurals.insights_waste_more_pct, delta, delta, prevName, pct)
+        } else {
+            pluralStringResource(R.plurals.insights_waste_more, delta, delta, prevName)
+        }
+
+        cmp.currentThrown == 0 ->
+            Icons.Rounded.CheckCircle to
+                stringResource(R.string.insights_waste_still_zero, prevName)
+
+        else -> Icons.Rounded.CheckCircle to stringResource(R.string.insights_waste_same, prevName)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.testTag("insights_mom_waste"),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(text, style = SpoilNotText.RowSupporting)
     }
 }
 

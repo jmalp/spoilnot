@@ -116,6 +116,11 @@ class PantryChangeMapper @Inject constructor() : FirestoreChangeMapper {
                 mapOf("thrownCount" to FieldValue.increment(change.delta.toLong())) + stamp,
             )
 
+            is PantryChange.CountRescued -> batch.update(
+                db.document("${products(hid)}/${change.productId}"),
+                mapOf("rescuedCount" to FieldValue.increment(change.delta.toLong())) + stamp,
+            )
+
             is PantryChange.SyncBatchProduct -> batch.update(
                 db.document("${stock(hid)}/${change.batchId}"),
                 mapOf("productName" to change.name, "unit" to change.unit.wire, "category" to change.category.wire) +

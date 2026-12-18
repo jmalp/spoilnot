@@ -122,12 +122,14 @@ describe('PantryService', () => {
     expect(repo.last).toEqual([
       { type: 'pantry.deleteBatch', batchId: 'e1' },
       { type: 'stats.countUsedUp', month: MONTH, counter: MONTH, delta: 1, rescued: true } satisfies StatsChange,
+      { type: 'pantry.countRescued', productId: 'egg', delta: 1 },
       { type: 'pantry.addToBatch', batchId: 'e2', delta: -3 },
       extra,
     ]);
     expect(undo!.changes).toEqual([
       { type: 'pantry.restoreBatch', batch: soon },
       { type: 'stats.countUsedUp', month: MONTH, counter: MONTH, delta: -1, rescued: true },
+      { type: 'pantry.countRescued', productId: 'egg', delta: -1 },
       { type: 'pantry.addToBatch', batchId: 'e2', delta: 3 },
       extra,
     ]);

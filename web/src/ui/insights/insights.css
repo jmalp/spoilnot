@@ -291,3 +291,10 @@
 .sn-insights__note {
   padding: 0 6px;
 }
+
+.sn-month-card__mom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}

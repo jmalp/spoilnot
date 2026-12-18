@@ -18,7 +18,7 @@ const AUDIT = ['createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deletedAt'];
 export const FIELDS = {
   products: ['name', 'nameKey', 'category', 'defaultLocation', 'unit', 'minQuantity', 'autoAddToGrocery', 'buyQuantity',
     'restockArmed', 'typicalShelfLifeDays', 'recentShelfLifeDays', 'shelfLifeByLocation', 'lastAddedQuantity',
-    'openedShelfLifeDays', 'aliases', 'preferredListId', 'thrownCount', ...AUDIT],
+    'openedShelfLifeDays', 'aliases', 'preferredListId', 'thrownCount', 'rescuedCount', ...AUDIT],
   stock: ['productId', 'productName', 'unit', 'category', 'quantity', 'expiryDate', 'dateType', 'location', 'note',
     'openedOn', ...AUDIT],
   stats: ['used', 'usedRescued', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'thrownByCategory',
@@ -92,6 +92,7 @@ const CHECKS: Record<Collection, Check[]> = {
     ['openedShelfLifeDays', (v) => optInt(v, 1, 365)],
     ['preferredListId', (v) => optStr(v, 1, 100)],
     ['thrownCount', (v) => optInt(v, 0, 100_000)],
+    ['rescuedCount', (v) => optInt(v, 0, 100_000)],
     ...audit,
   ],
   stock: [

@@ -265,12 +265,19 @@ export class PantryService {
   /** Takes [amount] off [batch], which this phone's copy says is all of it; Undo puts it back. */
   private async takeTheRest(householdId: string, actor: Actor, batch: StockBatch, amount: number): Promise<Undo> {
     const today = this.today();
-    const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
-    await this.write(householdId, actor, [{ type: 'pantry.addToBatch', batchId: batch.id, delta: -amount }, counted]);
-    return undoOf(
+    const rescued = isRescued(batch.expiryDate, today);
+    const counted = StatsChanges.usedUp(today, 1, rescued);
+    const changes: Change[] = [{ type: 'pantry.addToBatch', batchId: batch.id, delta: -amount }, counted];
+    const undo: Change[] = [
       { type: 'pantry.addToBatch', batchId: batch.id, delta: amount, revive: true },
       StatsChanges.undo(counted),
-    );
+    ];
+    if (rescued && batch.productId) {
+      changes.push({ type: 'pantry.countRescued', productId: batch.productId, delta: 1 });
+      undo.push({ type: 'pantry.countRescued', productId: batch.productId, delta: -1 });
+    }
+    await this.write(householdId, actor, changes);
+    return { changes: undo };
   }
 
   /** Deletes the batch and counts it as used for Insights (DESIGN 5.7). Undo restores it, the count, and [undoExtra]. */
@@ -296,12 +303,21 @@ export class PantryService {
     const today = this.today();
     const changes: HouseholdChange[] = [];
     const undo: HouseholdChange[] = [];
+    const rescuedPerProduct = new Map<string, number>();
     for (const batch of batches) {
-      const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
+      const rescued = isRescued(batch.expiryDate, today);
+      const counted = StatsChanges.usedUp(today, 1, rescued);
       const del: PantryChange = { type: 'pantry.deleteBatch', batchId: batch.id };
       const restore: PantryChange = { type: 'pantry.restoreBatch', batch };
       changes.push(del, counted);
       undo.push(restore, StatsChanges.undo(counted));
+      if (rescued && batch.productId) {
+        rescuedPerProduct.set(batch.productId, (rescuedPerProduct.get(batch.productId) ?? 0) + 1);
+      }
+    }
+    for (const [productId, delta] of rescuedPerProduct) {
+      changes.push({ type: 'pantry.countRescued', productId, delta } as PantryChange);
+      undo.push({ type: 'pantry.countRescued', productId, delta: -delta } as PantryChange);
     }
     changes.push(...extra);
     undo.push(...undoExtra);
@@ -401,9 +417,14 @@ export class PantryService {
         if (left <= EPSILON) break;
         if (left >= batch.quantity - EPSILON) {
           const today = this.today();
-          const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
+          const rescued = isRescued(batch.expiryDate, today);
+          const counted = StatsChanges.usedUp(today, 1, rescued);
           changes.push({ type: 'pantry.deleteBatch', batchId: batch.id }, counted);
           undo.push({ type: 'pantry.restoreBatch', batch }, StatsChanges.undo(counted));
+          if (rescued && batch.productId) {
+            changes.push({ type: 'pantry.countRescued', productId: batch.productId, delta: 1 });
+            undo.push({ type: 'pantry.countRescued', productId: batch.productId, delta: -1 });
+          }
           left -= batch.quantity;
         } else {
           changes.push({ type: 'pantry.addToBatch', batchId: batch.id, delta: -left });

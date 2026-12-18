@@ -158,6 +158,8 @@ data class Product(
     val preferredListId: String? = null,
     /** How many batches of this product have been thrown away (for repeat-waste insights). */
     val thrownCount: Int = 0,
+    /** How many batches of this product were rescued within 3 days of expiring (for top-rescued insights). */
+    val rescuedCount: Int = 0,
     /** Who wrote it last (DESIGN 8.1); the Edit window names them (after v1, 9.2). */
     val updatedBy: String? = null,
 ) {

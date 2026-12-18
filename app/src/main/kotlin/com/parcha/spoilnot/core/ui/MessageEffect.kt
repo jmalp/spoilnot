@@ -38,8 +38,13 @@ fun MessageEffect(messages: Flow<UiMessage>, snackbar: SnackbarHostState, onUndo
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(messages) {
         messages.collect { message ->
-            val text = message.count?.let { resources.getQuantityString(message.text, it, it) }
-                ?: resources.getString(message.text, *message.args.toTypedArray())
+            val text = message.count?.let { n ->
+                if (message.args.size <= 1) {
+                    resources.getQuantityString(message.text, n, n)
+                } else {
+                    resources.getQuantityString(message.text, n, n, *message.args.drop(1).toTypedArray())
+                }
+            } ?: resources.getString(message.text, *message.args.toTypedArray())
             val undo = message.undo
             if (undo == null) {
                 snackbar.showSnackbar(text)

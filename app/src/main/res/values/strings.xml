@@ -969,4 +969,37 @@
         <item quantity="other">Applied %1$d meals from “%2$s”</item>
     </plurals>
     <string name="plan_template_already">Those meals are already in this week</string>
+
+    <!-- Batch 5: Groceries quick-add notes, cross-list check, add-to-pantry summary, Insights MoM & top rescued -->
+    <string name="grocery_other_list_title">Already on another list</string>
+    <string name="grocery_other_list_body">%1$s is already on %2$s.</string>
+    <string name="grocery_move_here">Move here</string>
+    <string name="grocery_add_here_anyway">Add here anyway</string>
+    <string name="grocery_added_skipped_summary">Added %1$d · %2$d skipped</string>
+    <plurals name="grocery_added_count">
+        <item quantity="one">Added %1$d item to pantry</item>
+        <item quantity="other">Added %1$d items to pantry</item>
+    </plurals>
+    <string name="grocery_view_in_pantry">View in Pantry</string>
+
+    <plurals name="insights_waste_fewer">
+        <item quantity="one">%1$d fewer item wasted than %2$s</item>
+        <item quantity="other">%1$d fewer items wasted than %2$s</item>
+    </plurals>
+    <plurals name="insights_waste_fewer_pct">
+        <item quantity="one">%1$d fewer item wasted than %2$s (-%3$d%%)</item>
+        <item quantity="other">%1$d fewer items wasted than %2$s (-%3$d%%)</item>
+    </plurals>
+    <plurals name="insights_waste_more">
+        <item quantity="one">%1$d more item wasted than %2$s</item>
+        <item quantity="other">%1$d more items wasted than %2$s</item>
+    </plurals>
+    <plurals name="insights_waste_more_pct">
+        <item quantity="one">%1$d more item wasted than %2$s (+%3$d%%)</item>
+        <item quantity="other">%1$d more items wasted than %2$s (+%3$d%%)</item>
+    </plurals>
+    <string name="insights_waste_same">Same waste as %1$s</string>
+    <string name="insights_waste_still_zero">Still 0 wasted — same as %1$s</string>
+    <string name="insights_section_top_rescued">Top rescued items</string>
+    <string name="insights_top_rescued_help">Used up within 3 days of expiring</string>
 </resources>

@@ -123,4 +123,17 @@ describe('Insights', () => {
       ['produce', 2],
     ]);
   });
+
+  it('computes month-over-month waste comparison when previous month has data', () => {
+    const sept = monthStats('2026-09', 5, { expired: 5 });
+    const oct = monthStats(october, 7, { expired: 3 });
+    expect(Insights.summary([sept, oct], today).wasteComparison).toEqual({
+      previousMonth: '2026-09',
+      currentThrown: 3,
+      previousThrown: 5,
+      diff: -2,
+      percentChange: 40,
+    });
+    expect(Insights.summary([oct], today).wasteComparison).toBeNull();
+  });
 });

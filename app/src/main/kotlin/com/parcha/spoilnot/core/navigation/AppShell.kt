@@ -274,7 +274,10 @@ fun AppShell(
             CookModeScreen(recipeId = key.recipeId, servings = key.servings, onBack = { navigator.goBack() })
         }
         entry<GroceriesRoute>(metadata = onTab(TopLevelDestination.Groceries)) {
-            GroceriesScreen(onOpenSettings = openSettings)
+            GroceriesScreen(
+                onOpenSettings = openSettings,
+                onOpenPantry = { navigator.showRoot(TopLevelDestination.Pantry) },
+            )
         }
         entry<SettingsRoute>(metadata = ::onItsTab) {
             SettingsScreen(

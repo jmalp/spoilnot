@@ -59,6 +59,13 @@ class GroceryServiceTest {
         assertEquals(QuickAdd("Up", 7.0, null), QuickAddParser.parse("  7 Up "))
         assertEquals(QuickAdd("12", null, null), QuickAddParser.parse("12"))
         assertEquals(QuickAdd("Greek yogurt", null, null), QuickAddParser.parse("Greek   yogurt"))
+        // Inline notes via " - note" or "(note)"; hyphenated foods stay intact.
+        assertEquals(
+            QuickAdd("chicken", 2.0, QuantityUnit.Pounds, "organic"),
+            QuickAddParser.parse("2 lb chicken - organic"),
+        )
+        assertEquals(QuickAdd("milk", null, null, "oat"), QuickAddParser.parse("milk (oat)"))
+        assertEquals(QuickAdd("stir-fry veggies", null, null, null), QuickAddParser.parse("stir-fry veggies"))
     }
 
     @Test

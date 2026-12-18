@@ -83,6 +83,7 @@ export function toProduct(s: DocumentSnapshot): Product {
     openedShelfLifeDays: num(s.get('openedShelfLifeDays')),
     ...(str(s.get('preferredListId')) ? { preferredListId: str(s.get('preferredListId')) } : {}),
     ...(num(s.get('thrownCount')) ? { thrownCount: Math.max(0, Math.trunc(num(s.get('thrownCount')) ?? 0)) } : {}),
+    ...(num(s.get('rescuedCount')) ? { rescuedCount: Math.max(0, Math.trunc(num(s.get('rescuedCount')) ?? 0)) } : {}),
     updatedBy: str(s.get('updatedBy')),
   };
 }
@@ -289,6 +290,9 @@ export const pantryMapper: ChangeMapper = {
         break;
       case 'pantry.countThrown':
         batch.update(product(change.productId), { thrownCount: increment(change.delta), ...stamp });
+        break;
+      case 'pantry.countRescued':
+        batch.update(product(change.productId), { rescuedCount: increment(change.delta), ...stamp });
         break;
       case 'pantry.syncBatchProduct':
         batch.update(batchDoc(change.batchId), {

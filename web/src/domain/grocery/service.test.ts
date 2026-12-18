@@ -104,6 +104,14 @@ describe('GroceryService', () => {
     expect(parseQuickAdd('  7 Up ')).toEqual({ name: 'Up', quantity: 7, unit: null });
     expect(parseQuickAdd('12')).toEqual({ name: '12', quantity: null, unit: null });
     expect(parseQuickAdd('Greek   yogurt')).toEqual({ name: 'Greek yogurt', quantity: null, unit: null });
+    expect(parseQuickAdd('2 lb chicken - organic')).toEqual({
+      name: 'chicken',
+      quantity: 2,
+      unit: 'lb',
+      note: 'organic',
+    });
+    expect(parseQuickAdd('milk (oat)')).toEqual({ name: 'milk', quantity: null, unit: null, note: 'oat' });
+    expect(parseQuickAdd('stir-fry veggies')).toEqual({ name: 'stir-fry veggies', quantity: null, unit: null });
   });
 
   it('adding a name already on the list asks first', async () => {

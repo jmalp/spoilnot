@@ -165,9 +165,19 @@ class PantryService @Inject constructor(
     /** Takes [amount] off [batch], which this phone's copy says is all of it; Undo puts it back. */
     private suspend fun takeTheRest(householdId: String, actor: Actor, batch: StockBatch, amount: Double): Undo {
         val today = today()
-        val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
-        writer.apply(householdId, actor, listOf(PantryChange.AddToBatch(batch.id, -amount), counted))
-        return Undo(listOf(PantryChange.AddToBatch(batch.id, amount, revive = true), StatsChange.undo(counted)))
+        val rescued = isRescued(batch.expiryDate, today)
+        val counted = StatsChange.usedUp(today, rescued = rescued)
+        val changes = mutableListOf<HouseholdChange>(PantryChange.AddToBatch(batch.id, -amount), counted)
+        val undo = mutableListOf<HouseholdChange>(
+            PantryChange.AddToBatch(batch.id, amount, revive = true),
+            StatsChange.undo(counted),
+        )
+        if (rescued && batch.productId.isNotEmpty()) {
+            changes += PantryChange.CountRescued(batch.productId, 1)
+            undo += PantryChange.CountRescued(batch.productId, -1)
+        }
+        writer.apply(householdId, actor, changes)
+        return Undo(undo)
     }
 
     /** Deletes the batch and counts it as used for Insights (DESIGN 5.7). Undo restores it, the count, and [undoExtra]. */
@@ -191,10 +201,19 @@ class PantryService @Inject constructor(
         val today = today()
         val changes = mutableListOf<HouseholdChange>()
         val undo = mutableListOf<HouseholdChange>()
+        val rescuedPerProduct = linkedMapOf<String, Int>()
         for (batch in batches) {
-            val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
+            val rescued = isRescued(batch.expiryDate, today)
+            val counted = StatsChange.usedUp(today, rescued = rescued)
             changes += listOf(PantryChange.DeleteBatch(batch.id), counted)
             undo += listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted))
+            if (rescued && batch.productId.isNotEmpty()) {
+                rescuedPerProduct[batch.productId] = (rescuedPerProduct[batch.productId] ?: 0) + 1
+            }
+        }
+        for ((productId, delta) in rescuedPerProduct) {
+            changes += PantryChange.CountRescued(productId, delta)
+            undo += PantryChange.CountRescued(productId, -delta)
         }
         changes += extra
         undo += undoExtra
@@ -288,9 +307,14 @@ class PantryService @Inject constructor(
                 if (left <= EPSILON) break
                 if (left >= batch.quantity - EPSILON) {
                     val today = today()
-                    val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
+                    val rescued = isRescued(batch.expiryDate, today)
+                    val counted = StatsChange.usedUp(today, rescued = rescued)
                     changes += listOf(PantryChange.DeleteBatch(batch.id), counted)
                     undo += listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted))
+                    if (rescued && batch.productId.isNotEmpty()) {
+                        changes += PantryChange.CountRescued(batch.productId, 1)
+                        undo += PantryChange.CountRescued(batch.productId, -1)
+                    }
                     left -= batch.quantity
                 } else {
                     changes += PantryChange.AddToBatch(batch.id, -left)

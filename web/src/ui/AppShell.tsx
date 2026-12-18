@@ -440,6 +440,7 @@ function Screen({
         joinRequests={joinRequests}
         listId={groceryListId}
         onSelectList={setGroceryListId}
+        onOpenPantry={() => nav.showRoot('pantry')}
       />
     );
   }

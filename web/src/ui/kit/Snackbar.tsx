@@ -14,7 +14,14 @@ export const LONG_MS = 10_000;
  */
 export const INDEFINITE = Number.POSITIVE_INFINITY;
 
-type Message = { id: number; text: string; action?: { label: string; run: () => void }; durationMs: number };
+type SnackbarAction = { label: string; run: () => void };
+type Message = {
+  id: number;
+  text: string;
+  action?: SnackbarAction;
+  secondary?: SnackbarAction;
+  durationMs: number;
+};
 
 type Snackbars = {
   /** A message for 4 seconds. */
@@ -23,7 +30,7 @@ type Snackbars = {
    * A message with Undo for 8 seconds (MessageEffect in the app), not counting the time it has focus or the pointer
    * over it.
    */
-  showUndo: (text: string, undo: () => void) => void;
+  showUndo: (text: string, undo: () => void, secondary?: SnackbarAction) => void;
   /** A message with another action, for [durationMs] (SnackbarDuration.Long by default, or INDEFINITE). */
   showAction: (text: string, label: string, run: () => void, durationMs?: number) => void;
   /** Room to leave below snackbars, such as a floating action button's (Scaffold puts snackbars above it). */
@@ -59,8 +66,8 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Snackbars>(
     () => ({
       show: (text) => enqueue({ text, durationMs: SHORT_MS }),
-      showUndo: (text, undo) =>
-        enqueue({ text, durationMs: UNDO_WINDOW_MS, action: { label: str('action_undo'), run: undo } }),
+      showUndo: (text, undo, secondary) =>
+        enqueue({ text, durationMs: UNDO_WINDOW_MS, action: { label: str('action_undo'), run: undo }, secondary }),
       showAction: (text, label, run, durationMs = LONG_MS) => enqueue({ text, durationMs, action: { label, run } }),
       setBottomInset,
     }),
@@ -106,6 +113,18 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
             onPointerLeave={() => holdBy('pointer', false)}
           >
             <span className="m3-snackbar__text">{current.text}</span>
+            {current.secondary && (
+              <Button
+                variant="text"
+                data-testid="snackbar_secondary_action"
+                onClick={() => {
+                  current.secondary?.run();
+                  dismiss(current.id);
+                }}
+              >
+                {current.secondary.label}
+              </Button>
+            )}
             {current.action && (
               <Button
                 variant="text"

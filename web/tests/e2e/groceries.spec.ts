@@ -107,7 +107,7 @@ test('quick add sorts into aisles, check-offs learn the store order, and the car
   await batteries.getByRole('switch').check();
   await expect(sheet.getByTestId('button_confirm_add_to_pantry')).toHaveText('Add 2 to pantry');
   await sheet.getByTestId('button_confirm_add_to_pantry').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added to the pantry' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Added 2 · 1 skipped' })).toBeVisible();
   await expect(page.getByTestId('cart_header')).toHaveCount(0);
 
   // Undo puts the three items back in the cart and takes the purchases off (after v1, LOGIC-10); then again.

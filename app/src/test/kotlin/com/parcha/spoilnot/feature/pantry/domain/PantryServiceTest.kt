@@ -107,6 +107,7 @@ class PantryServiceTest {
             listOf(
                 PantryChange.DeleteBatch("e1"),
                 StatsChange.CountUsedUp(month, 1, rescued = true),
+                PantryChange.CountRescued("egg", 1),
                 PantryChange.AddToBatch("e2", -3.0),
                 extra,
             ),
@@ -116,6 +117,7 @@ class PantryServiceTest {
             listOf(
                 PantryChange.RestoreBatch(soon),
                 StatsChange.CountUsedUp(month, -1, rescued = true),
+                PantryChange.CountRescued("egg", -1),
                 PantryChange.AddToBatch("e2", 3.0),
                 extra,
             ),
