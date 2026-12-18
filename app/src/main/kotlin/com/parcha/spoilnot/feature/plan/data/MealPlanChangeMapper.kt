@@ -15,7 +15,9 @@ import com.parcha.spoilnot.core.firebase.string
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.HouseholdChange
 import com.parcha.spoilnot.feature.plan.data.FirestoreMealPlanRepository.Companion.meals
+import com.parcha.spoilnot.feature.plan.data.FirestoreMealPlanRepository.Companion.templates
 import com.parcha.spoilnot.feature.plan.domain.MealPlanChange
+import com.parcha.spoilnot.feature.plan.domain.MealTemplate
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
 import javax.inject.Inject
 
@@ -60,6 +62,15 @@ class MealPlanChangeMapper @Inject constructor() : FirestoreChangeMapper {
                     "cookedBy" to if (change.cooked) actor.uid else null,
                 ) + stamp,
             )
+
+            is MealPlanChange.SaveTemplate -> batch.set(
+                db.document("${templates(householdId)}/${change.template.id}"),
+                templateFields(change.template) + Stamps.created(actor) + stamp,
+            )
+
+            is MealPlanChange.DeleteTemplate -> batch.delete(
+                db.document("${templates(householdId)}/${change.templateId}"),
+            )
         }
         return true
     }
@@ -87,5 +98,20 @@ class MealPlanChangeMapper @Inject constructor() : FirestoreChangeMapper {
         "note" to meal.note,
         "cookedAt" to meal.cookedAt?.let { Timestamp(it) },
         "cookedBy" to meal.cookedBy,
+    )
+
+    private fun templateFields(template: MealTemplate): Map<String, Any?> = mapOf(
+        "name" to template.name,
+        "meals" to template.meals.map { e ->
+            mapOf(
+                "dayOffset" to e.dayOffset,
+                "slot" to e.slot.wire,
+                "recipeId" to e.recipeId,
+                "title" to e.title,
+                "servings" to e.servings,
+                "cooks" to e.cooks,
+                "note" to e.note,
+            )
+        },
     )
 }

@@ -33,6 +33,27 @@ export type PlannedMeal = {
   pendingSync: boolean;
 };
 
+/** One meal entry stored inside a reusable [MealTemplate]. */
+export type MealTemplateEntry = {
+  /** Day index within the week (0..6 from weekStart). */
+  dayOffset: number;
+  slot: MealSlot;
+  recipeId: string | null;
+  title: string;
+  servings: number | null;
+  cooks: string[];
+  note: string | null;
+};
+
+/** households/{hid}/mealTemplates/{id}: a named reusable week of planned meals. */
+export type MealTemplate = {
+  id: string;
+  name: string;
+  meals: MealTemplateEntry[];
+  createdAt: number | null;
+  createdBy: string | null;
+};
+
 /** One write in a meal plan, applied by the HouseholdWriter. */
 export type MealPlanChange =
   | { type: 'meal.create'; meal: PlannedMeal }
@@ -44,7 +65,11 @@ export type MealPlanChange =
   /** To another day or slot, after the meals there. */
   | { type: 'meal.move'; mealId: string; date: LocalDate; slot: MealSlot; position: number }
   /** Marks a meal cooked by the actor now (server time), or not cooked again. */
-  | { type: 'meal.setCooked'; mealId: string; cooked: boolean };
+  | { type: 'meal.setCooked'; mealId: string; cooked: boolean }
+  /** Saves (or restores on Undo) a household meal week template. */
+  | { type: 'meal.saveTemplate'; template: MealTemplate }
+  /** Deletes a household meal week template. */
+  | { type: 'meal.deleteTemplate'; templateId: string };
 
 export const isMealPlanChange = (change: HouseholdChange): change is MealPlanChange => change.type.startsWith('meal.');
 
@@ -54,6 +79,8 @@ export type MealPlanData = { meals: PlannedMeal[]; fromCache: boolean };
 export interface MealPlanRepository {
   /** Planned meals from [from] to [to] inclusive (changes-only, DESIGN 9.8). */
   observe(householdId: string, from: LocalDate, to: LocalDate): Observable<MealPlanData>;
+  /** Saved meal week templates for [householdId]; collected only while the Templates sheet is open. */
+  observeTemplates?(householdId: string): Observable<MealTemplate[]>;
 }
 
 /** DESIGN 5.9 limits, also enforced by the security rules. */
@@ -62,6 +89,8 @@ export const MealPlanLimits = {
   NOTE: 200,
   MAX_COOKS: 20,
   MIN_SERVINGS: 1,
+  TEMPLATE_NAME: 60,
+  MAX_TEMPLATE_MEALS: 40,
   /**
    * As many as a recipe can make (after v1, LOGIC-13), so a recipe for 120 is planned at full size; the stepper stops
    * at `Scaling.maxServings`.

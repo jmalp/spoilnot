@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.EditNote
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -276,6 +278,8 @@ internal fun RecipesTab(
                             modifier = Modifier.fillMaxWidth().padding(32.dp),
                         )
                     }
+                    val stockFilterActive = state.query.filter == RecipeFilter.ReadyToCook ||
+                        state.query.filter == RecipeFilter.UsesExpiring
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(160.dp),
                         state = gridState,
@@ -295,6 +299,8 @@ internal fun RecipesTab(
                                 onOpen = { navigation.openRecipe(recipe.id) },
                                 onToggleFavorite = { handlers.onToggleFavorite(recipe) },
                                 planned = recipe.id in state.plannedIds,
+                                stockMatch = if (stockFilterActive) state.stockMatches[recipe.id] else null,
+                                showExpiring = state.query.filter == RecipeFilter.UsesExpiring,
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -425,16 +431,22 @@ private fun FilterRow(selected: RecipeFilter, tags: List<String>, onSelect: (Rec
         Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val chips = listOf(RecipeFilter.Favorites to stringResource(R.string.recipe_filter_favorites)) +
-            tags.map { RecipeFilter.Tag(it) to it }
-        chips.forEach { (filter, label) ->
+        val chips = listOf(
+            Triple(RecipeFilter.ReadyToCook, stringResource(R.string.recipe_filter_ready), Icons.Rounded.CheckCircle),
+            Triple(
+                RecipeFilter.UsesExpiring,
+                stringResource(R.string.recipe_filter_expiring),
+                Icons.Rounded.WarningAmber,
+            ),
+            Triple(RecipeFilter.Favorites, stringResource(R.string.recipe_filter_favorites), Icons.Rounded.StarBorder),
+        ) + tags.map { Triple(RecipeFilter.Tag(it), it, null) }
+        chips.forEach { (filter, label, icon) ->
             val isSelected = filter == selected
             SpoilNotFilterChip(
                 text = label,
                 selected = isSelected,
                 onClick = { onSelect(if (isSelected) RecipeFilter.All else filter) },
-                // Favorites keeps its star, as the cards show it (DESIGN 19.10).
-                icon = if (filter == RecipeFilter.Favorites) Icons.Rounded.StarBorder else null,
+                icon = icon,
             )
         }
     }

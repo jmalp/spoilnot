@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -128,6 +129,7 @@ import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
 import com.parcha.spoilnot.feature.pantry.domain.PantryFilter
 import com.parcha.spoilnot.feature.pantry.domain.PantryItem
 import com.parcha.spoilnot.feature.pantry.domain.PantryRow
+import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.ui.Badge
 import com.parcha.spoilnot.feature.pantry.ui.chipText
 import com.parcha.spoilnot.feature.pantry.ui.icon
@@ -136,6 +138,7 @@ import com.parcha.spoilnot.feature.pantry.ui.statusText
 import com.parcha.spoilnot.feature.pantry.ui.tone
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
+import com.parcha.spoilnot.feature.plan.domain.ThawHint
 import com.parcha.spoilnot.feature.plan.ui.CookedLabel
 import com.parcha.spoilnot.feature.plan.ui.PlanRecipeDialog
 import com.parcha.spoilnot.feature.plan.ui.cookNames
@@ -184,7 +187,7 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var planningRecipe by remember { mutableStateOf<Recipe?>(null) }
-    MessageEffect(viewModel.messages, snackbar, onUndo = {})
+    MessageEffect(viewModel.messages, snackbar, onUndo = viewModel::undo)
     // A start ends when Home's cards (or its error) replace the skeleton, not at the first frame: Android records
     // that as the time to full display, and StartupBenchmark measures it (DESIGN 13.1, after v1 review PERF-05).
     ReportDrawnWhen { state.summary != null || state.loadFailed }
@@ -221,10 +224,12 @@ fun HomeScreen(
                         insights = state.insights,
                         useItUp = state.useItUp,
                         todayMeals = state.todayMeals,
+                        thawHints = state.thawHints,
                         members = state.members,
                         remindersOff = remindersOff,
                         recipesEmpty = state.recipesEmpty,
                         onPlanRecipe = { planningRecipe = it },
+                        onMoveToFridge = viewModel::moveToFridge,
                     )
                 }
             }
@@ -262,6 +267,8 @@ internal fun HomeCards(
     remindersOff: Boolean = false,
     recipesEmpty: Boolean = false,
     onPlanRecipe: ((Recipe) -> Unit)? = null,
+    thawHints: List<ThawHint> = emptyList(),
+    onMoveToFridge: ((StockBatch) -> Unit)? = null,
 ) {
     if (summary.pantryEmpty && summary.groceryCount == 0 && recipesEmpty) {
         StartHereCard(navigation)
@@ -270,6 +277,9 @@ internal fun HomeCards(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 NeedsAttentionCard(summary, today, navigation, remindersOff)
+                if (thawHints.isNotEmpty()) {
+                    ThawHintsCard(thawHints, navigation.openPlan, onMoveToFridge)
+                }
                 if (todayMeals.isNotEmpty()) {
                     TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
                 }
@@ -290,6 +300,9 @@ internal fun HomeCards(
         }
     } else {
         NeedsAttentionCard(summary, today, navigation, remindersOff)
+        if (thawHints.isNotEmpty()) {
+            ThawHintsCard(thawHints, navigation.openPlan, onMoveToFridge)
+        }
         if (todayMeals.isNotEmpty()) {
             TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
         }
@@ -303,6 +316,45 @@ internal fun HomeCards(
             calm = if (summary.recent.isEmpty()) stringResource(R.string.home_activity_none) else null,
         ) {
             summary.recent.forEach { ActivityLine(it, myUid) }
+        }
+    }
+}
+
+/** Reminder to thaw freezer-only items needed for tomorrow's planned meals, with 1-tap Move to Fridge. */
+@Composable
+private fun ThawHintsCard(hints: List<ThawHint>, onOpenPlan: () -> Unit, onMoveToFridge: ((StockBatch) -> Unit)?) {
+    PlainCard(
+        title = stringResource(R.string.home_thaw_title),
+        icon = Icons.Rounded.AcUnit,
+        tag = "card_home_thaw",
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+            hints.forEachIndexed { idx, hint ->
+                ListSegment(
+                    position = segmentPosition(idx, hints.size),
+                    onClick = onOpenPlan,
+                    color = SpoilNotSurfaces.current.nestedRow,
+                    contentPadding = PaddingValues(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.testTag("home_thaw_${hint.product.id}"),
+                ) {
+                    Text(
+                        stringResource(R.string.home_thaw_hint, hint.product.name, hint.mealTitle),
+                        style = SpoilNotText.RowTitle,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onMoveToFridge != null) {
+                        TextButton(
+                            onClick = { onMoveToFridge(hint.batch) },
+                            modifier = Modifier.testTag("home_thaw_move_${hint.product.id}"),
+                        ) {
+                            Text(
+                                stringResource(R.string.home_thaw_move_fridge),
+                                style = SpoilNotText.ButtonMedium,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

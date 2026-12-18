@@ -26,15 +26,19 @@ import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
 import com.parcha.spoilnot.feature.insights.domain.StatsRepository
 import com.parcha.spoilnot.feature.insights.ui.insightsFlow
 import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
+import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.PantryService
+import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.ui.todayFlow
 import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
 import com.parcha.spoilnot.feature.plan.domain.MealPlanService
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
+import com.parcha.spoilnot.feature.plan.domain.ThawHint
+import com.parcha.spoilnot.feature.plan.domain.ThawHints
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeStore
 import com.parcha.spoilnot.feature.recipes.domain.UseItUp
@@ -82,6 +86,7 @@ class HomeViewModel @Inject constructor(
     recipes: RecipeStore,
     private val mealPlan: MealPlanRepository,
     private val mealPlanService: MealPlanService,
+    private val pantryService: PantryService,
     households: HouseholdRepository,
     preferences: AppPreferences,
     private val clock: Clock,
@@ -99,6 +104,8 @@ class HomeViewModel @Inject constructor(
         val useItUp: List<UseItUpSuggestion> = emptyList(),
         /** Today's planned meals, breakfast first (DESIGN 5.9); the card shows only when there are some. */
         val todayMeals: List<PlannedMeal> = emptyList(),
+        /** Freezer-only items needed for tomorrow's planned meals, to remind the household to thaw them. */
+        val thawHints: List<ThawHint> = emptyList(),
         val members: List<Member> = emptyList(),
         /** True once the recipe box has loaded with zero recipes (for the Start here card). */
         val recipesEmpty: Boolean = false,
@@ -158,20 +165,22 @@ class HomeViewModel @Inject constructor(
                             UiState(HomeDashboard.summary(p, i, r, today), today, p.fromCache, uid, s) to p
                         }
                     }
-                // Today's meals, and the recipes planned from today to the end of the week (Use it up, UX-05).
+                // Today's meals, tomorrow's meals (for thaw hints even on the last day of the week), and planned recipes.
                 val week = combine(todayFlow(clock), firstDayState) { day, fd ->
                     day to fd
                 }.flatMapLatest { (day, fd) ->
                     val start = MealWeek.start(day, fd)
-                    mealPlan.observe(hid, start, MealWeek.end(start))
+                    val end = maxOf(MealWeek.end(start), day.plusDays(1))
+                    mealPlan.observe(hid, start, end)
                         .map { plan ->
                             PlanToday(
-                                MealWeek.build(start, plan.meals, day).first { it.isToday }.meals,
-                                MealWeek.plannedFrom(plan.meals, day),
+                                meals = MealWeek.build(start, plan.meals, day).first { it.isToday }.meals,
+                                allMeals = plan.meals,
+                                planned = MealWeek.plannedFrom(plan.meals, day),
                             )
                         }
                         .retryLoading(load)
-                        .onStart { emit(PlanToday(emptyList(), emptySet())) }
+                        .onStart { emit(PlanToday(emptyList(), emptyList(), emptySet())) }
                 }
                 val members = households.observeMembers(hid).retryLoading().onStart { emit(emptyList()) }
                 combine(home, box, week, members) { (state, p), savedBox, plan, people ->
@@ -181,6 +190,7 @@ class HomeViewModel @Inject constructor(
                         summary = state.summary?.let { it.copy(recent = ActivityFeed.named(it.recent, names)) },
                         useItUp = p?.let { UseItUp.suggestions(saved, it, state.today, plan.planned) }.orEmpty(),
                         todayMeals = plan.meals,
+                        thawHints = p?.let { ThawHints.forTomorrow(plan.allMeals, saved, it, state.today) }.orEmpty(),
                         members = people,
                         recipesEmpty = savedBox != null && saved.isEmpty(),
                     )
@@ -216,8 +226,42 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Today's meals, breakfast first, and the recipes planned from today on. */
-    private data class PlanToday(val meals: List<PlannedMeal>, val planned: Set<String>)
+    /** Moves a freezer batch to the Fridge to thaw for tomorrow's meal, with Undo. */
+    fun moveToFridge(batch: StockBatch) {
+        val current = me.value ?: return
+        val actor = Actor(current.user.uid, current.displayName)
+        viewModelScope.launch {
+            try {
+                val undo = pantryService.move(current.householdId, actor, batch, Location.Fridge) ?: return@launch
+                _messages.send(UiMessage(R.string.home_thaw_moved, batch.productName, undo))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(UiMessage(e.messageRes()))
+            }
+        }
+    }
+
+    fun undo(undo: Undo) {
+        val current = me.value ?: return
+        val actor = Actor(current.user.uid, current.displayName)
+        viewModelScope.launch {
+            try {
+                pantryService.undo(current.householdId, actor, undo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(UiMessage(e.messageRes()))
+            }
+        }
+    }
+
+    /** Today's meals, breakfast first, all meals in the window (incl. tomorrow), and recipes planned from today on. */
+    private data class PlanToday(
+        val meals: List<PlannedMeal>,
+        val allMeals: List<PlannedMeal>,
+        val planned: Set<String>,
+    )
 
     private companion object {
         /** DESIGN 5.6: the last 10 events. */

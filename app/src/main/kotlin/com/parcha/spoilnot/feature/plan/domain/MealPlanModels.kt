@@ -5,6 +5,7 @@ import com.parcha.spoilnot.feature.recipes.domain.RecipeLimits
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** The meal slots of a day (DESIGN 5.9), in the order they are shown. */
 enum class MealSlot(val wire: String) {
@@ -40,6 +41,27 @@ data class PlannedMeal(
     val pendingSync: Boolean = false,
 )
 
+/** One meal entry stored inside a reusable [MealTemplate]. */
+data class MealTemplateEntry(
+    /** Day index within the week (0..6 from weekStart). */
+    val dayOffset: Int,
+    val slot: MealSlot,
+    val recipeId: String?,
+    val title: String,
+    val servings: Int?,
+    val cooks: List<String> = emptyList(),
+    val note: String? = null,
+)
+
+/** households/{hid}/mealTemplates/{id}: a named reusable week of planned meals. */
+data class MealTemplate(
+    val id: String,
+    val name: String,
+    val meals: List<MealTemplateEntry>,
+    val createdAt: Instant? = null,
+    val createdBy: String? = null,
+)
+
 /** One write in a meal plan, applied by the HouseholdWriter. */
 sealed interface MealPlanChange : HouseholdChange {
     data class Create(val meal: PlannedMeal) : MealPlanChange
@@ -58,6 +80,12 @@ sealed interface MealPlanChange : HouseholdChange {
 
     /** Marks a meal cooked by the actor now (server time), or not cooked again (DESIGN 5.9). */
     data class SetCooked(val mealId: String, val cooked: Boolean) : MealPlanChange
+
+    /** Saves (or restores on Undo) a household meal week template. */
+    data class SaveTemplate(val template: MealTemplate) : MealPlanChange
+
+    /** Deletes a household meal week template. */
+    data class DeleteTemplate(val templateId: String) : MealPlanChange
 }
 
 /** Meals in a date range, and whether the server has confirmed them yet. */
@@ -66,6 +94,9 @@ data class MealPlanData(val meals: List<PlannedMeal>, val fromCache: Boolean)
 interface MealPlanRepository {
     /** Planned meals from [from] to [to] inclusive (changes-only, DESIGN 9.8). */
     fun observe(householdId: String, from: LocalDate, to: LocalDate): Flow<MealPlanData>
+
+    /** Saved meal week templates for [householdId]; collected only while the Templates sheet is open. */
+    fun observeTemplates(householdId: String): Flow<List<MealTemplate>> = flowOf(emptyList())
 }
 
 /** DESIGN 5.9 limits, also enforced by the security rules. */
@@ -74,6 +105,8 @@ object MealPlanLimits {
     const val NOTE = 200
     const val MAX_COOKS = 20
     const val MIN_SERVINGS = 1
+    const val TEMPLATE_NAME = 60
+    const val MAX_TEMPLATE_MEALS = 40
 
     /**
      * As many as a recipe can make (after v1, LOGIC-13), so a recipe for 120 is planned at full size; the stepper

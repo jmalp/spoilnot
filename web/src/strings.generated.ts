@@ -697,6 +697,41 @@ export const STRINGS = {
   "settings_day_sunday": "Sunday",
   "settings_day_monday": "Monday",
   "pantry_more_for": "More actions for %1$s",
+  "cook_timer_start": "Start %1$s timer",
+  "cook_timer_step_label": "Step %1$d · %2$s",
+  "cook_timer_pause": "Pause timer",
+  "cook_timer_resume": "Resume timer",
+  "cook_timer_reset": "Reset timer",
+  "cook_timer_dismiss": "Dismiss timer",
+  "cook_timer_done": "Timer done!",
+  "cook_timer_done_announce": "Timer for %1$s finished",
+  "recipe_filter_ready": "Ready to cook",
+  "recipe_filter_expiring": "Uses expiring",
+  "recipe_ready_to_cook": "Ready to cook",
+  "recipe_add_ingredient_to_list": "Add %1$s to grocery list",
+  "recipe_added_ingredient_to_list": "Added %1$s to %2$s",
+  "recipe_ingredient_on_list": "Added to grocery list",
+  "plan_shop_days_label": "Days to shop for",
+  "plan_shop_no_days": "Select at least one day above.",
+  "home_thaw_title": "Thaw for tomorrow",
+  "home_thaw_hint": "Thaw %1$s for tomorrow's %2$s",
+  "home_thaw_move_fridge": "Move to Fridge",
+  "home_thaw_moved": "Moved %1$s to Fridge",
+  "plan_copy_other_week": "Copy another week…",
+  "plan_copy_other_title": "Copy from a previous week",
+  "plan_copy_week_ago_1": "Last week",
+  "plan_copy_week_none": "That week has no meals to copy",
+  "plan_copy_week_already": "Those meals are already in this week",
+  "plan_save_template": "Save week as template",
+  "plan_templates": "Week templates",
+  "plan_template_name_label": "Template name",
+  "plan_template_name_hint": "e.g. Busy week, Summer favorites",
+  "plan_template_saved": "Saved template “%1$s”",
+  "plan_template_empty": "No saved templates yet. Save any planned week from the ⋮ menu to reuse it later.",
+  "plan_template_apply": "Apply",
+  "plan_template_delete": "Delete template %1$s",
+  "plan_template_deleted": "Deleted template “%1$s”",
+  "plan_template_already": "Those meals are already in this week",
   "web_app_name": "Spoil Not",
   "web_coming_soon": "This part of Spoil Not for iPhone is on its way.",
   "web_update_ready": "A new version of Spoil Not is ready",
@@ -891,5 +926,29 @@ export const PLURALS = {
   "insights_rescued_in_time": {
     "one": "%1$d item rescued in time",
     "other": "%1$d items rescued in time"
+  },
+  "recipe_missing_items": {
+    "one": "Missing %1$d item",
+    "other": "Missing %1$d items"
+  },
+  "recipe_uses_expiring": {
+    "one": "Uses %1$d expiring",
+    "other": "Uses %1$d expiring"
+  },
+  "plan_copy_weeks_ago": {
+    "one": "%1$d week ago",
+    "other": "%1$d weeks ago"
+  },
+  "plan_copied_meals_generic": {
+    "one": "Copied %1$d meal",
+    "other": "Copied %1$d meals"
+  },
+  "plan_template_meal_count": {
+    "one": "%1$d meal",
+    "other": "%1$d meals"
+  },
+  "plan_template_applied": {
+    "one": "Applied %1$d meal from “%2$s”",
+    "other": "Applied %1$d meals from “%2$s”"
   }
 } as const;

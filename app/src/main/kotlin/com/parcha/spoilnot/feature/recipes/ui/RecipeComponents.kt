@@ -16,9 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,7 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
+import com.parcha.spoilnot.feature.recipes.domain.RecipeStockMatch
 
 /**
  * How big a recipe's letter is drawn without a photo: its leaf's size, the letter in it, and how far above the
@@ -159,6 +162,8 @@ fun RecipeCard(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
     planned: Boolean = false,
+    stockMatch: RecipeStockMatch? = null,
+    showExpiring: Boolean = false,
 ) {
     val time = durationText(recipe.content.totalMinutes)
     Surface(
@@ -226,6 +231,61 @@ fun RecipeCard(
                                 text = stringResource(R.string.recipe_planned_badge),
                                 icon = Icons.Rounded.CalendarMonth,
                                 kind = LabelChipKind.Source,
+                            )
+                        }
+                    }
+                }
+                if (stockMatch != null && stockMatch.total > 0) {
+                    val label = if (stockMatch.ready) {
+                        stringResource(R.string.recipe_ready_to_cook)
+                    } else {
+                        pluralStringResource(R.plurals.recipe_missing_items, stockMatch.missing, stockMatch.missing)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (stockMatch.ready) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            label,
+                            style = SpoilNotText.RowSupporting,
+                            color = if (stockMatch.ready) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (showExpiring && stockMatch.expiring > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.tertiary,
+                            )
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.recipe_uses_expiring,
+                                    stockMatch.expiring,
+                                    stockMatch.expiring,
+                                ),
+                                style = SpoilNotText.RowSupporting,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

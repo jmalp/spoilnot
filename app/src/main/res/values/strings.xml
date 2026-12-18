@@ -906,4 +906,67 @@
     <string name="settings_day_sunday">Sunday</string>
     <string name="settings_day_monday">Monday</string>
     <string name="pantry_more_for">More actions for %1$s</string>
+
+    <!-- Batch 4: Cook Mode timers, Recipes stock filters, Recipe single-add, Meal Plan upgrades -->
+    <string name="cook_timer_start">Start %1$s timer</string>
+    <string name="cook_timer_step_label">Step %1$d · %2$s</string>
+    <string name="cook_timer_pause">Pause timer</string>
+    <string name="cook_timer_resume">Resume timer</string>
+    <string name="cook_timer_reset">Reset timer</string>
+    <string name="cook_timer_dismiss">Dismiss timer</string>
+    <string name="cook_timer_done">Timer done!</string>
+    <string name="cook_timer_done_announce">Timer for %1$s finished</string>
+
+    <string name="recipe_filter_ready">Ready to cook</string>
+    <string name="recipe_filter_expiring">Uses expiring</string>
+    <string name="recipe_ready_to_cook">Ready to cook</string>
+    <plurals name="recipe_missing_items">
+        <item quantity="one">Missing %1$d item</item>
+        <item quantity="other">Missing %1$d items</item>
+    </plurals>
+    <plurals name="recipe_uses_expiring">
+        <item quantity="one">Uses %1$d expiring</item>
+        <item quantity="other">Uses %1$d expiring</item>
+    </plurals>
+    <string name="recipe_add_ingredient_to_list">Add %1$s to grocery list</string>
+    <string name="recipe_added_ingredient_to_list">Added %1$s to %2$s</string>
+    <string name="recipe_ingredient_on_list">Added to grocery list</string>
+
+    <string name="plan_shop_days_label">Days to shop for</string>
+    <string name="plan_shop_no_days">Select at least one day above.</string>
+    <string name="home_thaw_title">Thaw for tomorrow</string>
+    <string name="home_thaw_hint">Thaw %1$s for tomorrow\'s %2$s</string>
+    <string name="home_thaw_move_fridge">Move to Fridge</string>
+    <string name="home_thaw_moved">Moved %1$s to Fridge</string>
+    <string name="plan_copy_other_week">Copy another week…</string>
+    <string name="plan_copy_other_title">Copy from a previous week</string>
+    <string name="plan_copy_week_ago_1">Last week</string>
+    <plurals name="plan_copy_weeks_ago">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="plan_copied_meals_generic">
+        <item quantity="one">Copied %1$d meal</item>
+        <item quantity="other">Copied %1$d meals</item>
+    </plurals>
+    <string name="plan_copy_week_none">That week has no meals to copy</string>
+    <string name="plan_copy_week_already">Those meals are already in this week</string>
+    <string name="plan_save_template">Save week as template</string>
+    <string name="plan_templates">Week templates</string>
+    <string name="plan_template_name_label">Template name</string>
+    <string name="plan_template_name_hint">e.g. Busy week, Summer favorites</string>
+    <string name="plan_template_saved">Saved template “%1$s”</string>
+    <string name="plan_template_empty">No saved templates yet. Save any planned week from the ⋮ menu to reuse it later.</string>
+    <string name="plan_template_apply">Apply</string>
+    <string name="plan_template_delete">Delete template %1$s</string>
+    <string name="plan_template_deleted">Deleted template “%1$s”</string>
+    <plurals name="plan_template_meal_count">
+        <item quantity="one">%1$d meal</item>
+        <item quantity="other">%1$d meals</item>
+    </plurals>
+    <plurals name="plan_template_applied">
+        <item quantity="one">Applied %1$d meal from “%2$s”</item>
+        <item quantity="other">Applied %1$d meals from “%2$s”</item>
+    </plurals>
+    <string name="plan_template_already">Those meals are already in this week</string>
 </resources>

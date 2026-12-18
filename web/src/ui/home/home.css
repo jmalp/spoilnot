@@ -321,3 +321,20 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.sn-thaw-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+}
+.sn-thaw-row__open {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}

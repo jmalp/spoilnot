@@ -358,6 +358,80 @@
   line-height: var(--sp-40);
   font-weight: 700;
 }
+.sn-cook__timer-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sn-cook__timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 700;
+  cursor: pointer;
+}
+.sn-cook__active-timers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px calc(16px + var(--sn-safe-right)) 0 calc(16px + var(--sn-safe-left));
+}
+.sn-cook__timer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 16px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.sn-cook__timer-bar--done {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+.sn-cook__timer-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sn-cook__timer-time {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sn-recipe-card__stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.sn-recipe-card__expiring {
+  color: var(--md-sys-color-tertiary);
+}
+.sn-checklist__line--done .sn-checklist__text {
+  text-decoration: line-through;
+}
+.sn-checklist__row {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+.sn-checklist__toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 8px 4px 8px 16px;
+  cursor: pointer;
+}
 .sn-cook__controls {
   display: flex;
   gap: 2px;

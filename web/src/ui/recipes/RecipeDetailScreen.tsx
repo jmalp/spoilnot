@@ -8,7 +8,7 @@ import { useHouseholdSession, useServices } from '../../core/services';
 import type { GroceryItem, GroceryList } from '../../domain/grocery/models';
 import type { PantryData } from '../../domain/pantry/models';
 import { MealWeek } from '../../domain/plan/week';
-import { RecipeLines } from '../../domain/recipes/box';
+import { PantryMatch, RecipeLines } from '../../domain/recipes/box';
 import { Cooking } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
@@ -52,7 +52,7 @@ export function RecipeDetailScreen({
   onCook: (servings: number | null) => void;
 }) {
   const me = useHouseholdSession();
-  const { recipes, recipeService, pantryService, mealPlan, mealPlanService, clock } = useServices();
+  const { recipes, recipeService, pantry, pantryService, grocery, mealPlan, mealPlanService, clock } = useServices();
   const snackbars = useSnackbars();
   const today = useToday(clock);
   const firstDay = useFirstDay();
@@ -60,6 +60,19 @@ export function RecipeDetailScreen({
   const recipe = box?.recipes.find((r) => r.id === recipeId) ?? null;
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const hid = me.householdId;
+  const pantryData = useObservable<PantryData | null>(
+    useMemo(() => pantry.observe(hid).pipe(retryLoading<PantryData | null>(undefined, null)), [pantry, hid]),
+    null,
+  );
+  const [addedIndices, setAddedIndices] = useState<ReadonlySet<number>>(new Set());
+  const missingIndices = useMemo(() => {
+    if (!recipe || !pantryData) return new Set<number>();
+    const missing = new Set<number>();
+    recipe.content.ingredients.forEach((ing, idx) => {
+      if (PantryMatch.productFor(ing.raw, pantryData, today) === null) missing.add(idx);
+    });
+    return missing;
+  }, [recipe, pantryData, today]);
   const [addingToList, setAddingToList] = useState(false);
   const [cookFactor, setCookFactor] = useState<number | null>(null);
   const [planning, setPlanning] = useState(false);
@@ -86,6 +99,38 @@ export function RecipeDetailScreen({
   }, [inPane, onBack]);
 
   const failed = (e: unknown) => snackbars.show(str(messageId(e)));
+  const addSingleIngredient = (r: Recipe, index: number) => {
+    void (async () => {
+      try {
+        const lists = await firstValueFrom(
+          grocery.observeLists(hid).pipe(
+            timeout(2_000),
+            catchError(() => of([] as GroceryList[])),
+          ),
+        );
+        const list = lists.find((l) => l.isDefault) ?? lists[0] ?? null;
+        if (!list) return;
+        const pData = pantryData ?? NO_PANTRY;
+        const factor = Scaling.factor(r.content.servings, servings);
+        const candidate = RecipeGrocery.candidates(r, pData, [], recipeWords(), factor, today)[index];
+        if (!candidate) return;
+        const added = await recipeService.addSingleIngredient(hid, actor, list.id, r, candidate, pData, list.name);
+        if (!added) return;
+        const [itemName, undo] = added;
+        setAddedIndices((prev) => new Set(prev).add(index));
+        snackbars.showUndo(str('recipe_added_ingredient_to_list', itemName, list.name), () => {
+          setAddedIndices((prev) => {
+            const next = new Set(prev);
+            next.delete(index);
+            return next;
+          });
+          void recipeService.undo(hid, actor, undo);
+        });
+      } catch (e: unknown) {
+        failed(e);
+      }
+    })();
+  };
   const share = (r: Recipe) => void shareRecipe(r).then((copied) => copied && snackbars.show(str('web_recipe_copied')));
   // Undo, no dialog (after v1, R13 and DESIGN 6.1): it leaves the screen and offers Undo where the user lands.
   const remove = (r: Recipe) =>
@@ -145,6 +190,9 @@ export function RecipeDetailScreen({
           onServings={(value) => setServings({ base: recipe.content.servings, value })}
           onAddToList={() => setAddingToList(true)}
           onCooked={setCookFactor}
+          missingIndices={missingIndices}
+          addedIndices={addedIndices}
+          onAddSingleIngredient={(index) => addSingleIngredient(recipe, index)}
         />
       )}
       {cookFactor !== null && recipe && (
@@ -266,6 +314,9 @@ function RecipeBody({
   onServings,
   onAddToList,
   onCooked,
+  missingIndices,
+  addedIndices,
+  onAddSingleIngredient,
 }: {
   recipe: Recipe;
   servings: number | null;
@@ -273,6 +324,9 @@ function RecipeBody({
   onServings: (servings: number) => void;
   onAddToList: () => void;
   onCooked: (factor: number) => void;
+  missingIndices: ReadonlySet<number>;
+  addedIndices: ReadonlySet<number>;
+  onAddSingleIngredient: (index: number) => void;
 }) {
   const c = recipe.content;
   const factor = Scaling.factor(c.servings, servings);
@@ -338,6 +392,9 @@ function RecipeBody({
             <IngredientChecklist
               lines={c.ingredients.map((i) => [i.group, Scaling.line(i.raw, factor, str('recipe_scaled_pinch'))])}
               checked={checked}
+              missingIndices={missingIndices}
+              addedIndices={addedIndices}
+              onAddSingle={onAddSingleIngredient}
               onToggle={(index) => {
                 const next = new Set(checked);
                 if (next.has(index)) next.delete(index);

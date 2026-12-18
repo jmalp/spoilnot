@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { plural, str } from '../../core/i18n';
+import type { RecipeStockMatch } from '../../domain/recipes/box';
 import type { Recipe } from '../../domain/recipes/models';
 import { NameKey } from '../../domain/pantry/rules';
 import { SourceUrl } from '../../domain/recipes/text';
-import { Checkbox, Icon, LabelChip, ListGroup, RoundIconButton, type IconName } from '../kit';
+import { Checkbox, Icon, IconButton, LabelChip, ListGroup, RoundIconButton, type IconName } from '../kit';
 import './recipes.css';
 
 /** "1 hr 15 min", or null when the time is unknown. */
@@ -74,6 +75,8 @@ export function RecipeCard({
   onToggleFavorite,
   selected = false,
   planned = false,
+  stockMatch = null,
+  showExpiring = false,
 }: {
   recipe: Recipe;
   onOpen: () => void;
@@ -82,6 +85,8 @@ export function RecipeCard({
   selected?: boolean;
   /** Planned from today through the end of the current week. */
   planned?: boolean;
+  stockMatch?: RecipeStockMatch | null;
+  showExpiring?: boolean;
 }) {
   const time = durationText(recipe.content.totalMinutes);
   return (
@@ -111,6 +116,22 @@ export function RecipeCard({
             )}
             {planned && <LabelChip text={str('recipe_planned_badge')} icon="round/calendar_month" kind="source" />}
           </span>
+          {stockMatch && stockMatch.total > 0 && (
+            <span
+              className={`sn-recipe-card__stock t-row-supporting ${stockMatch.ready ? 'c-primary' : 'c-on-surface-variant'}`}
+            >
+              {stockMatch.ready && <Icon name="round/check_circle" size={14} />}
+              {stockMatch.ready
+                ? str('recipe_ready_to_cook')
+                : plural('recipe_missing_items', stockMatch.missing, stockMatch.missing)}
+            </span>
+          )}
+          {showExpiring && stockMatch && stockMatch.expiring > 0 && (
+            <span className="sn-recipe-card__stock sn-recipe-card__expiring t-row-supporting">
+              <Icon name="round/warning_amber" size={14} />
+              {plural('recipe_uses_expiring', stockMatch.expiring, stockMatch.expiring)}
+            </span>
+          )}
         </span>
       </button>
       <FavoriteToggle favorite={recipe.favorite} onToggle={onToggleFavorite} className="sn-recipe-card__star" />
@@ -187,25 +208,56 @@ export function IngredientChecklist({
   checked,
   onToggle,
   field = false,
+  missingIndices,
+  addedIndices,
+  onAddSingle,
 }: {
   lines: [string | null, string][];
   checked: ReadonlySet<number>;
   onToggle: (index: number) => void;
   field?: boolean;
+  missingIndices?: ReadonlySet<number>;
+  addedIndices?: ReadonlySet<number>;
+  onAddSingle?: (index: number) => void;
 }) {
   return (
     <GroupedRows
       lines={lines}
       field={field}
-      row={(index, line) => (
-        <label
-          key={index}
-          className={`sn-segment sn-checklist__line m3-state ${checked.has(index) ? 'sn-checklist__line--done' : ''}`}
-        >
-          <Checkbox checked={checked.has(index)} onCheckedChange={() => onToggle(index)} />
-          <span className="t-body-large sn-checklist__text">{line}</span>
-        </label>
-      )}
+      row={(index, line) => {
+        const isMissing = !!onAddSingle && !!missingIndices?.has(index);
+        const isAdded = !!addedIndices?.has(index);
+        if (!isMissing) {
+          return (
+            <label
+              key={index}
+              className={`sn-segment sn-checklist__line m3-state ${checked.has(index) ? 'sn-checklist__line--done' : ''}`}
+            >
+              <Checkbox checked={checked.has(index)} onCheckedChange={() => onToggle(index)} />
+              <span className="t-body-large sn-checklist__text">{line}</span>
+            </label>
+          );
+        }
+        return (
+          <div
+            key={index}
+            className={`sn-segment sn-checklist__row ${checked.has(index) ? 'sn-checklist__line--done' : ''}`}
+          >
+            <label className="sn-checklist__toggle m3-state">
+              <Checkbox checked={checked.has(index)} onCheckedChange={() => onToggle(index)} />
+              <span className="t-body-large sn-checklist__text">{line}</span>
+            </label>
+            <IconButton
+              icon={isAdded ? 'round/check' : 'round/add_shopping_cart'}
+              label={isAdded ? str('recipe_ingredient_on_list') : str('recipe_add_ingredient_to_list', line)}
+              disabled={isAdded}
+              data-testid={`recipe_add_single_${index}`}
+              className={isAdded ? 'c-primary' : undefined}
+              onClick={() => !isAdded && onAddSingle(index)}
+            />
+          </div>
+        );
+      }}
     />
   );
 }

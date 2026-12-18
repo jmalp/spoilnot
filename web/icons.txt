@@ -100,3 +100,10 @@ round/logout
 round/notifications_active
 round/keyboard
 round/content_paste
+
+# Batch 4 & 5 (Cook Mode timers, thaw hints, Insights trends)
+round/timer
+round/pause
+round/replay
+round/ac_unit
+round/trending_up

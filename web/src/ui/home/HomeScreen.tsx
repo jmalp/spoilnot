@@ -9,16 +9,17 @@ import type { GroceryItem } from '../../domain/grocery/models';
 import { ActivityFeed, HomeDashboard, type ActivityEvent, type HomeSummary } from '../../domain/home/models';
 import { MonthTotals, type InsightsSummary } from '../../domain/insights/insights';
 import { NeedsAttention, type PantryFilter, type PurchaseItem } from '../../domain/pantry/items';
-import type { PantryData } from '../../domain/pantry/models';
+import type { PantryData, StockBatch } from '../../domain/pantry/models';
 import { Expiry } from '../../domain/pantry/rules';
 import type { Member } from '../../domain/household';
 import type { PlannedMeal } from '../../domain/plan/models';
+import { ThawHints, type ThawHint } from '../../domain/plan/thaw';
 import { MealWeek, PlanDays } from '../../domain/plan/week';
 import { UseItUp, type UseItUpSuggestion } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { CookedLabel, cookNames, dayTitle, slotLabel, useFirstDay } from '../plan/components';
 import { PlanRecipeDialog } from '../plan/PlanSheets';
-import { yearMonthOf, type LocalDate } from '../../domain/time';
+import { addDays, yearMonthOf, type LocalDate } from '../../domain/time';
 import {
   AccentCard,
   Button,
@@ -63,9 +64,9 @@ export type HomeNavigation = {
   turnOnReminders: () => void;
 };
 
-/** Today's meals, breakfast first, and the recipes planned from today on (Use it up leaves them out, UX-05). */
-type PlanToday = { meals: PlannedMeal[]; planned: Set<string> };
-const NO_PLAN: PlanToday = { meals: [], planned: new Set() };
+/** Today's meals, all meals in the window (incl. tomorrow for thaw hints), and recipes planned from today on. */
+type PlanToday = { meals: PlannedMeal[]; allMeals: PlannedMeal[]; planned: Set<string> };
+const NO_PLAN: PlanToday = { meals: [], allMeals: [], planned: new Set() };
 
 /**
  * The Home tab (DESIGN 5.6, 19.12): what needs attention, today's meals (5.9), this month's kitchen (5.7), Use it up,
@@ -82,7 +83,8 @@ export function HomeScreen({
   remindersOff?: boolean;
 }) {
   const me = useHouseholdSession();
-  const { pantry, grocery, activity, stats, recipes, mealPlan, mealPlanService, households, clock } = useServices();
+  const { pantry, pantryService, grocery, activity, stats, recipes, mealPlan, mealPlanService, households, clock } =
+    useServices();
   const snackbars = useSnackbars();
   const wide = useWide();
   const today = useToday(clock);
@@ -121,19 +123,23 @@ export function HomeScreen({
     null,
   );
   const box = useObservable(recipes.box$, null);
-  // The same week window as the Plan tab, Week starts on included, so both share one full read (DESIGN 9.8).
+  // The same week window as the Plan tab, extended to tomorrow on the last day of the week so thaw hints work.
   const weekStart = MealWeek.start(today, firstDay);
+  const weekEnd = MealWeek.end(weekStart);
+  const tomorrow = addDays(today, 1);
+  const queryEnd = tomorrow > weekEnd ? tomorrow : weekEnd;
   const week = useObservable<PlanToday>(
     useMemo(
       () =>
-        mealPlan.observe(hid, weekStart, MealWeek.end(weekStart)).pipe(
+        mealPlan.observe(hid, weekStart, queryEnd).pipe(
           map((plan) => ({
             meals: PlanDays.meals(MealWeek.build(weekStart, plan.meals, today).find((d) => d.isToday)!),
+            allMeals: plan.meals,
             planned: MealWeek.plannedFrom(plan.meals, today),
           })),
           retryLoading(load),
         ),
-      [mealPlan, hid, weekStart, today, load],
+      [mealPlan, hid, weekStart, queryEnd, today, load],
     ),
     NO_PLAN,
   );
@@ -149,6 +155,20 @@ export function HomeScreen({
   const summary = data ? HomeDashboard.summary(data, groceryItems, named, today) : null;
   // Saved recipes that use food expiring soon, but not those already planned this week (DESIGN 5.6).
   const useItUp = data && box ? UseItUp.suggestions(box.recipes, data, today, week.planned) : [];
+  const thawHints = data && box ? ThawHints.forTomorrow(week.allMeals, box.recipes, data, today) : [];
+  const moveToFridge = (batch: StockBatch) => {
+    void pantryService.move(hid, actor, batch, 'fridge').then(
+      (undo) => {
+        if (undo) {
+          snackbars.showUndo(
+            str('home_thaw_moved', batch.productName),
+            () => void pantryService.undo(hid, actor, undo),
+          );
+        }
+      },
+      (e: unknown) => snackbars.show(str(messageId(e))),
+    );
+  };
   return (
     <TabScaffold
       title={str('tab_home')}
@@ -187,9 +207,11 @@ export function HomeScreen({
             insights={insights}
             useItUp={useItUp}
             todayMeals={week.meals}
+            thawHints={thawHints}
             members={members}
             remindersOff={remindersOff}
             onPlanRecipe={setPlanningRecipe}
+            onMoveToFridge={moveToFridge}
           />
         )}
       </div>
@@ -253,9 +275,11 @@ function HomeCards({
   insights,
   useItUp,
   todayMeals,
+  thawHints,
   members,
   remindersOff,
   onPlanRecipe,
+  onMoveToFridge,
 }: {
   wide: boolean;
   summary: HomeSummary;
@@ -266,9 +290,11 @@ function HomeCards({
   insights: InsightsSummary | null;
   useItUp: UseItUpSuggestion[];
   todayMeals: PlannedMeal[];
+  thawHints: ThawHint[];
   members: Member[];
   remindersOff: boolean;
   onPlanRecipe: (recipe: Recipe) => void;
+  onMoveToFridge: (batch: StockBatch) => void;
 }) {
   const { clock } = useServices();
   const now = useNow(clock);
@@ -278,6 +304,9 @@ function HomeCards({
     ) : null;
   const attention = (
     <NeedsAttentionCard summary={summary} today={today} navigation={navigation} remindersOff={remindersOff} />
+  );
+  const thawCard = thawHints.length > 0 && (
+    <ThawHintsCard hints={thawHints} onOpenPlan={navigation.openPlan} onMoveToFridge={onMoveToFridge} />
   );
   const todayMealsCard = todayMeals.length > 0 && (
     <TodaySection
@@ -317,6 +346,7 @@ function HomeCards({
           <>
             {startHere}
             {attention}
+            {thawCard}
             {todayMealsCard}
             {useItUpCard}
           </>
@@ -335,12 +365,46 @@ function HomeCards({
     <>
       {startHere}
       {attention}
+      {thawCard}
       {todayMealsCard}
       {kitchen}
       {useItUpCard}
       {groceries}
       {activity}
     </>
+  );
+}
+
+/** Reminder to thaw freezer-only items needed for tomorrow's planned meals, with 1-tap Move to Fridge. */
+function ThawHintsCard({
+  hints,
+  onOpenPlan,
+  onMoveToFridge,
+}: {
+  hints: ThawHint[];
+  onOpenPlan: () => void;
+  onMoveToFridge: (batch: StockBatch) => void;
+}) {
+  return (
+    <HomePlainCard title={str('home_thaw_title')} icon="round/ac_unit" testId="card_home_thaw">
+      <ListGroup className="sn-group--nested">
+        {hints.map((hint) => (
+          <div key={hint.product.id} className="sn-segment sn-thaw-row" data-testid={`home_thaw_${hint.product.id}`}>
+            <button type="button" className="sn-thaw-row__open m3-state" onClick={onOpenPlan}>
+              <span className="t-row-title">{str('home_thaw_hint', hint.product.name, hint.mealTitle)}</span>
+            </button>
+            <Button
+              variant="text"
+              className="t-button-medium"
+              data-testid={`home_thaw_move_${hint.product.id}`}
+              onClick={() => onMoveToFridge(hint.batch)}
+            >
+              {str('home_thaw_move_fridge')}
+            </Button>
+          </div>
+        ))}
+      </ListGroup>
+    </HomePlainCard>
   );
 }
 

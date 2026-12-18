@@ -30,11 +30,14 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -72,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.HighlightCard
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
@@ -83,6 +87,7 @@ import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.NameWithTrailing
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
@@ -94,7 +99,9 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.household.domain.Member
+import com.parcha.spoilnot.feature.plan.domain.MealPlanLimits
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
+import com.parcha.spoilnot.feature.plan.domain.MealTemplate
 import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.plan.domain.PlanDay
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
@@ -119,6 +126,9 @@ internal class PlanHandlers(
     val onCopyLastWeek: () -> Unit,
     val onClearWeek: () -> Unit,
     val onRetry: () -> Unit,
+    val onCopyOtherWeek: () -> Unit = {},
+    val onSaveTemplate: () -> Unit = {},
+    val onOpenTemplates: () -> Unit = {},
 )
 
 /** The Plan tab (DESIGN 5.9). */
@@ -137,6 +147,9 @@ fun PlanScreen(navigation: PlanNavigation, modifier: Modifier = Modifier, viewMo
     }
     var openMealId by rememberSaveable { mutableStateOf<String?>(null) }
     var shopping by rememberSaveable { mutableStateOf(false) }
+    var pickingCopyWeek by rememberSaveable { mutableStateOf(false) }
+    var savingTemplate by rememberSaveable { mutableStateOf(false) }
+    var browsingTemplates by rememberSaveable { mutableStateOf(false) }
     val handlers = remember(viewModel) {
         PlanHandlers(
             onPrevious = viewModel::previousWeek,
@@ -151,6 +164,9 @@ fun PlanScreen(navigation: PlanNavigation, modifier: Modifier = Modifier, viewMo
             onCopyLastWeek = viewModel::copyLastWeek,
             onClearWeek = viewModel::clearWeek,
             onRetry = viewModel::retryLoad,
+            onCopyOtherWeek = { pickingCopyWeek = true },
+            onSaveTemplate = { savingTemplate = true },
+            onOpenTemplates = { browsingTemplates = true },
         )
     }
 
@@ -245,6 +261,37 @@ fun PlanScreen(navigation: PlanNavigation, modifier: Modifier = Modifier, viewMo
             )
         }
     }
+    if (pickingCopyWeek && state.weekStart != LocalDate.MIN) {
+        CopyPreviousWeekSheet(
+            weekStart = state.weekStart,
+            onChoose = { weeksAgo ->
+                pickingCopyWeek = false
+                viewModel.copyPreviousWeek(weeksAgo)
+            },
+            onDismiss = { pickingCopyWeek = false },
+        )
+    }
+    if (savingTemplate) {
+        SaveTemplateDialog(
+            onSave = { name ->
+                savingTemplate = false
+                viewModel.saveTemplate(name)
+            },
+            onDismiss = { savingTemplate = false },
+        )
+    }
+    if (browsingTemplates) {
+        val templates by viewModel.templates.collectAsStateWithLifecycle()
+        WeekTemplatesSheet(
+            templates = templates,
+            onApply = { template ->
+                browsingTemplates = false
+                viewModel.applyTemplate(template)
+            },
+            onDelete = viewModel::deleteTemplate,
+            onDismiss = { browsingTemplates = false },
+        )
+    }
 }
 
 /**
@@ -283,6 +330,31 @@ internal fun PlanTab(
                         handlers.onCopyLastWeek()
                     },
                     modifier = Modifier.testTag("plan_copy_last_week"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.plan_copy_other_week)) },
+                    onClick = {
+                        menuOpen = false
+                        handlers.onCopyOtherWeek()
+                    },
+                    modifier = Modifier.testTag("plan_copy_other_week"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.plan_templates)) },
+                    onClick = {
+                        menuOpen = false
+                        handlers.onOpenTemplates()
+                    },
+                    modifier = Modifier.testTag("plan_templates"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.plan_save_template)) },
+                    onClick = {
+                        menuOpen = false
+                        handlers.onSaveTemplate()
+                    },
+                    enabled = weekMeals > 0,
+                    modifier = Modifier.testTag("plan_save_template"),
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.plan_clear_week)) },
@@ -804,3 +876,145 @@ internal fun shortDay(date: LocalDate): String = date.format(DateTimeFormatter.o
 
 /** "Oct 29" in the phone's language. */
 internal fun shortDate(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
+
+/** Picks any previous week (1–4 weeks back) to copy into the current week. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CopyPreviousWeekSheet(weekStart: LocalDate, onChoose: (Long) -> Unit, onDismiss: () -> Unit) {
+    SpoilNotSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_copy_previous_week")) {
+        Column(
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.plan_copy_other_title), style = SpoilNotText.SheetTitle)
+            Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+                val options = listOf(1L, 2L, 3L, 4L)
+                options.forEachIndexed { idx, weeksAgo ->
+                    val start = weekStart.minusWeeks(weeksAgo)
+                    val end = MealWeek.end(start)
+                    val subtitle = if (weeksAgo == 1L) {
+                        stringResource(R.string.plan_copy_week_ago_1)
+                    } else {
+                        pluralStringResource(R.plurals.plan_copy_weeks_ago, weeksAgo.toInt(), weeksAgo.toInt())
+                    }
+                    ListSegment(
+                        position = segmentPosition(idx, options.size),
+                        onClick = { onChoose(weeksAgo) },
+                        color = SpoilNotSurfaces.current.field,
+                        modifier = Modifier.testTag("plan_copy_week_$weeksAgo"),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(R.string.plan_week_range, shortDate(start), shortDate(end)),
+                                style = SpoilNotText.RowTitle,
+                            )
+                            Text(
+                                subtitle,
+                                style = SpoilNotText.RowSupporting,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Prompts for a name to save the displayed week as a reusable household template. */
+@Composable
+private fun SaveTemplateDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan_save_template), style = SpoilNotText.DialogTitle) },
+        text = {
+            FormTextField(
+                value = name,
+                onValueChange = { if (it.length <= MealPlanLimits.TEMPLATE_NAME) name = it },
+                label = stringResource(R.string.plan_template_name_label),
+                helper = stringResource(R.string.plan_template_name_hint),
+                modifier = Modifier.testTag("plan_template_name_field"),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (name.isNotBlank()) onSave(name.trim()) },
+                enabled = name.isNotBlank(),
+                modifier = Modifier.testTag("plan_template_save_confirm"),
+            ) { Text(stringResource(R.string.plan_save), style = SpoilNotText.ButtonMedium) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
+            }
+        },
+    )
+}
+
+/** Lists saved household week templates to apply to the current week or delete. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WeekTemplatesSheet(
+    templates: List<MealTemplate>,
+    onApply: (MealTemplate) -> Unit,
+    onDelete: (MealTemplate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SpoilNotSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_week_templates")) {
+        Column(
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.plan_templates), style = SpoilNotText.SheetTitle)
+            if (templates.isEmpty()) {
+                Text(
+                    stringResource(R.string.plan_template_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+                    templates.forEachIndexed { idx, tpl ->
+                        ListSegment(
+                            position = segmentPosition(idx, templates.size),
+                            onClick = { onApply(tpl) },
+                            color = SpoilNotSurfaces.current.field,
+                            contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                            modifier = Modifier.testTag("plan_template_${tpl.id}"),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    tpl.name,
+                                    style = SpoilNotText.RowTitle,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.plan_template_meal_count,
+                                        tpl.meals.size,
+                                        tpl.meals.size,
+                                    ),
+                                    style = SpoilNotText.RowSupporting,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = { onApply(tpl) }) {
+                                Text(stringResource(R.string.plan_template_apply), style = SpoilNotText.ButtonMedium)
+                            }
+                            IconButton(onClick = { onDelete(tpl) }) {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.plan_template_delete, tpl.name),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

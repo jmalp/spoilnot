@@ -355,7 +355,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
                 ops += { it.delete(list.reference) }
             }
         }
-        for (name in listOf("activity", "stats")) {
+        for (name in listOf("activity", "stats", "mealTemplates")) {
             db.collection("$base/$name").get(Source.SERVER).awaitMapped().documents
                 .forEach { doc -> ops += { it.delete(doc.reference) } }
         }
@@ -437,8 +437,9 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
         const val BATCH_LIMIT = 400
 
         /** Members go last so the owner keeps access while the rest is deleted. */
-        val FLAT_SUBCOLLECTIONS =
-            listOf("products", "stock", "recipes", "meals", "activity", "stats", "joinRequests", "members")
+        val FLAT_SUBCOLLECTIONS = listOf(
+            "products", "stock", "recipes", "meals", "mealTemplates", "activity", "stats", "joinRequests", "members",
+        )
 
         fun householdPath(hid: String) = "households/$hid"
 

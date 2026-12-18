@@ -1806,3 +1806,33 @@ describe('restored documents', () => {
     }));
   });
 });
+
+describe('meal week templates', () => {
+  const tpl = (uid, extra = {}) => ({
+    name: 'Busy week',
+    meals: [{ dayOffset: 0, slot: 'dinner', recipeId: 'r1', title: 'Pasta', servings: 4, cooks: [uid], note: null }],
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    ...extra,
+  });
+
+  it('members can create, read, update and delete templates, outsiders cannot', async () => {
+    const ref = doc(as('bob'), `households/${HID}/mealTemplates/t1`);
+    await assertSucceeds(setDoc(ref, tpl('bob')));
+    await assertSucceeds(getDoc(doc(as('alice'), `households/${HID}/mealTemplates/t1`)));
+    await assertFails(getDoc(doc(as('carol'), `households/${HID}/mealTemplates/t1`)));
+    await assertSucceeds(updateDoc(ref, { name: 'Easy week', updatedAt: serverTimestamp(), updatedBy: 'bob' }));
+    await assertFails(deleteDoc(doc(as('carol'), `households/${HID}/mealTemplates/t1`)));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it('rejects empty name, empty meals, or > 40 meals', async () => {
+    const ref = doc(as('bob'), `households/${HID}/mealTemplates/t2`);
+    await assertFails(setDoc(ref, tpl('bob', { name: '' })));
+    await assertFails(setDoc(ref, tpl('bob', { meals: [] })));
+    const tooMany = Array.from({ length: 41 }, (_, i) => ({ dayOffset: i % 7, slot: 'dinner', title: `Meal ${i}` }));
+    await assertFails(setDoc(ref, tpl('bob', { meals: tooMany })));
+  });
+});

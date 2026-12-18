@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { map } from 'rxjs';
+import { map, of } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useObservable, useToday } from '../../core/hooks';
 import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
 import { retryLoading } from '../../domain/load';
+import type { PantryData } from '../../domain/pantry/models';
 import { NameKey } from '../../domain/pantry/rules';
 import { MealWeek } from '../../domain/plan/week';
 import { RecipeBox, type RecipeFilter, type RecipeQuery, type RecipeSort } from '../../domain/recipes/box';
@@ -57,12 +58,23 @@ export function RecipesScreen({
 }) {
   const wideWindow = useWide();
   const me = useHouseholdSession();
-  const { recipes, recipeService, mealPlan, clock } = useServices();
+  const { recipes, recipeService, mealPlan, pantry, clock } = useServices();
   const snackbars = useSnackbars();
   const today = useToday(clock);
   const weekStart = MealWeek.start(today, useFirstDay());
   const box = useObservable(recipes.box$, null);
   const loadFailed = useObservable(recipes.load.failed$, false);
+  const stockFilterActive = query.filter.kind === 'ready' || query.filter.kind === 'expiring';
+  const pantryData = useObservable<PantryData | null>(
+    useMemo(
+      () =>
+        stockFilterActive
+          ? pantry.observe(me.householdId).pipe(retryLoading<PantryData | null>(undefined, null))
+          : of(null),
+      [stockFilterActive, pantry, me.householdId],
+    ),
+    null,
+  );
   const planned = useObservable<ReadonlySet<string>>(
     useMemo(
       () =>
@@ -82,7 +94,11 @@ export function RecipesScreen({
   const filter = query.filter;
   const stale = filter.kind === 'tag' && !tags.some((t) => NameKey.of(t) === NameKey.of(filter.tag));
   const shownQuery: RecipeQuery = stale ? { ...query, filter: { kind: 'all' } } : query;
-  const list = box ? RecipeBox.list(box.recipes, shownQuery) : [];
+  const stockMatches = useMemo(
+    () => (box && pantryData ? RecipeBox.stockMatches(box.recipes, pantryData, today) : undefined),
+    [box, pantryData, today],
+  );
+  const list = box ? RecipeBox.list(box.recipes, shownQuery, stockMatches) : [];
   const toggleFavorite = (recipe: Recipe) =>
     void recipeService
       .setFavorite(me.householdId, actor, recipe, !recipe.favorite)
@@ -186,6 +202,8 @@ export function RecipesScreen({
                 onToggleFavorite={() => toggleFavorite(recipe)}
                 selected={recipe.id === selectedId}
                 planned={planned.has(recipe.id)}
+                stockMatch={stockFilterActive ? (stockMatches?.get(recipe.id) ?? null) : null}
+                showExpiring={shownQuery.filter.kind === 'expiring'}
               />
             ))}
           </div>
@@ -230,19 +248,24 @@ function FilterRow({
   tags: string[];
   onSelect: (filter: RecipeFilter) => void;
 }) {
-  const chips: [RecipeFilter, string][] = [
-    [{ kind: 'favorites' }, str('recipe_filter_favorites')],
-    ...tags.map((tag): [RecipeFilter, string] => [{ kind: 'tag', tag }, tag]),
+  const chips: [
+    RecipeFilter,
+    string,
+    'round/check_circle' | 'round/warning_amber' | 'round/star_border' | undefined,
+  ][] = [
+    [{ kind: 'ready' }, str('recipe_filter_ready'), 'round/check_circle'],
+    [{ kind: 'expiring' }, str('recipe_filter_expiring'), 'round/warning_amber'],
+    [{ kind: 'favorites' }, str('recipe_filter_favorites'), 'round/star_border'],
+    ...tags.map((tag): [RecipeFilter, string, undefined] => [{ kind: 'tag', tag }, tag, undefined]),
   ];
   return (
     <div className="sn-filter-row sn-filter-row--look">
-      {chips.map(([filter, label]) => (
+      {chips.map(([filter, label, icon]) => (
         <SpoilNotFilterChip
           key={label + filter.kind}
           label={label}
           selected={sameFilter(filter, selected)}
-          // Favorites keeps its star, as the cards show it (DESIGN 19.10).
-          icon={filter.kind === 'favorites' ? 'round/star_border' : undefined}
+          icon={icon}
           onClick={() => onSelect(sameFilter(filter, selected) ? { kind: 'all' } : filter)}
         />
       ))}

@@ -4,6 +4,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.batch
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.product
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -83,6 +84,37 @@ class RecipeBoxTest {
         assertEquals("x", RecipeBox.duplicateOf("https://example.com/pie?utm_source=share", saved)?.id)
         assertNull(RecipeBox.duplicateOf("https://example.com/cake", saved))
         assertNull(RecipeBox.duplicateOf(null, saved))
+    }
+
+    @Test
+    fun `ready to cook and uses expiring filters sort by stock coverage`() {
+        val today = LocalDate.of(2026, 12, 18)
+        val milk = product("milk", "Milk")
+        val eggs = product("eggs", "Eggs")
+        val flour = product("flour", "Flour")
+        val pantry = PantryData(
+            products = listOf(milk, eggs, flour),
+            batches = listOf(
+                batch("b1", "milk").copy(expiryDate = today.plusDays(1)),
+                batch("b2", "eggs").copy(expiryDate = today.plusDays(10)),
+            ),
+            fromCache = false,
+        )
+        val rFull = recipe("full", "Scrambled Eggs", ingredients = listOf("2 eggs", "1 tbsp milk"))
+        val rHalf = recipe("half", "Pancakes", ingredients = listOf("1 cup milk", "1 cup flour"))
+        val rNone = recipe("none", "Plain Bread", ingredients = listOf("2 cups flour"))
+        val all = listOf(rNone, rHalf, rFull)
+        val matches = RecipeBox.stockMatches(all, pantry, today)
+
+        assertEquals(RecipeStockMatch(2, 2, 1), matches["full"])
+        assertEquals(RecipeStockMatch(1, 2, 1), matches["half"])
+        assertEquals(RecipeStockMatch(0, 1, 0), matches["none"])
+
+        val ready = RecipeBox.list(all, RecipeQuery(filter = RecipeFilter.ReadyToCook), matches)
+        assertEquals(listOf("full", "half"), ready.map { it.id })
+
+        val expiring = RecipeBox.list(all, RecipeQuery(filter = RecipeFilter.UsesExpiring), matches)
+        assertEquals(listOf("full", "half"), expiring.map { it.id })
     }
 }
 

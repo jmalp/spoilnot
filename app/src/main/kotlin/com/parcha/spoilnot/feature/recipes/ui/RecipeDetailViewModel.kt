@@ -23,6 +23,7 @@ import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.recipes.domain.CookLine
 import com.parcha.spoilnot.feature.recipes.domain.Cooking
 import com.parcha.spoilnot.feature.recipes.domain.GroceryCandidate
+import com.parcha.spoilnot.feature.recipes.domain.PantryMatch
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeGrocery
 import com.parcha.spoilnot.feature.recipes.domain.RecipeService
@@ -58,8 +59,8 @@ class RecipeDetailViewModel @AssistedInject constructor(
     @Assisted private val recipeId: String,
     session: SessionManager,
     store: RecipeStore,
-    pantry: PantryRepository,
-    groceries: GroceryRepository,
+    private val pantry: PantryRepository,
+    private val groceries: GroceryRepository,
     private val mealPlan: MealPlanRepository,
     private val mealPlanService: MealPlanService,
     private val service: RecipeService,
@@ -82,11 +83,46 @@ class RecipeDetailViewModel @AssistedInject constructor(
         fun create(recipeId: String): RecipeDetailViewModel
     }
 
-    data class UiState(val loading: Boolean = true, val recipe: Recipe? = null)
+    data class UiState(
+        val loading: Boolean = true,
+        val recipe: Recipe? = null,
+        /** Indices of ingredients not currently in usable pantry stock, for 1-tap add to grocery list. */
+        val missingIndices: Set<Int> = emptySet(),
+        /** Indices of ingredients already added to the grocery list during this visit. */
+        val addedIndices: Set<Int> = emptySet(),
+    )
 
-    val state: StateFlow<UiState> = store.box
-        .map { box -> if (box == null) UiState() else UiState(false, box.recipes.firstOrNull { it.id == recipeId }) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+    private val householdId = session.session.map { (it as? Session.InHousehold)?.householdId }.distinctUntilChanged()
+
+    private val addedIndices = MutableStateFlow<Set<Int>>(emptySet())
+
+    private val pantryFlow = householdId.flatMapLatest { hid ->
+        if (hid == null) {
+            flowOf<PantryData?>(null)
+        } else {
+            pantry.observe(hid)
+                .map<PantryData, PantryData?> { it }
+                .retryLoading(fallback = null)
+                .onStart { emit(null) }
+        }
+    }
+
+    val state: StateFlow<UiState> = combine(store.box, pantryFlow, addedIndices) { box, pantryData, added ->
+        if (box == null) {
+            UiState()
+        } else {
+            val recipe = box.recipes.firstOrNull { it.id == recipeId }
+            val missing = if (recipe != null && pantryData != null) {
+                val today = today()
+                recipe.content.ingredients.mapIndexedNotNullTo(HashSet()) { index, ing ->
+                    if (PantryMatch.productFor(ing.raw, pantryData, today) == null) index else null
+                }
+            } else {
+                emptySet()
+            }
+            UiState(loading = false, recipe = recipe, missingIndices = missing, addedIndices = added)
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
     data class GroceryState(
         val open: Boolean = false,
@@ -100,8 +136,6 @@ class RecipeDetailViewModel @AssistedInject constructor(
     /** Listeners for the sheet run only while it is open; holds the servings factor chosen on the screen. */
     private val groceryFactor = MutableStateFlow<Double?>(null)
     private val chosenList = MutableStateFlow<String?>(null)
-
-    private val householdId = session.session.map { (it as? Session.InHousehold)?.householdId }.distinctUntilChanged()
 
     val grocery: StateFlow<GroceryState> = combine(householdId, groceryFactor) { hid, factor ->
         factor?.let { hid to it }
@@ -251,6 +285,30 @@ class RecipeDetailViewModel @AssistedInject constructor(
             val count = service.addToGrocery(hid, actor, list.id, recipe, chosen, g.pantry, list.name)
             groceryFactor.value = null
             if (count > 0) show(UiMessage(R.string.recipe_added_to_list, list.name))
+        }
+    }
+
+    /** 1-tap adds a single missing ingredient directly to the default/chosen grocery list, with Undo. */
+    fun addSingleIngredient(index: Int, factor: Double) {
+        val recipe = state.value.recipe ?: return
+        if (index !in recipe.content.ingredients.indices) return
+        act { hid, actor ->
+            val lists = withTimeoutOrNull(2_000L) {
+                runCatching { groceries.observeLists(hid).first { it.isNotEmpty() } }.getOrNull()
+            }.orEmpty()
+            val list = lists.firstOrNull { it.id == chosenList.value }
+                ?: lists.firstOrNull { it.isDefault }
+                ?: lists.firstOrNull()
+                ?: return@act
+            val pantryData = withTimeoutOrNull(2_000L) {
+                runCatching { pantry.observe(hid).first() }.getOrNull()
+            } ?: PantryData(emptyList(), emptyList(), fromCache = true)
+            val candidates = RecipeGrocery.candidates(recipe, pantryData, emptyList(), words, factor, today())
+            val candidate = candidates.getOrNull(index) ?: return@act
+            val added = service.addSingleIngredient(hid, actor, list.id, recipe, candidate, pantryData, list.name)
+                ?: return@act
+            addedIndices.value = addedIndices.value + index
+            show(UiMessage(R.string.recipe_added_ingredient_to_list, listOf(added.first, list.name), added.second))
         }
     }
 }

@@ -495,6 +495,18 @@ service cloud.firestore {
         allow create, update: if memberWriteOk(hid) && mealOk();
         allow delete: if isOwner(hid);
       }
+      // Saved meal week templates: named reusable week plans (up to 40 meals per template).
+      match /mealTemplates/{id} {
+        function templateOk() {
+          let t = request.resource.data;
+          return t.keys().hasOnly(['name', 'meals'].concat(auditFields()))
+            && s(t.name, 1, 60)
+            && t.meals is list && t.meals.size() >= 1 && t.meals.size() <= 40;
+        }
+        allow read: if isMember(hid);
+        allow create, update: if memberWriteOk(hid) && templateOk();
+        allow delete: if isMember(hid);
+      }
       match /activity/{id} {
         function paramsOk(p) {
           return p is map

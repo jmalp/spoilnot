@@ -224,6 +224,43 @@ class RecipeService @Inject constructor(private val writer: HouseholdWriter) {
         listName: String? = null,
     ): Int = addItems(householdId, actor, listId, chosen, pantry, listName, ItemSource.Recipe, recipe.title, recipe.id)
 
+    /** Adds a single missing ingredient from [recipe] to [listId] and returns its display name and Undo. */
+    suspend fun addSingleIngredient(
+        householdId: String,
+        actor: Actor,
+        listId: String,
+        recipe: Recipe,
+        candidate: GroceryCandidate,
+        pantry: PantryData,
+        listName: String? = null,
+    ): Pair<String, Undo>? {
+        val merged = RecipeGrocery.merge(listOf(candidate)).firstOrNull() ?: return null
+        val key = NameKey.of(merged.name)
+        val product = merged.product ?: pantry.products.firstOrNull { it.nameKey == key }
+        val item = GroceryItem(
+            id = writer.newId(),
+            name = NameCase.title(product?.name ?: merged.name),
+            nameKey = key,
+            quantity = merged.quantity,
+            unit = merged.unit,
+            note = merged.note,
+            category = product?.category ?: merged.inPantry?.category ?: AisleGuess.of(merged.name, pantry.products),
+            checked = false,
+            checkedBy = null,
+            source = ItemSource.Recipe,
+            productId = product?.id,
+            recipeId = recipe.id,
+            createdBy = actor.uid,
+            createdAt = null,
+            aliasOf = merged.aliasOf.takeIf { product == null },
+        )
+        val eventId = writer.newId()
+        val event = GroceryChange.LogEvent(eventId, GroceryEventType.Added, recipe.title, listName, 1)
+        writer.apply(householdId, actor, listOf(GroceryChange.CreateItem(listId, item), event))
+        val undo = Undo(listOf(GroceryChange.DeleteItem(listId, item.id), PantryChange.DeleteEvent(eventId)))
+        return item.name to undo
+    }
+
     /**
      * Adds [chosen] lines, from one recipe or several (the meal plan, DESIGN 5.9), with [source]. The activity event
      * says they came from [from]. Returns how many items were added.

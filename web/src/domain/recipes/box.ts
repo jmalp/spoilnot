@@ -1,15 +1,27 @@
 // The recipe box list, pantry matching and the editor's lines (DESIGN 5.5, 11.5), ported from RecipeBox.
+import { NeedsAttention } from '../pantry/items';
 import type { PantryData, Product } from '../pantry/models';
-import { NameKey, naturalOrder } from '../pantry/rules';
-import { sortedWith } from '../time';
+import { Expiry, NameKey, naturalOrder } from '../pantry/rules';
+import { sortedWith, type LocalDate } from '../time';
 import { RecipeLimits, type Ingredient, type Recipe, type Step } from './models';
 import { IngredientParser } from './parser';
 import { RecipeText, SourceUrl } from './text';
 
-export type RecipeFilter = { kind: 'all' } | { kind: 'favorites' } | { kind: 'tag'; tag: string };
+export type RecipeFilter =
+  { kind: 'all' } | { kind: 'favorites' } | { kind: 'ready' } | { kind: 'expiring' } | { kind: 'tag'; tag: string };
 export type RecipeSort = 'recent' | 'aToZ';
 export type RecipeQuery = { search: string; filter: RecipeFilter; sort: RecipeSort };
 export const DEFAULT_RECIPE_QUERY: RecipeQuery = { search: '', filter: { kind: 'all' }, sort: 'recent' };
+
+/** How well a recipe's ingredients match what is currently usable in the pantry. */
+export type RecipeStockMatch = {
+  matched: number;
+  total: number;
+  missing: number;
+  percent: number;
+  expiring: number;
+  ready: boolean;
+};
 
 function matches(recipe: Recipe, search: string): boolean {
   const c = recipe.content;
@@ -20,21 +32,106 @@ function matches(recipe: Recipe, search: string): boolean {
   );
 }
 
-/** The recipe box list: search by title, ingredient and tag; All, Favorites and tag chips; sort. */
+/** The recipe box list: search by title, ingredient and tag; All, Favorites, stock and tag chips; sort. */
 export const RecipeBox = {
-  list(recipes: Recipe[], query: RecipeQuery): Recipe[] {
+  /** Computes pantry stock coverage for every recipe against usable (non-expired) stock in [pantry]. */
+  stockMatches(recipes: Recipe[], pantry: PantryData, today: LocalDate): Map<string, RecipeStockMatch> {
+    const usableIds = new Set<string>();
+    const expiringIds = new Set<string>();
+    for (const b of pantry.batches) {
+      if (b.quantity <= 0) continue;
+      if (b.expiryDate !== null && b.expiryDate < today) continue;
+      usableIds.add(b.productId);
+      if (b.expiryDate !== null && NeedsAttention.usable(Expiry.of(b.expiryDate, today))) {
+        expiringIds.add(b.productId);
+      }
+    }
+    const result = new Map<string, RecipeStockMatch>();
+    if (usableIds.size === 0) {
+      for (const r of recipes) {
+        const total = r.content.ingredients.length;
+        result.set(r.id, { matched: 0, total, missing: total, percent: 0, expiring: 0, ready: false });
+      }
+      return result;
+    }
+    const usableProducts: { id: string; keySets: Set<string>[] }[] = [];
+    for (const p of pantry.products) {
+      if (!usableIds.has(p.id)) continue;
+      const keySets = [p.nameKey, ...p.aliases].map((k) => PantryMatch.words(k)).filter((s) => s.size > 0);
+      if (keySets.length > 0) usableProducts.push({ id: p.id, keySets });
+    }
+    for (const recipe of recipes) {
+      const ingredients = recipe.content.ingredients;
+      let matched = 0;
+      const matchedExpiring = new Set<string>();
+      for (const ing of ingredients) {
+        const lineWords = PantryMatch.words(ing.raw);
+        if (lineWords.size === 0) continue;
+        let bestId: string | null = null;
+        let bestSize = 0;
+        for (const p of usableProducts) {
+          for (const w of p.keySets) {
+            if (w.size > bestSize && [...w].every((x) => lineWords.has(x))) {
+              bestId = p.id;
+              bestSize = w.size;
+            }
+          }
+        }
+        if (bestId !== null) {
+          matched++;
+          if (expiringIds.has(bestId)) matchedExpiring.add(bestId);
+        }
+      }
+      const total = ingredients.length;
+      const missing = Math.max(0, total - matched);
+      const percent = total === 0 ? 0 : Math.floor((matched * 100) / total);
+      result.set(recipe.id, {
+        matched,
+        total,
+        missing,
+        percent,
+        expiring: matchedExpiring.size,
+        ready: total > 0 && missing === 0,
+      });
+    }
+    return result;
+  },
+
+  list(recipes: Recipe[], query: RecipeQuery, stockMatches?: Map<string, RecipeStockMatch>): Recipe[] {
     const search = NameKey.of(query.search);
     const f = query.filter;
     const filtered = recipes.filter((recipe) => {
+      const m = stockMatches?.get(recipe.id);
       const chip =
         f.kind === 'all'
           ? true
           : f.kind === 'favorites'
             ? recipe.favorite
-            : recipe.content.tags.some((t) => NameKey.of(t) === NameKey.of(f.tag));
+            : f.kind === 'ready'
+              ? !!m && m.total > 0 && m.matched > 0
+              : f.kind === 'expiring'
+                ? (m?.expiring ?? 0) > 0
+                : recipe.content.tags.some((t) => NameKey.of(t) === NameKey.of(f.tag));
       return chip && (search === '' || matches(recipe, search));
     });
     const byTitle = (a: Recipe, b: Recipe) => naturalOrder(a.content.title, b.content.title);
+    if (f.kind === 'ready') {
+      return sortedWith(
+        filtered,
+        (a, b) => (stockMatches?.get(b.id)?.percent ?? 0) - (stockMatches?.get(a.id)?.percent ?? 0),
+        (a, b) => (stockMatches?.get(a.id)?.missing ?? 9999) - (stockMatches?.get(b.id)?.missing ?? 9999),
+        byTitle,
+      );
+    }
+    if (f.kind === 'expiring') {
+      return sortedWith(
+        filtered,
+        (a, b) => (stockMatches?.get(b.id)?.expiring ?? 0) - (stockMatches?.get(a.id)?.expiring ?? 0),
+        (a, b) => (stockMatches?.get(b.id)?.percent ?? 0) - (stockMatches?.get(a.id)?.percent ?? 0),
+        (a, b) => (stockMatches?.get(a.id)?.missing ?? 9999) - (stockMatches?.get(b.id)?.missing ?? 9999),
+        byTitle,
+      );
+    }
     if (query.sort === 'aToZ') return sortedWith(filtered, byTitle);
     // Newest first; a recipe not yet on the server (no time) is the newest of all.
     const time = (r: Recipe) => r.createdAt ?? Number.POSITIVE_INFINITY;

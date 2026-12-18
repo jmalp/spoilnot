@@ -1,7 +1,9 @@
 package com.parcha.spoilnot.feature.recipes.domain
 
+import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.pantry.domain.NaturalOrder
+import com.parcha.spoilnot.feature.pantry.domain.NeedsAttention
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.Product
 import java.time.Instant
@@ -12,7 +14,18 @@ sealed interface RecipeFilter {
 
     data object Favorites : RecipeFilter
 
+    data object ReadyToCook : RecipeFilter
+
+    data object UsesExpiring : RecipeFilter
+
     data class Tag(val tag: String) : RecipeFilter
+}
+
+/** How well a recipe's ingredients match what is currently usable in the pantry. */
+data class RecipeStockMatch(val matched: Int, val total: Int, val expiring: Int) {
+    val missing: Int get() = (total - matched).coerceAtLeast(0)
+    val percent: Int get() = if (total == 0) 0 else (matched * 100) / total
+    val ready: Boolean get() = total > 0 && missing == 0
 }
 
 enum class RecipeSort { Recent, AToZ }
@@ -23,24 +36,97 @@ data class RecipeQuery(
     val sort: RecipeSort = RecipeSort.Recent,
 )
 
-/** The recipe box list (DESIGN 5.5): search by title, ingredient and tag; All, Favorites and tag chips; sort. */
+/** The recipe box list (DESIGN 5.5): search by title, ingredient and tag; All, Favorites, stock and tag chips; sort. */
 object RecipeBox {
-    fun list(recipes: List<Recipe>, query: RecipeQuery): List<Recipe> {
+    /** Computes pantry stock coverage for every recipe in [recipes] against usable (non-expired) stock in [pantry]. */
+    fun stockMatches(recipes: List<Recipe>, pantry: PantryData, today: LocalDate): Map<String, RecipeStockMatch> {
+        val usableIds = HashSet<String>()
+        val expiringIds = HashSet<String>()
+        for (b in pantry.batches) {
+            if (b.quantity <= 0) continue
+            val expiry = b.expiryDate
+            if (expiry != null && expiry.isBefore(today)) continue
+            usableIds += b.productId
+            if (expiry != null && NeedsAttention.usable(ExpiryStatus.of(expiry, today))) {
+                expiringIds += b.productId
+            }
+        }
+        if (usableIds.isEmpty()) {
+            return recipes.associate { it.id to RecipeStockMatch(0, it.content.ingredients.size, 0) }
+        }
+        // Precompute stemmed word sets for each usable product's name and aliases once across the box.
+        val usableProducts = pantry.products.mapNotNull { p ->
+            if (p.id !in usableIds) return@mapNotNull null
+            val keys = buildList {
+                add(PantryMatch.words(p.nameKey))
+                for (a in p.aliases) add(PantryMatch.words(a))
+            }.filter { it.isNotEmpty() }
+            if (keys.isEmpty()) null else p.id to keys
+        }
+        return recipes.associate { recipe ->
+            val ingredients = recipe.content.ingredients
+            var matched = 0
+            val matchedExpiring = HashSet<String>()
+            for (ing in ingredients) {
+                val lineWords = PantryMatch.words(ing.raw)
+                if (lineWords.isEmpty()) continue
+                var bestProductId: String? = null
+                var bestSize = 0
+                for ((pid, keySets) in usableProducts) {
+                    for (w in keySets) {
+                        if (w.size > bestSize && lineWords.containsAll(w)) {
+                            bestProductId = pid
+                            bestSize = w.size
+                        }
+                    }
+                }
+                if (bestProductId != null) {
+                    matched++
+                    if (bestProductId in expiringIds) matchedExpiring += bestProductId
+                }
+            }
+            recipe.id to RecipeStockMatch(matched, ingredients.size, matchedExpiring.size)
+        }
+    }
+
+    fun list(
+        recipes: List<Recipe>,
+        query: RecipeQuery,
+        matches: Map<String, RecipeStockMatch> = emptyMap(),
+    ): List<Recipe> {
         val search = NameKey.of(query.search)
         val filtered = recipes.filter { recipe ->
             val chip = when (val f = query.filter) {
                 RecipeFilter.All -> true
                 RecipeFilter.Favorites -> recipe.favorite
+                RecipeFilter.ReadyToCook -> matches[recipe.id]?.let { it.total > 0 && it.matched > 0 } == true
+                RecipeFilter.UsesExpiring -> (matches[recipe.id]?.expiring ?: 0) > 0
                 is RecipeFilter.Tag -> recipe.content.tags.any { NameKey.of(it) == NameKey.of(f.tag) }
             }
             chip && (search.isEmpty() || matches(recipe, search))
         }
-        return when (query.sort) {
-            RecipeSort.Recent -> filtered.sortedWith(
-                compareByDescending<Recipe, Instant?>(nullsLast()) { it.createdAt }.thenBy(NaturalOrder) { it.title },
+        return when (query.filter) {
+            RecipeFilter.ReadyToCook -> filtered.sortedWith(
+                compareByDescending<Recipe> { matches[it.id]?.percent ?: 0 }
+                    .thenBy { matches[it.id]?.missing ?: Int.MAX_VALUE }
+                    .thenBy(NaturalOrder) { it.title },
             )
 
-            RecipeSort.AToZ -> filtered.sortedWith(compareBy(NaturalOrder) { it.title })
+            RecipeFilter.UsesExpiring -> filtered.sortedWith(
+                compareByDescending<Recipe> { matches[it.id]?.expiring ?: 0 }
+                    .thenByDescending { matches[it.id]?.percent ?: 0 }
+                    .thenBy { matches[it.id]?.missing ?: Int.MAX_VALUE }
+                    .thenBy(NaturalOrder) { it.title },
+            )
+
+            else -> when (query.sort) {
+                RecipeSort.Recent -> filtered.sortedWith(
+                    compareByDescending<Recipe, Instant?>(nullsLast()) { it.createdAt }
+                        .thenBy(NaturalOrder) { it.title },
+                )
+
+                RecipeSort.AToZ -> filtered.sortedWith(compareBy(NaturalOrder) { it.title })
+            }
         }
     }
 

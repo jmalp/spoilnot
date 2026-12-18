@@ -251,6 +251,59 @@ export class RecipeService {
     );
   }
 
+  /** Adds a single missing ingredient from [recipe] to [listId] and returns its display name + Undo. */
+  async addSingleIngredient(
+    householdId: string,
+    actor: Actor,
+    listId: string,
+    recipe: Recipe,
+    candidate: GroceryCandidate,
+    pantry: PantryData,
+    listName: string | null = null,
+  ): Promise<[string, Undo] | null> {
+    const merged = RecipeGrocery.merge([candidate])[0];
+    if (!merged) return null;
+    const key = NameKey.of(merged.name);
+    const product = merged.product ?? pantry.products.find((p) => p.nameKey === key) ?? null;
+    const item: GroceryItem = {
+      id: this.writer.newId(),
+      name: NameCase.title(product?.name ?? merged.name),
+      nameKey: key,
+      quantity: merged.quantity,
+      unit: merged.unit,
+      note: merged.note,
+      category: product?.category ?? merged.inPantry?.category ?? guessAisle(merged.name, pantry.products),
+      checked: false,
+      checkedBy: null,
+      source: 'recipe',
+      productId: product?.id ?? null,
+      recipeId: recipe.id,
+      createdBy: actor.uid,
+      createdAt: null,
+      pendingSync: false,
+      aliasOf: product === null ? merged.aliasOf : null,
+    };
+    const eventId = this.writer.newId();
+    await this.write(householdId, actor, [
+      { type: 'grocery.createItem', listId, item },
+      {
+        type: 'grocery.logEvent',
+        eventId,
+        event: 'grocery_added',
+        name: recipe.content.title,
+        listName,
+        count: 1,
+      },
+    ]);
+    const undo: Undo = {
+      changes: [
+        { type: 'grocery.deleteItem', listId, itemId: item.id } as Change,
+        { type: 'pantry.deleteEvent', eventId } as Change,
+      ],
+    };
+    return [item.name, undo];
+  }
+
   /**
    * Adds [chosen] lines, from one recipe or several (the meal plan), with [source]. The activity event says they came
    * from [from]. Returns how many items were added.

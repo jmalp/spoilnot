@@ -6,9 +6,17 @@ import type { PantryService } from '../pantry/service';
 import type { Recipe, RecipeWords } from '../recipes/models';
 import { Scaling } from '../recipes/parser';
 import { RecipeGrocery, type GroceryCandidate, type RecipeService } from '../recipes/service';
-import type { LocalDate } from '../time';
+import { addDays, daysBetween, type LocalDate } from '../time';
 import type { Actor, HouseholdChange, HouseholdWriter, Undo } from '../write';
-import { MEAL_SLOTS, MealPlanLimits, type MealPlanChange, type MealSlot, type PlannedMeal } from './models';
+import {
+  MEAL_SLOTS,
+  MealPlanLimits,
+  type MealPlanChange,
+  type MealSlot,
+  type MealTemplate,
+  type MealTemplateEntry,
+  type PlannedMeal,
+} from './models';
 import { MealWeek, type PlanDay } from './week';
 
 /** A planned recipe and its ingredients as grocery lines, scaled to the meal's servings. */
@@ -234,6 +242,80 @@ export class MealPlanService {
       meals.map((m): Change => ({ type: 'meal.delete', mealId: m.id })),
     );
     return { changes: meals.map((meal): Change => ({ type: 'meal.restore', meal })) };
+  }
+
+  /** Saves the week's [meals] as a reusable household template. Returns the saved template, or null if empty. */
+  async saveTemplate(
+    householdId: string,
+    actor: Actor,
+    name: string,
+    weekStart: LocalDate,
+    meals: PlannedMeal[],
+  ): Promise<MealTemplate | null> {
+    const cleanName = NameKey.clean(name).slice(0, MealPlanLimits.TEMPLATE_NAME).trim();
+    if (!cleanName) throw new Error('A template needs a name');
+    const slotOrder = (slot: MealSlot) => MEAL_SLOTS.indexOf(slot);
+    const entries: MealTemplateEntry[] = [...meals]
+      .sort((a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot) || a.position - b.position)
+      .flatMap((meal): MealTemplateEntry[] => {
+        const dayOffset = daysBetween(weekStart, meal.date);
+        if (dayOffset < 0 || dayOffset > 6) return [];
+        return [
+          {
+            dayOffset,
+            slot: meal.slot,
+            recipeId: meal.recipeId,
+            title: meal.title,
+            servings: meal.servings,
+            cooks: meal.cooks,
+            note: meal.note,
+          },
+        ];
+      })
+      .slice(0, MealPlanLimits.MAX_TEMPLATE_MEALS);
+    if (entries.length === 0) return null;
+    const template: MealTemplate = {
+      id: this.writer.newId(),
+      name: cleanName,
+      meals: entries,
+      createdAt: null,
+      createdBy: actor.uid,
+    };
+    await this.write(householdId, actor, [{ type: 'meal.saveTemplate', template }]);
+    return template;
+  }
+
+  /** Applies [template] into the week starting [to], skipping duplicates already planned. Returns count + Undo. */
+  applyTemplate(
+    householdId: string,
+    actor: Actor,
+    template: MealTemplate,
+    to: LocalDate,
+    existing: PlannedMeal[],
+  ): Promise<[number, Undo] | null> {
+    const sourceMeals: PlannedMeal[] = template.meals.map((e, idx) => ({
+      id: `tpl_${idx}`,
+      date: addDays(to, e.dayOffset),
+      slot: e.slot,
+      position: idx,
+      recipeId: e.recipeId,
+      title: e.title,
+      servings: e.servings,
+      cooks: e.cooks,
+      note: e.note,
+      cookedAt: null,
+      cookedBy: null,
+      createdAt: null,
+      createdBy: null,
+      pendingSync: false,
+    }));
+    return this.copyWeek(householdId, actor, sourceMeals, to, to, existing);
+  }
+
+  /** Deletes a saved template, returning an Undo that restores it. */
+  async deleteTemplate(householdId: string, actor: Actor, template: MealTemplate): Promise<Undo> {
+    await this.write(householdId, actor, [{ type: 'meal.deleteTemplate', templateId: template.id }]);
+    return { changes: [{ type: 'meal.saveTemplate', template } as Change] };
   }
 
   /** "Not cooked yet": for a meal marked cooked by mistake. The pantry is not touched. */

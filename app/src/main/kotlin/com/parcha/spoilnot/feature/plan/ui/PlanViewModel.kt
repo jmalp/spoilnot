@@ -29,6 +29,7 @@ import com.parcha.spoilnot.feature.plan.domain.MealPlanGrocery
 import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
 import com.parcha.spoilnot.feature.plan.domain.MealPlanService
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
+import com.parcha.spoilnot.feature.plan.domain.MealTemplate
 import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.plan.domain.PlanDay
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
@@ -258,6 +259,19 @@ class PlanViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekGroceryState())
 
+    /** Saved meal week templates, observed only while the Templates sheet is open. */
+    val templates: StateFlow<List<MealTemplate>> = me.map { it?.householdId }.distinctUntilChanged()
+        .flatMapLatest { hid ->
+            if (hid ==
+                null
+            ) {
+                flowOf(emptyList())
+            } else {
+                repository.observeTemplates(hid).retryLoading(fallback = emptyList())
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
 
@@ -330,23 +344,71 @@ class PlanViewModel @Inject constructor(
      * Copy last week into the week shown. Last week is read from the server when it answers within a few seconds,
      * otherwise from the phone's copy.
      */
-    fun copyLastWeek() {
+    fun copyLastWeek() = copyPreviousWeek(1L)
+
+    /** Copies any previous week ([weeksAgo] >= 1) into the week shown, skipping duplicates, with one Undo. */
+    fun copyPreviousWeek(weeksAgo: Long) {
         val shown = state.value
-        if (shown.loading) return
+        if (shown.loading || weeksAgo < 1L) return
         act { hid, actor ->
-            val from = shown.weekStart.minusWeeks(1)
+            val from = shown.weekStart.minusWeeks(weeksAgo)
             val week = repository.observe(hid, from, MealWeek.end(from))
             val previous = (withTimeoutOrNull(COPY_WAIT_MS) { week.first { !it.fromCache } } ?: week.first()).meals
             val existing = shown.days.flatMap { it.meals }
             val copied = service.copyWeek(hid, actor, previous, from, shown.weekStart, existing)
             if (copied == null) {
-                _messages.send(
-                    UiMessage(if (previous.isEmpty()) R.string.plan_copy_none else R.string.plan_copy_already),
-                )
+                val emptyMsg = if (weeksAgo == 1L) R.string.plan_copy_none else R.string.plan_copy_week_none
+                val alreadyMsg = if (weeksAgo == 1L) R.string.plan_copy_already else R.string.plan_copy_week_already
+                _messages.send(UiMessage(if (previous.isEmpty()) emptyMsg else alreadyMsg))
             } else {
-                _messages.send(UiMessage.plural(R.plurals.plan_copied_meals, copied.first, copied.second))
+                val pluralRes = if (weeksAgo == 1L) {
+                    R.plurals.plan_copied_meals
+                } else {
+                    R.plurals.plan_copied_meals_generic
+                }
+                _messages.send(UiMessage.plural(pluralRes, copied.first, copied.second))
             }
         }
+    }
+
+    /** Saves the currently displayed week as a reusable household template. */
+    fun saveTemplate(name: String) {
+        val shown = state.value
+        if (shown.loading) return
+        val meals = shown.days.flatMap { it.meals }
+        if (meals.isEmpty()) return
+        act { hid, actor ->
+            val saved = service.saveTemplate(hid, actor, name, shown.weekStart, meals) ?: return@act
+            _messages.send(UiMessage(R.string.plan_template_saved, saved.name))
+        }
+    }
+
+    /** Applies [template] to the currently displayed week, skipping duplicates, with one Undo. */
+    fun applyTemplate(template: MealTemplate) {
+        val shown = state.value
+        if (shown.loading) return
+        act { hid, actor ->
+            val existing = shown.days.flatMap { it.meals }
+            val applied = service.applyTemplate(hid, actor, template, shown.weekStart, existing)
+            if (applied == null) {
+                _messages.send(UiMessage(R.string.plan_template_already))
+            } else {
+                _messages.send(
+                    UiMessage(
+                        text = R.plurals.plan_template_applied,
+                        args = listOf(applied.first.toString(), template.name),
+                        undo = applied.second,
+                        count = applied.first,
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Deletes a saved template, with Undo. */
+    fun deleteTemplate(template: MealTemplate) = act { hid, actor ->
+        val undo = service.deleteTemplate(hid, actor, template)
+        _messages.send(UiMessage(R.string.plan_template_deleted, template.name, undo))
     }
 
     /** Removes every meal of the week shown, with one Undo. */

@@ -294,3 +294,23 @@
 .sn-week-section h3 {
   margin: 0;
 }
+
+.sn-plan-template-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 8px 10px 16px;
+  border: none;
+  text-align: left;
+  background: var(--sn-surface-field);
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+}
+.sn-plan-template-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

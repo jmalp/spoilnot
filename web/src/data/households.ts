@@ -49,7 +49,17 @@ const SCHEMA_VERSION = 1;
 /** DESIGN 8.5: chunk batched writes at 400 operations. */
 const BATCH_LIMIT = 400;
 /** Members go last so the owner keeps access while the rest is deleted. */
-const FLAT_SUBCOLLECTIONS = ['products', 'stock', 'recipes', 'meals', 'activity', 'stats', 'joinRequests', 'members'];
+const FLAT_SUBCOLLECTIONS = [
+  'products',
+  'stock',
+  'recipes',
+  'meals',
+  'mealTemplates',
+  'activity',
+  'stats',
+  'joinRequests',
+  'members',
+];
 
 const householdPath = (hid: string) => `households/${hid}`;
 const memberPath = (hid: string, uid: string) => `households/${hid}/members/${uid}`;
@@ -419,7 +429,7 @@ export class FirestoreHouseholdRepository implements HouseholdRepository {
         ops.push((b) => b.delete(list.ref));
       }
     }
-    for (const name of ['activity', 'stats']) {
+    for (const name of ['activity', 'stats', 'mealTemplates']) {
       (await read(`${base}/${name}`)).forEach((d) => ops.push((b) => b.delete(d.ref)));
     }
     // Last, so Recent activity everywhere starts from here (older events cached on a phone are hidden).

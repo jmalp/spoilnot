@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.feature.plan.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -16,11 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
@@ -63,9 +68,12 @@ fun WeekGrocerySheet(
     // Choices and renames by "mealId/line"; saved across rotation, untouched lines follow their default.
     val choices = rememberSaveable(saver = booleanMapSaver) { mutableStateMapOf<String, Boolean>() }
     val renames = rememberSaveable(saver = stringMapSaver) { mutableStateMapOf<String, String>() }
+    val excludedDays = rememberSaveable(saver = stringListSaver) { mutableStateListOf<String>() }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val products = state.pantry.products
-    val sections = state.sections.map { section ->
+    val availableDays = state.sections.map { it.meal.date }.distinct().sorted()
+    val filteredSections = state.sections.filter { it.meal.date.toString() !in excludedDays }
+    val sections = filteredSections.map { section ->
         section to section.candidates.mapIndexed { i, c ->
             val key = "${section.meal.id}/$i"
             key to (renames[key]?.let { RecipeGrocery.rename(c, it, products) } ?: c)
@@ -99,13 +107,44 @@ fun WeekGrocerySheet(
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp)) {
             Text(stringResource(R.string.plan_shop_title), style = SpoilNotText.SheetTitle)
             ListChips(state.lists, state.listId, onChooseList)
+            if (!state.loading && availableDays.size > 1) {
+                Text(
+                    stringResource(R.string.plan_shop_days_label),
+                    style = SpoilNotText.RowSupporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                )
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    availableDays.forEach { day ->
+                        val iso = day.toString()
+                        val included = iso !in excludedDays
+                        SpoilNotFilterChip(
+                            text = "${shortWeekday(day)} ${day.dayOfMonth}",
+                            selected = included,
+                            onClick = {
+                                if (included) excludedDays += iso else excludedDays -= iso
+                            },
+                            modifier = Modifier.testTag("plan_shop_day_$iso"),
+                        )
+                    }
+                }
+            }
             when {
                 state.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
 
-                sections.isEmpty() -> Text(
+                state.sections.isEmpty() -> Text(
                     stringResource(R.string.plan_shop_none),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+
+                sections.isEmpty() -> Text(
+                    stringResource(R.string.plan_shop_no_days),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -190,4 +229,9 @@ private val stringMapSaver = listSaver<SnapshotStateMap<String, String>, String>
             for (i in flat.indices step 2) put(flat[i], flat[i + 1])
         }
     },
+)
+
+private val stringListSaver = listSaver<SnapshotStateList<String>, String>(
+    save = { it.toList() },
+    restore = { list -> mutableStateListOf<String>().apply { addAll(list) } },
 )

@@ -10,7 +10,13 @@ import type { GroceryItem, GroceryList } from '../../domain/grocery/models';
 import type { Member } from '../../domain/household';
 import type { PantryData } from '../../domain/pantry/models';
 import { naturalOrder } from '../../domain/pantry/rules';
-import { MEAL_SLOTS, type MealPlanData, type MealSlot, type PlannedMeal } from '../../domain/plan/models';
+import {
+  MEAL_SLOTS,
+  type MealPlanData,
+  type MealSlot,
+  type MealTemplate,
+  type PlannedMeal,
+} from '../../domain/plan/models';
 import { MealPlanGrocery } from '../../domain/plan/service';
 import { MealWeek, PlanDays, type PlanDay } from '../../domain/plan/week';
 import { Cooking, UseItUp } from '../../domain/recipes/cooking';
@@ -32,7 +38,14 @@ import {
 import { CookedSheet } from '../recipes/RecipeSheets';
 import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
 import { CookedLabel, cookNames, dayTitle, shortDate, shortWeekday, slotLabel, useFirstDay } from './components';
-import { AddMealSheet, MealSheet, WeekGrocerySheet } from './PlanSheets';
+import {
+  AddMealSheet,
+  CopyPreviousWeekSheet,
+  MealSheet,
+  SaveTemplateDialog,
+  WeekGrocerySheet,
+  WeekTemplatesSheet,
+} from './PlanSheets';
 import { PlanDrafts, type PlanSheetDraft } from './planDrafts';
 import '../recipes/recipes.css';
 import './plan.css';
@@ -124,6 +137,19 @@ export function PlanScreen({
   const [cookingId, setCookingId] = useState<string | null>(null);
   const daysList = useRef<HTMLDivElement>(null);
   const [shopping, setShopping] = useState(false);
+  const [pickingCopyWeek, setPickingCopyWeek] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [browsingTemplates, setBrowsingTemplates] = useState(false);
+  const templates = useObservable<MealTemplate[]>(
+    useMemo(
+      () =>
+        browsingTemplates && mealPlan.observeTemplates
+          ? mealPlan.observeTemplates(hid).pipe(retryLoading<MealTemplate[]>(undefined, []))
+          : of([]),
+      [browsingTemplates, mealPlan, hid],
+    ),
+    [],
+  );
   const findMeal = (id: string | null) => (id === null ? null : (weekMeals.find((m) => m.id === id) ?? null));
   const openMeal = findMeal(openMealId);
   const recipeOf = (meal: PlannedMeal) => recipeList.find((r) => r.id === meal.recipeId) ?? null;
@@ -136,10 +162,10 @@ export function PlanScreen({
     }, failed);
   const slotMeals = (date: LocalDate, slot: MealSlot) => days.find((d) => d.date === date)?.slots[slot] ?? [];
 
-  const copyLastWeek = () => {
-    if (!plan) return;
-    // Last week from the server when it answers within a few seconds, otherwise from the phone's copy.
-    const from = addDays(start, -7);
+  const copyPreviousWeek = (weeksAgo: number) => {
+    if (!plan || weeksAgo < 1) return;
+    // Previous week from the server when it answers within a few seconds, otherwise from the phone's copy.
+    const from = addDays(start, -7 * weeksAgo);
     const week = mealPlan.observe(hid, from, MealWeek.end(from));
     act(async () => {
       const previous = await firstValueFrom(
@@ -149,14 +175,40 @@ export function PlanScreen({
         ),
       );
       const copied = await mealPlanService.copyWeek(hid, actor, previous.meals, from, start, weekMeals);
-      if (!copied) snackbars.show(str(previous.meals.length === 0 ? 'plan_copy_none' : 'plan_copy_already'));
+      if (!copied) {
+        const emptyKey = weeksAgo === 1 ? 'plan_copy_none' : 'plan_copy_week_none';
+        const alreadyKey = weeksAgo === 1 ? 'plan_copy_already' : 'plan_copy_week_already';
+        snackbars.show(str(previous.meals.length === 0 ? emptyKey : alreadyKey));
+      } else {
+        const key = weeksAgo === 1 ? 'plan_copied_meals' : 'plan_copied_meals_generic';
+        snackbars.showUndo(plural(key, copied[0], copied[0]), () => void mealPlanService.undo(hid, actor, copied[1]));
+      }
+    });
+  };
+  const copyLastWeek = () => copyPreviousWeek(1);
+
+  const saveWeekTemplate = (name: string) => {
+    if (weekMeals.length === 0) return;
+    act(async () => {
+      const saved = await mealPlanService.saveTemplate(hid, actor, name, start, weekMeals);
+      if (saved) snackbars.show(str('plan_template_saved', saved.name));
+    });
+  };
+
+  const applyWeekTemplate = (template: MealTemplate) => {
+    act(async () => {
+      const applied = await mealPlanService.applyTemplate(hid, actor, template, start, weekMeals);
+      if (!applied) snackbars.show(str('plan_template_already'));
       else
         snackbars.showUndo(
-          plural('plan_copied_meals', copied[0], copied[0]),
-          () => void mealPlanService.undo(hid, actor, copied[1]),
+          plural('plan_template_applied', applied[0], applied[0], template.name),
+          () => void mealPlanService.undo(hid, actor, applied[1]),
         );
     });
   };
+
+  const deleteWeekTemplate = (template: MealTemplate) =>
+    withUndo(() => mealPlanService.deleteTemplate(hid, actor, template), str('plan_template_deleted', template.name));
 
   const cook = (meal: PlannedMeal) => {
     // A recipe meal opens the sheet of what it used; a meal without a saved recipe is marked cooked at once.
@@ -191,6 +243,9 @@ export function PlanScreen({
           <PlanMenu
             canClear={weekMeals.length > 0}
             onCopy={copyLastWeek}
+            onCopyOther={() => setPickingCopyWeek(true)}
+            onSaveTemplate={() => setSavingTemplate(true)}
+            onOpenTemplates={() => setBrowsingTemplates(true)}
             // Undo, no dialog (after v1, R13 and DESIGN 6.1).
             onClear={() => withUndo(() => mealPlanService.clear(hid, actor, weekMeals), str('plan_cleared'))}
           />
@@ -338,11 +393,55 @@ export function PlanScreen({
           }}
         />
       )}
+      {pickingCopyWeek && (
+        <CopyPreviousWeekSheet
+          weekStart={start}
+          onChoose={(weeksAgo) => {
+            setPickingCopyWeek(false);
+            copyPreviousWeek(weeksAgo);
+          }}
+          onDismiss={() => setPickingCopyWeek(false)}
+        />
+      )}
+      {savingTemplate && (
+        <SaveTemplateDialog
+          onSave={(name) => {
+            setSavingTemplate(false);
+            saveWeekTemplate(name);
+          }}
+          onDismiss={() => setSavingTemplate(false)}
+        />
+      )}
+      {browsingTemplates && (
+        <WeekTemplatesSheet
+          templates={templates}
+          onApply={(tpl) => {
+            setBrowsingTemplates(false);
+            applyWeekTemplate(tpl);
+          }}
+          onDelete={deleteWeekTemplate}
+          onDismiss={() => setBrowsingTemplates(false)}
+        />
+      )}
     </TabScaffold>
   );
 }
 
-function PlanMenu({ canClear, onCopy, onClear }: { canClear: boolean; onCopy: () => void; onClear: () => void }) {
+function PlanMenu({
+  canClear,
+  onCopy,
+  onCopyOther,
+  onSaveTemplate,
+  onOpenTemplates,
+  onClear,
+}: {
+  canClear: boolean;
+  onCopy: () => void;
+  onCopyOther: () => void;
+  onSaveTemplate: () => void;
+  onOpenTemplates: () => void;
+  onClear: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <span className="sn-anchor">
@@ -359,6 +458,31 @@ function PlanMenu({ canClear, onCopy, onClear }: { canClear: boolean; onCopy: ()
           onClick={() => {
             setOpen(false);
             onCopy();
+          }}
+        />
+        <MenuItem
+          label={str('plan_copy_other_week')}
+          testId="plan_copy_other_week"
+          onClick={() => {
+            setOpen(false);
+            onCopyOther();
+          }}
+        />
+        <MenuItem
+          label={str('plan_templates')}
+          testId="plan_templates"
+          onClick={() => {
+            setOpen(false);
+            onOpenTemplates();
+          }}
+        />
+        <MenuItem
+          label={str('plan_save_template')}
+          testId="plan_save_template"
+          disabled={!canClear}
+          onClick={() => {
+            setOpen(false);
+            onSaveTemplate();
           }}
         />
         <MenuItem

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Language
@@ -50,6 +51,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -77,6 +79,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -174,6 +177,11 @@ fun RecipeDetailScreen(
                         },
                         onCooked = { factor -> viewModel.openCookSheet(factor) },
                         onOpenOriginal = { url -> openOriginal(context, url) },
+                        missingIndices = state.missingIndices,
+                        addedIndices = state.addedIndices,
+                        onAddSingleIngredient = { index ->
+                            viewModel.addSingleIngredient(index, Scaling.factor(recipe.content.servings, servings))
+                        },
                     )
                 }
                 // Back, the star, Edit and ⋮ stay over the picture and the page while it scrolls (DESIGN 19.7).
@@ -299,6 +307,9 @@ internal fun RecipeBody(
     onOpenOriginal: (String) -> Unit,
     modifier: Modifier = Modifier,
     onCooked: (Double) -> Unit = {},
+    missingIndices: Set<Int> = emptySet(),
+    addedIndices: Set<Int> = emptySet(),
+    onAddSingleIngredient: ((Int) -> Unit)? = null,
 ) {
     val c = recipe.content
     val factor = Scaling.factor(c.servings, servings)
@@ -384,7 +395,13 @@ internal fun RecipeBody(
                         },
                     )
                     val pinch = stringResource(R.string.recipe_scaled_pinch)
-                    IngredientChecklist(c.ingredients.map { it.group to Scaling.line(it.raw, factor, pinch) }, checked)
+                    IngredientChecklist(
+                        lines = c.ingredients.map { it.group to Scaling.line(it.raw, factor, pinch) },
+                        checked = checked,
+                        missingIndices = missingIndices,
+                        addedIndices = addedIndices,
+                        onAddSingle = onAddSingleIngredient,
+                    )
                     CookActions(onAddToList = onAddToList, onCooked = { onCooked(factor) })
                 }
             }
@@ -479,7 +496,8 @@ internal fun <T> GroupedRows(
 
 /**
  * Ingredient lines as a checklist (DESIGN 19.5): rows of a group with a checkbox, under each ingredient group's
- * heading; tapping a line ticks it off. On a sheet pass the field [color].
+ * heading; tapping a line ticks it off with strikethrough. Missing ingredients optionally show a 1-tap button to add
+ * that single item directly to the grocery list. On a sheet pass the field [color].
  */
 @Composable
 fun IngredientChecklist(
@@ -487,30 +505,68 @@ fun IngredientChecklist(
     checked: MutableList<Int>,
     modifier: Modifier = Modifier,
     color: Color = SpoilNotSurfaces.current.row,
+    missingIndices: Set<Int> = emptySet(),
+    addedIndices: Set<Int> = emptySet(),
+    onAddSingle: ((Int) -> Unit)? = null,
 ) {
     GroupedRows(lines, modifier) { index, line, position ->
         val isChecked = index in checked
+        val isMissing = onAddSingle != null && index in missingIndices
+        val isAdded = index in addedIndices
         Surface(shape = segmentShape(position), color = color, contentColor = MaterialTheme.colorScheme.onSurface) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .toggleable(isChecked, role = Role.Checkbox) { if (it) checked += index else checked -= index }
-                    .heightIn(min = ListSegmentMinHeightOneLine)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .heightIn(min = ListSegmentMinHeightOneLine),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Checkbox(checked = isChecked, onCheckedChange = null)
-                Text(
-                    line,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isChecked) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .toggleable(isChecked, role = Role.Checkbox) { if (it) checked += index else checked -= index }
+                        .padding(
+                            start = 16.dp,
+                            end = if (isMissing) 4.dp else 16.dp,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Checkbox(checked = isChecked, onCheckedChange = null)
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (isChecked) TextDecoration.LineThrough else null,
+                        color = if (isChecked) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+                if (isMissing) {
+                    IconButton(
+                        onClick = { if (!isAdded) onAddSingle.invoke(index) },
+                        enabled = !isAdded,
+                        modifier = Modifier.testTag("recipe_add_single_$index"),
+                    ) {
+                        Icon(
+                            imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.AddShoppingCart,
+                            contentDescription = if (isAdded) {
+                                stringResource(R.string.recipe_ingredient_on_list)
+                            } else {
+                                stringResource(R.string.recipe_add_ingredient_to_list, line)
+                            },
+                            tint = if (isAdded) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
             }
         }
     }

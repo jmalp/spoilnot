@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   getDocFromServer,
+  onSnapshot,
   query,
   serverTimestamp,
   Timestamp,
@@ -12,16 +13,20 @@ import {
   type Firestore,
   type WriteBatch,
 } from 'firebase/firestore';
-import { distinctUntilChanged, map, switchMap, type Observable } from 'rxjs';
+import { distinctUntilChanged, map, Observable, switchMap } from 'rxjs';
 import { deepEqual } from '../core/deepEqual';
+import { naturalOrder } from '../domain/pantry/rules';
 import {
   isMealPlanChange,
+  MealPlanLimits,
   mealSlotOf,
   type MealPlanData,
   type MealPlanRepository,
+  type MealTemplate,
+  type MealTemplateEntry,
   type PlannedMeal,
 } from '../domain/plan/models';
-import { isLocalDate, type LocalDate } from '../domain/time';
+import { isLocalDate, sortedWith, type LocalDate } from '../domain/time';
 import type { Actor, HouseholdChange } from '../domain/write';
 import { liveDocuments, Stamps, Tombstones, type SyncLog } from './delta-sync';
 import type { FirebaseSdk } from './firebase';
@@ -31,6 +36,46 @@ import { capTo, ReadCaps } from '../domain/caps';
 import { mapEach, millis, str as text, strings } from './fields';
 
 export const meals = (hid: string) => `households/${hid}/meals`;
+export const mealTemplates = (hid: string) => `households/${hid}/mealTemplates`;
+
+export function toTemplate(s: DocumentSnapshot): MealTemplate | null {
+  const name = capTo(text(s.get('name'))?.trim() ?? '', MealPlanLimits.TEMPLATE_NAME);
+  if (!name) return null;
+  const raw = s.get('meals');
+  if (!Array.isArray(raw)) return null;
+  const entries: MealTemplateEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const m = item as Record<string, unknown>;
+    const dayOffset = typeof m.dayOffset === 'number' ? Math.trunc(m.dayOffset) : -1;
+    const slot = mealSlotOf(m.slot);
+    const title = capTo(text(m.title)?.trim() ?? '', ReadCaps.MEAL_TITLE);
+    if (dayOffset < 0 || dayOffset > 6 || slot === null || !title) continue;
+    const servings =
+      typeof m.servings === 'number' &&
+      m.servings >= MealPlanLimits.MIN_SERVINGS &&
+      m.servings <= MealPlanLimits.MAX_SERVINGS
+        ? Math.trunc(m.servings)
+        : null;
+    entries.push({
+      dayOffset,
+      slot,
+      recipeId: text(m.recipeId)?.trim() || null,
+      title,
+      servings,
+      cooks: strings(m.cooks).slice(0, MealPlanLimits.MAX_COOKS),
+      note: text(m.note)?.trim().slice(0, MealPlanLimits.NOTE) || null,
+    });
+  }
+  if (entries.length === 0) return null;
+  return {
+    id: s.id,
+    name,
+    meals: entries,
+    createdAt: millis(s, 'createdAt'),
+    createdBy: text(s.get('createdBy')),
+  };
+}
 
 // New fields are optional on read with defaults (DESIGN 8.1); a meal with no valid date or slot is skipped.
 export function toMeal(s: DocumentSnapshot): PlannedMeal | null {
@@ -76,6 +121,25 @@ export class FirestoreMealPlanRepository implements MealPlanRepository {
         meals: mapEach(live.documents, toMeal),
         fromCache: live.fromCache,
       })),
+      distinctUntilChanged(deepEqual),
+    );
+  }
+
+  observeTemplates(householdId: string): Observable<MealTemplate[]> {
+    return this.sdk.instance$.pipe(
+      switchMap(
+        (db) =>
+          new Observable<MealTemplate[]>((sub) =>
+            onSnapshot(
+              collection(db, mealTemplates(householdId)),
+              (snap) => {
+                const list = sortedWith(mapEach(snap.docs, toTemplate), (a, b) => naturalOrder(a.name, b.name));
+                sub.next(list);
+              },
+              (err) => sub.error(err),
+            ),
+          ),
+      ),
       distinctUntilChanged(deepEqual),
     );
   }
@@ -142,6 +206,25 @@ export const mealPlanMapper: ChangeMapper = {
           cookedBy: change.cooked ? actor.uid : null,
           ...stamp,
         });
+        break;
+      case 'meal.saveTemplate':
+        batch.set(doc(db, mealTemplates(hid), change.template.id), {
+          name: change.template.name,
+          meals: change.template.meals.map((e) => ({
+            dayOffset: e.dayOffset,
+            slot: e.slot,
+            recipeId: e.recipeId,
+            title: e.title,
+            servings: e.servings,
+            cooks: e.cooks,
+            note: e.note,
+          })),
+          ...Stamps.created(actor),
+          ...stamp,
+        });
+        break;
+      case 'meal.deleteTemplate':
+        batch.delete(doc(db, mealTemplates(hid), change.templateId));
         break;
     }
     return true;

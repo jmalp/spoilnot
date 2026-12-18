@@ -4,7 +4,13 @@ import type { GroceryList } from '../../domain/grocery/models';
 import type { Member } from '../../domain/household';
 import type { Product } from '../../domain/pantry/models';
 import { NameKey } from '../../domain/pantry/rules';
-import { MEAL_SLOTS, MealPlanLimits, type MealSlot, type PlannedMeal } from '../../domain/plan/models';
+import {
+  MEAL_SLOTS,
+  MealPlanLimits,
+  type MealSlot,
+  type MealTemplate,
+  type PlannedMeal,
+} from '../../domain/plan/models';
 import { MealWeek } from '../../domain/plan/week';
 import type { MealGroceries } from '../../domain/plan/service';
 import { RecipeBox, type RecipeFilter } from '../../domain/recipes/box';
@@ -27,7 +33,7 @@ import {
 } from '../kit';
 import { FormSheetColumn } from '../pantry/ItemForm';
 import { CandidateRow, ListChips, RenameDialog, SelectAllRow } from '../recipes/RecipeSheets';
-import { dayTitle, shortDay, slotLabel } from './components';
+import { dayTitle, shortDate, shortDay, slotLabel } from './components';
 import type { AddMealDraft, MealDraft } from './planDrafts';
 import './plan.css';
 
@@ -617,8 +623,11 @@ export function WeekGrocerySheet({
   // Choices and renames by "mealId/line"; lines not touched follow their default.
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const [renames, setRenames] = useState<Record<string, string>>({});
+  const [excludedDays, setExcludedDays] = useState<ReadonlySet<LocalDate>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
-  const shown = sections.map((section) => ({
+  const availableDays = [...new Set(sections.map((s) => s.meal.date))].sort();
+  const filteredSections = sections.filter((s) => !excludedDays.has(s.meal.date));
+  const shown = filteredSections.map((section) => ({
     section,
     lines: section.candidates.map((c, i): [string, GroceryCandidate] => {
       const k = `${section.meal.id}/${i}`;
@@ -629,7 +638,7 @@ export function WeekGrocerySheet({
   const selected = (k: string, c: GroceryCandidate) => choices[k] ?? selectedByDefault(c);
   const chosen = all.filter(([k, c]) => selected(k, c)).map(([, c]) => c);
   const count = RecipeGrocery.merge(chosen).length;
-  const allChosen = all.every(([k, c]) => selected(k, c));
+  const allChosen = all.length > 0 && all.every(([k, c]) => selected(k, c));
   const editingCandidate = editing === null ? null : (all.find(([k]) => k === editing)?.[1] ?? null);
   return (
     <>
@@ -650,8 +659,37 @@ export function WeekGrocerySheet({
           }
         >
           <ListChips lists={lists} listId={listId} onChoose={onChooseList} />
-          {shown.length === 0 ? (
+          {availableDays.length > 1 && (
+            <div className="sn-field-group">
+              <p className="t-row-supporting c-on-surface-variant">{str('plan_shop_days_label')}</p>
+              <div className="sn-list-chips">
+                {availableDays.map((day) => {
+                  const included = !excludedDays.has(day);
+                  return (
+                    <SpoilNotFilterChip
+                      key={day}
+                      label={shortDay(day)}
+                      aria-label={dayTitle(day)}
+                      selected={included}
+                      data-testid={`plan_shop_day_${day}`}
+                      onClick={() =>
+                        setExcludedDays((prev) => {
+                          const next = new Set(prev);
+                          if (included) next.add(day);
+                          else next.delete(day);
+                          return next;
+                        })
+                      }
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {sections.length === 0 ? (
             <p className="t-body-large">{str('plan_shop_none')}</p>
+          ) : shown.length === 0 ? (
+            <p className="t-body-large">{str('plan_shop_no_days')}</p>
           ) : (
             <>
               <SelectAllRow
@@ -694,5 +732,134 @@ export function WeekGrocerySheet({
         />
       )}
     </>
+  );
+}
+
+/** Picks any previous week (1–4 weeks back) to copy into the current week. */
+export function CopyPreviousWeekSheet({
+  weekStart,
+  onChoose,
+  onDismiss,
+}: {
+  weekStart: LocalDate;
+  onChoose: (weeksAgo: number) => void;
+  onDismiss: () => void;
+}) {
+  const options = [1, 2, 3, 4];
+  return (
+    <BottomSheet label={str('plan_copy_other_title')} onDismiss={onDismiss} testId="sheet_copy_previous_week">
+      <div className="sn-form-sheet sn-form-sheet--look">
+        <div className="sn-form-sheet__fields sn-plan-sheet">
+          <h2 className="t-sheet-title">{str('plan_copy_other_title')}</h2>
+          <ListGroup className="sn-group--field">
+            {options.map((weeksAgo) => {
+              const from = addDays(weekStart, -7 * weeksAgo);
+              const to = MealWeek.end(from);
+              const subtitle =
+                weeksAgo === 1 ? str('plan_copy_week_ago_1') : plural('plan_copy_weeks_ago', weeksAgo, weeksAgo);
+              return (
+                <button
+                  key={weeksAgo}
+                  type="button"
+                  className="sn-segment sn-plan-template-row m3-state"
+                  data-testid={`plan_copy_week_${weeksAgo}`}
+                  onClick={() => onChoose(weeksAgo)}
+                >
+                  <span className="sn-plan-template-row__text">
+                    <span className="t-row-title">{str('plan_week_range', shortDate(from), shortDate(to))}</span>
+                    <span className="t-row-supporting c-on-surface-variant">{subtitle}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </ListGroup>
+        </div>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Prompts for a name to save the displayed week as a reusable household template. */
+export function SaveTemplateDialog({ onSave, onDismiss }: { onSave: (name: string) => void; onDismiss: () => void }) {
+  const [name, setName] = useState('');
+  const trimmed = name.trim();
+  return (
+    <Dialog
+      title={str('plan_save_template')}
+      titleClassName="t-dialog-title"
+      onDismiss={onDismiss}
+      actions={
+        <>
+          <Button variant="text" className="t-button-medium" onClick={onDismiss}>
+            {str('action_cancel')}
+          </Button>
+          <Button
+            variant="text"
+            className="t-button-medium"
+            disabled={!trimmed}
+            data-testid="plan_template_save_confirm"
+            onClick={() => trimmed && onSave(trimmed)}
+          >
+            {str('plan_save')}
+          </Button>
+        </>
+      }
+    >
+      <TextField
+        label={str('plan_template_name_label')}
+        placeholder={str('plan_template_name_hint')}
+        value={name}
+        onValueChange={(v) => setName(v.slice(0, MealPlanLimits.TEMPLATE_NAME))}
+        autoFocus
+        data-testid="plan_template_name_field"
+      />
+    </Dialog>
+  );
+}
+
+/** Lists saved household week templates to apply to the current week or delete. */
+export function WeekTemplatesSheet({
+  templates,
+  onApply,
+  onDelete,
+  onDismiss,
+}: {
+  templates: MealTemplate[];
+  onApply: (template: MealTemplate) => void;
+  onDelete: (template: MealTemplate) => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <BottomSheet label={str('plan_templates')} onDismiss={onDismiss} testId="sheet_week_templates">
+      <div className="sn-form-sheet sn-form-sheet--look">
+        <div className="sn-form-sheet__fields sn-plan-sheet">
+          <h2 className="t-sheet-title">{str('plan_templates')}</h2>
+          {templates.length === 0 ? (
+            <p className="t-body-large c-on-surface-variant">{str('plan_template_empty')}</p>
+          ) : (
+            <ListGroup className="sn-group--field">
+              {templates.map((tpl) => (
+                <div key={tpl.id} className="sn-segment sn-plan-template-row" data-testid={`plan_template_${tpl.id}`}>
+                  <div className="sn-plan-template-row__text">
+                    <span className="t-row-title">{tpl.name}</span>
+                    <span className="t-row-supporting c-on-surface-variant">
+                      {plural('plan_template_meal_count', tpl.meals.length, tpl.meals.length)}
+                    </span>
+                  </div>
+                  <Button variant="text" className="t-button-medium" onClick={() => onApply(tpl)}>
+                    {str('plan_template_apply')}
+                  </Button>
+                  <IconButton
+                    icon="round/delete_outline"
+                    label={str('plan_template_delete', tpl.name)}
+                    onClick={() => onDelete(tpl)}
+                  />
+                </div>
+              ))}
+            </ListGroup>
+          )}
+        </div>
+      </div>
+    </BottomSheet>
   );
 }

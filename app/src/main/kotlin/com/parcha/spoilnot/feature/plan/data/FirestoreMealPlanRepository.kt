@@ -7,13 +7,19 @@ import com.parcha.spoilnot.core.firebase.instant
 import com.parcha.spoilnot.core.firebase.liveDocuments
 import com.parcha.spoilnot.core.firebase.long
 import com.parcha.spoilnot.core.firebase.mapEach
+import com.parcha.spoilnot.core.firebase.retryAfterOwnWrites
+import com.parcha.spoilnot.core.firebase.snapshotFlow
 import com.parcha.spoilnot.core.firebase.string
 import com.parcha.spoilnot.core.firebase.strings
 import com.parcha.spoilnot.core.write.ReadCaps
 import com.parcha.spoilnot.core.write.capTo
+import com.parcha.spoilnot.feature.pantry.domain.NaturalOrder
 import com.parcha.spoilnot.feature.plan.domain.MealPlanData
+import com.parcha.spoilnot.feature.plan.domain.MealPlanLimits
 import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
+import com.parcha.spoilnot.feature.plan.domain.MealTemplate
+import com.parcha.spoilnot.feature.plan.domain.MealTemplateEntry
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
 import java.time.LocalDate
 import javax.inject.Inject
@@ -40,8 +46,44 @@ class FirestoreMealPlanRepository @Inject constructor(
         .map { live -> MealPlanData(live.documents.mapEach { it.toMeal() }, live.fromCache) }
         .distinctUntilChanged()
 
+    override fun observeTemplates(householdId: String): Flow<List<MealTemplate>> = firestore.instance
+        .flatMapLatest { db -> db.collection(templates(householdId)).snapshotFlow().retryAfterOwnWrites(db) }
+        .map { snap ->
+            snap.documents.mapEach { it.toTemplate() }.sortedWith(compareBy(NaturalOrder) { it.name })
+        }
+        .distinctUntilChanged()
+
     internal companion object {
         fun meals(hid: String) = "households/$hid/meals"
+
+        fun templates(hid: String) = "households/$hid/mealTemplates"
+
+        fun DocumentSnapshot.toTemplate(): MealTemplate? {
+            val name = string("name")?.trim()?.takeIf { it.isNotEmpty() }?.capTo(MealPlanLimits.TEMPLATE_NAME)
+                ?: return null
+            val rawMeals = (get("meals") as? List<*>)?.mapNotNull { entry ->
+                val map = entry as? Map<*, *> ?: return@mapNotNull null
+                val offset = (map["dayOffset"] as? Number)?.toInt()?.takeIf { it in 0..6 } ?: return@mapNotNull null
+                val slot = MealSlot.fromWire(map["slot"] as? String) ?: return@mapNotNull null
+                val title = (map["title"] as? String)?.trim()?.takeIf { it.isNotEmpty() }?.capTo(ReadCaps.MEAL_TITLE)
+                    ?: return@mapNotNull null
+                val recipeId = (map["recipeId"] as? String)?.takeIf { it.isNotBlank() }
+                val servings = (map["servings"] as? Number)?.toInt()
+                    ?.takeIf { it in MealPlanLimits.MIN_SERVINGS..MealPlanLimits.MAX_SERVINGS }
+                val cooks = (map["cooks"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+                    .take(MealPlanLimits.MAX_COOKS)
+                val note = (map["note"] as? String)?.trim()?.take(MealPlanLimits.NOTE)?.ifEmpty { null }
+                MealTemplateEntry(offset, slot, recipeId, title, servings, cooks, note)
+            }.orEmpty()
+            if (rawMeals.isEmpty()) return null
+            return MealTemplate(
+                id = id,
+                name = name,
+                meals = rawMeals,
+                createdAt = instant("createdAt"),
+                createdBy = string("createdBy"),
+            )
+        }
 
         // New fields are optional on read with defaults (DESIGN 8.1); a meal with no valid date or slot is skipped.
         fun DocumentSnapshot.toMeal(): PlannedMeal? {

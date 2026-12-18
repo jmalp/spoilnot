@@ -10,6 +10,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryService
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeService
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 /** Meal plan actions (DESIGN 5.9). Every member may change the plan; removing and cooking have Undo. */
@@ -124,6 +125,71 @@ class MealPlanService @Inject constructor(
         if (meals.isEmpty()) return null
         writer.apply(householdId, actor, meals.map { MealPlanChange.Delete(it.id) })
         return Undo(meals.map { MealPlanChange.Restore(it) })
+    }
+
+    /** Saves the week's [meals] as a reusable household template. Returns the saved template, or null if empty. */
+    suspend fun saveTemplate(
+        householdId: String,
+        actor: Actor,
+        name: String,
+        weekStart: LocalDate,
+        meals: List<PlannedMeal>,
+    ): MealTemplate? {
+        val cleanName = NameKey.clean(name).take(MealPlanLimits.TEMPLATE_NAME).trim()
+        require(cleanName.isNotEmpty()) { "A template needs a name" }
+        val entries = meals
+            .sortedWith(compareBy<PlannedMeal> { it.date }.thenBy { it.slot.ordinal }.thenBy { it.position })
+            .mapNotNull { meal ->
+                val offset = ChronoUnit.DAYS.between(weekStart, meal.date).toInt()
+                if (offset !in 0..6) {
+                    null
+                } else {
+                    MealTemplateEntry(
+                        dayOffset = offset,
+                        slot = meal.slot,
+                        recipeId = meal.recipeId,
+                        title = meal.title,
+                        servings = meal.servings,
+                        cooks = meal.cooks,
+                        note = meal.note,
+                    )
+                }
+            }
+            .take(MealPlanLimits.MAX_TEMPLATE_MEALS)
+        if (entries.isEmpty()) return null
+        val template = MealTemplate(id = writer.newId(), name = cleanName, meals = entries, createdBy = actor.uid)
+        writer.apply(householdId, actor, listOf(MealPlanChange.SaveTemplate(template)))
+        return template
+    }
+
+    /** Applies [template] into the week starting [to], skipping duplicates already planned. Returns count + Undo. */
+    suspend fun applyTemplate(
+        householdId: String,
+        actor: Actor,
+        template: MealTemplate,
+        to: LocalDate,
+        existing: List<PlannedMeal>,
+    ): Pair<Int, Undo>? {
+        val sourceMeals = template.meals.mapIndexed { idx, e ->
+            PlannedMeal(
+                id = "tpl_$idx",
+                date = to.plusDays(e.dayOffset.toLong()),
+                slot = e.slot,
+                position = idx.toLong(),
+                recipeId = e.recipeId,
+                title = e.title,
+                servings = e.servings,
+                cooks = e.cooks,
+                note = e.note,
+            )
+        }
+        return copyWeek(householdId, actor, sourceMeals, to, to, existing)
+    }
+
+    /** Deletes a saved template, returning an Undo that restores it. */
+    suspend fun deleteTemplate(householdId: String, actor: Actor, template: MealTemplate): Undo {
+        writer.apply(householdId, actor, listOf(MealPlanChange.DeleteTemplate(template.id)))
+        return Undo(listOf(MealPlanChange.SaveTemplate(template)))
     }
 
     /** "Not cooked yet": for a meal marked cooked by mistake. The pantry is not touched. */
