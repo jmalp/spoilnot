@@ -32,6 +32,7 @@ export function TabScaffold({
   onOpenSettings,
   actions,
   fab,
+  bottomBar,
   joinRequests = 0,
   innerScroll = false,
   wide = false,
@@ -46,6 +47,8 @@ export function TabScaffold({
   onOpenSettings: () => void;
   actions?: ReactNode;
   fab?: ReactNode;
+  /** Docked action bar under the scrolling content (never covers list rows). */
+  bottomBar?: ReactNode;
   joinRequests?: number;
   innerScroll?: boolean;
   /** In a wide window, the tabs' column (up to 1440 px) instead of 640 (Home, Plan, Groceries; DESIGN 18.9). */
@@ -59,14 +62,15 @@ export function TabScaffold({
   // In a wide window Settings is at the foot of the rail instead (AppShell, DESIGN 18.9).
   const wideWindow = useWide();
   const [fabRef, fabSpace] = useFabSpace(Boolean(fab));
+  const bottomInset = fab ? FAB_INSET_PX : bottomBar ? BOTTOM_BAR_LOOK_PX : 0;
   useEffect(() => {
-    if (!fab) return;
-    snackbars.setBottomInset(FAB_INSET_PX);
+    if (!bottomInset) return;
+    snackbars.setBottomInset(bottomInset);
     return () => snackbars.setBottomInset(0);
-  }, [fab, snackbars]);
+  }, [bottomInset, snackbars]);
   return (
     <div
-      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || aside ? ' sn-screen--wide' : ''}${aside ? ' sn-screen--split' : ''}`}
+      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || aside ? ' sn-screen--wide' : ''}${aside ? ' sn-screen--split' : ''}${bottomBar ? ' sn-screen--has-bottom-bar' : ''}`}
       data-testid={testId}
       style={fabSpace}
     >
@@ -89,6 +93,7 @@ export function TabScaffold({
         <main className="sn-screen__content">{children}</main>
         {aside && <aside className="sn-screen__aside">{aside}</aside>}
       </div>
+      {bottomBar && <div className="sn-tab-bottom-bar">{bottomBar}</div>}
       {fab && (
         <div className="sn-screen__fab" ref={fabRef}>
           {fab}

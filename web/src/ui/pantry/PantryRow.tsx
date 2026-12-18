@@ -155,6 +155,8 @@ function PurchaseRow({
     }
   };
   const amount = rowAmount(batch.quantity, batch.unit);
+  const pillAmount = amount ?? `× ${formatQuantity(batch.quantity)}`;
+  const quietPill = amount === null;
   const location = locationLabel(batch.location);
   const needsAttention = NeedsAttention.includes(item.status);
   const description =
@@ -168,7 +170,7 @@ function PurchaseRow({
 
   return (
     <div
-      className={`sn-segment sn-pantry-row ${highlight ? 'sn-remote-highlight' : ''} ${selected ? 'sn-pantry-row--selected' : ''} ${multiSelected ? 'sn-pantry-row--multi-selected' : ''}`}
+      className={`sn-segment sn-pantry-row ${highlight ? 'sn-remote-highlight' : ''} ${selected ? 'sn-pantry-row--selected' : ''} ${multiSelected ? 'sn-pantry-row--multi-selected' : ''} ${qtyExpanded ? 'sn-pantry-row--qty-open' : ''}`}
       data-testid={`pantry_item_${batch.id}`}
       data-remote={highlight || undefined}
     >
@@ -234,10 +236,11 @@ function PurchaseRow({
             {batch.note && <span className="sn-pantry-row__note t-body-small c-on-surface-variant">{batch.note}</span>}
           </span>
         </button>
-        {amount && !selectionMode && (
+        {!selectionMode && (
           <QuantityPill
             batch={batch}
-            amount={amount}
+            amount={pillAmount}
+            quiet={quietPill}
             expanded={qtyExpanded}
             onToggle={() => onToggleQty?.(qtyExpanded ? null : batch.id)}
             onMinus={() => actions.onMinus(batch)}
@@ -279,6 +282,7 @@ function PurchaseRow({
 function QuantityPill({
   batch,
   amount,
+  quiet,
   expanded,
   onToggle,
   onMinus,
@@ -286,6 +290,7 @@ function QuantityPill({
 }: {
   batch: StockBatch;
   amount: string;
+  quiet: boolean;
   expanded: boolean;
   onToggle: () => void;
   onMinus: () => void;
@@ -315,7 +320,7 @@ function QuantityPill({
   return (
     <button
       type="button"
-      className="sn-pantry-row__amount sn-qty-pill t-row-title m3-state"
+      className={`sn-pantry-row__amount sn-qty-pill ${quiet ? 'sn-qty-pill--quiet' : ''} t-row-title m3-state`}
       aria-label={`${amount}, ${str('pantry_adjust_quantity', batch.productName)}`}
       data-testid={`qty_pill_${batch.id}`}
       onClick={onToggle}

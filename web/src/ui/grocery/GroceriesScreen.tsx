@@ -26,7 +26,6 @@ import type { Undo } from '../../domain/write';
 import {
   Button,
   Dialog,
-  Fab,
   Icon,
   Menu,
   MenuDivider,
@@ -353,14 +352,18 @@ export function GroceriesScreen({
       innerScroll
       testId="screen_groceries"
       wide
-      fab={
+      bottomBar={
         !wide && checkedCount > 0 ? (
-          <Fab
-            icon="round/inventory_2"
-            label={plural('grocery_add_to_pantry', checkedCount, checkedCount)}
-            data-testid="fab_add_to_pantry"
-            onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
-          />
+          <div className="sn-grocery-cart-bar">
+            <Button
+              primary
+              icon="round/inventory_2"
+              data-testid="fab_add_to_pantry"
+              onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
+            >
+              {plural('grocery_add_to_pantry', checkedCount, checkedCount)}
+            </Button>
+          </div>
         ) : undefined
       }
     >

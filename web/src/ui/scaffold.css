@@ -95,6 +95,16 @@
   background: var(--md-sys-color-surface-container);
   box-shadow: 0 -1px 3px rgb(0 0 0 / 0.12);
 }
+/* Docked action bar at the foot of a tab screen (e.g. mobile Groceries "Add N to pantry") so it never overlaps rows. */
+.sn-tab-bottom-bar {
+  flex: none;
+  padding: 10px calc(16px + var(--sn-safe-right)) 10px calc(16px + var(--sn-safe-left));
+  background: var(--sn-surface-page);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+.sn-screen--has-bottom-bar .sn-pantry-list {
+  padding-bottom: 24px;
+}
 .sn-screen__fab {
   position: absolute;
   right: calc(16px + var(--sn-safe-right));

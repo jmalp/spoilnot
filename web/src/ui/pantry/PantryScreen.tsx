@@ -50,12 +50,14 @@ import {
 } from './PantryRow';
 import './pantry.css';
 
-const FILTERS: [PantryFilter, StringId][] = [
+const PRIORITY_FILTERS: [PantryFilter, StringId][] = [['needsAttention', 'filter_needs_attention']];
+const LOCATION_FILTERS: [PantryFilter, StringId][] = [
   ['fridge', 'location_fridge'],
   ['freezer', 'location_freezer'],
   ['pantry', 'location_pantry'],
   ['other', 'location_other'],
-  ['needsAttention', 'filter_needs_attention'],
+];
+const SECONDARY_FILTERS: [PantryFilter, StringId][] = [
   ['expired', 'filter_expired'],
   ['lowStock', 'filter_low_stock'],
 ];
@@ -174,6 +176,7 @@ export function PantryScreen({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkThrowing, setBulkThrowing] = useState(false);
   const [expandedQtyId, setExpandedQtyId] = useState<string | null>(null);
+  const [listScrolled, setListScrolled] = useState(false);
   const liveBatchIds = useMemo(
     () => new Set((data?.batches ?? []).filter((b) => b.quantity > 0).map((b) => b.id)),
     [data],
@@ -405,6 +408,7 @@ export function PantryScreen({
           <Fab
             icon="round/add"
             label={str('action_add_item')}
+            compact={listScrolled}
             data-testid="fab_add_item"
             onClick={() => setAdding({ prefill: null })}
           />
@@ -502,7 +506,19 @@ export function PantryScreen({
               </div>
               <div className="sn-filter-row sn-filter-row--look">
                 {/* No All chip: everything is the default, and tapping the chosen filter again goes back to it. */}
-                {FILTERS.slice(0, 4).map(([filter, label]) => {
+                {PRIORITY_FILTERS.map(([filter, label]) => {
+                  const isSelected = !query.customLocation && query.filter === filter;
+                  return (
+                    <SpoilNotFilterChip
+                      key={filter}
+                      label={str(label)}
+                      selected={isSelected}
+                      data-testid={`pantry_filter_${filter}`}
+                      onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
+                    />
+                  );
+                })}
+                {LOCATION_FILTERS.map(([filter, label]) => {
                   const location = filterLocation(filter);
                   const isSelected = !query.customLocation && query.filter === filter;
                   return (
@@ -529,7 +545,7 @@ export function PantryScreen({
                     />
                   );
                 })}
-                {FILTERS.slice(4).map(([filter, label]) => {
+                {SECONDARY_FILTERS.map(([filter, label]) => {
                   const isSelected = !query.customLocation && query.filter === filter;
                   return (
                     <SpoilNotFilterChip
@@ -556,6 +572,7 @@ export function PantryScreen({
             onToggleSelect={toggleSelect}
             expandedQtyId={selectionMode ? null : expandedQtyId}
             onToggleQty={setExpandedQtyId}
+            onScrolledChange={setListScrolled}
           />
         </>
       )}
@@ -699,6 +716,7 @@ function PantryList({
   onToggleSelect,
   expandedQtyId = null,
   onToggleQty,
+  onScrolledChange,
 }: {
   groups: PantryItemGroup[];
   query: PantryQuery;
@@ -712,10 +730,28 @@ function PantryList({
   onToggleSelect?: (b: StockBatch) => void;
   expandedQtyId?: string | null;
   onToggleQty?: (batchId: string | null) => void;
+  onScrolledChange?: (scrolled: boolean) => void;
 }) {
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectionMode = selectedIds.length > 0;
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!scroller || !onScrolledChange) return;
+    let scrolled = scroller.scrollTop > 24;
+    onScrolledChange(scrolled);
+    const onScroll = () => {
+      const next = scrolled ? scroller.scrollTop > 8 : scroller.scrollTop > 24;
+      if (next !== scrolled) {
+        scrolled = next;
+        onScrolledChange(scrolled);
+      }
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      onScrolledChange(false);
+    };
+  }, [scroller, onScrolledChange]);
   // The rows are held with the query that picked them and every batch, so all of them change at once (Android's
   // ShownRows).
   const rows = useMemo(() => ({ groups, query, batches }), [groups, query, batches]);

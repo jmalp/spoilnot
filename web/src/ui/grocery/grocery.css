@@ -260,3 +260,11 @@
 .sn-entry__date-value {
   font-weight: 700;
 }
+/* Mobile docked "Add N to pantry" action bar: sits cleanly above the tab bar without overlapping grocery rows. */
+.sn-grocery-cart-bar {
+  max-width: var(--sn-content-width);
+  margin: 0 auto;
+}
+.sn-grocery-cart-bar > .m3-button {
+  width: 100%;
+}

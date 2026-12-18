@@ -210,11 +210,11 @@
     background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container-high));
   }
   @media (hover: hover) {
-    .sn-pantry-row:hover .sn-row-actions,
+    .sn-pantry-row:not(.sn-pantry-row--qty-open):hover .sn-row-actions,
     .sn-grocery-row:hover .sn-row-actions {
       width: auto;
     }
-    .sn-pantry-row:hover .sn-pantry-row__amount {
+    .sn-pantry-row:not(.sn-pantry-row--qty-open):hover .sn-pantry-row__amount {
       opacity: 0;
     }
     /* The whole row is tinted while pointed at, buttons included, instead of the part under the pointer. */
@@ -230,11 +230,11 @@
       opacity: 0;
     }
   }
-  .sn-pantry-row:focus-within .sn-row-actions,
+  .sn-pantry-row:not(.sn-pantry-row--qty-open):focus-within .sn-row-actions,
   .sn-grocery-row:focus-within .sn-row-actions {
     width: auto;
   }
-  .sn-pantry-row:focus-within .sn-pantry-row__amount {
+  .sn-pantry-row:not(.sn-pantry-row--qty-open):focus-within .sn-pantry-row__amount:not(:focus-visible) {
     opacity: 0;
   }
   @media (hover: none) {
@@ -247,6 +247,11 @@
   .sn-filter-row {
     flex-wrap: wrap;
     overflow-x: visible;
+  }
+  .sn-filter-row.sn-filter-row--look {
+    padding-right: 16px;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   /* Pantry: the list and Edit item side by side under one header (TabScaffold's aside); Add item is in the header. */
