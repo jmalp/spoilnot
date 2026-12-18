@@ -4,7 +4,26 @@ import type { LocalDate } from '../time';
 import type { HouseholdChange } from '../write';
 
 export const LOCATIONS = ['fridge', 'freezer', 'pantry', 'other'] as const;
-export type Location = (typeof LOCATIONS)[number];
+export type BuiltinLocation = (typeof LOCATIONS)[number];
+/** Built-in storage location or a household-defined custom place (up to 30 chars). */
+export type Location = BuiltinLocation | (string & {});
+
+export const isBuiltinLocation = (value: string): value is BuiltinLocation =>
+  (LOCATIONS as readonly string[]).includes(value);
+
+/** Built-in locations followed by any household custom locations. */
+export function allLocations(customLocations: readonly string[] = []): Location[] {
+  const seen = new Set<string>(LOCATIONS);
+  const out: Location[] = [...LOCATIONS];
+  for (const loc of customLocations) {
+    const clean = loc.trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
 
 export const CATEGORIES = [
   'produce',
@@ -68,7 +87,12 @@ const wire =
   (value: unknown): T =>
     values.includes(value as T) ? (value as T) : fallback;
 
-export const locationOf = wire(LOCATIONS, 'other');
+export const locationOf = (value: unknown): Location => {
+  if (typeof value !== 'string') return 'other';
+  const clean = value.trim();
+  if (!clean) return 'other';
+  return isBuiltinLocation(clean) ? clean : clean.slice(0, 40);
+};
 export const categoryOf = wire(CATEGORIES, 'other');
 export const unitOf = wire(UNITS, 'pcs');
 export const dateTypeOf = wire<DateType>(['use_by', 'best_before'], 'use_by');
@@ -92,7 +116,7 @@ export type Product = {
   /** Shelf lives of the most recent batches, newest last. */
   recentShelfLifeDays: number[];
   /** Recent shelf lives grouped by storage location (after v1). */
-  shelfLifeByLocation?: Partial<Record<Location, number[]>>;
+  shelfLifeByLocation?: Partial<Record<BuiltinLocation, number[]>>;
   /** Milliseconds; null until the server stamps it. */
   createdAt: number | null;
   /** How much was added the last time, in [unit]: the usual amount for recipe grocery items. */

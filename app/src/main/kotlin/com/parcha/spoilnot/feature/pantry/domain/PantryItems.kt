@@ -15,14 +15,16 @@ data class PantryQuery(
     val sort: PantrySort = PantrySort.SoonestExpiry,
     val grouping: PantryGrouping = PantryGrouping.None,
     val search: String = "",
+    /** Active household custom storage location filter; mutually exclusive with a non-All [filter]. */
+    val customLocation: String? = null,
 ) {
     /**
      * The list as it opens (DESIGN 19.12): soonest expiry first, not grouped, no search and no filter. Only this view
      * splits into Use first and Everything else.
      */
     val isDefaultView: Boolean
-        get() = filter == PantryFilter.All && sort == PantrySort.SoonestExpiry && grouping == PantryGrouping.None &&
-            search.isBlank()
+        get() = filter == PantryFilter.All && customLocation == null && sort == PantrySort.SoonestExpiry &&
+            grouping == PantryGrouping.None && search.isBlank()
 }
 
 /**
@@ -100,7 +102,13 @@ object PantryItems {
         val search = NameKey.of(query.search)
         val items = all
             .filter { search.isEmpty() || NameKey.of(it.name).contains(search) }
-            .filter { matches(it, query.filter) }
+            .filter {
+                if (query.customLocation != null) {
+                    it.location.wire == query.customLocation
+                } else {
+                    matches(it, query.filter)
+                }
+            }
         val sorted = sort(items, query.sort)
         return when (query.grouping) {
             PantryGrouping.None -> if (sorted.isEmpty()) emptyList() else listOf(PantryItemGroup(null, null, sorted))

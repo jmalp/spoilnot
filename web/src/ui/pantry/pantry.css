@@ -181,6 +181,61 @@
   font-weight: 800;
   white-space: nowrap;
 }
+.sn-qty-pill {
+  border: none;
+  background: var(--sn-surface-field);
+  color: var(--md-sys-color-on-surface);
+  border-radius: 999px;
+  padding: 6px 10px;
+  min-height: 36px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sn-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  flex-shrink: 0;
+}
+.sn-qty-stepper__val {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.sn-pantry-row--multi-selected {
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 55%, var(--sn-surface-row));
+  outline: 1.5px solid var(--md-sys-color-primary);
+  outline-offset: -1.5px;
+}
+.sn-pantry-row__check {
+  display: inline-flex;
+  align-items: center;
+}
+.sn-selection-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 16px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.sn-selection-bar__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sn-selection-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 /* From 1.5x text the amount joins the second line instead (review A11Y-04). */
 .sn-pantry-row__amount-inline {
   display: none;

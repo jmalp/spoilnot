@@ -281,12 +281,46 @@ export class PantryService {
     extra: HouseholdChange[] = [],
     undoExtra: HouseholdChange[] = [],
   ): Promise<Undo> {
+    return (await this.usedUpAll(householdId, actor, [batch], extra, undoExtra))!;
+  }
+
+  /** Marks [batches] used up in one action with one Undo. Null when empty. */
+  async usedUpAll(
+    householdId: string,
+    actor: Actor,
+    batches: StockBatch[],
+    extra: HouseholdChange[] = [],
+    undoExtra: HouseholdChange[] = [],
+  ): Promise<Undo | null> {
+    if (batches.length === 0) return null;
     const today = this.today();
-    const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
-    const del: PantryChange = { type: 'pantry.deleteBatch', batchId: batch.id };
-    const restore: PantryChange = { type: 'pantry.restoreBatch', batch };
-    await this.writer.apply(householdId, actor, [del, counted, ...extra]);
-    return { changes: [restore, StatsChanges.undo(counted), ...undoExtra] };
+    const changes: HouseholdChange[] = [];
+    const undo: HouseholdChange[] = [];
+    for (const batch of batches) {
+      const counted = StatsChanges.usedUp(today, 1, isRescued(batch.expiryDate, today));
+      const del: PantryChange = { type: 'pantry.deleteBatch', batchId: batch.id };
+      const restore: PantryChange = { type: 'pantry.restoreBatch', batch };
+      changes.push(del, counted);
+      undo.push(restore, StatsChanges.undo(counted));
+    }
+    changes.push(...extra);
+    undo.push(...undoExtra);
+    await this.writer.apply(householdId, actor, changes);
+    return { changes: undo };
+  }
+
+  /**
+   * Quick snooze ("Still good (+3 days)"): extends an expired or soon-expiring batch's expiry date by [days] from
+   * today (when already expired) or from its current expiry date (when still in the future). Returns Undo.
+   */
+  async snooze(householdId: string, actor: Actor, batch: StockBatch, days = 3): Promise<Undo> {
+    const today = this.today();
+    const base = batch.expiryDate && batch.expiryDate >= today ? batch.expiryDate : today;
+    const next = addDays(base, days);
+    const before = batchEditOf(batch);
+    const after: BatchEdit = { ...before, expiryDate: next };
+    await this.write(householdId, actor, [{ type: 'pantry.updateBatch', batchId: batch.id, before, after }]);
+    return undoOf({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
   }
 
   /**
@@ -477,6 +511,22 @@ export class PantryService {
     if (before.location === after.location && before.expiryDate === after.expiryDate) return null;
     await this.write(householdId, actor, [{ type: 'pantry.updateBatch', batchId: batch.id, before, after }]);
     return undoOf({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
+  }
+
+  /** Moves all [batches] not already at [location] to [location] in one action with one Undo. */
+  async moveAll(householdId: string, actor: Actor, batches: StockBatch[], location: Location): Promise<Undo | null> {
+    const changes: Change[] = [];
+    const undo: Change[] = [];
+    for (const batch of batches) {
+      if (batch.location === location) continue;
+      const before = batchEditOf(batch);
+      const after: BatchEdit = { ...before, location };
+      changes.push({ type: 'pantry.updateBatch', batchId: batch.id, before, after });
+      undo.push({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
+    }
+    if (changes.length === 0) return null;
+    await this.write(householdId, actor, changes);
+    return { changes: undo };
   }
 
   /**

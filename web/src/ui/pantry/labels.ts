@@ -1,7 +1,14 @@
 // Pantry wording and icons (PantryLabels in the app): status texts and chips, labels for locations, categories,
 // units and reasons, and amounts.
 import { plural, str, type StringId } from '../../core/i18n';
-import type { Category, DateType, DiscardReason, Location, QuantityUnit } from '../../domain/pantry/models';
+import {
+  isBuiltinLocation,
+  type Category,
+  type DateType,
+  type DiscardReason,
+  type Location,
+  type QuantityUnit,
+} from '../../domain/pantry/models';
 import { Amounts } from '../../domain/pantry/amounts';
 import { Expiry, type ExpiryStatus } from '../../domain/pantry/rules';
 import type { LocalDate } from '../../domain/time';
@@ -100,12 +107,13 @@ export function chipText(expiry: LocalDate | null, dateType: DateType, today: Lo
   }
 }
 
-export const locationLabel = (l: Location) => str(`location_${l}` as StringId);
+export const locationLabel = (l: Location) => (isBuiltinLocation(l) ? str(`location_${l}` as StringId) : l);
 export const categoryLabel = (c: Category) => str(`category_${c}` as StringId);
 export const unitLabel = (u: QuantityUnit) => str(`unit_${u}` as StringId);
 export const reasonLabel = (r: DiscardReason) => str(`reason_${r}` as StringId);
 
 export function locationIcon(location: Location): IconName {
+  if (!isBuiltinLocation(location)) return 'outlined/place';
   return {
     fridge: 'outlined/kitchen',
     freezer: 'outlined/ac_unit',

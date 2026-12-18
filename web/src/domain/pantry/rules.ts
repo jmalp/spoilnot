@@ -1,6 +1,6 @@
 // Small pantry rules (DESIGN 5.2, 8.1), ported from NameKey, NaturalOrder, ExpiryStatus and ShelfLife.
 import { addDays, addMonths, daysBetween, type LocalDate } from '../time';
-import type { Category, Location, Product } from './models';
+import { isBuiltinLocation, type BuiltinLocation, type Category, type Location, type Product } from './models';
 
 /**
  * Whitespace, one definition for both apps (after v1, WEB-06): Unicode's White_Space characters (tab to carriage
@@ -85,15 +85,15 @@ export const ShelfLife = {
     if (days < 0 || days > this.MAX_DAYS) return recent;
     return [...recent, days].slice(-this.WINDOW);
   },
-  /** Records [expiry] under [location], keeping the last [WINDOW] shelf lives for that location. */
+  /** Records [expiry] under [location], keeping the last [WINDOW] shelf lives for built-in locations. */
   recordByLocation(
-    byLocation: Partial<Record<Location, number[]>> | undefined,
+    byLocation: Partial<Record<BuiltinLocation, number[]>> | undefined,
     location: Location,
     added: LocalDate,
     expiry: LocalDate | null,
-  ): Partial<Record<Location, number[]>> {
+  ): Partial<Record<BuiltinLocation, number[]>> {
     const current = byLocation ?? {};
-    if (expiry === null) return current;
+    if (expiry === null || !isBuiltinLocation(location)) return current;
     const days = daysBetween(added, expiry);
     if (days < 0 || days > this.MAX_DAYS) return current;
     return {
@@ -151,7 +151,7 @@ export const ShelfLife = {
   /** Best learned shelf life for [product] in [location], preferring location-specific history. */
   suggestDays(product: Product | null, location: Location): number | null {
     if (!product) return null;
-    const locValues = product.shelfLifeByLocation?.[location];
+    const locValues = isBuiltinLocation(location) ? product.shelfLifeByLocation?.[location] : undefined;
     const locMedian = locValues && locValues.length > 0 ? this.median(locValues) : null;
     if (locMedian !== null) return locMedian;
     // Moving a non-freezer product to the freezer shouldn't inherit its short fridge shelf life.

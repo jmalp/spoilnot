@@ -99,6 +99,8 @@ class GroceriesViewModel @Inject constructor(
         val myUid: String = "",
         /** Normalized grocery nameKeys previously skipped as non-food in Add to pantry on this phone. */
         val skippedKeys: Set<String> = emptySet(),
+        /** Custom storage locations defined on the household doc (up to 6). */
+        val customLocations: List<String> = emptyList(),
         /** A list failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     ) {
@@ -158,6 +160,15 @@ class GroceriesViewModel @Inject constructor(
     private val members = hid.flatMapLatest { if (it == null) flowOf(emptyList()) else households.observeMembers(it) }
         .map { list -> list.associate { it.uid to it.displayName } }
         .retryLoading(fallback = emptyMap())
+    private val customLocations = hid.flatMapLatest {
+        if (it ==
+            null
+        ) {
+            flowOf(emptyList())
+        } else {
+            households.observeHousehold(it).map { h -> h?.customLocations.orEmpty() }
+        }
+    }.distinctUntilChanged().retryLoading(fallback = emptyList())
 
     // "Someone added" is announced from the state's own pipeline, so the listeners stop once the screen is left
     // (after v1, EFF-01; it was a collector started in init that never let go). Built off the main thread (PERF-02).
@@ -184,6 +195,7 @@ class GroceriesViewModel @Inject constructor(
         )
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
         .combine(preferences.skippedGroceryKeys) { s, skipped -> s.copy(skippedKeys = skipped) }
+        .combine(customLocations) { s, locs -> s.copy(customLocations = locs) }
         .onStart { known = null }
         .onEach(::announceOthersAdditions)
         .onEach(::flushPendingQuickAdd)

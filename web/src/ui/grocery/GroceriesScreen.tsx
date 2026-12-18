@@ -111,6 +111,17 @@ export function GroceriesScreen({
     ),
     new Map(),
   );
+  const customLocations = useObservable<string[]>(
+    useMemo(
+      () =>
+        households.observeHousehold(hid).pipe(
+          map((h) => h?.customLocations ?? []),
+          retryLoading(undefined, [] as string[]),
+        ),
+      [households, hid],
+    ),
+    [],
+  );
 
   const [text, setText] = useState('');
   const [cartOpen, setCartOpen] = useState(true);
@@ -399,6 +410,7 @@ export function GroceriesScreen({
           imperialFirst={me.units === 'imperial'}
           draft={shopping}
           rememberedSkipped={rememberedSkipped}
+          customLocations={customLocations}
           onDraft={(change) => setShopping((d) => (d === null ? d : change(d)))}
           onDismiss={() => setShopping(null)}
           onConfirm={(entries, skipped) =>

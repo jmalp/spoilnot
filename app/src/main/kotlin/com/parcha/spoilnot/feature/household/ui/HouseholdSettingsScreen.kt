@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
@@ -130,6 +132,8 @@ fun HouseholdSettingsScreen(
         onApprove = viewModel::approve,
         onDecline = viewModel::decline,
         onConfirm = { confirm = it },
+        onAddLocation = viewModel::addCustomLocation,
+        onRemoveLocation = viewModel::removeCustomLocation,
         modifier = modifier,
     )
 
@@ -192,6 +196,8 @@ internal fun HouseholdPage(
     onApprove: (JoinRequest) -> Unit,
     onDecline: (JoinRequest) -> Unit,
     onConfirm: (Confirm) -> Unit,
+    onAddLocation: (String) -> Unit = {},
+    onRemoveLocation: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val household = c?.household
@@ -222,6 +228,8 @@ internal fun HouseholdPage(
             onApprove = onApprove,
             onDecline = onDecline,
             onConfirm = onConfirm,
+            onAddLocation = onAddLocation,
+            onRemoveLocation = onRemoveLocation,
             modifier = Modifier.padding(padding),
         )
     }
@@ -240,6 +248,8 @@ internal fun HouseholdCards(
     onApprove: (JoinRequest) -> Unit,
     onDecline: (JoinRequest) -> Unit,
     onConfirm: (Confirm) -> Unit,
+    onAddLocation: (String) -> Unit = {},
+    onRemoveLocation: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -267,6 +277,12 @@ internal fun HouseholdCards(
             onRemove = { onConfirm(Confirm.Remove(it)) },
             onMakeOwner = { onConfirm(Confirm.Transfer(it)) },
         )
+        StorageLocationsCard(
+            customLocations = household.customLocations,
+            busy = actions.busy,
+            onAdd = onAddLocation,
+            onRemove = onRemoveLocation,
+        )
         if (c.isOwner) {
             Text(
                 stringResource(R.string.owner_cannot_leave),
@@ -287,6 +303,108 @@ internal fun HouseholdCards(
  * The owner's waiting join requests as the highlight card (DESIGN 19.8): each request a nested row with who is asking
  * (their masked sign-in address) and when, then Approve (filled) and Decline (tonal).
  */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StorageLocationsCard(
+    customLocations: List<String>,
+    busy: Boolean,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    var input by rememberSaveable { mutableStateOf("") }
+    var errorRes by rememberSaveable { mutableStateOf<Int?>(null) }
+    val atLimit = customLocations.size >= HouseholdRules.MAX_CUSTOM_LOCATIONS
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupHeading(stringResource(R.string.household_locations_title))
+        PlainCard(Modifier.testTag("card_storage_locations")) {
+            Text(
+                stringResource(R.string.household_locations_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (customLocations.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    customLocations.forEach { loc ->
+                        Row(
+                            Modifier
+                                .background(SpoilNotSurfaces.current.field, RoundedCornerShape(999.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(999.dp))
+                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                                .testTag("custom_location_chip_$loc"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(loc, style = MaterialTheme.typography.labelLarge)
+                            IconButton(
+                                onClick = { onRemove(loc) },
+                                enabled = !busy,
+                                modifier = Modifier.size(32.dp).testTag("remove_location_$loc"),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.household_locations_remove, loc),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (atLimit) {
+                Text(
+                    stringResource(R.string.household_locations_limit),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FormTextField(
+                        value = input,
+                        onValueChange = {
+                            input = it.take(HouseholdRules.MAX_CUSTOM_LOCATION_LENGTH)
+                            errorRes = null
+                        },
+                        label = stringResource(R.string.household_locations_add),
+                        helper = stringResource(R.string.household_locations_placeholder),
+                        error = errorRes?.let { stringResource(it) },
+                        modifier = Modifier.weight(1f).testTag("field_custom_location"),
+                    )
+                    Button(
+                        onClick = {
+                            when (HouseholdRules.checkNewLocation(customLocations, input)) {
+                                HouseholdRules.LocationCheck.Ok -> {
+                                    onAdd(input.trim())
+                                    input = ""
+                                    errorRes = null
+                                }
+
+                                HouseholdRules.LocationCheck.Duplicate ->
+                                    errorRes = R.string.household_locations_duplicate
+
+                                HouseholdRules.LocationCheck.LimitReached ->
+                                    errorRes = R.string.household_locations_limit
+
+                                HouseholdRules.LocationCheck.Blank, HouseholdRules.LocationCheck.TooLong ->
+                                    errorRes = R.string.error_name_required
+                            }
+                        },
+                        enabled = !busy && input.isNotBlank(),
+                        modifier = Modifier.padding(top = 24.dp).heightIn(min = 48.dp).testTag("button_add_location"),
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JoinRequestsCard(

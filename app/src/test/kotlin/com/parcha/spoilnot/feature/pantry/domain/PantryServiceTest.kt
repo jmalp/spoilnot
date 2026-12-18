@@ -586,6 +586,68 @@ class PantryServiceTest {
         assertNull(ShelfLife.moveSuggestedExpiry(Location.Fridge, Location.Pantry, TODAY))
     }
 
+    @Test
+    fun `snooze extends expired items from today and expiring items from their expiry date with undo`() = runTest {
+        val expired = batch("e1", "milk", inDays = -4)
+        val undoExpired = service.snooze("h", actor, expired, 3L)
+        val updateExpired = repo.last.filterIsInstance<PantryChange.UpdateBatch>().single()
+        assertEquals(TODAY.plusDays(3), updateExpired.after.expiryDate)
+        assertEquals(
+            expired.expiryDate,
+            undoExpired.changes.filterIsInstance<PantryChange.UpdateBatch>().single().after.expiryDate,
+        )
+
+        val soon = batch("s1", "yogurt", inDays = 2)
+        service.snooze("h", actor, soon, 3L)
+        val updateSoon = repo.last.filterIsInstance<PantryChange.UpdateBatch>().single()
+        assertEquals(TODAY.plusDays(5), updateSoon.after.expiryDate)
+    }
+
+    @Test
+    fun `bulk usedUpAll and moveAll produce one undo and skip already-at-target batches`() = runTest {
+        val a = batch("a", "milk", location = Location.Fridge)
+        val b = batch("b", "eggs", location = Location.Freezer)
+        val undoMove = service.moveAll("h", actor, listOf(a, b), Location.Freezer)!!
+        assertEquals(listOf("a"), repo.last.filterIsInstance<PantryChange.UpdateBatch>().map { it.batchId })
+        assertEquals(
+            Location.Fridge,
+            undoMove.changes.filterIsInstance<PantryChange.UpdateBatch>().single().after.location,
+        )
+
+        val undoUsed = service.usedUpAll("h", actor, listOf(a, b))!!
+        assertEquals(listOf("a", "b"), repo.last.filterIsInstance<PantryChange.DeleteBatch>().map { it.batchId })
+        assertEquals(2, undoUsed.changes.filterIsInstance<PantryChange.RestoreBatch>().size)
+    }
+
+    @Test
+    fun `custom locations are filtered, grouped after built-ins, and validated up to 6`() {
+        val garage = Location.custom("Garage freezer")
+        val cellar = Location.custom("Cellar")
+        val p1 = product("p1", name = "Steak").copy(defaultLocation = garage)
+        val p2 = product("p2", name = "Wine").copy(defaultLocation = cellar)
+        val b1 = batch("b1", "p1", location = garage)
+        val b2 = batch("b2", "p2", location = cellar)
+        val b3 = batch("b3", "p3", location = Location.Fridge)
+        val groups = PantryItems.build(
+            listOf(p1, p2),
+            listOf(b1, b2, b3),
+            PantryQuery(grouping = PantryGrouping.Location),
+            TODAY,
+        )
+        assertEquals(listOf(Location.Fridge, cellar, garage), groups.map { it.location })
+        val filtered = PantryItems.build(
+            listOf(p1, p2),
+            listOf(b1, b2, b3),
+            PantryQuery(customLocation = "Garage freezer"),
+            TODAY,
+        )
+        assertEquals(listOf("b1"), filtered.single().items.map { it.key })
+        val sanitized = com.parcha.spoilnot.feature.household.domain.HouseholdRules.sanitizeCustomLocations(
+            listOf("Fridge", " Garage ", "garage", "1", "2", "3", "4", "5", "6"),
+        )
+        assertEquals(listOf("Garage", "1", "2", "3", "4", "5"), sanitized)
+    }
+
     private class RecordingWriter(private val refuse: Boolean = false) : HouseholdWriter {
         var last: List<HouseholdChange> = emptyList()
         var quietApplies = 0

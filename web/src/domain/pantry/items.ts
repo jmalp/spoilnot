@@ -1,7 +1,16 @@
 // The pantry list (DESIGN 5.2), ported from PantryItems: one row per purchase; a staple with nothing left keeps an
 // Out row. Pure, so it is tested with a fixed today.
 import { compareStrings, nullsLast, sortedWith, type LocalDate } from '../time';
-import { CATEGORIES, isStaple, LOCATIONS, type Category, type Location, type Product, type StockBatch } from './models';
+import {
+  CATEGORIES,
+  isBuiltinLocation,
+  isStaple,
+  LOCATIONS,
+  type Category,
+  type Location,
+  type Product,
+  type StockBatch,
+} from './models';
 import { Expiry, NameKey, naturalOrder, type ExpiryStatus } from './rules';
 
 /** Pantry's filter chips (DESIGN 5.2). 'needsAttention' is the one set Home and the daily reminder use (after v1, R8). */
@@ -9,8 +18,21 @@ export type PantryFilter =
   'all' | 'fridge' | 'freezer' | 'pantry' | 'other' | 'needsAttention' | 'expired' | 'lowStock';
 export type PantrySort = 'soonestExpiry' | 'name' | 'recentlyAdded';
 export type PantryGrouping = 'none' | 'location' | 'category';
-export type PantryQuery = { filter: PantryFilter; sort: PantrySort; grouping: PantryGrouping; search: string };
-export const DEFAULT_QUERY: PantryQuery = { filter: 'all', sort: 'soonestExpiry', grouping: 'none', search: '' };
+export type PantryQuery = {
+  filter: PantryFilter;
+  sort: PantrySort;
+  grouping: PantryGrouping;
+  search: string;
+  /** Active household custom storage location filter; mutually exclusive with a non-'all' filter. */
+  customLocation?: string | null;
+};
+export const DEFAULT_QUERY: PantryQuery = {
+  filter: 'all',
+  sort: 'soonestExpiry',
+  grouping: 'none',
+  search: '',
+  customLocation: null,
+};
 
 type Common = {
   /** Stable for the list: the batch id, or out-<product id>. */
@@ -78,17 +100,24 @@ export const PantryItems = {
     const search = NameKey.of(query.search);
     const items = all
       .filter((it) => search === '' || NameKey.of(it.name).includes(search))
-      .filter((it) => matches(it, query.filter));
+      .filter((it) => (query.customLocation ? it.location === query.customLocation : matches(it, query.filter)));
     const sorted = sort(items, query.sort);
     switch (query.grouping) {
       case 'none':
         return sorted.length === 0 ? [] : [{ location: null, category: null, items: sorted }];
-      case 'location':
-        return LOCATIONS.map((location) => ({
-          location,
-          category: null,
-          items: sorted.filter((i) => i.location === location),
-        })).filter((g) => g.items.length > 0);
+      case 'location': {
+        const customLocs = [...new Set(sorted.map((i) => i.location).filter((l) => !isBuiltinLocation(l)))].sort(
+          naturalOrder,
+        );
+        const order: Location[] = [...LOCATIONS, ...customLocs];
+        return order
+          .map((location) => ({
+            location,
+            category: null,
+            items: sorted.filter((i) => i.location === location),
+          }))
+          .filter((g) => g.items.length > 0);
+      }
       case 'category':
         return CATEGORIES.map((category) => ({
           location: null,

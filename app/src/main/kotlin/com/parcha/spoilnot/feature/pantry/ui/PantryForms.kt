@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -143,6 +145,7 @@ fun AddItemSheet(
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
     initial: InitialItem? = null,
     groceryLists: List<GroceryList> = emptyList(),
+    customLocations: List<String> = emptyList(),
 ) {
     val sheet = rememberFormSheet()
     SpoilNotSheet(
@@ -158,6 +161,7 @@ fun AddItemSheet(
             prefill = prefill,
             initial = initial,
             groceryLists = groceryLists,
+            customLocations = customLocations,
             onSaveAndAddAnother = onSaveAndAddAnother,
             onSave = onSave,
         )
@@ -252,7 +256,7 @@ private class ItemFormState(
         val Saver = listSaver<ItemFormState, Any?>(
             save = {
                 listOf(
-                    it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(), it.location.name,
+                    it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(), it.location.wire,
                     it.autoAdd, it.keepAtLeast, it.buyQuantity, it.submitted, it.categoryChosen, it.locationChosen,
                     it.note, it.expiryEdited, it.preferredListId,
                 )
@@ -261,7 +265,7 @@ private class ItemFormState(
                 ItemFormState(
                     v[0] as String, v[1] as String, QuantityUnit.valueOf(v[2] as String),
                     Category.valueOf(v[3] as String), (v[4] as String?)?.let(LocalDate::parse),
-                    Location.valueOf(v[5] as String), v[6] as Boolean, v[7] as String, v[8] as String,
+                    Location.fromWire(v[5] as String), v[6] as Boolean, v[7] as String, v[8] as String,
                     note = v.getOrNull(12) as? String ?: "",
                     preferredListId = v.getOrNull(14) as? String,
                 ).also {
@@ -285,6 +289,7 @@ fun AddItemForm(
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
     initial: InitialItem? = null,
     groceryLists: List<GroceryList> = emptyList(),
+    customLocations: List<String> = emptyList(),
     onSave: (StockDraft) -> Unit,
 ) {
     val form = rememberSaveable(saver = ItemFormState.Saver) {
@@ -376,6 +381,7 @@ fun AddItemForm(
             smartLocation = match == null,
             matchedProduct = match,
             groceryLists = groceryLists,
+            customLocations = customLocations,
         )
     }
 }
@@ -402,6 +408,7 @@ fun EditItemSheet(
     changedBy: String? = null,
     onReviewed: (ItemEditBase) -> Unit = {},
     groceryLists: List<GroceryList> = emptyList(),
+    customLocations: List<String> = emptyList(),
 ) {
     val sheet = rememberFormSheet()
     val form = rememberSaveable(saver = ItemFormState.Saver) {
@@ -476,6 +483,7 @@ fun EditItemSheet(
                 onChooseProduct = {},
                 allowZero = true,
                 groceryLists = groceryLists,
+                customLocations = customLocations,
             )
         }
     }
@@ -554,6 +562,7 @@ private fun ItemFields(
     smartLocation: Boolean = false,
     matchedProduct: Product? = null,
     groceryLists: List<GroceryList> = emptyList(),
+    customLocations: List<String> = emptyList(),
 ) {
     var noteOpen by rememberSaveable { mutableStateOf(form.note.isNotEmpty()) }
     val nameError = when {
@@ -615,7 +624,7 @@ private fun ItemFields(
             form.expiryEdited = true
         },
     )
-    LocationChoice(form.location) {
+    LocationChoice(form.location, customLocations) {
         form.location = it
         form.locationChosen = true
         if (matchedProduct != null && !form.expiryEdited) {
@@ -1044,8 +1053,13 @@ internal fun DateChips(
  * chips that wrapped "Other" onto a line of its own). The chosen one is filled `primaryContainer`, rounder and
  * heavier (DESIGN 19.10), so it never depends on color alone.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LocationChoice(selected: Location, onPick: (Location) -> Unit) {
+internal fun LocationChoice(
+    selected: Location,
+    customLocations: List<String> = emptyList(),
+    onPick: (Location) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldLabel(stringResource(R.string.field_location))
         val rows = if (isLargeText()) 2 else 1
@@ -1054,6 +1068,26 @@ internal fun LocationChoice(selected: Location, onPick: (Location) -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     line.forEach { location ->
                         LocationTile(location, location == selected, { onPick(location) }, Modifier.weight(1f))
+                    }
+                }
+            }
+            val extras = buildList {
+                customLocations.forEach { add(Location.custom(it)) }
+                if (!selected.isBuiltIn && selected.wire !in customLocations) add(selected)
+            }.distinct()
+            if (extras.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    extras.forEach { location ->
+                        SpoilNotFilterChip(
+                            text = location.displayName(),
+                            selected = location == selected,
+                            onClick = { onPick(location) },
+                            icon = location.icon(),
+                            modifier = Modifier.testTag("location_${location.name}"),
+                        )
                     }
                 }
             }
@@ -1082,7 +1116,7 @@ private fun LocationTile(location: Location, selected: Boolean, onClick: () -> U
     ) {
         Icon(location.icon(), contentDescription = null, tint = content)
         Text(
-            stringResource(location.label()),
+            location.displayName(),
             style = SpoilNotText.ButtonMedium,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
             color = content,

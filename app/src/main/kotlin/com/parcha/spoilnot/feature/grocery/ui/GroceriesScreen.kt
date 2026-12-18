@@ -232,6 +232,7 @@ fun GroceriesScreen(
                 viewModel.closeAddToPantry()
             },
             rememberedSkipped = state.skippedKeys,
+            customLocations = state.customLocations,
         )
     }
     editing?.let { item ->

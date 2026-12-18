@@ -545,4 +545,28 @@ describe('PantryService', () => {
     expect(updated.before.note).toBeNull();
     expect(updated.after.note).toBe('top shelf');
   });
+
+  it('snooze extends expired batches from today and expiring batches from expiry with undo', async () => {
+    const expired = batch('e1', 'milk', { inDays: -4 });
+    const undoExpired = await service.snooze('h', actor, expired, 3);
+    const up1 = ofType(repo.last, 'pantry.updateBatch')[0]!;
+    expect(up1.after.expiryDate).toBe('2026-10-15');
+    expect(ofType(undoExpired.changes, 'pantry.updateBatch')[0]!.after.expiryDate).toBe(expired.expiryDate);
+
+    const soon = batch('s1', 'yogurt', { inDays: 2 });
+    await service.snooze('h', actor, soon, 3);
+    expect(ofType(repo.last, 'pantry.updateBatch')[0]!.after.expiryDate).toBe('2026-10-17');
+  });
+
+  it('usedUpAll and moveAll apply in bulk with one undo and skip batches already at target', async () => {
+    const a = batch('a', 'milk', { location: 'fridge' });
+    const b = batch('b', 'eggs', { location: 'freezer' });
+    const undoMove = await service.moveAll('h', actor, [a, b], 'freezer');
+    expect(ofType(repo.last, 'pantry.updateBatch').map((c) => c.batchId)).toEqual(['a']);
+    expect(ofType(undoMove!.changes, 'pantry.updateBatch')[0]!.after.location).toBe('fridge');
+
+    const undoUsed = await service.usedUpAll('h', actor, [a, b]);
+    expect(ofType(repo.last, 'pantry.deleteBatch').map((c) => c.batchId)).toEqual(['a', 'b']);
+    expect(ofType(undoUsed!.changes, 'pantry.restoreBatch')).toHaveLength(2);
+  });
 });

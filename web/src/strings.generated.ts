@@ -126,6 +126,14 @@ export const STRINGS = {
   "action_delete_household": "Delete household",
   "delete_household_title": "Delete %1$s?",
   "delete_household_body": "This permanently deletes everything in the household for every member: the pantry, grocery lists, recipes, meal plan, recent activity and Your kitchen. This can't be undone.",
+  "household_locations_title": "Storage locations",
+  "household_locations_help": "Built-in: Fridge, Freezer, Pantry, Other. Add up to 6 extra places.",
+  "household_locations_placeholder": "e.g. Garage freezer",
+  "household_locations_add": "Add location",
+  "household_locations_remove": "Remove %1$s",
+  "household_locations_limit": "Up to 6 custom locations per household.",
+  "household_locations_duplicate": "That location already exists.",
+  "household_locations_removed": "Removed %1$s",
   "action_review": "Review",
   "status_expired_best_before": "Past its best before date. Check before using",
   "status_today_use_by": "Expires today",
@@ -205,6 +213,12 @@ export const STRINGS = {
   "throw_away_add_to_list": "Also add to grocery list",
   "action_edit": "Edit",
   "action_move": "Move",
+  "action_still_good": "Still good (+3 days)",
+  "undo_still_good": "Extended %1$s by 3 days",
+  "action_select": "Select",
+  "action_clear_selection": "Clear selection",
+  "action_move_to_freezer": "Move to Freezer",
+  "pantry_adjust_quantity": "Adjust quantity for %1$s",
   "action_mark_opened": "Mark opened",
   "pantry_opened": "Opened",
   "row_opened_suffix": ", opened",
@@ -769,6 +783,26 @@ export const PLURALS = {
   "amount_pieces": {
     "one": "%s piece",
     "other": "%s pieces"
+  },
+  "pantry_selected_count": {
+    "one": "%1$d selected",
+    "other": "%1$d selected"
+  },
+  "undo_used_up_bulk": {
+    "one": "Used up %1$d item",
+    "other": "Used up %1$d items"
+  },
+  "undo_thrown_away_bulk": {
+    "one": "Threw away %1$d item",
+    "other": "Threw away %1$d items"
+  },
+  "undo_moved_bulk": {
+    "one": "Moved %1$d item to %2$s",
+    "other": "Moved %1$d items to %2$s"
+  },
+  "throw_away_bulk_title": {
+    "one": "Why are you throwing %1$d item away?",
+    "other": "Why are you throwing %1$d items away?"
   },
   "opened_days": {
     "one": "%d day",

@@ -76,6 +76,7 @@ import com.parcha.spoilnot.feature.pantry.ui.LocationChoice
 import com.parcha.spoilnot.feature.pantry.ui.QuantityStepper
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
 import com.parcha.spoilnot.feature.pantry.ui.amountText
+import com.parcha.spoilnot.feature.pantry.ui.displayName
 import com.parcha.spoilnot.feature.pantry.ui.formatDate
 import com.parcha.spoilnot.feature.pantry.ui.formatQuantity
 import com.parcha.spoilnot.feature.pantry.ui.icon
@@ -122,6 +123,7 @@ fun AddToPantrySheet(
     onConfirm: (entries: List<PantryEntry>, skipped: List<GroceryItem>) -> Unit,
     onDismiss: () -> Unit,
     rememberedSkipped: Set<String> = emptySet(),
+    customLocations: List<String> = emptyList(),
 ) {
     val sheet = rememberFormSheet()
     SpoilNotSheet(
@@ -136,6 +138,7 @@ fun AddToPantrySheet(
             today = today,
             drafts = drafts,
             rememberedSkipped = rememberedSkipped,
+            customLocations = customLocations,
             onConfirm = onConfirm,
         )
     }
@@ -149,6 +152,7 @@ internal fun AddToPantryContent(
     today: LocalDate,
     drafts: AddToPantryDrafts = remember { AddToPantryDrafts() },
     rememberedSkipped: Set<String> = emptySet(),
+    customLocations: List<String> = emptyList(),
     onConfirm: (entries: List<PantryEntry>, skipped: List<GroceryItem>) -> Unit,
 ) {
     // The current items with the edits kept for them: a check-off elsewhere adds a line and keeps the others.
@@ -184,6 +188,7 @@ internal fun AddToPantryContent(
                         line,
                         today,
                         position = segmentPosition(index, lines.size),
+                        customLocations = customLocations,
                         onChange = { drafts.set(line.item.id, it) },
                         onToggle = { drafts.setExpanded(line.item.id, !line.expanded) },
                     )
@@ -232,7 +237,7 @@ private fun entrySummary(line: EntryLine, today: LocalDate): String {
     return stringResource(
         R.string.grocery_entry_summary,
         amountText(quantity, value.unit),
-        stringResource(value.location.label()),
+        value.location.displayName(),
         date,
     )
 }
@@ -250,7 +255,7 @@ private fun entryDescription(line: EntryLine, today: LocalDate, summary: String)
         R.string.row_description,
         line.item.name,
         amountDescription(quantity, value.unit),
-        stringResource(value.location.label()),
+        value.location.displayName(),
         value.expiry?.let { stringResource(R.string.grocery_entry_expires, formatDate(it, today)) }
             ?: stringResource(R.string.status_no_date),
     )
@@ -263,6 +268,7 @@ private fun EntryRow(
     position: SegmentPosition,
     onChange: (EntryEdit) -> Unit,
     onToggle: () -> Unit,
+    customLocations: List<String> = emptyList(),
 ) {
     val summary = entrySummary(line, today)
     val description = entryDescription(line, today, summary)
@@ -312,7 +318,7 @@ private fun EntryRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (line.expanded) EntryEditor(line, today, onChange)
+        if (line.expanded) EntryEditor(line, today, customLocations, onChange)
     }
 }
 
@@ -320,7 +326,12 @@ private fun EntryRow(
 private val EntryRowHeight = 72.dp
 
 @Composable
-private fun EntryEditor(line: EntryLine, today: LocalDate, onChange: (EntryEdit) -> Unit) {
+private fun EntryEditor(
+    line: EntryLine,
+    today: LocalDate,
+    customLocations: List<String>,
+    onChange: (EntryEdit) -> Unit,
+) {
     val value = line.value
     val id = line.item.id
     Column(
@@ -390,7 +401,7 @@ private fun EntryEditor(line: EntryLine, today: LocalDate, onChange: (EntryEdit)
                 tag = "entry_expiry_$id",
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             )
-            LocationChoice(value.location) { onChange(value.copy(location = it)) }
+            LocationChoice(value.location, customLocations) { onChange(value.copy(location = it)) }
         }
     }
 }

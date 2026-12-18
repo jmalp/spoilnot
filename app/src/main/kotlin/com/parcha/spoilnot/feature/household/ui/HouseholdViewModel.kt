@@ -80,6 +80,17 @@ class HouseholdViewModel @Inject constructor(
 
     fun rename(name: String) = run { households.rename(household(), name) }
 
+    fun addCustomLocation(name: String) = run {
+        val h = household()
+        val clean = name.trim()
+        households.setCustomLocations(h.id, h.customLocations + clean)
+    }
+
+    fun removeCustomLocation(name: String) = run {
+        val h = household()
+        households.setCustomLocations(h.id, h.customLocations.filterNot { it == name })
+    }
+
     fun regenerateCode() = run {
         val c = checkNotNull(content.value)
         households.regenerateInviteCode(household(), c.myUid, InviteCodes.generate(), c.myDisplayName)

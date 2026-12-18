@@ -23,6 +23,7 @@ import com.parcha.spoilnot.core.firebase.mapEach
 import com.parcha.spoilnot.core.firebase.retryAfterOwnWrites
 import com.parcha.spoilnot.core.firebase.snapshotFlow
 import com.parcha.spoilnot.core.firebase.string
+import com.parcha.spoilnot.core.firebase.strings
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.ReadCaps
 import com.parcha.spoilnot.core.write.capTo
@@ -240,6 +241,17 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             .commitQueued()
     }
 
+    override suspend fun setCustomLocations(householdId: String, locations: List<String>) {
+        val clean = HouseholdRules.sanitizeCustomLocations(locations)
+        val db = firestore.current
+        db.batch()
+            .update(
+                db.document(householdPath(householdId)),
+                mapOf("customLocations" to clean, "updatedAt" to FieldValue.serverTimestamp()),
+            )
+            .commitQueued()
+    }
+
     override suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String, ownerName: String?) {
         val db = firestore.current
         db.batch().replaceCode(db, household, uid, newCode, ownerName).commitQueued()
@@ -450,6 +462,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             name = string("name").orEmpty().capTo(ReadCaps.LIST_NAME),
             ownerUid = string("ownerUid").orEmpty(),
             inviteCode = string("inviteCode").orEmpty(),
+            customLocations = HouseholdRules.sanitizeCustomLocations(strings("customLocations")),
         )
 
         fun DocumentSnapshot.toInviteCode() = InviteCode(

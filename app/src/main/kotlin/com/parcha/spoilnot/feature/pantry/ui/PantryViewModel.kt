@@ -107,6 +107,8 @@ class PantryViewModel @Inject constructor(
         val memberNames: Map<String, String> = emptyMap(),
         /** Cached grocery lists for optional preferred-list selection on staples (zero extra server reads). */
         val groceryLists: List<GroceryList> = emptyList(),
+        /** Custom storage locations defined on the household doc (up to 6). */
+        val customLocations: List<String> = emptyList(),
         /** The pantry failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     )
@@ -164,6 +166,21 @@ class PantryViewModel @Inject constructor(
         .flatMapLatest { hid -> if (hid == null) flowOf(emptyList()) else grocery.observeCachedLists(hid) }
         .retryLoading(fallback = emptyList())
 
+    private val customLocations: Flow<List<String>> = me
+        .map { it?.householdId }
+        .distinctUntilChanged()
+        .flatMapLatest { hid ->
+            if (hid ==
+                null
+            ) {
+                flowOf(emptyList())
+            } else {
+                households.observeHousehold(hid).map { it?.customLocations.orEmpty() }
+            }
+        }
+        .distinctUntilChanged()
+        .retryLoading(fallback = emptyList())
+
     val state: StateFlow<UiState> = combine(data, query, todayFlow(clock), editing, memberNames) {
             data,
             query,
@@ -190,6 +207,7 @@ class PantryViewModel @Inject constructor(
         }
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
         .combine(cachedLists) { s, lists -> s.copy(groceryLists = lists) }
+        .combine(customLocations) { s, locs -> s.copy(customLocations = locs) }
         .onEach { s -> s.edit?.removedBy?.let { closeRemoved(s.edit.base, it, s.memberNames) } }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -265,7 +283,12 @@ class PantryViewModel @Inject constructor(
     /** Retry on "Couldn't load": listens again at once. */
     fun retryLoad() = load.retry()
 
-    fun setFilter(filter: PantryFilter) = query.update { it.copy(filter = filter) }
+    fun setFilter(filter: PantryFilter) = query.update { it.copy(filter = filter, customLocation = null) }
+
+    fun setCustomLocationFilter(location: String?) = query.update {
+        val next = if (it.customLocation == location) null else location
+        it.copy(filter = PantryFilter.All, customLocation = next)
+    }
 
     fun setSort(sort: PantrySort) = query.update { it.copy(sort = sort) }
 
@@ -301,6 +324,37 @@ class PantryViewModel @Inject constructor(
 
     fun usedUp(batch: StockBatch) = act { hid, actor ->
         _messages.send(UiMessage(R.string.undo_used_up, batch.productName, service.usedUp(hid, actor, batch)))
+    }
+
+    fun snooze(batch: StockBatch) = act { hid, actor ->
+        val undo = service.snooze(hid, actor, batch, 3L)
+        _messages.send(UiMessage(R.string.undo_still_good, batch.productName, undo))
+    }
+
+    fun bulkUsedUp(batches: List<StockBatch>) = act { hid, actor ->
+        service.usedUpAll(hid, actor, batches)?.let { undo ->
+            _messages.send(UiMessage.plural(R.plurals.undo_used_up_bulk, batches.size, undo))
+        }
+    }
+
+    fun bulkThrowAway(batches: List<StockBatch>, reason: DiscardReason) = act { hid, actor ->
+        service.throwAwayAll(hid, actor, batches, reason)?.let { undo ->
+            _messages.send(UiMessage.plural(R.plurals.undo_thrown_away_bulk, batches.size, undo))
+        }
+    }
+
+    fun bulkMoveToFreezer(batches: List<StockBatch>, freezerLabel: String) = act { hid, actor ->
+        val movable = batches.filter { it.location != Location.Freezer }
+        service.moveAll(hid, actor, movable, Location.Freezer)?.let { undo ->
+            _messages.send(
+                UiMessage(
+                    text = R.plurals.undo_moved_bulk,
+                    args = listOf(movable.size.toString(), freezerLabel),
+                    undo = undo,
+                    count = movable.size,
+                ),
+            )
+        }
     }
 
     /** Uses up [batch] and adds it to the household's target grocery list in one write, with one Undo. */

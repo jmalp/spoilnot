@@ -5,7 +5,14 @@ import type { Actor } from './write';
 
 export type Role = 'owner' | 'member';
 
-export type Household = { id: string; name: string; ownerUid: string; inviteCode: string };
+export type Household = {
+  id: string;
+  name: string;
+  ownerUid: string;
+  inviteCode: string;
+  /** Up to 6 household-defined custom storage locations beyond Fridge/Freezer/Pantry/Other. */
+  customLocations?: string[];
+};
 
 export type Member = { uid: string; displayName: string; role: Role; joinedAt: Date | null };
 
@@ -55,12 +62,41 @@ export type InviteCode = { code: string; householdId: string; householdName: str
 /** The current user's own membership; Gone is confirmed by the server (removed, left, or deleted). */
 export type Membership = { kind: 'active'; role: Role } | { kind: 'gone' };
 
+const BUILTIN_LOCATION_NAMES = new Set(['fridge', 'freezer', 'pantry', 'other']);
+
+export type CustomLocationCheck = 'ok' | 'blank' | 'tooLong' | 'duplicate' | 'limit';
+
 export const HouseholdRules = {
   MAX_NAME_LENGTH: 60,
+  MAX_CUSTOM_LOCATIONS: 6,
+  MAX_CUSTOM_LOCATION_LENGTH: 30,
   /** Stored in English, as in the app. */
   DEFAULT_GROCERY_LIST_NAME: 'Groceries',
   isNameValid(name: string): boolean {
     return name.trim() !== '' && name.trim().length <= this.MAX_NAME_LENGTH;
+  },
+  sanitizeCustomLocations(raw: readonly string[] | undefined): string[] {
+    const seen = new Set(BUILTIN_LOCATION_NAMES);
+    const out: string[] = [];
+    for (const item of raw ?? []) {
+      const clean = item.trim().slice(0, this.MAX_CUSTOM_LOCATION_LENGTH);
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(clean);
+      if (out.length === this.MAX_CUSTOM_LOCATIONS) break;
+    }
+    return out;
+  },
+  checkNewLocation(existing: readonly string[], candidate: string): CustomLocationCheck {
+    const clean = candidate.trim();
+    if (!clean) return 'blank';
+    if (clean.length > this.MAX_CUSTOM_LOCATION_LENGTH) return 'tooLong';
+    if (existing.length >= this.MAX_CUSTOM_LOCATIONS) return 'limit';
+    const key = clean.toLowerCase();
+    if (BUILTIN_LOCATION_NAMES.has(key) || existing.some((x) => x.trim().toLowerCase() === key)) return 'duplicate';
+    return 'ok';
   },
 };
 
@@ -124,6 +160,8 @@ export interface HouseholdRepository {
   approve(householdId: string, request: JoinRequest): Promise<void>;
   decline(householdId: string, requesterUid: string): Promise<void>;
   rename(household: Household, newName: string): Promise<void>;
+  /** Replaces the household's custom storage locations (up to 6). Any member may call this. */
+  setCustomLocations(householdId: string, locations: string[]): Promise<void>;
   /** A new code for the household; the old one stops working (after v1 there is no Pause joining, R12). */
   regenerateInviteCode(household: Household, uid: string, newCode: string, ownerName?: string): Promise<void>;
   /**

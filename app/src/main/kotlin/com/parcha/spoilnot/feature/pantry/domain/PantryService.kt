@@ -177,11 +177,43 @@ class PantryService @Inject constructor(
         batch: StockBatch,
         extra: List<HouseholdChange> = emptyList(),
         undoExtra: List<HouseholdChange> = emptyList(),
-    ): Undo {
+    ): Undo = usedUpAll(householdId, actor, listOf(batch), extra, undoExtra)!!
+
+    /** Marks [batches] used up in one action with one Undo. Null when empty. */
+    suspend fun usedUpAll(
+        householdId: String,
+        actor: Actor,
+        batches: List<StockBatch>,
+        extra: List<HouseholdChange> = emptyList(),
+        undoExtra: List<HouseholdChange> = emptyList(),
+    ): Undo? {
+        if (batches.isEmpty()) return null
         val today = today()
-        val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
-        writer.apply(householdId, actor, listOf(PantryChange.DeleteBatch(batch.id), counted) + extra)
-        return Undo(listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted)) + undoExtra)
+        val changes = mutableListOf<HouseholdChange>()
+        val undo = mutableListOf<HouseholdChange>()
+        for (batch in batches) {
+            val counted = StatsChange.usedUp(today, rescued = isRescued(batch.expiryDate, today))
+            changes += listOf(PantryChange.DeleteBatch(batch.id), counted)
+            undo += listOf(PantryChange.RestoreBatch(batch), StatsChange.undo(counted))
+        }
+        changes += extra
+        undo += undoExtra
+        writer.apply(householdId, actor, changes)
+        return Undo(undo)
+    }
+
+    /**
+     * Quick snooze ("Still good (+3 days)"): extends an expired or soon-expiring batch's expiry date by [days] from
+     * today (when already expired) or from its current expiry date (when still in the future). Returns Undo.
+     */
+    suspend fun snooze(householdId: String, actor: Actor, batch: StockBatch, days: Long = 3L): Undo {
+        val today = today()
+        val base = batch.expiryDate?.takeIf { !it.isBefore(today) } ?: today
+        val next = base.plusDays(days)
+        val before = BatchEdit.of(batch)
+        val after = before.copy(expiryDate = next)
+        writer.apply(householdId, actor, listOf(PantryChange.UpdateBatch(batch.id, before, after)))
+        return Undo(listOf(PantryChange.UpdateBatch(batch.id, after, before)))
     }
 
     /**
@@ -370,6 +402,22 @@ class PantryService @Inject constructor(
         if (after == before) return null
         writer.apply(householdId, actor, listOf(PantryChange.UpdateBatch(batch.id, before, after)))
         return Undo(listOf(PantryChange.UpdateBatch(batch.id, after, before)))
+    }
+
+    /** Moves all [batches] not already at [location] to [location] in one action with one Undo. */
+    suspend fun moveAll(householdId: String, actor: Actor, batches: List<StockBatch>, location: Location): Undo? {
+        val changes = mutableListOf<HouseholdChange>()
+        val undo = mutableListOf<HouseholdChange>()
+        for (batch in batches) {
+            if (batch.location == location) continue
+            val before = BatchEdit.of(batch)
+            val after = before.copy(location = location)
+            changes += PantryChange.UpdateBatch(batch.id, before, after)
+            undo += PantryChange.UpdateBatch(batch.id, after, before)
+        }
+        if (changes.isEmpty()) return null
+        writer.apply(householdId, actor, changes)
+        return Undo(undo)
     }
 
     /**

@@ -4,7 +4,14 @@ import java.time.Instant
 
 enum class Role { Owner, Member }
 
-data class Household(val id: String, val name: String, val ownerUid: String, val inviteCode: String)
+data class Household(
+    val id: String,
+    val name: String,
+    val ownerUid: String,
+    val inviteCode: String,
+    /** Up to [HouseholdRules.MAX_CUSTOM_LOCATIONS] household-defined storage places beyond Fridge/Freezer/Pantry/Other. */
+    val customLocations: List<String> = emptyList(),
+)
 
 data class Member(val uid: String, val displayName: String, val role: Role, val joinedAt: Instant?)
 
@@ -45,11 +52,44 @@ sealed interface Membership {
 
 object HouseholdRules {
     const val MAX_NAME_LENGTH = 60
+    const val MAX_CUSTOM_LOCATIONS = 6
+    const val MAX_CUSTOM_LOCATION_LENGTH = 30
 
     /** Stored in English in v1 (DESIGN 2: strings externalized, English only). */
     const val DEFAULT_GROCERY_LIST_NAME = "Groceries"
 
+    private val BUILTIN_LOCATION_NAMES = setOf("fridge", "freezer", "pantry", "other")
+
     fun isNameValid(name: String): Boolean = name.isNotBlank() && name.trim().length <= MAX_NAME_LENGTH
+
+    /** Trims, caps length, drops built-in names and case-insensitive duplicates, and caps at [MAX_CUSTOM_LOCATIONS]. */
+    fun sanitizeCustomLocations(raw: List<String>): List<String> {
+        val seen = HashSet<String>(BUILTIN_LOCATION_NAMES)
+        val out = ArrayList<String>(MAX_CUSTOM_LOCATIONS)
+        for (item in raw) {
+            val clean = item.trim().take(MAX_CUSTOM_LOCATION_LENGTH)
+            if (clean.isEmpty()) continue
+            if (seen.add(clean.lowercase())) {
+                out += clean
+                if (out.size == MAX_CUSTOM_LOCATIONS) break
+            }
+        }
+        return out
+    }
+
+    enum class LocationCheck { Ok, Blank, TooLong, Duplicate, LimitReached }
+
+    fun checkNewLocation(existing: List<String>, candidate: String): LocationCheck {
+        val clean = candidate.trim()
+        if (clean.isEmpty()) return LocationCheck.Blank
+        if (clean.length > MAX_CUSTOM_LOCATION_LENGTH) return LocationCheck.TooLong
+        if (existing.size >= MAX_CUSTOM_LOCATIONS) return LocationCheck.LimitReached
+        val key = clean.lowercase()
+        if (key in BUILTIN_LOCATION_NAMES || existing.any { it.trim().lowercase() == key }) {
+            return LocationCheck.Duplicate
+        }
+        return LocationCheck.Ok
+    }
 }
 
 /**

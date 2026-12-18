@@ -136,3 +136,34 @@
 .sn-dialog-form p {
   margin: 0;
 }
+.sn-locations-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.sn-locations-card__help {
+  margin: 0;
+}
+.sn-locations-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sn-location-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 12px;
+  border-radius: 999px;
+  background: var(--sn-surface-field);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+.sn-locations-card__add {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.sn-locations-card__add > :first-child {
+  flex: 1;
+}

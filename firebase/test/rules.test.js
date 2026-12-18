@@ -364,7 +364,7 @@ describe('members', () => {
     await assertFails(setDoc(ref, stock('bob', { quantity: -2e9 })));
     await assertFails(setDoc(ref, stock('bob', { quantity: '2' })));
     await assertFails(setDoc(ref, stock('bob', { expiryDate: '20/10/2026' })));
-    await assertFails(setDoc(ref, stock('bob', { location: 'garage' })));
+    await assertFails(setDoc(ref, stock('bob', { location: '' })));
     await assertFails(setDoc(ref, stock('bob', { dateType: 'sell_by' })));
     await assertFails(setDoc(ref, { ...stock('bob'), updatedBy: 'alice' }));
     await assertFails(setDoc(ref, { ...stock('bob'), updatedAt: new Date() }));
@@ -1404,6 +1404,27 @@ describe('more of the matrix', () => {
       await assertFails(setDoc(doc(db, h('recipes/r9')), recipe('bob', { tags: Array.from({ length: 9 }, (_, i) => `t${i}`) })));
       await assertFails(setDoc(doc(db, h('meals/m9')), meal('bob', { cooks: ['c'.repeat(5000)] })));
       await assertFails(updateDoc(doc(db, h('groceryLists/g1')), { aisleOrder: ['d'.repeat(5000)], updatedAt: serverTimestamp() }));
+    });
+
+    it('custom storage locations: up to 6 on the household, any member can edit, stock and products accept them', async () => {
+      const bob = as('bob');
+      const hh = `households/${HID}`;
+      await assertSucceeds(updateDoc(doc(bob, hh), {
+        customLocations: ['Garage freezer', 'Basement'], updatedAt: serverTimestamp(),
+      }));
+      await assertFails(updateDoc(doc(bob, hh), {
+        customLocations: ['1', '2', '3', '4', '5', '6', '7'], updatedAt: serverTimestamp(),
+      }));
+      await assertFails(updateDoc(doc(bob, hh), {
+        customLocations: ['x'.repeat(200)], updatedAt: serverTimestamp(),
+      }));
+      await assertFails(updateDoc(doc(as('carol'), hh), {
+        customLocations: ['Garage'], updatedAt: serverTimestamp(),
+      }));
+      await assertSucceeds(setDoc(doc(bob, h('products/p-loc')), product('bob', { defaultLocation: 'Garage freezer' })));
+      await assertSucceeds(setDoc(doc(bob, h('stock/s-loc')), stock('bob', { location: 'Garage freezer' })));
+      await assertFails(setDoc(doc(bob, h('stock/s-loc-bad')), stock('bob', { location: '' })));
+      await assertFails(setDoc(doc(bob, h('stock/s-loc-long')), stock('bob', { location: 'x'.repeat(41) })));
     });
 
     it('recipe lists are lists, links are http or https, and quantities are finite', async () => {

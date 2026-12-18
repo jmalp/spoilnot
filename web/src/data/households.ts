@@ -68,11 +68,16 @@ const text = (s: DocumentSnapshot, field: string): string => {
 const same = <T>(a: T, b: T) => deepEqual(a, b);
 
 export function toHousehold(s: DocumentSnapshot): Household {
+  const rawLocs: unknown = s.get('customLocations');
+  const customLocations = Array.isArray(rawLocs)
+    ? HouseholdRules.sanitizeCustomLocations(rawLocs.filter((v): v is string => typeof v === 'string'))
+    : [];
   return {
     id: s.id,
     name: capTo(text(s, 'name'), ReadCaps.LIST_NAME),
     ownerUid: text(s, 'ownerUid'),
     inviteCode: text(s, 'inviteCode'),
+    ...(customLocations.length > 0 ? { customLocations } : {}),
   };
 }
 
@@ -317,6 +322,14 @@ export class FirestoreHouseholdRepository implements HouseholdRepository {
     const batch = writeBatch(db);
     batch.update(doc(db, householdPath(household.id)), { name: newName.trim(), updatedAt: serverTimestamp() });
     batch.update(doc(db, codePath(household.inviteCode)), { householdName: newName.trim() });
+    await commitQueued(batch);
+  }
+
+  async setCustomLocations(householdId: string, locations: string[]): Promise<void> {
+    const clean = HouseholdRules.sanitizeCustomLocations(locations);
+    const db = this.sdk.current;
+    const batch = writeBatch(db);
+    batch.update(doc(db, householdPath(householdId)), { customLocations: clean, updatedAt: serverTimestamp() });
     await commitQueued(batch);
   }
 

@@ -3,6 +3,7 @@ import { str, type StringId } from '../../core/i18n';
 import {
   CATEGORIES,
   defaultLocationFor,
+  isBuiltinLocation,
   LOCATIONS,
   PantryLimits,
   stepDelta,
@@ -137,6 +138,7 @@ export function AddItemSheet({
   prefill,
   initial = null,
   groceryLists = [],
+  customLocations = [],
   onSave,
   onSaveAndAddAnother,
   onDismiss,
@@ -148,6 +150,7 @@ export function AddItemSheet({
   prefill: Product | null;
   initial?: InitialItem | null;
   groceryLists?: GroceryList[];
+  customLocations?: readonly string[];
   onSave: (draft: StockDraft) => void;
   /** Optional rapid-entry action: saves the item, resets the form, and keeps the sheet open. */
   onSaveAndAddAnother?: (draft: StockDraft) => void;
@@ -251,6 +254,7 @@ export function AddItemSheet({
           imperialFirst={imperialFirst}
           unitLockedTo={unitLockedTo}
           groceryLists={groceryLists}
+          customLocations={customLocations}
           onChooseProduct={(p) => setForm(fillFrom(form, p, today))}
           allowZero={false}
           // The keyboard opens on Name (after v1, UX-09), except for a product chosen beforehand (an Out row).
@@ -278,6 +282,7 @@ export function EditItemSheet({
   today,
   imperialFirst,
   groceryLists = [],
+  customLocations = [],
   onSave,
   onDismiss,
   base = itemEditOf({ batch, product }),
@@ -292,6 +297,7 @@ export function EditItemSheet({
   today: LocalDate;
   imperialFirst: boolean;
   groceryLists?: GroceryList[];
+  customLocations?: readonly string[];
   onSave: (edit: ItemEdit) => void;
   onDismiss: () => void;
   base?: ItemEdit;
@@ -363,6 +369,7 @@ export function EditItemSheet({
           imperialFirst={imperialFirst}
           unitLockedTo={canChangeUnit ? null : (product?.unit ?? batch.unit)}
           groceryLists={groceryLists}
+          customLocations={customLocations}
           onChooseProduct={() => undefined}
           allowZero
         />
@@ -465,6 +472,7 @@ function ItemFields({
   imperialFirst,
   unitLockedTo,
   groceryLists = [],
+  customLocations = [],
   onChooseProduct,
   allowZero,
   focusName = false,
@@ -477,6 +485,7 @@ function ItemFields({
   imperialFirst: boolean;
   unitLockedTo: QuantityUnit | null;
   groceryLists?: GroceryList[];
+  customLocations?: readonly string[];
   onChooseProduct: (p: Product) => void;
   allowZero: boolean;
   focusName?: boolean;
@@ -538,7 +547,11 @@ function ItemFields({
         suggestedDays={suggestedDays}
         onChange={(expiry) => set({ expiry, expiryEdited: true })}
       />
-      <LocationChoice selected={form.location} onPick={(location) => set({ location, locationChosen: true })} />
+      <LocationChoice
+        selected={form.location}
+        customLocations={customLocations}
+        onPick={(location) => set({ location, locationChosen: true })}
+      />
       {/* Usually filled in from the product or the name, so it comes after what changes every time. */}
       <SelectField
         label={str('field_category')}
@@ -895,8 +908,20 @@ export function DateChips({
  * Location as four equal tiles, icon over label (a 2 by 2 grid from 1.5x text). The chosen one is filled
  * primaryContainer, rounder and heavier (DESIGN 19.10), so it never depends on color alone.
  */
-export function LocationChoice({ selected, onPick }: { selected: Location; onPick: (l: Location) => void }) {
+export function LocationChoice({
+  selected,
+  customLocations = [],
+  onPick,
+}: {
+  selected: Location;
+  customLocations?: readonly string[];
+  onPick: (l: Location) => void;
+}) {
   const labelId = useId();
+  const extras = [
+    ...customLocations,
+    ...(!isBuiltinLocation(selected) && !customLocations.includes(selected) ? [selected] : []),
+  ];
   return (
     <div className="sn-field-group">
       <span className="t-field-label c-on-surface-variant" id={labelId}>
@@ -922,6 +947,20 @@ export function LocationChoice({ selected, onPick }: { selected: Location; onPic
           </button>
         ))}
       </div>
+      {extras.length > 0 && (
+        <div className="sn-dialog-chips">
+          {extras.map((loc) => (
+            <SpoilNotFilterChip
+              key={loc}
+              label={loc}
+              selected={selected === loc}
+              icon="outlined/place"
+              data-testid={`location_${loc}`}
+              onClick={() => onPick(loc)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -164,6 +164,11 @@ internal class FakeHouseholds(private val users: FakeUsers) : HouseholdRepositor
 
     override suspend fun rename(household: Household, newName: String) = error("unused")
 
+    override suspend fun setCustomLocations(householdId: String, locations: List<String>) {
+        val current = household(householdId).value ?: return
+        household(householdId).value = current.copy(customLocations = HouseholdRules.sanitizeCustomLocations(locations))
+    }
+
     override suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String, ownerName: String?) =
         error("unused")
 

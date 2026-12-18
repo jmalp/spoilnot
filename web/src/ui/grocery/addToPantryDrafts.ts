@@ -5,14 +5,7 @@
 // while the sheet is open (core/drafts.ts), so it also outlasts iOS reloading the page.
 import type { GroceryItem } from '../../domain/grocery/models';
 import { AddToPantryRules } from '../../domain/grocery/service';
-import {
-  LOCATIONS,
-  UNITS,
-  type Category,
-  type Location,
-  type PantryData,
-  type QuantityUnit,
-} from '../../domain/pantry/models';
+import { UNITS, type Category, type Location, type PantryData, type QuantityUnit } from '../../domain/pantry/models';
 import { isLocalDate, type LocalDate } from '../../domain/time';
 import { formatQuantity } from '../pantry/labels';
 
@@ -47,7 +40,13 @@ function editOf(raw: unknown): EntryEdit | null {
   if (!isRecord(raw)) return null;
   const { quantity, unit, expiry, location, skip } = raw;
   if (typeof quantity !== 'string' || typeof skip !== 'boolean') return null;
-  if (!UNITS.includes(unit as QuantityUnit) || !LOCATIONS.includes(location as Location)) return null;
+  if (
+    !UNITS.includes(unit as QuantityUnit) ||
+    typeof location !== 'string' ||
+    location.trim() === '' ||
+    location.length > 40
+  )
+    return null;
   const date = expiry === null ? null : isLocalDate(expiry) ? expiry : undefined;
   if (date === undefined) return null;
   return { quantity, unit: unit as QuantityUnit, expiry: date, location: location as Location, skip };

@@ -1,18 +1,19 @@
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { plural, str } from '../../core/i18n';
 import {
+  allLocations,
   DISCARD_REASONS,
-  LOCATIONS,
   stepDelta,
   type DiscardReason,
   type Location,
   type StockBatch,
 } from '../../domain/pantry/models';
 import { ShelfLife } from '../../domain/pantry/rules';
-import type { OutItem, PantryItem, PurchaseItem } from '../../domain/pantry/items';
+import { NeedsAttention, type OutItem, type PantryItem, type PurchaseItem } from '../../domain/pantry/items';
 import type { LocalDate } from '../../domain/time';
 import {
   Button,
+  Checkbox,
   Dialog,
   Icon,
   IconButton,
@@ -54,16 +55,15 @@ export type BatchActions = {
   onMove: (b: StockBatch) => void;
   /** Offered only while the batch is sealed. */
   onOpened: (b: StockBatch) => void;
+  /** Quick snooze (+3 days) for expired or soon-expiring batches. */
+  onStillGood: (b: StockBatch) => void;
 };
 
 /**
  * One purchase as a row of its group (DESIGN 19.5, 19.6; PantryItemRow in the app): the status tile, the name, the
- * status in words and the location, the amount. Tap to edit; swipe right to use up, left to throw away; the menu has
- * the same actions plus one less, one more and Move. An Out staple's row adds stock. A row of a `sn-group`, which
- * gives its corners.
- *
- * Memoized (review WEB-13): with the same item object (`keepUnchanged`) and handlers, another phone's change to some
- * other row doesn't redraw it.
+ * status in words and the location, the amount. Tap to edit; long-press to multi-select; tap the quantity pill for
+ * inline -1/+1; swipe right to use up, left to throw away; the menu has the same actions plus one less, one more,
+ * Still good (+3 days) and Move.
  */
 export const PantryItemRow = memo(function PantryItemRow({
   item,
@@ -72,6 +72,11 @@ export const PantryItemRow = memo(function PantryItemRow({
   onOpen,
   highlight = false,
   selected = false,
+  selectionMode = false,
+  multiSelected = false,
+  onToggleSelect,
+  qtyExpanded = false,
+  onToggleQty,
 }: {
   item: PantryItem;
   today: LocalDate;
@@ -81,6 +86,11 @@ export const PantryItemRow = memo(function PantryItemRow({
   highlight?: boolean;
   /** Open in the Edit pane beside the list in a wide window (DESIGN 18.9): outlined, and "current" to VoiceOver. */
   selected?: boolean;
+  selectionMode?: boolean;
+  multiSelected?: boolean;
+  onToggleSelect?: (b: StockBatch) => void;
+  qtyExpanded?: boolean;
+  onToggleQty?: (batchId: string | null) => void;
 }) {
   return item.kind === 'purchase' ? (
     <PurchaseRow
@@ -90,11 +100,18 @@ export const PantryItemRow = memo(function PantryItemRow({
       onOpen={onOpen}
       highlight={highlight}
       selected={selected}
+      selectionMode={selectionMode}
+      multiSelected={multiSelected}
+      onToggleSelect={onToggleSelect}
+      qtyExpanded={qtyExpanded}
+      onToggleQty={onToggleQty}
     />
   ) : (
     <OutRow item={item} onOpen={onOpen} />
   );
 });
+
+const LONG_PRESS_MS = 450;
 
 function PurchaseRow({
   item,
@@ -103,6 +120,11 @@ function PurchaseRow({
   onOpen,
   highlight,
   selected,
+  selectionMode,
+  multiSelected,
+  onToggleSelect,
+  qtyExpanded,
+  onToggleQty,
 }: {
   item: PurchaseItem;
   today: LocalDate;
@@ -110,17 +132,31 @@ function PurchaseRow({
   onOpen: (item: PantryItem) => void;
   highlight: boolean;
   selected: boolean;
+  selectionMode: boolean;
+  multiSelected: boolean;
+  onToggleSelect?: (b: StockBatch) => void;
+  qtyExpanded: boolean;
+  onToggleQty?: (batchId: string | null) => void;
 }) {
   const batch = item.batch;
   const wide = useWide();
   const swipe = useSwipe(
     (direction) => (direction === 'right' ? actions.onUsedUp(batch) : actions.onThrowAway(batch)),
     {
-      mouse: !wide,
+      mouse: !wide && !selectionMode,
     },
   );
+  const longPressTimer = useRef<number | null>(null);
+  const longPressed = useRef(false);
+  const cancelLongPress = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
   const amount = rowAmount(batch.quantity, batch.unit);
   const location = locationLabel(batch.location);
+  const needsAttention = NeedsAttention.includes(item.status);
   const description =
     str(
       'row_description',
@@ -132,22 +168,60 @@ function PurchaseRow({
 
   return (
     <div
-      className={`sn-segment sn-pantry-row ${highlight ? 'sn-remote-highlight' : ''} ${selected ? 'sn-pantry-row--selected' : ''}`}
+      className={`sn-segment sn-pantry-row ${highlight ? 'sn-remote-highlight' : ''} ${selected ? 'sn-pantry-row--selected' : ''} ${multiSelected ? 'sn-pantry-row--multi-selected' : ''}`}
       data-testid={`pantry_item_${batch.id}`}
       data-remote={highlight || undefined}
     >
-      {swipe.dx !== 0 && <SwipeBackground direction={swipe.dx > 0 ? 'usedUp' : 'throwAway'} />}
-      <div className="sn-pantry-row__front" style={swipe.style} {...swipe.handlers}>
+      {!selectionMode && swipe.dx !== 0 && <SwipeBackground direction={swipe.dx > 0 ? 'usedUp' : 'throwAway'} />}
+      <div
+        className="sn-pantry-row__front"
+        style={selectionMode ? undefined : swipe.style}
+        {...(selectionMode ? {} : swipe.handlers)}
+      >
         <button
           type="button"
           className="sn-pantry-row__main m3-state"
           aria-label={description}
           aria-current={selected ? 'true' : undefined}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !onToggleSelect) return;
+            longPressed.current = false;
+            cancelLongPress();
+            longPressTimer.current = window.setTimeout(() => {
+              longPressed.current = true;
+              onToggleSelect(batch);
+            }, LONG_PRESS_MS);
+          }}
+          onPointerMove={cancelLongPress}
+          onPointerUp={cancelLongPress}
+          onPointerCancel={cancelLongPress}
           onClick={() => {
-            if (!swipe.wasDragged()) onOpen(item);
+            if (longPressed.current) {
+              longPressed.current = false;
+              return;
+            }
+            if (selectionMode) {
+              onToggleSelect?.(batch);
+              return;
+            }
+            if (!swipe.wasDragged()) {
+              onToggleQty?.(null);
+              onOpen(item);
+            }
           }}
         >
-          <StatusTile tone={tone(item.status)} icon={statusIcon(item.status)} />
+          {selectionMode ? (
+            <span className="sn-pantry-row__check" onClick={(e) => e.stopPropagation()}>
+              <Checkbox
+                checked={multiSelected}
+                aria-label={item.name}
+                onCheckedChange={() => onToggleSelect?.(batch)}
+                data-testid={`select_check_${batch.id}`}
+              />
+            </span>
+          ) : (
+            <StatusTile tone={tone(item.status)} icon={statusIcon(item.status)} />
+          )}
           <span className="sn-pantry-row__text">
             <NameLine name={item.name} low={item.isLow} pending={batch.pendingSync} />
             <SecondLine
@@ -159,10 +233,19 @@ function PurchaseRow({
             />
             {batch.note && <span className="sn-pantry-row__note t-body-small c-on-surface-variant">{batch.note}</span>}
           </span>
-          {amount && <span className="sn-pantry-row__amount t-row-title">{amount}</span>}
         </button>
+        {amount && !selectionMode && (
+          <QuantityPill
+            batch={batch}
+            amount={amount}
+            expanded={qtyExpanded}
+            onToggle={() => onToggleQty?.(qtyExpanded ? null : batch.id)}
+            onMinus={() => actions.onMinus(batch)}
+            onPlus={() => actions.onPlus(batch)}
+          />
+        )}
         {/* With a mouse there is no swipe: its two actions show on hover or focus in a wide window (DESIGN 18.9). */}
-        {wide && (
+        {wide && !selectionMode && (
           <span className="sn-row-actions">
             <IconButton
               icon="round/done"
@@ -178,9 +261,67 @@ function PurchaseRow({
             />
           </span>
         )}
-        <PurchaseMenu batch={batch} isStaple={item.product?.autoAddToGrocery === true} actions={actions} />
+        {!selectionMode && (
+          <PurchaseMenu
+            batch={batch}
+            isStaple={item.product?.autoAddToGrocery === true}
+            needsAttention={needsAttention}
+            actions={actions}
+            onSelect={onToggleSelect ? () => onToggleSelect(batch) : undefined}
+          />
+        )}
       </div>
     </div>
+  );
+}
+
+/** Tappable quantity pill ("× 3", "500 g") that expands inline into quick -1 / +1 buttons. */
+function QuantityPill({
+  batch,
+  amount,
+  expanded,
+  onToggle,
+  onMinus,
+  onPlus,
+}: {
+  batch: StockBatch;
+  amount: string;
+  expanded: boolean;
+  onToggle: () => void;
+  onMinus: () => void;
+  onPlus: () => void;
+}) {
+  if (expanded) {
+    return (
+      <span className="sn-pantry-row__amount sn-qty-stepper" data-testid={`qty_stepper_${batch.id}`}>
+        <IconButton
+          icon="round/remove"
+          label={str('action_minus_one')}
+          data-testid={`qty_minus_${batch.id}`}
+          onClick={onMinus}
+        />
+        <button type="button" className="sn-qty-stepper__val t-row-title" onClick={onToggle}>
+          {amount}
+        </button>
+        <IconButton
+          icon="round/add"
+          label={str('action_plus_one')}
+          data-testid={`qty_plus_${batch.id}`}
+          onClick={onPlus}
+        />
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="sn-pantry-row__amount sn-qty-pill t-row-title m3-state"
+      aria-label={`${amount}, ${str('pantry_adjust_quantity', batch.productName)}`}
+      data-testid={`qty_pill_${batch.id}`}
+      onClick={onToggle}
+    >
+      {amount}
+    </button>
   );
 }
 
@@ -258,7 +399,19 @@ export function Badge({ text, hidden = false }: { text: string; hidden?: boolean
   );
 }
 
-function PurchaseMenu({ batch, isStaple, actions }: { batch: StockBatch; isStaple: boolean; actions: BatchActions }) {
+function PurchaseMenu({
+  batch,
+  isStaple,
+  needsAttention,
+  actions,
+  onSelect,
+}: {
+  batch: StockBatch;
+  isStaple: boolean;
+  needsAttention: boolean;
+  actions: BatchActions;
+  onSelect?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const delta = stepDelta(batch.unit);
   const useLabel =
@@ -269,6 +422,7 @@ function PurchaseMenu({ batch, isStaple, actions }: { batch: StockBatch; isStapl
     [useLabel, actions.onMinus],
     [addLabel, actions.onPlus],
     [str('action_use_some'), actions.onUseSome],
+    ...(needsAttention ? [[str('action_still_good'), actions.onStillGood] as [string, (b: StockBatch) => void]] : []),
     ...(batch.openedOn === null
       ? [[str('action_mark_opened'), actions.onOpened] as [string, (b: StockBatch) => void]]
       : []),
@@ -278,6 +432,7 @@ function PurchaseMenu({ batch, isStaple, actions }: { batch: StockBatch; isStapl
       : []),
     [str('action_throw_away'), actions.onThrowAway],
     [str('action_move'), actions.onMove],
+    ...(onSelect ? [[str('action_select'), () => onSelect()] as [string, (b: StockBatch) => void]] : []),
   ];
   return (
     <span className="sn-anchor sn-pantry-row__menu">
@@ -334,18 +489,20 @@ export function ExpiredFoldRow({ count, shown, onToggle }: { count: number; show
 export function ThrowAwayDialog({
   name,
   showAddToGrocery = false,
+  titleOverride,
   onReason,
   onDismiss,
 }: {
   name: string;
   showAddToGrocery?: boolean;
+  titleOverride?: string;
   onReason: (r: DiscardReason, addToGrocery: boolean) => void;
   onDismiss: () => void;
 }) {
   const [addToGrocery, setAddToGrocery] = useState(false);
   return (
     <Dialog
-      title={str('throw_away_title', name)}
+      title={titleOverride ?? str('throw_away_title', name)}
       titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
@@ -457,15 +614,17 @@ export function UseSomeDialog({
 export function MoveDialog({
   batch,
   today,
+  customLocations = [],
   onMove,
   onDismiss,
 }: {
   batch: StockBatch;
   today: LocalDate;
+  customLocations?: readonly string[];
   onMove: (location: Location, quantity: number, expiryDate: LocalDate | null) => void;
   onDismiss: () => void;
 }) {
-  const options = LOCATIONS.filter((l) => l !== batch.location);
+  const options = allLocations(customLocations).filter((l) => l !== batch.location);
   const [target, setTarget] = useState<Location>(options[0]!);
   const [amountInput, setAmountInput] = useState(() => formatQuantity(batch.quantity));
   const [updateExpiry, setUpdateExpiry] = useState(true);

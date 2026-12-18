@@ -127,13 +127,19 @@ fun Location.label(): Int = when (this) {
     Location.Freezer -> R.string.location_freezer
     Location.Pantry -> R.string.location_pantry
     Location.Other -> R.string.location_other
+    else -> R.string.location_other
 }
+
+/** Localized name for built-in locations, or the household's custom name verbatim. */
+@Composable
+fun Location.displayName(): String = if (isBuiltIn) stringResource(label()) else wire
 
 fun Location.icon(): ImageVector = when (this) {
     Location.Fridge -> Icons.Outlined.Kitchen
     Location.Freezer -> Icons.Outlined.AcUnit
     Location.Pantry -> Icons.Outlined.Inventory2
     Location.Other -> Icons.Outlined.Place
+    else -> Icons.Outlined.Place
 }
 
 @StringRes

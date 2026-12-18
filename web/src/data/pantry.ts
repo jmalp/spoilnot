@@ -16,11 +16,11 @@ import { deepEqual } from '../core/deepEqual';
 import {
   categoryOf,
   dateTypeOf,
+  isBuiltinLocation,
   isPantryChange,
-  LOCATIONS,
   locationOf,
   unitOf,
-  type Location,
+  type BuiltinLocation,
   type PantryData,
   type Product,
   type StockBatch,
@@ -47,13 +47,13 @@ export const products = (hid: string) => `households/${hid}/products`;
 export const stock = (hid: string) => `households/${hid}/stock`;
 export const activity = (hid: string) => `households/${hid}/activity`;
 
-function shelfLifeMap(raw: unknown): Partial<Record<Location, number[]>> {
+function shelfLifeMap(raw: unknown): Partial<Record<BuiltinLocation, number[]>> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
-  const out: Partial<Record<Location, number[]>> = {};
+  const out: Partial<Record<BuiltinLocation, number[]>> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (LOCATIONS.includes(k as Location)) {
+    if (isBuiltinLocation(k)) {
       const list = numbers(v).filter((n) => Number.isInteger(n) && n >= 0 && n <= 3650);
-      if (list.length > 0) out[k as Location] = list.slice(-10);
+      if (list.length > 0) out[k] = list.slice(-10);
     }
   }
   return out;

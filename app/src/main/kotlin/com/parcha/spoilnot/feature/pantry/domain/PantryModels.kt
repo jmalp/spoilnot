@@ -3,16 +3,55 @@ package com.parcha.spoilnot.feature.pantry.domain
 import java.time.Instant
 import java.time.LocalDate
 
-/** Where a batch is stored. [wire] is the stored value (DESIGN 8.2). */
-enum class Location(val wire: String) {
-    Fridge("fridge"),
-    Freezer("freezer"),
-    Pantry("pantry"),
-    Other("other"),
-    ;
+/**
+ * Where a batch is stored. [wire] is the stored value (DESIGN 8.2): one of the four built-ins (`fridge`, `freezer`,
+ * `pantry`, `other`) or a household-defined custom location name (up to 30 chars, stored verbatim).
+ */
+data class Location(val wire: String) : Comparable<Location> {
+    val isBuiltIn: Boolean get() = this in entries
+
+    /** Stable test-tag name: PascalCase for built-ins (`Fridge`, `Freezer`, `Pantry`, `Other`), verbatim for custom. */
+    val name: String
+        get() = when (this) {
+            Fridge -> "Fridge"
+            Freezer -> "Freezer"
+            Pantry -> "Pantry"
+            Other -> "Other"
+            else -> wire
+        }
+
+    override fun compareTo(other: Location): Int {
+        val a = entries.indexOf(this)
+        val b = entries.indexOf(other)
+        return when {
+            a >= 0 && b >= 0 -> a.compareTo(b)
+            a >= 0 -> -1
+            b >= 0 -> 1
+            else -> NaturalOrder.compare(this.wire, other.wire)
+        }
+    }
 
     companion object {
-        fun fromWire(value: String?) = entries.firstOrNull { it.wire == value } ?: Other
+        val Fridge = Location("fridge")
+        val Freezer = Location("freezer")
+        val Pantry = Location("pantry")
+        val Other = Location("other")
+
+        /** The four built-in storage locations in display order. */
+        val entries: List<Location> = listOf(Fridge, Freezer, Pantry, Other)
+
+        fun fromWire(value: String?): Location {
+            val clean = value?.trim().orEmpty()
+            if (clean.isEmpty()) return Other
+            return entries.firstOrNull { it.wire == clean }
+                ?: Location(clean.take(40))
+        }
+
+        fun custom(name: String): Location = fromWire(name)
+
+        /** Built-ins followed by any household custom locations. */
+        fun all(customLocations: List<String>): List<Location> =
+            entries + customLocations.map(::custom).filterNot { it.isBuiltIn }.distinct()
     }
 }
 

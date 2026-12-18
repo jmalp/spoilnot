@@ -153,6 +153,42 @@ export function PantryScreen({
     useMemo(() => grocery.observeCachedLists(hid).pipe(catchError(() => of([]))), [grocery, hid]),
     [],
   );
+  const customLocations = useObservable(
+    useMemo(
+      () =>
+        households.observeHousehold(hid).pipe(
+          map((h) => h?.customLocations ?? []),
+          catchError(() => of([] as string[])),
+        ),
+      [households, hid],
+    ),
+    [] as string[],
+  );
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkThrowing, setBulkThrowing] = useState(false);
+  const [expandedQtyId, setExpandedQtyId] = useState<string | null>(null);
+  const liveBatchIds = useMemo(
+    () => new Set((data?.batches ?? []).filter((b) => b.quantity > 0).map((b) => b.id)),
+    [data],
+  );
+  const activeSelected = useMemo(() => selectedIds.filter((id) => liveBatchIds.has(id)), [selectedIds, liveBatchIds]);
+  const selectionMode = activeSelected.length > 0;
+  const selectedBatches = useMemo(() => {
+    const set = new Set(activeSelected);
+    return (data?.batches ?? []).filter((b) => set.has(b.id) && b.quantity > 0);
+  }, [activeSelected, data]);
+  const toggleSelect = useCallback((b: StockBatch) => {
+    setExpandedQtyId(null);
+    setSelectedIds((prev) => (prev.includes(b.id) ? prev.filter((id) => id !== b.id) : [...prev, b.id]));
+  }, []);
+  useEffect(() => {
+    if (!selectionMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedIds([]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectionMode]);
   const resolveTargetListId = useCallback(
     async (preferredListId: string | null = null) => {
       const lists = await firstValueFrom(
@@ -194,6 +230,11 @@ export function PantryScreen({
       onThrowAway: setThrowing,
       onMove: setMoving,
       onOpened: setOpening,
+      onStillGood: (b) =>
+        act(
+          () => pantryService.snooze(hid, actor, b, 3),
+          () => str('undo_still_good', b.productName),
+        ),
     }),
     [act, pantryService, groceryService, resolveTargetListId, hid, actor],
   );
@@ -294,6 +335,7 @@ export function PantryScreen({
       today={today}
       imperialFirst={me.units === 'imperial'}
       groceryLists={cachedLists}
+      customLocations={customLocations}
       paneHost={wide && !empty ? asideHost : null}
       onDismiss={dismissEdit}
       onSave={(edit) => {
@@ -351,7 +393,7 @@ export function PantryScreen({
         </>
       }
       fab={
-        !wide && data && !empty ? (
+        !wide && data && !empty && !selectionMode ? (
           <Fab
             icon="round/add"
             label={str('action_add_item')}
@@ -382,33 +424,118 @@ export function PantryScreen({
         </div>
       ) : (
         <>
-          <div className="sn-pantry-search sn-pantry-search--look">
-            <SearchField
-              value={query.search}
-              onValueChange={(search) => setQuery({ ...query, search })}
-              placeholder={str('pantry_search')}
-              clearLabel={str('action_cancel')}
-              testId="pantry_search"
-              title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
-              {...shortcutProps(SHORTCUTS.search, wide)}
-            />
-          </div>
-          <div className="sn-filter-row sn-filter-row--look">
-            {/* No All chip: everything is the default, and tapping the chosen filter again goes back to it. */}
-            {FILTERS.map(([filter, label]) => {
-              const location = filterLocation(filter);
-              return (
-                <SpoilNotFilterChip
-                  key={filter}
-                  label={str(label)}
-                  selected={query.filter === filter}
-                  icon={location ? locationIcon(location) : undefined}
-                  data-testid={`pantry_filter_${filter}`}
-                  onClick={() => setQuery({ ...query, filter: query.filter === filter ? 'all' : filter })}
+          {selectionMode ? (
+            <div className="sn-selection-bar" data-testid="pantry_selection_bar">
+              <div className="sn-selection-bar__top">
+                <IconButton
+                  icon="round/close"
+                  label={str('action_clear_selection')}
+                  data-testid="selection_clear"
+                  onClick={() => setSelectedIds([])}
                 />
-              );
-            })}
-          </div>
+                <span className="t-card-title">
+                  {plural('pantry_selected_count', activeSelected.length, activeSelected.length)}
+                </span>
+              </div>
+              <div className="sn-selection-bar__actions">
+                <Button
+                  variant="tonal"
+                  icon="round/done"
+                  data-testid="bulk_used_up"
+                  onClick={() => {
+                    const batchList = selectedBatches;
+                    setSelectedIds([]);
+                    act(
+                      () => pantryService.usedUpAll(hid, actor, batchList),
+                      () => plural('undo_used_up_bulk', batchList.length, batchList.length),
+                    );
+                  }}
+                >
+                  {str('action_used_up')}
+                </Button>
+                <Button
+                  variant="tonal"
+                  icon="round/delete_outline"
+                  data-testid="bulk_throw_away"
+                  onClick={() => setBulkThrowing(true)}
+                >
+                  {str('action_throw_away')}
+                </Button>
+                <Button
+                  variant="tonal"
+                  icon="outlined/ac_unit"
+                  data-testid="bulk_move_freezer"
+                  onClick={() => {
+                    const movable = selectedBatches.filter((b) => b.location !== 'freezer');
+                    setSelectedIds([]);
+                    if (movable.length === 0) return;
+                    act(
+                      () => pantryService.moveAll(hid, actor, movable, 'freezer'),
+                      () => plural('undo_moved_bulk', movable.length, movable.length, locationLabel('freezer')),
+                    );
+                  }}
+                >
+                  {str('action_move_to_freezer')}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="sn-pantry-search sn-pantry-search--look">
+                <SearchField
+                  value={query.search}
+                  onValueChange={(search) => setQuery({ ...query, search })}
+                  placeholder={str('pantry_search')}
+                  clearLabel={str('action_cancel')}
+                  testId="pantry_search"
+                  title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
+                  {...shortcutProps(SHORTCUTS.search, wide)}
+                />
+              </div>
+              <div className="sn-filter-row sn-filter-row--look">
+                {/* No All chip: everything is the default, and tapping the chosen filter again goes back to it. */}
+                {FILTERS.slice(0, 4).map(([filter, label]) => {
+                  const location = filterLocation(filter);
+                  const isSelected = !query.customLocation && query.filter === filter;
+                  return (
+                    <SpoilNotFilterChip
+                      key={filter}
+                      label={str(label)}
+                      selected={isSelected}
+                      icon={location ? locationIcon(location) : undefined}
+                      data-testid={`pantry_filter_${filter}`}
+                      onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
+                    />
+                  );
+                })}
+                {customLocations.map((loc) => {
+                  const isSelected = query.customLocation === loc;
+                  return (
+                    <SpoilNotFilterChip
+                      key={`custom_${loc}`}
+                      label={loc}
+                      selected={isSelected}
+                      icon="outlined/place"
+                      data-testid={`pantry_filter_custom_${loc}`}
+                      onClick={() => setQuery({ ...query, filter: 'all', customLocation: isSelected ? null : loc })}
+                    />
+                  );
+                })}
+                {FILTERS.slice(4).map(([filter, label]) => {
+                  const isSelected = !query.customLocation && query.filter === filter;
+                  return (
+                    <SpoilNotFilterChip
+                      key={filter}
+                      label={str(label)}
+                      selected={isSelected}
+                      data-testid={`pantry_filter_${filter}`}
+                      onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
+                    />
+                  );
+                })}
+              </div>
+            </>
+          )}
           <PantryList
             groups={groups}
             query={query}
@@ -417,6 +544,10 @@ export function PantryScreen({
             actions={actions}
             onOpen={onOpen}
             selectedId={wide && editing ? editing.batch.id : null}
+            selectedIds={activeSelected}
+            onToggleSelect={toggleSelect}
+            expandedQtyId={selectionMode ? null : expandedQtyId}
+            onToggleQty={setExpandedQtyId}
           />
         </>
       )}
@@ -428,6 +559,7 @@ export function PantryScreen({
           imperialFirst={me.units === 'imperial'}
           prefill={adding.prefill}
           groceryLists={cachedLists}
+          customLocations={customLocations}
           onDismiss={() => setAdding(null)}
           onSave={(draft) => {
             void pantryService.add(hid, actor, draft, data).then(
@@ -449,6 +581,21 @@ export function PantryScreen({
         />
       )}
       {editSheet}
+      {bulkThrowing && selectedBatches.length > 0 && (
+        <ThrowAwayDialog
+          name=""
+          titleOverride={plural('throw_away_bulk_title', selectedBatches.length, selectedBatches.length)}
+          onReason={(reason) => {
+            const batchList = selectedBatches;
+            setSelectedIds([]);
+            act(
+              () => pantryService.throwAwayAll(hid, actor, batchList, reason),
+              () => plural('undo_thrown_away_bulk', batchList.length, batchList.length),
+            );
+          }}
+          onDismiss={() => setBulkThrowing(false)}
+        />
+      )}
       {throwing && (
         <ThrowAwayDialog
           name={throwing.productName}
@@ -483,6 +630,7 @@ export function PantryScreen({
         <MoveDialog
           batch={moving}
           today={today}
+          customLocations={customLocations}
           onMove={(location, quantity, expiryDate) =>
             act(
               () => pantryService.move(hid, actor, moving, location, quantity, expiryDate),
@@ -538,6 +686,10 @@ function PantryList({
   actions,
   onOpen,
   selectedId,
+  selectedIds = [],
+  onToggleSelect,
+  expandedQtyId = null,
+  onToggleQty,
 }: {
   groups: PantryItemGroup[];
   query: PantryQuery;
@@ -547,7 +699,13 @@ function PantryList({
   onOpen: (item: PantryItem) => void;
   /** The batch open in the Edit pane (DESIGN 18.9). */
   selectedId: string | null;
+  selectedIds?: readonly string[];
+  onToggleSelect?: (b: StockBatch) => void;
+  expandedQtyId?: string | null;
+  onToggleQty?: (batchId: string | null) => void;
 }) {
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectionMode = selectedIds.length > 0;
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   // The rows are held with the query that picked them and every batch, so all of them change at once (Android's
   // ShownRows).
@@ -599,6 +757,11 @@ function PantryList({
                     onOpen={onOpen}
                     highlight={remote.has(line.key)}
                     selected={line.item.kind === 'purchase' && line.item.batch.id === selectedId}
+                    selectionMode={selectionMode}
+                    multiSelected={line.item.kind === 'purchase' && selectedSet.has(line.item.batch.id)}
+                    onToggleSelect={onToggleSelect}
+                    qtyExpanded={line.item.kind === 'purchase' && line.item.batch.id === expandedQtyId}
+                    onToggleQty={onToggleQty}
                   />
                 ),
               )}

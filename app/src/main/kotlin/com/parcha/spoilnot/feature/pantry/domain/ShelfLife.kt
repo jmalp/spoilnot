@@ -26,7 +26,7 @@ object ShelfLife {
         added: LocalDate,
         expiry: LocalDate?,
     ): Map<Location, List<Int>> {
-        if (expiry == null) return byLocation
+        if (expiry == null || !location.isBuiltIn) return byLocation
         val days = ExpiryStatus.daysUntil(expiry, added)
         if (days < 0 || days > MAX_DAYS) return byLocation
         val updated = (byLocation[location].orEmpty() + days.toInt()).takeLast(WINDOW)
@@ -64,6 +64,8 @@ object ShelfLife {
         }
 
         Location.Other -> null
+
+        else -> null
     }
 
     /** Best learned shelf life for [product] in [location], preferring location-specific history. */

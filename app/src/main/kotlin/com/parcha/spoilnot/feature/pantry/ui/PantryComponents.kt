@@ -1,6 +1,8 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,21 +19,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
@@ -88,6 +95,7 @@ import com.parcha.spoilnot.core.designsystem.theme.StatusTone
 import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
 import com.parcha.spoilnot.feature.pantry.domain.Location
+import com.parcha.spoilnot.feature.pantry.domain.NeedsAttention
 import com.parcha.spoilnot.feature.pantry.domain.PantryItem
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.ShelfLife
@@ -106,12 +114,14 @@ data class BatchActions(
     val onOpened: (StockBatch) -> Unit = {},
     val onUseSome: (StockBatch) -> Unit = {},
     val onUsedUpAndAdd: (StockBatch) -> Unit = {},
+    /** Quick snooze (+3 days) for expired or soon-expiring batches. */
+    val onStillGood: (StockBatch) -> Unit = {},
 )
 
 /**
  * One purchase (beta feedback) as a row of its group (DESIGN 19.5, 19.6): the status tile, the name, the status in
- * words and the location, the amount. Tap to edit; swipe right to use up, left to throw away; the menu has the same
- * actions plus one less, one more and Move. An Out staple's row adds stock. [position] gives its corners.
+ * words and the location, the amount. Tap to edit; long-press to multi-select; tap the quantity pill for inline -1/+1;
+ * swipe right to use up, left to throw away; the menu has the same actions plus one less, one more, Still good and Move.
  */
 @Composable
 fun PantryItemRow(
@@ -121,9 +131,29 @@ fun PantryItemRow(
     onOpen: (PantryItem) -> Unit,
     modifier: Modifier = Modifier,
     position: SegmentPosition = SegmentPosition.Only,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: (StockBatch) -> Unit = {},
+    onStartSelect: (StockBatch) -> Unit = {},
+    qtyExpanded: Boolean = false,
+    onToggleQty: (String?) -> Unit = {},
 ) {
     when (item) {
-        is PantryItem.Purchase -> PurchaseRow(item, today, actions, onOpen, modifier, position)
+        is PantryItem.Purchase -> PurchaseRow(
+            item = item,
+            today = today,
+            actions = actions,
+            onOpen = onOpen,
+            modifier = modifier,
+            position = position,
+            selectionMode = selectionMode,
+            selected = selected,
+            onToggleSelect = onToggleSelect,
+            onStartSelect = onStartSelect,
+            qtyExpanded = qtyExpanded,
+            onToggleQty = onToggleQty,
+        )
+
         is PantryItem.Out -> OutRow(item, onOpen, modifier, position)
     }
 }
@@ -136,6 +166,12 @@ private fun PurchaseRow(
     onOpen: (PantryItem) -> Unit,
     modifier: Modifier,
     position: SegmentPosition,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onToggleSelect: (StockBatch) -> Unit,
+    onStartSelect: (StockBatch) -> Unit,
+    qtyExpanded: Boolean,
+    onToggleQty: (String?) -> Unit,
 ) {
     val batch = item.batch
     val haptics = LocalHapticFeedback.current
@@ -143,8 +179,9 @@ private fun PurchaseRow(
     val swipe = rememberSwipeToDismissBoxState()
     LaunchedEffect(batch.id, batch.quantity) { swipe.reset() }
     val amount = rowAmount(batch.quantity, batch.unit)
-    val location = stringResource(batch.location.label())
+    val location = batch.location.displayName()
     val status = ExpiryStatus.of(batch.expiryDate, today)
+    val needsAttention = NeedsAttention.includes(status)
     val opened = if (batch.openedOn != null) stringResource(R.string.row_opened_suffix) else ""
     val description = stringResource(
         R.string.row_description,
@@ -169,6 +206,8 @@ private fun PurchaseRow(
     Box(modifier.fillMaxWidth().testTag("pantry_item_${batch.id}")) {
         SwipeToDismissBox(
             state = swipe,
+            enableDismissFromStartToEnd = !selectionMode,
+            enableDismissFromEndToStart = !selectionMode,
             backgroundContent = { SwipeBackground(swipe.dismissDirection, shape) },
             onDismiss = { direction ->
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -183,32 +222,74 @@ private fun PurchaseRow(
             val usedUpLabel = stringResource(R.string.action_used_up)
             val throwAwayLabel = stringResource(R.string.action_throw_away)
             val moveLabel = stringResource(R.string.action_move)
-            // The row's surface is opaque, so the swipe background only shows where the row has moved away. The
-            // sentence names the node TalkBack activates, as on Out rows; ⋮ stays its own stop.
+            val selectLabel = stringResource(R.string.action_select)
+            val rowColor = if (selected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            } else {
+                SpoilNotSurfaces.current.row
+            }
             ListSegment(
                 position = position,
-                onClick = { onOpen(item) },
-                onClickLabel = stringResource(R.string.action_edit),
-                modifier = Modifier.semantics {
-                    contentDescription = description
-                    customActions = listOf(
-                        CustomAccessibilityAction(usedUpLabel) {
-                            actions.onUsedUp(batch)
-                            true
-                        },
-                        CustomAccessibilityAction(throwAwayLabel) {
-                            actions.onThrowAway(batch)
-                            true
-                        },
-                        CustomAccessibilityAction(moveLabel) {
-                            actions.onMove(batch)
-                            true
+                color = rowColor,
+                onClick = {
+                    if (selectionMode) {
+                        onToggleSelect(batch)
+                    } else {
+                        onToggleQty(null)
+                        onOpen(item)
+                    }
+                },
+                onClickLabel = stringResource(if (selectionMode) R.string.action_select else R.string.action_edit),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (selectionMode) onToggleSelect(batch) else onStartSelect(batch)
+                },
+                onLongClickLabel = selectLabel,
+                modifier = Modifier
+                    .then(
+                        if (selected) {
+                            Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                        } else {
+                            Modifier
                         },
                     )
-                },
-                contentPadding = PaddingValues(start = 12.dp, top = 10.dp, bottom = 10.dp),
+                    .semantics {
+                        contentDescription = description
+                        customActions = listOf(
+                            CustomAccessibilityAction(usedUpLabel) {
+                                actions.onUsedUp(batch)
+                                true
+                            },
+                            CustomAccessibilityAction(throwAwayLabel) {
+                                actions.onThrowAway(batch)
+                                true
+                            },
+                            CustomAccessibilityAction(moveLabel) {
+                                actions.onMove(batch)
+                                true
+                            },
+                            CustomAccessibilityAction(selectLabel) {
+                                onStartSelect(batch)
+                                true
+                            },
+                        )
+                    },
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    top = 10.dp,
+                    bottom = 10.dp,
+                    end = if (selectionMode) 12.dp else 0.dp,
+                ),
             ) {
-                StatusTile(status.tone(), status.icon())
+                if (selectionMode) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onToggleSelect(batch) },
+                        modifier = Modifier.testTag("select_check_${batch.id}"),
+                    )
+                } else {
+                    StatusTile(status.tone(), status.icon())
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     NameLine(item.name, low = item.isLow, pending = batch.pendingSync)
                     Text(
@@ -226,8 +307,92 @@ private fun PurchaseRow(
                         )
                     }
                 }
-                if (!large) amount?.let { Text(it, style = AmountStyle) }
-                PurchaseMenu(batch, isStaple = item.product?.autoAddToGrocery == true, actions = actions)
+                if (!large && amount != null && !selectionMode) {
+                    QuantityPill(
+                        batch = batch,
+                        amount = amount,
+                        expanded = qtyExpanded,
+                        onToggle = { onToggleQty(if (qtyExpanded) null else batch.id) },
+                        onMinus = { actions.onMinus(batch) },
+                        onPlus = { actions.onPlus(batch) },
+                    )
+                }
+                if (!selectionMode) {
+                    PurchaseMenu(
+                        batch = batch,
+                        isStaple = item.product?.autoAddToGrocery == true,
+                        needsAttention = needsAttention,
+                        actions = actions,
+                        onSelect = { onStartSelect(batch) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Tappable quantity pill ("× 3", "500 g") that expands inline into quick -1 / +1 buttons. */
+@Composable
+private fun QuantityPill(
+    batch: StockBatch,
+    amount: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+) {
+    val pillShape = RoundedCornerShape(999.dp)
+    if (expanded) {
+        Surface(
+            shape = pillShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.testTag("qty_stepper_${batch.id}"),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onMinus,
+                    modifier = Modifier.size(40.dp).testTag("qty_minus_${batch.id}"),
+                ) {
+                    Icon(
+                        Icons.Rounded.Remove,
+                        contentDescription = stringResource(R.string.action_minus_one),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Text(
+                    amount,
+                    style = AmountStyle,
+                    modifier = Modifier
+                        .clickable(onClick = onToggle)
+                        .padding(horizontal = 4.dp),
+                )
+                IconButton(
+                    onClick = onPlus,
+                    modifier = Modifier.size(40.dp).testTag("qty_plus_${batch.id}"),
+                ) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.action_plus_one),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    } else {
+        val adjustDesc = stringResource(R.string.pantry_adjust_quantity, batch.productName)
+        Surface(
+            onClick = onToggle,
+            shape = pillShape,
+            color = SpoilNotSurfaces.current.field,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .heightIn(min = 36.dp)
+                .semantics { contentDescription = "$amount, $adjustDesc" }
+                .testTag("qty_pill_${batch.id}"),
+        ) {
+            Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                Text(amount, style = AmountStyle)
             }
         }
     }
@@ -241,7 +406,7 @@ private fun OutRow(item: PantryItem.Out, onOpen: (PantryItem) -> Unit, modifier:
     val secondLine = secondLine(
         status = stringResource(R.string.badge_out),
         tone = StatusTone.Expired,
-        rest = listOf(stringResource(product.defaultLocation.label())),
+        rest = listOf(product.defaultLocation.displayName()),
     )
     ListSegment(
         position = position,
@@ -354,7 +519,13 @@ internal fun ExpiredFoldRow(
 
 /** Every swipe has a menu equivalent (DESIGN 6.8), plus unit-aware step, Use some, and Move. */
 @Composable
-private fun PurchaseMenu(batch: StockBatch, isStaple: Boolean, actions: BatchActions) {
+private fun PurchaseMenu(
+    batch: StockBatch,
+    isStaple: Boolean,
+    needsAttention: Boolean,
+    actions: BatchActions,
+    onSelect: () -> Unit,
+) {
     var menu by rememberSaveable { mutableStateOf(false) }
     val delta = batch.unit.stepDelta()
     val useLabel = if (batch.unit == QuantityUnit.Pieces) {
@@ -380,11 +551,13 @@ private fun PurchaseMenu(batch: StockBatch, isStaple: Boolean, actions: BatchAct
                 useLabel to actions.onMinus,
                 addLabel to actions.onPlus,
                 stringResource(R.string.action_use_some) to actions.onUseSome,
+                (stringResource(R.string.action_still_good) to actions.onStillGood).takeIf { needsAttention },
                 (stringResource(R.string.action_mark_opened) to actions.onOpened).takeIf { batch.openedOn == null },
                 stringResource(R.string.action_used_up) to actions.onUsedUp,
                 (stringResource(R.string.action_used_up_and_add) to actions.onUsedUpAndAdd).takeIf { !isStaple },
                 stringResource(R.string.action_throw_away) to actions.onThrowAway,
                 stringResource(R.string.action_move) to actions.onMove,
+                stringResource(R.string.action_select) to { _: StockBatch -> onSelect() },
             ).forEach { (label, action) ->
                 DropdownMenuItem(
                     text = { Text(label) },
@@ -450,12 +623,15 @@ fun ThrowAwayDialog(
     showAddToGrocery: Boolean,
     onConfirm: (DiscardReason, Boolean) -> Unit,
     onDismiss: () -> Unit,
+    titleOverride: String? = null,
 ) {
     var addToGrocery by rememberSaveable { mutableStateOf(false) }
     val rowColor = SpoilNotSurfaces.current.dialogRow
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.throw_away_title, name), style = SpoilNotText.DialogTitle) },
+        title = {
+            Text(titleOverride ?: stringResource(R.string.throw_away_title, name), style = SpoilNotText.DialogTitle)
+        },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -596,9 +772,11 @@ fun MoveDialog(
     today: LocalDate,
     onMove: (Location, Double, LocalDate?) -> Unit,
     onDismiss: () -> Unit,
+    customLocations: List<String> = emptyList(),
 ) {
-    val options = Location.entries.filter { it != batch.location }
-    var target by rememberSaveable { mutableStateOf(options.first()) }
+    val options = Location.all(customLocations).filter { it != batch.location }
+    var targetWire by rememberSaveable { mutableStateOf(options.first().wire) }
+    val target = Location.fromWire(targetWire)
     var amountInput by rememberSaveable { mutableStateOf(formatQuantity(batch.quantity)) }
     var updateExpiry by rememberSaveable { mutableStateOf(true) }
     var submitted by rememberSaveable { mutableStateOf(false) }
@@ -626,7 +804,7 @@ fun MoveDialog(
                                 .clip(shape)
                                 .background(rowColor)
                                 .selectable(selected = option == target, role = Role.RadioButton, onClick = {
-                                    target = option
+                                    targetWire = option.wire
                                 })
                                 .heightIn(min = ListSegmentMinHeightOneLine)
                                 .padding(horizontal = 16.dp)
@@ -636,7 +814,7 @@ fun MoveDialog(
                         ) {
                             RadioButton(selected = option == target, onClick = null)
                             Text(
-                                stringResource(option.label()),
+                                option.displayName(),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,

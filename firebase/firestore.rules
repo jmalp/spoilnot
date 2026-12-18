@@ -150,15 +150,18 @@ service cloud.firestore {
       allow read: if isMember(hid);
       allow create: if signedIn() && request.resource.data.ownerUid == me()
         && s(request.resource.data.name, 1, 60)
-        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'inviteCode', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'inviteCode', 'schemaVersion', 'customLocations', 'createdAt', 'updatedAt'])
+        && optStrList(request.resource.data, 'customLocations', 6, 6 * 30)
         && existsAfter(memberPath(hid, me()));
       // An ownership transfer makes the new owner's role owner and the old owner's role member in the same batch, so
-      // there is always exactly one owner.
-      allow update: if isOwner(hid) && s(request.resource.data.name, 1, 60) && (
+      // there is always exactly one owner. Any member may manage custom storage locations (up to 6).
+      allow update: if (isOwner(hid) && s(request.resource.data.name, 1, 60) && (
            onlyChanges(['name', 'inviteCode', 'updatedAt'])
         || (onlyChanges(['ownerUid', 'updatedAt'])                       // ownership transfer
             && getAfter(memberPath(hid, request.resource.data.ownerUid)).data.role == 'owner'
-            && getAfter(memberPath(hid, me())).data.role == 'member'));
+            && getAfter(memberPath(hid, me())).data.role == 'member')))
+        || (isMember(hid) && onlyChanges(['customLocations', 'updatedAt'])
+            && optStrList(request.resource.data, 'customLocations', 6, 6 * 30));
       allow delete: if isOwner(hid);
 
       match /members/{uid} {
@@ -244,7 +247,7 @@ service cloud.firestore {
             && s(d.name, 1, 80)
             && optS(d, 'nameKey', 0, 200)
             && optS(d, 'category', 1, 40) && optS(d, 'unit', 1, 20)
-            && (d.get('defaultLocation', null) == null || d.defaultLocation in ['fridge', 'freezer', 'pantry', 'other'])
+            && optS(d, 'defaultLocation', 1, 40)
             && optNum(d, 'minQuantity', 1000000000) && optNum(d, 'buyQuantity', 1000000000)
             && optNum(d, 'lastAddedQuantity', 1000000000)
             && optBool(d, 'autoAddToGrocery') && optBool(d, 'restockArmed')
@@ -274,7 +277,7 @@ service cloud.firestore {
             // last -1 can meet below 0; such a batch is hidden and removed like one at 0 (invariant 1).
             && d.quantity is number && d.quantity >= -1000000000 && d.quantity <= 1000000000
             && optDate(d, 'expiryDate')
-            && d.location in ['fridge', 'freezer', 'pantry', 'other']
+            && s(d.location, 1, 40)
             && d.dateType in ['use_by', 'best_before']
             && optS(d, 'note', 0, 500)
             // After v1 (DESIGN 5.2): when an opened batch was opened.

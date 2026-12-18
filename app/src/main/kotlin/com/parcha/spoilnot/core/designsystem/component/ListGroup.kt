@@ -1,6 +1,8 @@
 package com.parcha.spoilnot.core.designsystem.component
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -81,12 +83,15 @@ val ListSegmentMinHeightOneLine = 56.dp
  * sentence for screen readers (DESIGN 6.8), and [onClickLabel] says what a tap does ("double tap to Edit"). Inside a
  * highlight card pass the nested row color and [SpoilNotCorners.NestedOuter].
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ListSegment(
     position: SegmentPosition,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     color: Color = SpoilNotSurfaces.current.row,
     outerCorner: Dp = SpoilNotCorners.GroupOuter,
     minHeight: Dp = ListSegmentMinHeight,
@@ -95,10 +100,17 @@ fun ListSegment(
 ) {
     val shape = segmentShape(position, outer = outerCorner)
     // Clipped before the click, so the ripple keeps to the row's corners.
-    val click = if (onClick != null) {
-        Modifier.clip(shape).clickable(onClickLabel = onClickLabel, onClick = onClick)
-    } else {
-        Modifier
+    val click = when {
+        onClick != null && onLongClick != null -> Modifier.clip(shape).combinedClickable(
+            onClickLabel = onClickLabel,
+            onClick = onClick,
+            onLongClickLabel = onLongClickLabel,
+            onLongClick = onLongClick,
+        )
+
+        onClick != null -> Modifier.clip(shape).clickable(onClickLabel = onClickLabel, onClick = onClick)
+
+        else -> Modifier
     }
     Surface(
         modifier.fillMaxWidth().then(click),

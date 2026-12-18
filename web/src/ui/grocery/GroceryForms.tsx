@@ -36,6 +36,7 @@ export function AddToPantrySheet({
   imperialFirst,
   draft,
   rememberedSkipped = new Set(),
+  customLocations = [],
   onDraft,
   onConfirm,
   onDismiss,
@@ -47,6 +48,7 @@ export function AddToPantrySheet({
   draft: AddToPantryDraft;
   /** Normalized grocery nameKeys previously skipped on this device (pre-checked as Skip). */
   rememberedSkipped?: ReadonlySet<string>;
+  customLocations?: readonly string[];
   onDraft: (change: (draft: AddToPantryDraft) => AddToPantryDraft) => void;
   onConfirm: (entries: PantryEntry[], skipped: GroceryItem[]) => void;
   onDismiss: () => void;
@@ -99,6 +101,7 @@ export function AddToPantrySheet({
               line={line}
               today={today}
               imperialFirst={imperialFirst}
+              customLocations={customLocations}
               onChange={(change) =>
                 onDraft((d) => AddToPantryDrafts.setEdit(d, line.item.id, { ...line.value, ...change }))
               }
@@ -140,12 +143,14 @@ function EntryRow({
   line,
   today,
   imperialFirst,
+  customLocations = [],
   onChange,
   onToggle,
 }: {
   line: EntryLine;
   today: LocalDate;
   imperialFirst: boolean;
+  customLocations?: readonly string[];
   onChange: (change: Partial<EntryEdit>) => void;
   onToggle: () => void;
 }) {
@@ -211,7 +216,11 @@ function EntryRow({
                 onChange={(expiry) => onChange({ expiry })}
                 testId={`entry_expiry_${id}`}
               />
-              <LocationChoice selected={draft.location} onPick={(location) => onChange({ location })} />
+              <LocationChoice
+                selected={draft.location}
+                customLocations={customLocations}
+                onPick={(location) => onChange({ location })}
+              />
             </>
           )}
         </div>

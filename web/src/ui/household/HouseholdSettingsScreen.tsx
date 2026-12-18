@@ -116,6 +116,21 @@ export function HouseholdSettingsScreen({ onBack }: { onBack: () => void }) {
             onRemove={(member) => setConfirm({ kind: 'remove', member })}
             onMakeOwner={(member) => setConfirm({ kind: 'transfer', member })}
           />
+          <StorageLocationsCard
+            customLocations={household.customLocations ?? []}
+            busy={action.busy}
+            onAdd={(loc) =>
+              void action.run(() => households.setCustomLocations(hid, [...(household.customLocations ?? []), loc]))
+            }
+            onRemove={(loc) =>
+              void action.run(() =>
+                households.setCustomLocations(
+                  hid,
+                  (household.customLocations ?? []).filter((x) => x !== loc),
+                ),
+              )
+            }
+          />
           {isOwner ? (
             <>
               <p className="t-body-medium c-on-surface-variant sn-household__note">{str('owner_cannot_leave')}</p>
@@ -165,6 +180,97 @@ export function HouseholdSettingsScreen({ onBack }: { onBack: () => void }) {
         />
       )}
     </DetailScaffold>
+  );
+}
+
+/** Custom storage locations (up to 6 per household), synced on the household document. */
+function StorageLocationsCard({
+  customLocations,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  customLocations: readonly string[];
+  busy: boolean;
+  onAdd: (name: string) => void;
+  onRemove: (name: string) => void;
+}) {
+  const [input, setInput] = useState('');
+  const [errorKey, setErrorKey] = useState<
+    'household_locations_duplicate' | 'household_locations_limit' | 'error_name_required' | null
+  >(null);
+  const atLimit = customLocations.length >= HouseholdRules.MAX_CUSTOM_LOCATIONS;
+  const submit = () => {
+    const check = HouseholdRules.checkNewLocation(customLocations, input);
+    if (check === 'ok') {
+      onAdd(input.trim());
+      setInput('');
+      setErrorKey(null);
+    } else if (check === 'duplicate') {
+      setErrorKey('household_locations_duplicate');
+    } else if (check === 'limit') {
+      setErrorKey('household_locations_limit');
+    } else {
+      setErrorKey('error_name_required');
+    }
+  };
+  return (
+    <section className="sn-household__section">
+      <GroupHeading text={str('household_locations_title')} />
+      <PlainCard className="sn-locations-card" data-testid="card_storage_locations">
+        <p className="t-body-medium c-on-surface-variant sn-locations-card__help">{str('household_locations_help')}</p>
+        {customLocations.length > 0 && (
+          <div className="sn-locations-card__chips">
+            {customLocations.map((loc) => (
+              <span key={loc} className="sn-location-chip t-label-large" data-testid={`custom_location_chip_${loc}`}>
+                <span>{loc}</span>
+                <IconButton
+                  icon="round/close"
+                  label={str('household_locations_remove', loc)}
+                  disabled={busy}
+                  data-testid={`remove_location_${loc}`}
+                  onClick={() => onRemove(loc)}
+                />
+              </span>
+            ))}
+          </div>
+        )}
+        {atLimit ? (
+          <p className="t-body-small c-on-surface-variant sn-locations-card__help">
+            {str('household_locations_limit')}
+          </p>
+        ) : (
+          <div className="sn-locations-card__add">
+            <TextField
+              label={str('household_locations_add')}
+              placeholder={str('household_locations_placeholder')}
+              value={input}
+              onValueChange={(v) => {
+                setInput(v.slice(0, HouseholdRules.MAX_CUSTOM_LOCATION_LENGTH));
+                setErrorKey(null);
+              }}
+              error={errorKey ? str(errorKey) : undefined}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && input.trim()) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              data-testid="field_custom_location"
+            />
+            <Button
+              primary
+              icon="round/add"
+              disabled={busy || !input.trim()}
+              data-testid="button_add_location"
+              onClick={submit}
+            >
+              {str('household_locations_add')}
+            </Button>
+          </div>
+        )}
+      </PlainCard>
+    </section>
   );
 }
 

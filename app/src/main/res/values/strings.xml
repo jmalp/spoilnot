@@ -149,6 +149,14 @@
     <string name="action_delete_household">Delete household</string>
     <string name="delete_household_title">Delete %1$s?</string>
     <string name="delete_household_body">This permanently deletes everything in the household for every member: the pantry, grocery lists, recipes, meal plan, recent activity and Your kitchen. This can\'t be undone.</string>
+    <string name="household_locations_title">Storage locations</string>
+    <string name="household_locations_help">Built-in: Fridge, Freezer, Pantry, Other. Add up to 6 extra places.</string>
+    <string name="household_locations_placeholder">e.g. Garage freezer</string>
+    <string name="household_locations_add">Add location</string>
+    <string name="household_locations_remove">Remove %1$s</string>
+    <string name="household_locations_limit">Up to 6 custom locations per household.</string>
+    <string name="household_locations_duplicate">That location already exists.</string>
+    <string name="household_locations_removed">Removed %1$s</string>
 
     <!-- Home -->
     <plurals name="home_join_requests">
@@ -266,6 +274,32 @@
     <string name="throw_away_add_to_list">Also add to grocery list</string>
     <string name="action_edit">Edit</string>
     <string name="action_move">Move</string>
+    <string name="action_still_good">Still good (+3 days)</string>
+    <string name="undo_still_good">Extended %1$s by 3 days</string>
+    <string name="action_select">Select</string>
+    <string name="action_clear_selection">Clear selection</string>
+    <string name="action_move_to_freezer">Move to Freezer</string>
+    <plurals name="pantry_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="undo_used_up_bulk">
+        <item quantity="one">Used up %1$d item</item>
+        <item quantity="other">Used up %1$d items</item>
+    </plurals>
+    <plurals name="undo_thrown_away_bulk">
+        <item quantity="one">Threw away %1$d item</item>
+        <item quantity="other">Threw away %1$d items</item>
+    </plurals>
+    <plurals name="undo_moved_bulk">
+        <item quantity="one">Moved %1$d item to %2$s</item>
+        <item quantity="other">Moved %1$d items to %2$s</item>
+    </plurals>
+    <plurals name="throw_away_bulk_title">
+        <item quantity="one">Why are you throwing %1$d item away?</item>
+        <item quantity="other">Why are you throwing %1$d items away?</item>
+    </plurals>
+    <string name="pantry_adjust_quantity">Adjust quantity for %1$s</string>
     <string name="action_mark_opened">Mark opened</string>
     <string name="pantry_opened">Opened</string>
     <string name="row_opened_suffix">, opened</string>

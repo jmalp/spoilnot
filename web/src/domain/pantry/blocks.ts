@@ -28,7 +28,11 @@ export type PantryBlock = { key: string; heading: PantryHeading | null; lines: P
  * first and Everything else.
  */
 export const isDefaultView = (query: PantryQuery): boolean =>
-  query.filter === 'all' && query.sort === 'soonestExpiry' && query.grouping === 'none' && query.search.trim() === '';
+  query.filter === 'all' &&
+  !query.customLocation &&
+  query.sort === 'soonestExpiry' &&
+  query.grouping === 'none' &&
+  query.search.trim() === '';
 
 const itemLine = (item: PantryItem): PantryLine => ({ kind: 'item', key: item.key, item });
 
