@@ -36,6 +36,7 @@ import {
   PlainCard,
   Progress,
   SearchField,
+  SHORT_MS,
   useSnackbars,
 } from '../kit';
 import { CookedSheet } from '../recipes/RecipeSheets';
@@ -505,8 +506,11 @@ export function PlanScreen({
           onDismiss={() => setShopping(false)}
           onAdded={(listName) => {
             setShopping(false);
-            snackbars.showAction(str('recipe_added_to_list', listName), str('web_action_view_list'), () =>
-              nav.showRoot('groceries'),
+            snackbars.showAction(
+              str('recipe_added_to_list', listName),
+              str('web_action_view_list'),
+              () => nav.showRoot('groceries'),
+              SHORT_MS,
             );
           }}
         />

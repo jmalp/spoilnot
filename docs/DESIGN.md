@@ -1989,27 +1989,40 @@ below 840 px, every iPhone included, nothing changes, not a pixel (every rule is
   what the swipe does (Used up and Delete with Undo, Throw away asks the reason). The whole row takes the hover tint.
   A touch screen (`hover: none`, an iPad) keeps swiping and doesn't show them; the ⋮ menu has them everywhere.
 - **Keyboard shortcuts**: "/" puts the cursor in the screen's search field (Pantry, Recipes) or Groceries' Add an
-  item, without typing a "/"; N opens Add item on Pantry (`web/src/ui/shortcuts.ts`). Neither fires while the user
-  types in a field (a text field, text area, list box or editable text; a checkbox is not one), with Command,
-  Control or Option held, while a dialog or sheet is open, or on a screen without the control. The controls name
-  their keys in their tooltip ("Search pantry (/)", "Add item (N)") and to VoiceOver (`aria-keyshortcuts`), and
-  Settings > About lists them in a Keyboard shortcuts card (wide windows only).
+  item, without typing a "/"; N opens Add item on Pantry or Add recipe on Recipes; `1`–`5` switch between the five
+  tabs (`web/src/ui/shortcuts.ts`), and `Cmd+K` / `Ctrl+K` opens the global Quick jump command palette
+  (`web/src/ui/CommandPalette.tsx`, which observes pantry, recipes, and grocery lists lazily only while open). Single-key
+  shortcuts never fire while typing in a field, with Command/Control/Option held, while a dialog or side-pane is focused,
+  or when disabled in Settings. Settings > About lists them in a Keyboard shortcuts card (wide windows only).
 - **Home**: two columns of cards: Needs attention, today's meals and Use it up on the left; Your kitchen, the grocery
-  list and Recent activity on the right; the install and join request cards across both.
-- **Pantry**: Edit item opens in a pane beside the list (up to 440 px) instead of a sheet; the list stays usable, a
-  click on another item opens that one (an unsaved edit is dropped, as when a sheet is closed), and Close (×) or
-  Escape closes it. With nothing open the pane is the side card. Add item and the other sheets stay dialogs.
+  list and Recent activity on the right; the install and join request cards across both. When the current month has no
+  activity yet, Your kitchen renders as a compact calm row instead of a full primary card with an empty ring. In wide
+  windows, Needs attention rows reveal hover/focus Used up, Still good (+3 days), and Throw away actions with Undo, and
+  the Grocery list card previews up to four unchecked items with 1-click check-off and an inline quick-add field.
+- **Pantry**: both Edit item and Add item open in the right-hand pane beside the list (up to 440 px), keeping the list
+  visible and usable; Close (×) or Escape closes the pane. In wide windows, a toolbar pairs Search with an inline Quick
+  add parser (`2 milk fridge +7d`, `web/src/domain/pantry/quickAdd.ts`) and a `Select` button (plus `Shift+Click` range
+  select). On all widths, `Needs attention` comes first in the filter row (with a mobile scroll fade), every batch row
+  shows a tappable quantity pill (`× 1` quiet pill for single-piece items), and on mobile the Add item FAB shrinks to a
+  compact icon button while scrolling.
 - **Plan**: the whole week side by side, each day a column with its slots; the row of day buttons is hidden (every
   day is on screen). Days wrap onto a second row where a column would be narrower than about 148 px (9.25 rem, so
   larger text wraps sooner). Empty slots are quieter than planned meals: a dashed outline on the page instead of a
   row, the slot's name lighter, its + grey. A meal's + sits beside its slot's name, above the meal's name, which has
   the card's whole width and up to three lines. The week's ‹ › are either side of its dates at the start of the row
   (the dates keep one width, so the arrows stay put from week to week), with Go to this week after them. Today is
-  the highlight card with its Today badge, as on a phone.
-- **Recipes**: the box on the left (40% of the column, 360 to 560 px) and the open recipe on the right. Opening
-  another recipe replaces it (`openInPane`), so Close (or the browser's Back) closes the pane; with none open the
-  pane is the side card. Edit and Cook mode take the whole window, with Back, as do recipes opened from Home or Plan.
-- **Groceries**: the aisles in two columns (in order, left to right), In cart across both.
+  the highlight card with its Today badge, as on a phone. In wide windows, meals drag-and-drop between days and slots
+  with Undo, and a collapsible `Recipes` side drawer lets users search and drag saved recipes straight onto any slot.
+- **Recipes**: the box on the left (44% of the column, 400 to 600 px) and the open recipe on the right, with a header
+  Grid / Compact list view toggle (`localStorage`). Opening another recipe replaces it (`openInPane`), so Close (or the
+  browser's Back) closes the pane; with none open the pane is the side card. Edit and Cook mode take the whole window,
+  with Back, as do recipes opened from Home or Plan. Cook Mode timers persist in `CookTimersProvider` at the shell level,
+  showing a floating pill across other tabs and `+1 min` snooze on finished timers.
+- **Groceries**: in wide windows, a compact toolbar puts Quick Add (capped at 560 px) beside store/list switcher chips,
+  the aisles flow into two columns on the left, and `In cart` stays pinned in a right-hand pane with Clear cart and
+  Add N to pantry in its header (or a calm hint when empty). On mobile (`< 840 px`), Add N to pantry docks into a bottom
+  bar above the tab bar instead of floating over grocery rows. Grocery additions from Recipes, Plan, and Pantry show
+  `View list` in their confirmation snackbar.
 - Settings and its screens, Insights and sign-in keep the phone's column, with the rail and aligned headers.
 
 `wide.spec.ts` checks the switch at 839 and 840 px (bar, sheet, rail first in the page), the rail's names, order,

@@ -110,11 +110,25 @@ export function BottomSheet(props: SheetProps) {
 /** The sheet as a pane beside a list: it takes the focus when it opens, Escape or Close closes it. */
 function PaneSheet({ label, children, onDismiss, testId }: SheetProps) {
   const ref = useRef<HTMLElement>(null);
+  const dismissRef = useRef(onDismiss);
+  useEffect(() => {
+    dismissRef.current = onDismiss;
+  }, [onDismiss]);
   useEffect(() => {
     const pane = ref.current;
     if (!pane) return;
     const field = pane.querySelector<HTMLElement>('[data-autofocus]');
     (field ?? pane).focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('dialog[open], [role="menu"]')) return;
+      event.preventDefault();
+      dismissRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
   return (
     <section

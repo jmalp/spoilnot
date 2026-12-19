@@ -16,7 +16,7 @@ import { Scaling } from '../../domain/recipes/parser';
 import { RecipeGrocery, type GroceryCandidate } from '../../domain/recipes/service';
 import { SourceUrl } from '../../domain/recipes/text';
 import { addDays } from '../../domain/time';
-import { Button, CountStepper, Icon, Menu, MenuItem, Progress, RoundIconButton, useSnackbars } from '../kit';
+import { Button, CountStepper, Icon, Menu, MenuItem, Progress, RoundIconButton, SHORT_MS, useSnackbars } from '../kit';
 import { AddItemSheet, type InitialItem } from '../pantry/ItemForm';
 import { dayTitle, slotLabel, useFirstDay } from '../plan/components';
 import { PlanRecipeDialog } from '../plan/PlanSheets';
@@ -300,8 +300,11 @@ export function RecipeDetailScreen({
             void recipeService.addToGrocery(hid, actor, list.id, recipe, chosen, pantry, list.name).then((count) => {
               setAddingToList(false);
               if (count > 0)
-                snackbars.showAction(str('recipe_added_to_list', list.name), str('web_action_view_list'), () =>
-                  nav.showRoot('groceries'),
+                snackbars.showAction(
+                  str('recipe_added_to_list', list.name),
+                  str('web_action_view_list'),
+                  () => nav.showRoot('groceries'),
+                  SHORT_MS,
                 );
             }, failed)
           }

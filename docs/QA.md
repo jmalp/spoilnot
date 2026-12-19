@@ -724,6 +724,7 @@ its Home Screen, and three accounts are ready.
 | TalkBack | Turn on TalkBack; go through Home, Pantry, a recipe and Groceries; on each, find the floating button (Add item, Add N to pantry after checking an item off, Add recipe, Cook) | Every control is announced with its name and state ("Milk, 2, expires tomorrow, fridge"); the floating buttons are read by their text ("Add item, button"), never just "Button"; every swipe action is also in a menu |
 | Small screen | The small-screen emulator | No horizontal cut-offs; sheets scroll; buttons reachable |
 | Rotation | Turn the phone sideways on each tab | Nothing breaks; content stays centered |
+| Web desktop & mobile UX | Desktop (`>= 840 px`) and iPhone PWA (`< 840 px`) | Mobile Groceries docks `Add N to pantry` cleanly above tabs; mobile Pantry FAB collapses on scroll; Pantry qty pills (`× 1`, `500 g`) expand inline; desktop Pantry side-pane Add, inline quick-add (`2 milk fridge +7d`), `Select` + `Shift+Click`; desktop Groceries sticky `In cart` pane; Plan drag-and-drop + `Recipes` drawer; Recipes Grid/List toggle; Home hover actions + Grocery card check-off/quick-add; `Cmd/Ctrl+K` Quick Jump + `1–5` tabs; Cook Mode timer pill persists across tabs with `+1 min` snooze |
 
 ## 4. Budgets (DESIGN 13.1)
 

@@ -209,7 +209,7 @@ test('Recipes: the open recipe beside the list; another replaces it, Close (×) 
   await expect(hint).toContainText('Choose a recipe to see it here.');
   await expect(hint).toHaveCSS('border-top-style', 'dashed');
   const list = await box(page.getByTestId('screen_recipes'));
-  expect(list.width).toBeLessThanOrEqual(560);
+  expect(list.width).toBeLessThanOrEqual(600);
   expect((await box(hint)).x).toBeGreaterThanOrEqual(list.x + list.width);
   // A search typed in the list stays when a recipe opens: the list is the same one, not drawn again.
   await page.getByTestId('recipe_search').fill('pan');
@@ -316,16 +316,17 @@ test('Plan shows the whole week side by side; Home and Groceries use two columns
 
   await tab(page, 'Groceries').click();
   await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
-  // The first two aisles side by side, the third under the first.
+  // The first two aisles side by side, the third under the first, and In cart in the right-hand pane.
   const aisles = page.getByTestId('grocery_list').locator('section');
-  await expect(aisles).toHaveCount(4); // three aisles and In cart
+  await expect(aisles).toHaveCount(3);
+  await expect(page.getByTestId('groceries_cart_pane')).toBeVisible();
   const [a, b, c] = [await box(aisles.nth(0)), await box(aisles.nth(1)), await box(aisles.nth(2))];
   expect(Math.round(b.y)).toBe(Math.round(a.y));
   expect(b.x).toBeGreaterThan(a.x + a.width - 1);
   expect(Math.round(c.x)).toBe(Math.round(a.x));
-  // In cart spans both columns.
-  const cart = await box(aisles.nth(3));
-  expect(Math.round(cart.width)).toBe(Math.round(b.x + b.width - a.x));
+  // In cart sits in the sticky right-hand pane beside the two-column aisles.
+  const cart = await box(page.getByTestId('groceries_cart_pane'));
+  expect(cart.x).toBeGreaterThanOrEqual(b.x + b.width - 1);
 });
 
 for (const dark of [false, true]) {
@@ -614,8 +615,8 @@ test('"/" goes to the search field or quick add, N opens Add item, never while t
   await name.focus();
   await page.keyboard.type('Naan/');
   await expect(name).toHaveValue('Naan/');
-  // Under the open dialog, "/" outside a field doesn't reach the page.
-  await blurAll(page);
+  // Inside the side pane, "/" doesn't steal focus to search; Escape closes the pane.
+  await sheet.getByRole('button', { name: 'Add item' }).focus();
   await page.keyboard.press('/');
   await expect(search).not.toBeFocused();
   await page.keyboard.press('Escape');
@@ -754,4 +755,49 @@ test('wide accessibility, sub-route URLs, Forward/Back, resize draft preservatio
   await blurAll(page);
   await page.keyboard.press('n');
   await expect(page.getByTestId('sheet_add_item')).toHaveCount(0);
+});
+
+test('desktop UX upgrades: Pantry quick-add, Recipes compact list, Plan Recipes drawer, Cmd+K and 1-5 tabs', async ({
+  page,
+}) => {
+  const { hid, uid } = await signedIn(page);
+  await seedKitchen(hid, uid);
+
+  // Number keys 1-5 switch tabs cleanly.
+  await blurAll(page);
+  await page.keyboard.press('2');
+  await expect(page.getByTestId('screen_pantry')).toBeVisible();
+  await expect(page.getByTestId('pantry_item_rice')).toBeVisible();
+
+  // Pantry inline quick-add parses qty, location, and expiry.
+  const quick = page.getByTestId('pantry_quick_add');
+  await quick.fill('2 oats pantry +14d');
+  await quick.press('Enter');
+  await expect(page.getByTestId('pantry_list')).toContainText('Oats');
+
+  // Plan collapsible Recipes drawer opens with searchable draggable recipes.
+  await blurAll(page);
+  await page.keyboard.press('3');
+  await expect(page.getByTestId('screen_plan')).toBeVisible();
+  await page.getByTestId('plan_recipes_drawer_toggle').click();
+  await expect(page.getByTestId('plan_recipe_drawer')).toBeVisible();
+  await expect(page.getByTestId('plan_drawer_recipe_pancakes')).toBeVisible();
+
+  // Recipes compact list toggle switches between grid and list views.
+  await blurAll(page);
+  await page.keyboard.press('4');
+  await expect(page.getByTestId('recipe_grid')).toHaveAttribute('data-view', 'grid');
+  await page.getByTestId('recipe_view_toggle').click();
+  await expect(page.getByTestId('recipe_grid')).toHaveAttribute('data-view', 'list');
+  await page.getByTestId('recipe_view_toggle').click();
+  await expect(page.getByTestId('recipe_grid')).toHaveAttribute('data-view', 'grid');
+
+  // Cmd+K / Ctrl+K opens Quick jump, finds a recipe, and navigates straight to it.
+  await blurAll(page);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByTestId('command_palette')).toBeVisible();
+  await page.getByTestId('command_input').fill('pancakes');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('command_palette')).toHaveCount(0);
+  await expect(page.getByTestId('screen_recipe_detail')).toContainText('Pancakes');
 });

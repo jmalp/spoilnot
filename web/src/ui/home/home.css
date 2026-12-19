@@ -57,6 +57,13 @@
 .sn-home-attention-wrap__main {
   flex: 1;
   min-width: 0;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
 }
 .sn-home-grocery-preview {
   display: flex;
@@ -80,7 +87,11 @@
   white-space: nowrap;
 }
 .sn-home-grocery-add {
-  padding-top: 2px;
+  padding-top: 4px;
+}
+.sn-home-grocery-add .sn-search {
+  background: var(--sn-surface-field);
+  border: 1px solid var(--md-sys-color-outline-variant);
 }
 .sn-home-row__text {
   flex: 1;
