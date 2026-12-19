@@ -57,8 +57,10 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
             <dl className="sn-shortcuts">
               {(
                 [
+                  ['⌘K / Ctrl+K', str('web_shortcut_command')],
                   [SHORTCUTS.search, str('web_shortcut_search')],
                   [SHORTCUTS.add, str('web_shortcut_add')],
+                  ['1 – 5', str('web_shortcut_tabs')],
                   ['← / →', str('web_shortcut_cook_steps')],
                 ] as const
               ).map(([key, what]) => (

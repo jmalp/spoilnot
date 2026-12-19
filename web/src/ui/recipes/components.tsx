@@ -77,6 +77,7 @@ export function RecipeCard({
   planned = false,
   stockMatch = null,
   showExpiring = false,
+  compact = false,
 }: {
   recipe: Recipe;
   onOpen: () => void;
@@ -87,10 +88,15 @@ export function RecipeCard({
   planned?: boolean;
   stockMatch?: RecipeStockMatch | null;
   showExpiring?: boolean;
+  /** Compact horizontal list row instead of a photo grid card. */
+  compact?: boolean;
 }) {
   const time = durationText(recipe.content.totalMinutes);
   return (
-    <div className={`sn-recipe-card ${selected ? 'sn-recipe-card--selected' : ''}`} data-testid="recipe_card">
+    <div
+      className={`sn-recipe-card ${compact ? 'sn-recipe-card--list' : ''} ${selected ? 'sn-recipe-card--selected' : ''}`}
+      data-testid="recipe_card"
+    >
       <button
         type="button"
         className="sn-recipe-card__open m3-state"

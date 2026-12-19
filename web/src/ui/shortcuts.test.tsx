@@ -140,4 +140,19 @@ describe('keyboard shortcuts (DESIGN 18.9)', () => {
     expect(shortcutProps(SHORTCUTS.search, false)).toEqual({});
     expect(shortcutProps(SHORTCUTS.add, true)).toEqual({ 'data-shortcut': 'N', 'aria-keyshortcuts': 'N' });
   });
+
+  it('switches tabs with 1–5 when enabled and not typing', () => {
+    const onTab = vi.fn();
+    render(<Screen onAdd={vi.fn()} />);
+    renderHook(() => useShortcuts(true, onTab));
+    press('1');
+    press('2');
+    press('5');
+    expect(onTab.mock.calls.map((c) => c[0])).toEqual(['home', 'pantry', 'groceries']);
+    // Typing in an input does not switch tabs.
+    const note = document.querySelector<HTMLInputElement>('input[type="text"]')!;
+    note.focus();
+    press('3', {}, note);
+    expect(onTab).toHaveBeenCalledTimes(3);
+  });
 });

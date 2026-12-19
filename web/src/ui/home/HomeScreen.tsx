@@ -23,12 +23,14 @@ import { addDays, yearMonthOf, type LocalDate } from '../../domain/time';
 import {
   AccentCard,
   Button,
+  Checkbox,
   HighlightCard,
   Icon,
   IconButton,
   LabelChip,
   LeafBadge,
   ListGroup,
+  PillField,
   PlainCard,
   StatusTile,
   useSnackbars,
@@ -38,7 +40,7 @@ import { ON_PRIMARY_RING, OnPrimaryLegend, UsageRing } from '../insights/Charts'
 import { insights$ } from '../insights/insightsStream';
 import { moodText, percent } from '../insights/labels';
 import { chipText, statusIcon, statusText, tone } from '../pantry/labels';
-import { Badge } from '../pantry/PantryRow';
+import { Badge, ThrowAwayDialog } from '../pantry/PantryRow';
 import { InstallCard } from '../install/InstallHelp';
 import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
 import { useWide } from '../wide';
@@ -83,8 +85,19 @@ export function HomeScreen({
   remindersOff?: boolean;
 }) {
   const me = useHouseholdSession();
-  const { pantry, pantryService, grocery, activity, stats, recipes, mealPlan, mealPlanService, households, clock } =
-    useServices();
+  const {
+    pantry,
+    pantryService,
+    grocery,
+    groceryService,
+    activity,
+    stats,
+    recipes,
+    mealPlan,
+    mealPlanService,
+    households,
+    clock,
+  } = useServices();
   const snackbars = useSnackbars();
   const wide = useWide();
   const today = useToday(clock);
@@ -92,6 +105,7 @@ export function HomeScreen({
   const hid = me.householdId;
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const [planningRecipe, setPlanningRecipe] = useState<Recipe | null>(null);
+  const [throwing, setThrowing] = useState<StockBatch | null>(null);
   // "Couldn't load. Retry" (DESIGN 6.7): Home's listeners listen again instead of spinning (after v1, WEB-10).
   const { load, failed: loadFailed } = useLoadRetry();
   const data = useObservable<PantryData | null>(
@@ -102,21 +116,30 @@ export function HomeScreen({
     useMemo(() => activity.observeRecent(hid, RECENT).pipe(retryLoading(load), startWith([])), [activity, hid, load]),
     [],
   );
-  // The default list's items, as the Groceries tab reads them (DESIGN 9.1).
-  const groceryItems = useObservable<GroceryItem[]>(
+  // The default list and its items, as the Groceries tab reads them (DESIGN 9.1).
+  const defaultGrocery = useObservable<{ list: { id: string; name: string } | null; items: GroceryItem[] }>(
     useMemo(
       () =>
         grocery.observeLists(hid).pipe(
-          map((lists) => lists.find((l) => l.isDefault)?.id ?? null),
-          distinctUntilChanged(),
-          switchMap((id) => (id === null ? of([]) : grocery.observeItems(hid, id))),
+          map((lists) => {
+            const def = lists.find((l) => l.isDefault) ?? lists[0] ?? null;
+            return def ? { id: def.id, name: def.name } : null;
+          }),
+          distinctUntilChanged((a, b) => a?.id === b?.id && a?.name === b?.name),
+          switchMap((def) =>
+            def === null
+              ? of({ list: null, items: [] as GroceryItem[] })
+              : grocery.observeItems(hid, def.id).pipe(map((items) => ({ list: def, items }))),
+          ),
           retryLoading(load),
-          startWith([]),
+          startWith({ list: null, items: [] as GroceryItem[] }),
         ),
       [grocery, hid, load],
     ),
-    [],
+    { list: null, items: [] },
   );
+  const groceryItems = defaultGrocery.items;
+  const defaultList = defaultGrocery.list;
   // Only the current month: one document per open (DESIGN 9.7).
   const insights = useObservable<InsightsSummary | null>(
     useMemo(() => insights$(stats, hid, of(today), yearMonthOf), [stats, hid, today]),
@@ -169,6 +192,51 @@ export function HomeScreen({
       (e: unknown) => snackbars.show(str(messageId(e))),
     );
   };
+  const usedUpBatch = (batch: StockBatch) => {
+    void pantryService.usedUp(hid, actor, batch).then(
+      (undo) => {
+        if (undo) {
+          snackbars.showUndo(str('undo_used_up', batch.productName), () => void pantryService.undo(hid, actor, undo));
+        }
+      },
+      (e: unknown) => snackbars.show(str(messageId(e))),
+    );
+  };
+  const snoozeBatch = (batch: StockBatch) => {
+    void pantryService.snooze(hid, actor, batch, 3).then(
+      (undo) => {
+        if (undo) {
+          snackbars.showUndo(
+            str('undo_still_good', batch.productName),
+            () => void pantryService.undo(hid, actor, undo),
+          );
+        }
+      },
+      (e: unknown) => snackbars.show(str(messageId(e))),
+    );
+  };
+  const toggleGroceryItem = (item: GroceryItem) => {
+    if (!defaultList) return;
+    void groceryService
+      .setChecked(hid, actor, defaultList.id, item, !item.checked)
+      .catch((e: unknown) => snackbars.show(str(messageId(e))));
+  };
+  const quickAddGrocery = async (raw: string): Promise<boolean> => {
+    if (!defaultList || !data || raw.trim() === '') return false;
+    try {
+      const result = await groceryService.quickAdd(hid, actor, defaultList.id, raw, groceryItems, data, {
+        listName: defaultList.name,
+      });
+      if (result.kind === 'alreadyOnList') {
+        snackbars.show(str('grocery_already_title'));
+        return false;
+      }
+      return true;
+    } catch (e: unknown) {
+      snackbars.show(str(messageId(e)));
+      return false;
+    }
+  };
   return (
     <TabScaffold
       title={str('tab_home')}
@@ -212,9 +280,36 @@ export function HomeScreen({
             remindersOff={remindersOff}
             onPlanRecipe={setPlanningRecipe}
             onMoveToFridge={moveToFridge}
+            onUsedUp={usedUpBatch}
+            onStillGood={snoozeBatch}
+            onThrowAway={setThrowing}
+            groceryItems={groceryItems}
+            canQuickAddGrocery={defaultList !== null && data !== null}
+            onToggleGrocery={toggleGroceryItem}
+            onQuickAddGrocery={quickAddGrocery}
           />
         )}
       </div>
+      {throwing && (
+        <ThrowAwayDialog
+          name={throwing.productName}
+          onReason={(reason) => {
+            const target = throwing;
+            void pantryService.throwAway(hid, actor, target, reason).then(
+              (undo) => {
+                if (undo) {
+                  snackbars.showUndo(
+                    str('undo_thrown_away', target.productName),
+                    () => void pantryService.undo(hid, actor, undo),
+                  );
+                }
+              },
+              (e: unknown) => snackbars.show(str(messageId(e))),
+            );
+          }}
+          onDismiss={() => setThrowing(null)}
+        />
+      )}
       {planningRecipe && (
         <PlanRecipeDialog
           title={planningRecipe.content.title}
@@ -280,6 +375,13 @@ function HomeCards({
   remindersOff,
   onPlanRecipe,
   onMoveToFridge,
+  onUsedUp,
+  onStillGood,
+  onThrowAway,
+  groceryItems,
+  canQuickAddGrocery,
+  onToggleGrocery,
+  onQuickAddGrocery,
 }: {
   wide: boolean;
   summary: HomeSummary;
@@ -295,6 +397,13 @@ function HomeCards({
   remindersOff: boolean;
   onPlanRecipe: (recipe: Recipe) => void;
   onMoveToFridge: (batch: StockBatch) => void;
+  onUsedUp: (batch: StockBatch) => void;
+  onStillGood: (batch: StockBatch) => void;
+  onThrowAway: (batch: StockBatch) => void;
+  groceryItems: GroceryItem[];
+  canQuickAddGrocery: boolean;
+  onToggleGrocery: (item: GroceryItem) => void;
+  onQuickAddGrocery: (raw: string) => Promise<boolean>;
 }) {
   const { clock } = useServices();
   const now = useNow(clock);
@@ -303,7 +412,16 @@ function HomeCards({
       <StartHereCard navigation={navigation} />
     ) : null;
   const attention = (
-    <NeedsAttentionCard summary={summary} today={today} navigation={navigation} remindersOff={remindersOff} />
+    <NeedsAttentionCard
+      wide={wide}
+      summary={summary}
+      today={today}
+      navigation={navigation}
+      remindersOff={remindersOff}
+      onUsedUp={onUsedUp}
+      onStillGood={onStillGood}
+      onThrowAway={onThrowAway}
+    />
   );
   const thawCard = thawHints.length > 0 && (
     <ThawHintsCard hints={thawHints} onOpenPlan={navigation.openPlan} onMoveToFridge={onMoveToFridge} />
@@ -321,7 +439,17 @@ function HomeCards({
   const useItUpCard = useItUp.length > 0 && (
     <UseItUpCard suggestions={useItUp} today={today} onOpen={navigation.openRecipe} onPlan={onPlanRecipe} />
   );
-  const groceries = <GroceryCard summary={summary} onOpen={navigation.openGroceries} />;
+  const groceries = (
+    <GroceryCard
+      wide={wide}
+      summary={summary}
+      items={groceryItems}
+      canQuickAdd={canQuickAddGrocery}
+      onToggleItem={onToggleGrocery}
+      onQuickAdd={onQuickAddGrocery}
+      onOpen={navigation.openGroceries}
+    />
+  );
   const activity = (
     <HomePlainCard
       title={str('home_recent_activity')}
@@ -434,15 +562,23 @@ function StartHereCard({ navigation }: { navigation: HomeNavigation }) {
  * says so, or for a new household how to start (UX-07).
  */
 function NeedsAttentionCard({
+  wide,
   summary,
   today,
   navigation,
   remindersOff,
+  onUsedUp,
+  onStillGood,
+  onThrowAway,
 }: {
+  wide: boolean;
   summary: HomeSummary;
   today: LocalDate;
   navigation: HomeNavigation;
   remindersOff: boolean;
+  onUsedUp: (batch: StockBatch) => void;
+  onStillGood: (batch: StockBatch) => void;
+  onThrowAway: (batch: StockBatch) => void;
 }) {
   const attention = summary.attention;
   const size = NeedsAttention.size(attention);
@@ -478,9 +614,13 @@ function NeedsAttentionCard({
         {attention.usable.slice(0, CARD_ROWS).map((item) => (
           <AttentionRow
             key={item.key}
+            wide={wide}
             item={item}
             today={today}
             onClick={() => navigation.openPantry('needsAttention', item.batch.id)}
+            onUsedUp={() => onUsedUp(item.batch)}
+            onStillGood={() => onStillGood(item.batch)}
+            onThrowAway={() => onThrowAway(item.batch)}
           />
         ))}
         {attention.expired.length > 0 && (
@@ -500,28 +640,87 @@ function NeedsAttentionCard({
  * under the name from 1.5x text (after v1, review A11Y-04). VoiceOver reads one sentence, "Milk, Expires tomorrow"
  * (A11Y-07).
  */
-function AttentionRow({ item, today, onClick }: { item: PurchaseItem; today: LocalDate; onClick: () => void }) {
+function AttentionRow({
+  wide,
+  item,
+  today,
+  onClick,
+  onUsedUp,
+  onStillGood,
+  onThrowAway,
+}: {
+  wide: boolean;
+  item: PurchaseItem;
+  today: LocalDate;
+  onClick: () => void;
+  onUsedUp: () => void;
+  onStillGood: () => void;
+  onThrowAway: () => void;
+}) {
   const { expiryDate, dateType } = item.batch;
   const status = Expiry.of(expiryDate, today);
-  return (
-    <button
-      type="button"
-      className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
-      data-testid="home_attention_row"
-      onClick={onClick}
-    >
-      <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
-      <StatusTile tone={tone(status)} icon={statusIcon(status)} nested />
-      <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
-        <span className="t-row-title sn-home-row__name">{item.name}</span>
-        <span
-          className={`t-row-status sn-home-status sn-home-status--${tone(status)}`}
-          data-testid="home_attention_status"
-        >
-          {chipText(expiryDate, dateType, today)}
+  if (!wide) {
+    return (
+      <button
+        type="button"
+        className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
+        data-testid="home_attention_row"
+        onClick={onClick}
+      >
+        <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
+        <StatusTile tone={tone(status)} icon={statusIcon(status)} nested />
+        <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
+          <span className="t-row-title sn-home-row__name">{item.name}</span>
+          <span
+            className={`t-row-status sn-home-status sn-home-status--${tone(status)}`}
+            data-testid="home_attention_status"
+          >
+            {chipText(expiryDate, dateType, today)}
+          </span>
         </span>
+      </button>
+    );
+  }
+  return (
+    <div className="sn-segment sn-home-attention-wrap" data-testid="home_attention_row">
+      <button
+        type="button"
+        className="sn-home-row sn-home-row--nested sn-home-row--button sn-home-attention-wrap__main m3-state"
+        onClick={onClick}
+      >
+        <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
+        <StatusTile tone={tone(status)} icon={statusIcon(status)} nested />
+        <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
+          <span className="t-row-title sn-home-row__name">{item.name}</span>
+          <span
+            className={`t-row-status sn-home-status sn-home-status--${tone(status)}`}
+            data-testid="home_attention_status"
+          >
+            {chipText(expiryDate, dateType, today)}
+          </span>
+        </span>
+      </button>
+      <span className="sn-row-actions sn-home-row-actions">
+        <IconButton
+          icon="round/done"
+          label={str('web_row_used_up', item.name)}
+          data-testid={`home_used_up_${item.batch.id}`}
+          onClick={onUsedUp}
+        />
+        <IconButton
+          icon="round/schedule"
+          label={str('web_home_snooze_item', item.name)}
+          data-testid={`home_snooze_${item.batch.id}`}
+          onClick={onStillGood}
+        />
+        <IconButton
+          icon="round/delete_outline"
+          label={str('web_row_throw_away', item.name)}
+          data-testid={`home_throw_away_${item.batch.id}`}
+          onClick={onThrowAway}
+        />
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -726,8 +925,32 @@ function UseItUpCard({
  * The grocery list: what is left to buy, and what is running low (after v1, R1 and R2: Low stock was its own card,
  * though every low product is already on the list). A household with no Keep some in stock yet is told how to start.
  */
-function GroceryCard({ summary, onOpen }: { summary: HomeSummary; onOpen: () => void }) {
+function GroceryCard({
+  wide,
+  summary,
+  items,
+  canQuickAdd,
+  onToggleItem,
+  onQuickAdd,
+  onOpen,
+}: {
+  wide: boolean;
+  summary: HomeSummary;
+  items: GroceryItem[];
+  canQuickAdd: boolean;
+  onToggleItem: (item: GroceryItem) => void;
+  onQuickAdd: (raw: string) => Promise<boolean>;
+  onOpen: () => void;
+}) {
+  const [quickText, setQuickText] = useState('');
   const more = summary.lowStock.length - CARD_ROWS;
+  const unchecked = useMemo(() => items.filter((i) => !i.checked).slice(0, CARD_ROWS), [items]);
+  const submitQuickAdd = () => {
+    if (quickText.trim() === '') return;
+    void onQuickAdd(quickText).then((added) => {
+      if (added) setQuickText('');
+    });
+  };
   return (
     <HomePlainCard
       title={str('home_grocery_list')}
@@ -740,6 +963,45 @@ function GroceryCard({ summary, onOpen }: { summary: HomeSummary; onOpen: () => 
           ? str('home_grocery_empty')
           : plural('home_grocery_count', summary.groceryCount, summary.groceryCount)}
       </span>
+      {wide && unchecked.length > 0 && (
+        <div className="sn-home-grocery-preview" data-testid="home_grocery_preview">
+          {unchecked.map((item) => (
+            <label key={item.id} className="sn-home-grocery-item m3-state" data-testid={`home_grocery_item_${item.id}`}>
+              <Checkbox checked={item.checked} onCheckedChange={() => onToggleItem(item)} />
+              <span className="t-body-large sn-home-grocery-item__name">{item.name}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      {wide && canQuickAdd && (
+        <div className="sn-home-grocery-add">
+          <PillField
+            value={quickText}
+            onValueChange={setQuickText}
+            placeholder={str('web_home_quick_add_placeholder')}
+            autoComplete="off"
+            data-testid="home_grocery_quick_add"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submitQuickAdd();
+              }
+            }}
+            trailing={
+              <button
+                type="button"
+                className="sn-pill-add m3-state"
+                aria-label={str('grocery_add_to_list')}
+                title={str('grocery_add_to_list')}
+                disabled={quickText.trim() === ''}
+                onClick={submitQuickAdd}
+              >
+                <Icon name="round/add" />
+              </button>
+            }
+          />
+        </div>
+      )}
       {summary.lowStock.length > 0 ? (
         <div className="sn-home-low" data-testid="home_running_low">
           <h3 className="t-row-supporting c-on-surface-variant">{str('home_running_low')}</h3>

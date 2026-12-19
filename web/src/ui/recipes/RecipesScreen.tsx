@@ -36,6 +36,15 @@ import './recipes.css';
  * field, Favorites and tag chips, sort, the cards with the letter in a leaf, and Add recipe (manual entry or pasting
  * recipe text / JSON-LD).
  */
+const VIEW_KEY = 'spoilnot.recipesView';
+const readViewMode = (): 'grid' | 'list' => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    return 'grid';
+  }
+};
+
 export function RecipesScreen({
   onOpenSettings,
   joinRequests,
@@ -87,6 +96,18 @@ export function RecipesScreen({
     new Set(),
   );
   const [addSheet, setAddSheet] = useState<'none' | 'choose' | 'paste'>('none');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>(readViewMode);
+  const toggleViewMode = () => {
+    setViewMode((prev) => {
+      const next = prev === 'grid' ? 'list' : 'grid';
+      try {
+        localStorage.setItem(VIEW_KEY, next);
+      } catch {
+        // Ignore storage restrictions.
+      }
+      return next;
+    });
+  };
   const actor = { uid: me.user.uid, name: me.displayName };
 
   const tags = box ? RecipeBox.tags(box.recipes) : [];
@@ -120,6 +141,12 @@ export function RecipesScreen({
       actions={
         box && box.recipes.length > 0 ? (
           <>
+            <IconButton
+              icon={viewMode === 'grid' ? 'round/view_list' : 'round/grid_view'}
+              label={str(viewMode === 'grid' ? 'web_recipes_view_list' : 'web_recipes_view_grid')}
+              data-testid="recipe_view_toggle"
+              onClick={toggleViewMode}
+            />
             <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
             {wideWindow && (
               <Button
@@ -193,11 +220,16 @@ export function RecipesScreen({
             onSelect={(f) => onQueryChange({ ...query, filter: f })}
           />
           {list.length === 0 && <p className="t-body-large sn-recipe-no-matches">{str('recipe_no_matches')}</p>}
-          <div className="sn-recipe-grid" data-testid="recipe_grid">
+          <div
+            className={viewMode === 'list' ? 'sn-recipe-list' : 'sn-recipe-grid'}
+            data-testid="recipe_grid"
+            data-view={viewMode}
+          >
             {list.map((recipe) => (
               <RecipeCard
                 key={recipe.id}
                 recipe={recipe}
+                compact={viewMode === 'list'}
                 onOpen={() => onOpenRecipe(recipe.id)}
                 onToggleFavorite={() => toggleFavorite(recipe)}
                 selected={recipe.id === selectedId}

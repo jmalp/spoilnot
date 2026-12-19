@@ -85,6 +85,8 @@ export function PantryScreen({
   onQueryChange: setQuery,
   openBatchId = null,
   onBatchOpened,
+  openAddOnMount = false,
+  onAddOpened,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
@@ -94,6 +96,9 @@ export function PantryScreen({
   /** Optional batch id to open immediately in Edit (e.g. tapped from Home Needs attention). */
   openBatchId?: string | null;
   onBatchOpened?: () => void;
+  /** Open Add item immediately (e.g. triggered from the Cmd+K command palette). */
+  openAddOnMount?: boolean;
+  onAddOpened?: () => void;
 }) {
   const nav = useNav();
   const me = useHouseholdSession();
@@ -138,6 +143,17 @@ export function PantryScreen({
   useEffect(() => {
     if (openBatchId && openBatchId === handledBatchId) onBatchOpened?.();
   }, [openBatchId, handledBatchId, onBatchOpened]);
+  const [handledAdd, setHandledAdd] = useState(false);
+  if (openAddOnMount && !handledAdd && data) {
+    setHandledAdd(true);
+    setEditing(null);
+    setAdding({ prefill: null });
+  } else if (!openAddOnMount && handledAdd) {
+    setHandledAdd(false);
+  }
+  useEffect(() => {
+    if (openAddOnMount && handledAdd) onAddOpened?.();
+  }, [openAddOnMount, handledAdd, onAddOpened]);
 
   const act = useCallback(
     (

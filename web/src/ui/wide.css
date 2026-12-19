@@ -165,7 +165,7 @@
   .sn-split__list {
     position: relative;
     flex: none;
-    width: clamp(360px, 40%, 560px);
+    width: clamp(400px, 44%, 600px);
   }
   .sn-split__detail {
     position: relative;
@@ -211,8 +211,12 @@
   }
   @media (hover: hover) {
     .sn-pantry-row:not(.sn-pantry-row--qty-open):hover .sn-row-actions,
-    .sn-grocery-row:hover .sn-row-actions {
+    .sn-grocery-row:hover .sn-row-actions,
+    .sn-home-attention-wrap:hover .sn-home-row-actions {
       width: auto;
+    }
+    .sn-home-attention-wrap:hover .sn-home-status {
+      opacity: 0;
     }
     .sn-pantry-row:not(.sn-pantry-row--qty-open):hover .sn-pantry-row__amount {
       opacity: 0;
@@ -231,8 +235,16 @@
     }
   }
   .sn-pantry-row:not(.sn-pantry-row--qty-open):focus-within .sn-row-actions,
-  .sn-grocery-row:focus-within .sn-row-actions {
+  .sn-grocery-row:focus-within .sn-row-actions,
+  .sn-home-attention-wrap:focus-within .sn-home-row-actions {
     width: auto;
+  }
+  .sn-home-attention-wrap:focus-within .sn-home-status {
+    opacity: 0;
+  }
+  .sn-home-row-actions {
+    right: 8px;
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--sn-surface-row));
   }
   .sn-pantry-row:not(.sn-pantry-row--qty-open):focus-within .sn-pantry-row__amount:not(:focus-visible) {
     opacity: 0;
@@ -434,6 +446,79 @@
   }
   .sn-plan-days .sn-plan-meal__title {
     -webkit-line-clamp: 3;
+  }
+  /* Desktop Plan drag-and-drop and collapsible Recipes drawer. */
+  .sn-plan-meal--draggable {
+    cursor: grab;
+  }
+  .sn-plan-meal--draggable:active {
+    cursor: grabbing;
+  }
+  .sn-plan-drop-target {
+    outline: 2px dashed var(--md-sys-color-primary);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--md-sys-color-primary-container) 35%, transparent) !important;
+  }
+  .sn-plan-drawer {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 16px;
+    border-radius: 28px;
+    background: var(--md-sys-color-surface-container);
+    overflow: hidden;
+  }
+  .sn-plan-drawer__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sn-plan-drawer__header h2 {
+    margin: 0;
+  }
+  .sn-plan-drawer__hint {
+    margin: 0;
+  }
+  .sn-plan-drawer__list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sn-plan-drawer__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: var(--sn-surface-row);
+    cursor: grab;
+    user-select: none;
+  }
+  .sn-plan-drawer__item:hover {
+    background: color-mix(in srgb, var(--md-sys-color-primary-container) 28%, var(--sn-surface-row));
+  }
+  .sn-plan-drawer__grip {
+    display: inline-flex;
+    flex: none;
+  }
+  .sn-plan-drawer__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sn-plan-drawer__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Groceries: compact toolbar (Quick Add + list switcher on one row), 2-column aisles on the left, sticky In cart pane on the right. */

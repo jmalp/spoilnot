@@ -31,6 +31,7 @@ import {
   type NavigationItem,
 } from './kit';
 import { EmptyState, PaneHint, RailSettingsButton, TabScaffold } from './Scaffold';
+import { CommandPalette, type CommandPaletteHandlers } from './CommandPalette';
 import { CookTimersProvider, FloatingTimerBar } from './recipes/cookTimers';
 import { useShortcuts } from './shortcuts';
 import { useWide, wideLayout } from './wide';
@@ -95,8 +96,8 @@ export function AppShell() {
   // In a wide window the rail comes first, so Tab reaches it before the screen, in the order it is drawn.
   const wide = useWide();
   const { keyboardShortcuts } = usePreferences();
-  // "/" and N (DESIGN 18.9), opt-out in Settings for WCAG 2.1.4.
-  useShortcuts(wide && keyboardShortcuts);
+  // "/", N, and 1–5 (DESIGN 18.9), opt-out in Settings for WCAG 2.1.4.
+  useShortcuts(wide && keyboardShortcuts, nav.selectTab);
   const joinRequests = useJoinRequests();
   const settingsOpen = closesOnLeave(route);
   // In a wide window Settings is at the rail's foot, one place for every tab (DESIGN 18.9).
@@ -292,6 +293,7 @@ function Screen({
     preferences.set({ selectedGroceryListId: id });
   };
   const [pantryOpenBatchId, setPantryOpenBatchId] = useState<string | null>(null);
+  const [pantryOpenAdd, setPantryOpenAdd] = useState(false);
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);
   const [planWeek, setPlanWeek] = useState(0);
@@ -302,6 +304,34 @@ function Screen({
     nav.navigate({ name: 'recipeCreate' });
   };
   const openSettings = () => nav.navigate({ name: 'settings' });
+  const commandHandlers: CommandPaletteHandlers = {
+    onSelectTab: nav.selectTab,
+    onAddPantryItem: () => {
+      setPantryOpenAdd(true);
+      nav.showRoot('pantry');
+    },
+    onOpenPantryBatch: (batchId) => {
+      setPantryQuery(DEFAULT_QUERY);
+      setPantryOpenBatchId(batchId);
+      nav.showRoot('pantry');
+    },
+    onOpenRecipe: openRecipe,
+    onCreateRecipe: () => createRecipe(),
+    onOpenGroceryList: (listId) => {
+      setGroceryListId(listId);
+      nav.showRoot('groceries');
+    },
+    onOpenInsights: () => nav.navigate({ name: 'insights' }),
+    onOpenSettings: openSettings,
+    onOpenNotifications: () => nav.navigate({ name: 'notifications' }),
+    onOpenHousehold: () => nav.navigate({ name: 'householdSettings' }),
+  };
+  const withPalette = (content: React.ReactNode) => (
+    <>
+      {content}
+      <CommandPalette enabled={wide} handlers={commandHandlers} />
+    </>
+  );
   const closeRecipePane = (id: string) => {
     nav.back();
     requestAnimationFrame(() => {
@@ -340,7 +370,7 @@ function Screen({
   const recipesEmpty = recipeBox !== null && recipeBox.recipes.length === 0;
   if (splitCandidate && !(recipesEmpty && route.name === 'root')) {
     const open = route.name === 'recipe' ? route.id : null;
-    return (
+    return withPalette(
       <div className="sn-split" data-testid="recipes_split">
         <div className="sn-split__list">{recipesList(open, (id) => nav.openInPane({ name: 'recipe', id }))}</div>
         <div className="sn-split__detail">
@@ -350,26 +380,26 @@ function Screen({
             <PaneHint icon="outlined/menu_book" message={str('web_recipes_pane_hint')} testId="recipes_pane_hint" />
           )}
         </div>
-      </div>
+      </div>,
     );
   }
   if (route.name === 'settings') {
-    return (
+    return withPalette(
       <SettingsScreen
         onBack={nav.back}
         onOpenHousehold={() => nav.navigate({ name: 'householdSettings' })}
         onOpenNotifications={() => nav.navigate({ name: 'notifications' })}
         onOpenAbout={() => nav.navigate({ name: 'about' })}
-      />
+      />,
     );
   }
-  if (route.name === 'notifications') return <NotificationSettingsScreen onBack={nav.back} />;
-  if (route.name === 'householdSettings') return <HouseholdSettingsScreen onBack={nav.back} />;
-  if (route.name === 'about') return <AboutScreen onBack={nav.back} />;
-  if (route.name === 'insights') return <InsightsScreen onBack={nav.back} />;
-  if (route.name === 'recipe') return recipeDetail(route.id);
+  if (route.name === 'notifications') return withPalette(<NotificationSettingsScreen onBack={nav.back} />);
+  if (route.name === 'householdSettings') return withPalette(<HouseholdSettingsScreen onBack={nav.back} />);
+  if (route.name === 'about') return withPalette(<AboutScreen onBack={nav.back} />);
+  if (route.name === 'insights') return withPalette(<InsightsScreen onBack={nav.back} />);
+  if (route.name === 'recipe') return withPalette(recipeDetail(route.id));
   if (route.name === 'recipeCreate') {
-    return (
+    return withPalette(
       <RecipeEditScreen
         recipeId={null}
         initialContent={recipeDraft}
@@ -385,15 +415,19 @@ function Screen({
           setRecipeDraft(null);
           nav.replace({ name: 'recipe', id });
         }}
-      />
+      />,
     );
   }
-  if (route.name === 'recipeEdit') return <RecipeEditScreen key={route.id} recipeId={route.id} onBack={nav.back} />;
+  if (route.name === 'recipeEdit') {
+    return withPalette(<RecipeEditScreen key={route.id} recipeId={route.id} onBack={nav.back} />);
+  }
   if (route.name === 'cookMode') {
-    return <CookModeScreen key={route.id} recipeId={route.id} servings={route.servings} onBack={nav.back} />;
+    return withPalette(
+      <CookModeScreen key={route.id} recipeId={route.id} servings={route.servings} onBack={nav.back} />,
+    );
   }
   if (tab === 'home') {
-    return (
+    return withPalette(
       <HomeScreen
         joinRequests={joinRequests}
         remindersOff={reminders.off}
@@ -413,11 +447,11 @@ function Screen({
           openPlan: () => nav.showRoot('plan'),
           reviewJoinRequests: () => nav.navigate({ name: 'householdSettings' }),
         }}
-      />
+      />,
     );
   }
   if (tab === 'pantry') {
-    return (
+    return withPalette(
       <PantryScreen
         onOpenSettings={openSettings}
         joinRequests={joinRequests}
@@ -425,36 +459,38 @@ function Screen({
         onQueryChange={setPantryQuery}
         openBatchId={pantryOpenBatchId}
         onBatchOpened={() => setPantryOpenBatchId(null)}
-      />
+        openAddOnMount={pantryOpenAdd}
+        onAddOpened={() => setPantryOpenAdd(false)}
+      />,
     );
   }
   if (tab === 'plan') {
-    return (
+    return withPalette(
       <PlanScreen
         onOpenSettings={openSettings}
         joinRequests={joinRequests}
         weekOffset={planWeek}
         onWeekOffset={setPlanWeek}
         onOpenRecipe={openRecipe}
-      />
+      />,
     );
   }
-  if (tab === 'recipes') return recipesList(null, openRecipe);
+  if (tab === 'recipes') return withPalette(recipesList(null, openRecipe));
   if (tab === 'groceries') {
-    return (
+    return withPalette(
       <GroceriesScreen
         onOpenSettings={openSettings}
         joinRequests={joinRequests}
         listId={groceryListId}
         onSelectList={setGroceryListId}
         onOpenPantry={() => nav.showRoot('pantry')}
-      />
+      />,
     );
   }
   const item = TAB_ITEMS.find((t) => t.id === tab)!;
-  return (
+  return withPalette(
     <TabScaffold title={item.label} onOpenSettings={openSettings} joinRequests={joinRequests} testId={`screen_${tab}`}>
       <EmptyState icon={item.selectedIcon} message={str('web_coming_soon')} />
-    </TabScaffold>
+    </TabScaffold>,
   );
 }

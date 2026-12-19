@@ -27,6 +27,7 @@ import type { Undo } from '../../domain/write';
 import {
   Button,
   HighlightCard,
+  Icon,
   IconButton,
   LabelChip,
   ListGroup,
@@ -34,10 +35,13 @@ import {
   MenuItem,
   PlainCard,
   Progress,
+  SearchField,
   useSnackbars,
 } from '../kit';
 import { CookedSheet } from '../recipes/RecipeSheets';
+import { durationText } from '../recipes/components';
 import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { useWide } from '../wide';
 import { CookedLabel, cookNames, dayTitle, shortDate, shortWeekday, slotLabel, useFirstDay } from './components';
 import {
   AddMealSheet,
@@ -55,6 +59,9 @@ import { recipeWords } from '../recipes/words';
 /** How long Copy last week waits for the server before using the phone's copy. */
 const COPY_WAIT_MS = 5_000;
 const NO_PANTRY: PantryData = { products: [], batches: [], fromCache: false };
+const PLAN_DRAG_MIME = 'application/x-spoilnot-plan';
+
+type PlanDragPayload = { kind: 'meal'; mealId: string } | { kind: 'recipe'; recipeId: string };
 
 /**
  * The Plan tab (DESIGN 5.9): one week of meals, who cooks them, and adding, changing and removing meals; the week's
@@ -79,6 +86,7 @@ export function PlanScreen({
   const me = useHouseholdSession();
   const { mealPlan, mealPlanService, households, recipes, clock } = useServices();
   const snackbars = useSnackbars();
+  const wide = useWide();
   const today = useToday(clock);
   const hid = me.householdId;
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
@@ -142,6 +150,10 @@ export function PlanScreen({
   const [pickingCopyWeek, setPickingCopyWeek] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [browsingTemplates, setBrowsingTemplates] = useState(false);
+  const [recipeDrawerOpen, setRecipeDrawerOpen] = useState(false);
+  const [drawerSearch, setDrawerSearch] = useState('');
+  const [dragging, setDragging] = useState<PlanDragPayload | null>(null);
+  const [dropSlotKey, setDropSlotKey] = useState<string | null>(null);
   const templates = useObservable<MealTemplate[]>(
     useMemo(
       () =>
@@ -163,6 +175,87 @@ export function PlanScreen({
       if (undo) snackbars.showUndo(message, () => void mealPlanService.undo(hid, actor, undo));
     }, failed);
   const slotMeals = (date: LocalDate, slot: MealSlot) => days.find((d) => d.date === date)?.slots[slot] ?? [];
+
+  const handleDropOnSlot = (date: LocalDate, slot: MealSlot, payload: PlanDragPayload | null) => {
+    setDragging(null);
+    setDropSlotKey(null);
+    if (!payload) return;
+    if (payload.kind === 'meal') {
+      const meal = weekMeals.find((m) => m.id === payload.mealId);
+      if (!meal || (meal.date === date && meal.slot === slot)) return;
+      withUndo(
+        () => mealPlanService.move(hid, actor, meal, date, slot, slotMeals(date, slot)),
+        str('plan_moved', meal.title),
+      );
+      return;
+    }
+    const recipe = recipeList.find((r) => r.id === payload.recipeId);
+    if (!recipe) return;
+    act(async () => {
+      await mealPlanService.addRecipe(hid, actor, date, slot, recipe, [], slotMeals(date, slot));
+      snackbars.show(str('plan_add_title', slotLabel(slot), dayTitle(date)));
+    });
+  };
+
+  const filteredDrawerRecipes = useMemo(() => {
+    const q = drawerSearch.trim().toLowerCase();
+    if (!q) return recipeList;
+    return recipeList.filter((r) => r.content.title.toLowerCase().includes(q));
+  }, [recipeList, drawerSearch]);
+
+  const recipeAside =
+    wide && recipeDrawerOpen ? (
+      <section
+        className="sn-plan-drawer"
+        aria-label={str('web_plan_drag_recipe_drawer')}
+        data-testid="plan_recipe_drawer"
+      >
+        <div className="sn-plan-drawer__header">
+          <h2 className="t-card-title">{str('web_plan_drag_recipe_drawer')}</h2>
+          <IconButton icon="round/close" label={str('web_close')} onClick={() => setRecipeDrawerOpen(false)} />
+        </div>
+        <p className="t-body-small c-on-surface-variant sn-plan-drawer__hint">{str('web_plan_drag_hint')}</p>
+        <SearchField
+          value={drawerSearch}
+          onValueChange={setDrawerSearch}
+          placeholder={str('recipe_search')}
+          clearLabel={str('action_clear_search')}
+          testId="plan_drawer_search"
+        />
+        <div className="sn-plan-drawer__list">
+          {filteredDrawerRecipes.map((recipe) => {
+            const time = durationText(recipe.content.totalMinutes);
+            return (
+              <div
+                key={recipe.id}
+                className="sn-plan-drawer__item"
+                draggable
+                data-testid={`plan_drawer_recipe_${recipe.id}`}
+                onDragStart={(e) => {
+                  const payload: PlanDragPayload = { kind: 'recipe', recipeId: recipe.id };
+                  setDragging(payload);
+                  e.dataTransfer.effectAllowed = 'copy';
+                  e.dataTransfer.setData(PLAN_DRAG_MIME, JSON.stringify(payload));
+                  e.dataTransfer.setData('text/plain', recipe.content.title);
+                }}
+                onDragEnd={() => {
+                  setDragging(null);
+                  setDropSlotKey(null);
+                }}
+              >
+                <span className="c-on-surface-variant sn-plan-drawer__grip" aria-hidden>
+                  <Icon name="round/drag_indicator" size={18} />
+                </span>
+                <span className="sn-plan-drawer__text">
+                  <span className="t-row-title sn-plan-drawer__title">{recipe.content.title}</span>
+                  {time && <span className="t-body-small c-on-surface-variant">{time}</span>}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    ) : undefined;
 
   const copyPreviousWeek = (weeksAgo: number) => {
     if (!plan || weeksAgo < 1) return;
@@ -232,8 +325,19 @@ export function PlanScreen({
       innerScroll
       testId="screen_plan"
       wide
+      aside={recipeAside}
       actions={
         <>
+          {wide && recipeList.length > 0 && (
+            <Button
+              variant={recipeDrawerOpen ? 'tonal' : 'text'}
+              icon="outlined/menu_book"
+              data-testid="plan_recipes_drawer_toggle"
+              onClick={() => setRecipeDrawerOpen((o) => !o)}
+            >
+              {str('web_plan_drag_recipe_drawer')}
+            </Button>
+          )}
           {canShop && (
             <IconButton
               icon="round/add_shopping_cart"
@@ -288,6 +392,16 @@ export function PlanScreen({
           loaded={plan.start === start}
           onCopyLastWeek={copyLastWeek}
           listRef={daysList}
+          draggable={wide}
+          dragging={dragging}
+          dropSlotKey={dropSlotKey}
+          onDragStartMeal={(meal) => setDragging({ kind: 'meal', mealId: meal.id })}
+          onDragEnd={() => {
+            setDragging(null);
+            setDropSlotKey(null);
+          }}
+          onDragHoverSlot={setDropSlotKey}
+          onDropSlot={handleDropOnSlot}
         />
       )}
       {adding && (
@@ -570,6 +684,13 @@ function PlanDaysList({
   loaded,
   onCopyLastWeek,
   listRef,
+  draggable = false,
+  dragging = null,
+  dropSlotKey = null,
+  onDragStartMeal,
+  onDragEnd,
+  onDragHoverSlot,
+  onDropSlot,
 }: {
   days: PlanDay[];
   members: Member[];
@@ -581,6 +702,13 @@ function PlanDaysList({
   loaded: boolean;
   onCopyLastWeek: () => void;
   listRef: RefObject<HTMLDivElement | null>;
+  draggable?: boolean;
+  dragging?: PlanDragPayload | null;
+  dropSlotKey?: string | null;
+  onDragStartMeal?: (meal: PlannedMeal) => void;
+  onDragEnd?: () => void;
+  onDragHoverSlot?: (key: string | null) => void;
+  onDropSlot?: (date: LocalDate, slot: MealSlot, payload: PlanDragPayload | null) => void;
 }) {
   const firstDate = days[0]?.date;
   // An empty week says how to fill it, with Copy last week out of the ⋮ menu too (after v1, UX-15).
@@ -606,6 +734,13 @@ function PlanDaysList({
           recipeIds={recipeIds}
           onAdd={(slot) => onAdd(day.date, slot)}
           onOpen={onOpen}
+          draggable={draggable}
+          dragging={dragging}
+          dropSlotKey={dropSlotKey}
+          onDragStartMeal={onDragStartMeal}
+          onDragEnd={onDragEnd}
+          onDragHoverSlot={onDragHoverSlot}
+          onDropSlot={onDropSlot}
         />
       ))}
     </div>
@@ -640,6 +775,19 @@ function EmptyWeek({ onCopyLastWeek }: { onCopyLastWeek: () => void }) {
  * heading over a group of rows, a past day's heading in onSurfaceVariant. Each slot is a row with + to add to it, or
  * its meals, the first of them carrying the +.
  */
+function readDragPayload(dt: DataTransfer, fallback: PlanDragPayload | null): PlanDragPayload | null {
+  try {
+    const raw = dt.getData(PLAN_DRAG_MIME);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PlanDragPayload;
+      if (parsed && (parsed.kind === 'meal' || parsed.kind === 'recipe')) return parsed;
+    }
+  } catch {
+    // Fall back to in-memory drag state when DataTransfer is restricted.
+  }
+  return fallback;
+}
+
 function DayCard({
   day,
   members,
@@ -647,6 +795,13 @@ function DayCard({
   recipeIds,
   onAdd,
   onOpen,
+  draggable = false,
+  dragging = null,
+  dropSlotKey = null,
+  onDragStartMeal,
+  onDragEnd,
+  onDragHoverSlot,
+  onDropSlot,
 }: {
   day: PlanDay;
   members: Member[];
@@ -654,8 +809,38 @@ function DayCard({
   recipeIds: Set<string>;
   onAdd: (slot: MealSlot) => void;
   onOpen: (meal: PlannedMeal) => void;
+  draggable?: boolean;
+  dragging?: PlanDragPayload | null;
+  dropSlotKey?: string | null;
+  onDragStartMeal?: (meal: PlannedMeal) => void;
+  onDragEnd?: () => void;
+  onDragHoverSlot?: (key: string | null) => void;
+  onDropSlot?: (date: LocalDate, slot: MealSlot, payload: PlanDragPayload | null) => void;
 }) {
   const title = dayTitle(day.date);
+  const slotDropProps = (slot: MealSlot) => {
+    const key = `${day.date}:${slot}`;
+    if (!draggable) return { isDropTarget: false, handlers: {} };
+    return {
+      isDropTarget: dropSlotKey === key,
+      handlers: {
+        onDragOver: (e: React.DragEvent) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = dragging?.kind === 'recipe' ? 'copy' : 'move';
+          if (dropSlotKey !== key) onDragHoverSlot?.(key);
+        },
+        onDragLeave: (e: React.DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null) && dropSlotKey === key) {
+            onDragHoverSlot?.(null);
+          }
+        },
+        onDrop: (e: React.DragEvent) => {
+          e.preventDefault();
+          onDropSlot?.(day.date, slot, readDragPayload(e.dataTransfer, dragging));
+        },
+      },
+    };
+  };
   const rows = (
     <ListGroup nested={day.isToday}>
       {MEAL_SLOTS.flatMap((slot) => {
@@ -668,9 +853,15 @@ function DayCard({
           />
         );
         const meals = day.slots[slot];
+        const drop = slotDropProps(slot);
         if (meals.length === 0) {
           return [
-            <div key={slot} className="sn-segment sn-plan-slot">
+            <div
+              key={slot}
+              className={`sn-segment sn-plan-slot ${drop.isDropTarget ? 'sn-plan-drop-target' : ''}`}
+              data-testid={`plan_slot_${day.date}_${slot}`}
+              {...drop.handlers}
+            >
               <span className="t-label-large sn-plan-slot__name">{slotLabel(slot)}</span>
               {add}
             </div>,
@@ -684,6 +875,11 @@ function DayCard({
             deleted={meal.recipeId !== null && !recipeIds.has(meal.recipeId)}
             add={i === 0 ? add : null}
             onOpen={() => onOpen(meal)}
+            draggable={draggable}
+            dropTarget={i === 0 && drop.isDropTarget}
+            dropHandlers={drop.handlers}
+            onDragStartMeal={onDragStartMeal}
+            onDragEnd={onDragEnd}
           />
         ));
       })}
@@ -718,12 +914,22 @@ function MealRow({
   deleted,
   add,
   onOpen,
+  draggable = false,
+  dropTarget = false,
+  dropHandlers = {},
+  onDragStartMeal,
+  onDragEnd,
 }: {
   meal: PlannedMeal;
   names: string[];
   deleted: boolean;
   add: ReactNode;
   onOpen: () => void;
+  draggable?: boolean;
+  dropTarget?: boolean;
+  dropHandlers?: Record<string, unknown>;
+  onDragStartMeal?: (meal: PlannedMeal) => void;
+  onDragEnd?: () => void;
 }) {
   const details = [
     deleted ? str('plan_recipe_deleted') : null,
@@ -739,7 +945,23 @@ function MealRow({
     .filter((p): p is string => p !== null)
     .join(', ');
   return (
-    <div className="sn-segment sn-plan-meal">
+    <div
+      className={`sn-segment sn-plan-meal ${draggable ? 'sn-plan-meal--draggable' : ''} ${dropTarget ? 'sn-plan-drop-target' : ''}`}
+      draggable={draggable}
+      onDragStart={
+        draggable
+          ? (e) => {
+              const payload: PlanDragPayload = { kind: 'meal', mealId: meal.id };
+              onDragStartMeal?.(meal);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData(PLAN_DRAG_MIME, JSON.stringify(payload));
+              e.dataTransfer.setData('text/plain', meal.title);
+            }
+          : undefined
+      }
+      onDragEnd={draggable ? onDragEnd : undefined}
+      {...dropHandlers}
+    >
       <button
         type="button"
         className="sn-plan-meal__main m3-state"

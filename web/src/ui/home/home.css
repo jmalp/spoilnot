@@ -48,6 +48,40 @@
   min-height: 56px;
   padding: 8px 14px 8px 8px;
 }
+.sn-home-attention-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.sn-home-attention-wrap__main {
+  flex: 1;
+  min-width: 0;
+}
+.sn-home-grocery-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sn-home-grocery-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-right: 8px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sn-home-grocery-item__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sn-home-grocery-add {
+  padding-top: 2px;
+}
 .sn-home-row__text {
   flex: 1;
   min-width: 0;
