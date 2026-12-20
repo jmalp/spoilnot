@@ -296,6 +296,90 @@
   flex-direction: column;
   gap: 10px;
 }
+.sn-geo-pin-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 50%;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+}
+.sn-geo-pin-btn--armed {
+  color: var(--md-sys-color-primary);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 50%, transparent);
+}
+.sn-instore-pill {
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 999px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--sp-13);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sn-instore-pill--on {
+  border-color: transparent;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.sn-instore-fab {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 16px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.16);
+  cursor: pointer;
+}
+.sn-geo-status-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 20px 0;
+  font-size: var(--sp-12);
+  font-weight: 700;
+  color: var(--md-sys-color-primary);
+}
+.sn-cart-pane__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sn-cart-pane__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sn-cart-pane__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.sn-cart-pane__titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sn-cart-pane__titles .sn-cart-header__toggle {
+  min-height: 28px;
+  padding: 0;
+}
 .sn-instore-banner__top {
   display: flex;
   align-items: center;

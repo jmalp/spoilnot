@@ -70,8 +70,8 @@ test('the list, filters and search, as on Android', async ({ page }) => {
   await expect(milk.locator('.sn-pantry-row__second')).toHaveText('Tomorrow · Fridge');
   await expect(milk.getByRole('button', { name: 'Milk, 1 piece, Expires tomorrow, Fridge' })).toBeVisible();
 
-  // The default view in two groups (DESIGN 19.12); the line above the title counts every row (19.7).
-  await expect(page.getByTestId('screen_eyebrow')).toHaveText('5 items');
+  // The default view in two groups (DESIGN 19.12); the line above the title counts every row and auto-restock staples.
+  await expect(page.getByTestId('screen_eyebrow')).toHaveText('5 items · 1 auto-restock');
   const groups = page.getByTestId('pantry_list');
   await expect(groups.getByRole('heading')).toHaveText(['Use first', 'Everything else']);
   await expect(groups.getByRole('region', { name: 'Use first' }).locator('[data-testid^="pantry_item_"]')).toHaveText([
@@ -289,7 +289,7 @@ test('freeze split with undo, use some, used up & add to list, and optional note
   await expect(page.getByRole('status').filter({ hasText: 'Milk used up and added to list' })).toBeVisible();
   await expect(page.getByTestId('pantry_item_milk')).toHaveCount(0);
   await page.getByRole('navigation').getByRole('button', { name: 'Groceries' }).click();
-  await expect(page.getByText('Milk')).toBeVisible();
+  await expect(page.getByTestId('grocery_list').getByText('Milk')).toBeVisible();
 
   // Add item with collapsed optional note and verify it appears on the row.
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();

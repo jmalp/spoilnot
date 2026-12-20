@@ -2,6 +2,15 @@
    PlanScreen measures it. Rows are segments of a group (look.css). */
 
 /* The week bar and the row of days: above the days, which scroll under them. */
+@media (max-width: 839px) {
+  .sn-plan-header-pill.m3-button {
+    min-height: 36px;
+    padding: 0 11px;
+    gap: 5px;
+    font-size: var(--sp-12);
+    white-space: nowrap;
+  }
+}
 .sn-plan-controls {
   display: flex;
   flex-direction: column;
@@ -12,8 +21,9 @@
 .sn-week-bar {
   display: flex;
   align-items: center;
-  min-height: 52px;
-  padding: 0 2px;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
   border-radius: 999px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
@@ -37,27 +47,70 @@
 .sn-day-button {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 64px;
+  min-height: 60px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
   padding: 8px 4px;
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
   border-radius: 16px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
   font: inherit;
+  transition:
+    border-radius 240ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    background-color 180ms ease;
 }
 .sn-day-button__weekday {
   color: var(--md-sys-color-on-surface-variant);
   white-space: nowrap;
 }
 .sn-day-button--today {
+  border-color: transparent;
   border-radius: 999px;
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
+}
+.sn-plan-rescue-banner,
+.sn-plan-templates-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 20px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+}
+.sn-plan-rescue-banner__text {
+  flex: 1;
+  min-width: 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.sn-plan-rescue-banner__text strong {
+  color: var(--md-sys-color-on-surface);
+}
+.sn-plan-rescue-banner__btn {
+  flex: none;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-size: var(--sp-12);
+  font-weight: 800;
+  cursor: pointer;
+}
+.sn-plan-templates-card__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .sn-day-button--today .sn-day-button__weekday {
   color: var(--md-sys-color-on-primary);

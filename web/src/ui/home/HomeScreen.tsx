@@ -22,14 +22,12 @@ import { CookedLabel, cookNames, dayTitle, slotLabel, useFirstDay } from '../pla
 import { PlanRecipeDialog } from '../plan/PlanSheets';
 import { addDays, plusMonths, yearMonthOf, type LocalDate } from '../../domain/time';
 import {
-  AccentCard,
   Button,
   Checkbox,
   HighlightCard,
   Icon,
   IconButton,
   LabelChip,
-  LeafBadge,
   ListGroup,
   PillField,
   PlainCard,
@@ -43,8 +41,9 @@ import { moodText, percent } from '../insights/labels';
 import { chipText, statusIcon, statusText, tone } from '../pantry/labels';
 import { Badge, ThrowAwayDialog } from '../pantry/PantryRow';
 import { InstallCard } from '../install/InstallHelp';
-import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { LoadError, OfflineBanner, TabScaffold, userInitials } from '../Scaffold';
 import { useBottomCard } from '../BottomCard';
+import { openCommandPalette } from '../CommandPalette';
 import { useWide } from '../wide';
 import { activityText, homeDate, relativeTime } from './labels';
 import './home.css';
@@ -62,6 +61,7 @@ export type HomeNavigation = {
   openInsights: () => void;
   openGroceries: () => void;
   openRecipe: (id: string) => void;
+  openCookMode?: (id: string) => void;
   openRecipes: () => void;
   openPlan: () => void;
   reviewJoinRequests: () => void;
@@ -287,6 +287,7 @@ export function HomeScreen({
       return false;
     }
   };
+  const rescuedShare = insights ? MonthTotals.usedShare(insights.current) : null;
   return (
     <TabScaffold
       title={str('tab_home')}
@@ -295,6 +296,33 @@ export function HomeScreen({
       joinRequests={joinRequests}
       testId="screen_home"
       wide
+      actions={
+        wide ? (
+          <div className="sn-home-header-actions">
+            <button
+              type="button"
+              className="sn-cmd-pill m3-state"
+              data-testid="home_quick_jump"
+              onClick={openCommandPalette}
+            >
+              <Icon name="round/search" size={18} />
+              <span className="sn-cmd-pill__text">{str('home_quick_jump_placeholder')}</span>
+              <kbd className="sn-cmd-pill__kbd">⌘K</kbd>
+            </button>
+            {rescuedShare !== null && (
+              <button
+                type="button"
+                className="sn-rescued-pill m3-state"
+                data-testid="home_rescued_pill"
+                onClick={navigation.openInsights}
+              >
+                <Icon name="round/emoji_events" size={16} />
+                <span>{str('home_rescued_badge', percent(rescuedShare))}</span>
+              </button>
+            )}
+          </div>
+        ) : undefined
+      }
     >
       {loadFailed ? <LoadError onRetry={() => load.retry()} /> : <OfflineBanner offline={!!data?.fromCache} />}
       <div className={`sn-home ${wide ? 'sn-home--wide' : ''}`}>
@@ -493,21 +521,31 @@ function HomeCards({
       onThrowAway={onThrowAway}
     />
   );
-  const thawCard = thawHints.length > 0 && (
+  const thawCard = thawHints.length > 0 && todayMeals.length === 0 && (
     <ThawHintsCard hints={thawHints} onOpenPlan={navigation.openPlan} onMoveToFridge={onMoveToFridge} />
   );
   const todayMealsCard = todayMeals.length > 0 && (
     <TodaySection
+      wide={wide}
       meals={todayMeals}
+      thawHints={thawHints}
       members={members}
       myUid={myUid}
       onOpenPlan={navigation.openPlan}
       onOpenRecipe={navigation.openRecipe}
+      onCookRecipe={(id) => (navigation.openCookMode ? navigation.openCookMode(id) : navigation.openRecipe(id))}
+      onMoveToFridge={onMoveToFridge}
     />
   );
-  const kitchen = insights && <KitchenCard insights={insights} onOpen={navigation.openInsights} />;
+  const kitchen = insights && <KitchenCard wide={wide} insights={insights} onOpen={navigation.openInsights} />;
   const useItUpCard = useItUp.length > 0 && (
-    <UseItUpCard suggestions={useItUp} today={today} onOpen={navigation.openRecipe} onPlan={onPlanRecipe} />
+    <UseItUpCard
+      suggestions={useItUp}
+      today={today}
+      onOpen={navigation.openRecipe}
+      onBrowseAll={navigation.openRecipes}
+      onPlan={onPlanRecipe}
+    />
   );
   const groceries = (
     <GroceryCard
@@ -528,14 +566,25 @@ function HomeCards({
       testId="card_home_activity"
       calm={summary.recent.length === 0 ? str('home_activity_none') : undefined}
     >
-      {summary.recent.map((event) => (
-        <div key={event.id} className="sn-activity">
-          <span className="t-body-large">{activityText(event, myUid)}</span>
-          {event.createdAt !== null && (
-            <span className="t-body-medium c-on-surface-variant">{relativeTime(event.createdAt, now)}</span>
-          )}
-        </div>
-      ))}
+      <div className="sn-activity-list">
+        {summary.recent.map((event) => {
+          const who = event.actorUid === myUid ? str('activity_you') : event.actorName;
+          const badge = userInitials(who) ?? '•';
+          return (
+            <div key={event.id} className="sn-activity">
+              <span className="sn-activity__avatar" aria-hidden>
+                {badge}
+              </span>
+              <span className="t-body-medium sn-activity__text">{activityText(event, myUid)}</span>
+              {event.createdAt !== null && (
+                <span className="t-body-small c-on-surface-variant sn-activity__time">
+                  {relativeTime(event.createdAt, now)}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </HomePlainCard>
   );
   if (wide) {
@@ -544,9 +593,9 @@ function HomeCards({
         left={
           <>
             {startHere}
-            {attention}
-            {thawCard}
             {todayMealsCard}
+            {thawCard}
+            {attention}
             {useItUpCard}
           </>
         }
@@ -564,9 +613,9 @@ function HomeCards({
     <>
       {startHere}
       {kitchen}
-      {attention}
-      {thawCard}
       {todayMealsCard}
+      {thawCard}
+      {attention}
       {useItUpCard}
       {groceries}
       {activity}
@@ -704,6 +753,7 @@ function NeedsAttentionCard({
   onStillGood: (batch: StockBatch) => void;
   onThrowAway: (batch: StockBatch) => void;
 }) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const attention = summary.attention;
   const size = NeedsAttention.size(attention);
   // What reminders would tell, and the phone that blocks them, belong together: a line, not another banner.
@@ -720,31 +770,47 @@ function NeedsAttentionCard({
       />
     );
   }
-  // "See 1 in Pantry" next to the one item already shown led to the same thing (after v1, UX-18). The same set and
-  // count as Pantry's Needs attention filter (after v1, R8).
   const allShown = attention.expired.length === 0 && attention.usable.length <= CARD_ROWS;
   return (
-    <HighlightCard className="sn-attention" data-testid="card_home_attention">
-      <div className="sn-attention__header">
-        <Icon name="round/warning_amber" />
-        <h2 className="t-card-title">{str('home_attention')}</h2>
-        {/* The rows and See all N say the count; a bare number after the heading would not. */}
-        <span className="sn-attention__count t-section-title" aria-hidden>
-          {size}
-        </span>
+    <section className="sn-attention-section" data-testid="card_home_attention">
+      <div className="sn-attention-section__header">
+        <div className="sn-attention-section__title-wrap">
+          <h2 className="t-section-title">{str('home_attention')}</h2>
+          <span className="sn-status-pill sn-status-pill--urgent" aria-hidden>
+            {size}
+          </span>
+        </div>
+        <Button
+          variant="text"
+          className="t-button-medium sn-attention-section__see-all"
+          onClick={() => navigation.openPantry('needsAttention')}
+        >
+          {allShown ? str('home_open_pantry') : plural('home_see_all', size, size)}
+        </Button>
       </div>
-      <ListGroup nested>
+      <ListGroup>
         {/* What can still be used comes first; the expired are one row, as in Pantry (after v1, UX-01). */}
         {attention.usable.slice(0, CARD_ROWS).map((item) => (
           <AttentionRow
             key={item.key}
             wide={wide}
+            expanded={!wide && expandedId === item.batch.id}
             item={item}
             today={today}
+            onToggleExpand={() => setExpandedId((prev) => (prev === item.batch.id ? null : item.batch.id))}
             onClick={() => navigation.openPantry('needsAttention', item.batch.id)}
-            onUsedUp={() => onUsedUp(item.batch)}
-            onStillGood={() => onStillGood(item.batch)}
-            onThrowAway={() => onThrowAway(item.batch)}
+            onUsedUp={() => {
+              setExpandedId(null);
+              onUsedUp(item.batch);
+            }}
+            onStillGood={() => {
+              setExpandedId(null);
+              onStillGood(item.batch);
+            }}
+            onThrowAway={() => {
+              setExpandedId(null);
+              onThrowAway(item.batch);
+            }}
           />
         ))}
         {attention.expired.length > 0 && (
@@ -752,30 +818,31 @@ function NeedsAttentionCard({
         )}
       </ListGroup>
       {reminders}
-      <Button large className="sn-card-button" onClick={() => navigation.openPantry('needsAttention')}>
-        {allShown ? str('home_open_pantry') : plural('home_see_all', size, size)}
-      </Button>
-    </HighlightCard>
+    </section>
   );
 }
 
 /**
- * One purchase that can still be used (DESIGN 19.6): its status tile, the name, and the status in words in its color,
- * under the name from 1.5x text (after v1, review A11Y-04). VoiceOver reads one sentence, "Milk, Expires tomorrow"
- * (A11Y-07).
+ * One purchase that can still be used (Tactile Expressive, DESIGN 19.6): crisp outlined segmented row with circular
+ * status badge, right-aligned status pill, tap-to-expand inline action tray on mobile, and always-visible inline
+ * Used up / +3d / Throw controls on desktop.
  */
 function AttentionRow({
   wide,
+  expanded,
   item,
   today,
+  onToggleExpand,
   onClick,
   onUsedUp,
   onStillGood,
   onThrowAway,
 }: {
   wide: boolean;
+  expanded: boolean;
   item: PurchaseItem;
   today: LocalDate;
+  onToggleExpand: () => void;
   onClick: () => void;
   onUsedUp: () => void;
   onStillGood: () => void;
@@ -783,67 +850,131 @@ function AttentionRow({
 }) {
   const { expiryDate, dateType } = item.batch;
   const status = Expiry.of(expiryDate, today);
+  const statusTone = tone(status);
+  const statusChip = chipText(expiryDate, dateType, today);
   if (!wide) {
-    return (
-      <button
-        type="button"
-        className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
-        data-testid="home_attention_row"
-        onClick={onClick}
-      >
-        <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
-        <StatusTile tone={tone(status)} icon={statusIcon(status)} nested />
-        <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
-          <span className="t-row-title sn-home-row__name">{item.name}</span>
-          <span
-            className={`t-row-status sn-home-status sn-home-status--${tone(status)}`}
-            data-testid="home_attention_status"
-          >
-            {chipText(expiryDate, dateType, today)}
+    if (!expanded) {
+      return (
+        <button
+          type="button"
+          className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
+          data-testid="home_attention_row"
+          onClick={onToggleExpand}
+        >
+          <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
+          <StatusTile tone={statusTone} icon={statusIcon(status)} nested />
+          <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
+            <span className="sn-home-row__name-col">
+              <span className="t-row-title sn-home-row__name">{item.name}</span>
+            </span>
+            <span
+              className={`sn-status-pill sn-status-pill--${statusTone} sn-home-status`}
+              data-testid="home_attention_status"
+            >
+              {statusChip}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+      );
+    }
+    return (
+      <div className="sn-segment sn-segment--open sn-home-attention-expanded" data-testid="home_attention_row">
+        <button
+          type="button"
+          className="sn-home-row sn-home-row--nested sn-home-row--button sn-home-attention-wrap__main m3-state"
+          onClick={onToggleExpand}
+        >
+          <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
+          <StatusTile tone={statusTone} icon={statusIcon(status)} nested />
+          <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
+            <span className="sn-home-row__name-col">
+              <span className="t-row-title sn-home-row__name">{item.name}</span>
+            </span>
+            <span
+              className={`sn-status-pill sn-status-pill--${statusTone} sn-home-status`}
+              data-testid="home_attention_status"
+            >
+              {statusChip}
+            </span>
+          </span>
+        </button>
+        <div className="sn-home-attention-tray">
+          <button
+            type="button"
+            className="sn-home-tray-btn sn-home-tray-btn--primary m3-state"
+            data-testid={`home_used_up_${item.batch.id}`}
+            onClick={onUsedUp}
+          >
+            {str('action_used_up')}
+          </button>
+          <button
+            type="button"
+            className="sn-home-tray-btn sn-home-tray-btn--tonal m3-state"
+            data-testid={`home_snooze_${item.batch.id}`}
+            onClick={onStillGood}
+          >
+            {str('home_attention_snooze_short')}
+          </button>
+          <button
+            type="button"
+            className="sn-home-tray-btn sn-home-tray-btn--danger m3-state"
+            data-testid={`home_throw_away_${item.batch.id}`}
+            onClick={onThrowAway}
+          >
+            {str('home_attention_throw_short')}
+          </button>
+          <IconButton icon="round/chevron_right" label={item.name} onClick={onClick} />
+        </div>
+      </div>
     );
   }
   return (
-    <div className="sn-segment sn-home-attention-wrap" data-testid="home_attention_row">
+    <div className="sn-segment sn-home-attention-wrap sn-home-attention-wrap--inline" data-testid="home_attention_row">
       <button
         type="button"
         className="sn-home-row sn-home-row--nested sn-home-row--button sn-home-attention-wrap__main m3-state"
         onClick={onClick}
       >
         <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
-        <StatusTile tone={tone(status)} icon={statusIcon(status)} nested />
+        <StatusTile tone={statusTone} icon={statusIcon(status)} nested />
         <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
-          <span className="t-row-title sn-home-row__name">{item.name}</span>
+          <span className="sn-home-row__name-col">
+            <span className="t-row-title sn-home-row__name">{item.name}</span>
+          </span>
           <span
-            className={`t-row-status sn-home-status sn-home-status--${tone(status)}`}
+            className={`sn-status-pill sn-status-pill--${statusTone} sn-home-status`}
             data-testid="home_attention_status"
           >
-            {chipText(expiryDate, dateType, today)}
+            {statusChip}
           </span>
         </span>
       </button>
-      <span className="sn-row-actions sn-home-row-actions">
-        <IconButton
-          icon="round/done"
-          label={str('web_row_used_up', item.name)}
+      <div className="sn-home-inline-actions">
+        <button
+          type="button"
+          className="sn-home-inline-pill sn-home-inline-pill--primary m3-state"
+          aria-label={str('web_row_used_up', item.name)}
           data-testid={`home_used_up_${item.batch.id}`}
           onClick={onUsedUp}
-        />
-        <IconButton
-          icon="round/schedule"
-          label={str('web_home_snooze_item', item.name)}
+        >
+          {str('action_used_up')}
+        </button>
+        <button
+          type="button"
+          className="sn-home-inline-pill m3-state"
+          aria-label={str('web_home_snooze_item', item.name)}
           data-testid={`home_snooze_${item.batch.id}`}
           onClick={onStillGood}
-        />
+        >
+          {str('home_attention_snooze_short')}
+        </button>
         <IconButton
           icon="round/delete_outline"
           label={str('web_row_throw_away', item.name)}
           data-testid={`home_throw_away_${item.batch.id}`}
           onClick={onThrowAway}
         />
-      </span>
+      </div>
     </div>
   );
 }
@@ -865,34 +996,63 @@ function ExpiredRow({ count, onClick }: { count: number; onClick: () => void }) 
 }
 
 /**
- * Today's planned meals and who cooks them (DESIGN 5.9, 19.12): a section on the page with Open plan beside its
- * heading, one tile per meal, two side by side and one per line from 1.5x text. Shown only when something is planned.
+ * Hero Tonight / Today's Meal card (Tactile Expressive, spoilnot-tactile-mobile & spoilnot-tactile-web): primaryContainer
+ * hero card featuring today's dinner (or first meal) with Cook now / View recipe actions, inline Thaw hint strip, and
+ * compact pills for any additional planned meals today.
  */
 function TodaySection({
+  wide,
   meals,
+  thawHints,
   members,
   myUid,
   onOpenPlan,
   onOpenRecipe,
+  onCookRecipe,
+  onMoveToFridge,
 }: {
+  wide: boolean;
   meals: PlannedMeal[];
+  thawHints: ThawHint[];
   members: Member[];
   myUid: string;
   onOpenPlan: () => void;
   onOpenRecipe: (id: string) => void;
+  onCookRecipe: (id: string) => void;
+  onMoveToFridge: (batch: StockBatch) => void;
 }) {
+  const featured = meals.find((m) => m.slot === 'dinner') ?? meals[0]!;
+  const firstThaw = thawHints[0] ?? null;
+  const featuredLabel =
+    featured.slot === 'dinner' ? str('home_tonight_dinner') : str('home_today_featured', slotLabel(featured.slot));
   return (
-    <section className="sn-today" data-testid="card_home_today">
-      <div className="sn-today__header">
-        <h2 className="t-section-title">{str('home_today')}</h2>
-        <Button variant="text" large className="t-button-medium" onClick={onOpenPlan}>
+    <HighlightCard className="sn-today-hero" data-testid="card_home_today">
+      <div className="sn-today-hero__top">
+        <div className="sn-today-hero__lead">
+          {wide && (
+            <span className="sn-today-hero__flame" aria-hidden>
+              <Icon name="round/local_fire_department" size={22} />
+            </span>
+          )}
+          <div className="sn-today-hero__eyebrow-row">
+            <span className="t-chip-label sn-today-hero__eyebrow">{featuredLabel}</span>
+            {!wide && firstThaw && (
+              <span className="sn-today-hero__thaw-pill">
+                <Icon name="round/ac_unit" size={14} />
+                <span>{firstThaw.product.name}</span>
+              </span>
+            )}
+          </div>
+        </div>
+        <Button variant="text" className="t-button-medium sn-today-hero__open-plan" onClick={onOpenPlan}>
           {str('home_today_open')}
         </Button>
       </div>
-      <div className="sn-today__tiles">
+
+      <div className="sn-today-hero__meals">
         {meals.map((meal) => {
+          const isFeatured = meal.id === featured.id;
           const cooks = cookNames(meal.cooks, members, myUid);
-          // One stop per meal for VoiceOver: "Breakfast: Porridge, cooking: You, Cooked" (after v1, review A11Y-07).
           const description = [
             str('home_today_meal_description', slotLabel(meal.slot), meal.title),
             cooks.length > 0 ? str('home_today_cooking', cooks.join(', ')) : null,
@@ -904,15 +1064,18 @@ function TodaySection({
             <button
               key={meal.id}
               type="button"
-              className="sn-today-meal sn-today-meal--button m3-state"
+              className={`sn-today-meal sn-today-meal--button m3-state ${isFeatured ? 'sn-today-meal--featured' : 'sn-today-meal--secondary'}`}
               data-testid="home_today_meal"
               onClick={() => (meal.recipeId ? onOpenRecipe(meal.recipeId) : onOpenPlan())}
             >
               <span className="visually-hidden">{description}</span>
-              <span className="t-row-supporting c-on-surface-variant" aria-hidden>
+              <span className="sn-today-meal__slot t-chip-label" aria-hidden>
                 {slotLabel(meal.slot)}
               </span>
-              <span className="t-row-title sn-home-row__name" aria-hidden>
+              <span
+                className={isFeatured ? 't-card-title sn-home-row__name' : 't-row-title sn-home-row__name'}
+                aria-hidden
+              >
                 {meal.title}
               </span>
               {(cooks.length > 0 || meal.cookedAt !== null) && (
@@ -927,18 +1090,72 @@ function TodaySection({
           );
         })}
       </div>
-    </section>
+
+      <div className="sn-today-hero__actions">
+        {featured.recipeId && (
+          <Button icon="round/play_arrow" className="t-button-medium" onClick={() => onCookRecipe(featured.recipeId!)}>
+            {str('home_cook_now')}
+          </Button>
+        )}
+        {featured.recipeId && (
+          <button
+            type="button"
+            className="sn-today-hero__surface-btn m3-state t-button-medium"
+            onClick={() => onOpenRecipe(featured.recipeId!)}
+          >
+            {str('home_view_recipe')}
+          </button>
+        )}
+        {!wide && firstThaw && (
+          <button
+            type="button"
+            className="sn-today-hero__surface-btn m3-state t-button-medium"
+            data-testid={`home_thaw_move_${firstThaw.product.id}`}
+            onClick={() => onMoveToFridge(firstThaw.batch)}
+          >
+            {str('home_thaw_move_fridge')}
+          </button>
+        )}
+      </div>
+
+      {wide && thawHints.length > 0 && (
+        <div className="sn-today-hero__thaw-strips" data-testid="card_home_thaw">
+          {thawHints.map((hint) => (
+            <div
+              key={hint.product.id}
+              className="sn-today-hero__thaw-strip"
+              data-testid={`home_thaw_${hint.product.id}`}
+            >
+              <span className="sn-today-hero__thaw-icon" aria-hidden>
+                <Icon name="round/ac_unit" size={18} />
+              </span>
+              <span className="t-body-medium sn-today-hero__thaw-text">
+                {str('home_thaw_hint', hint.product.name, hint.mealTitle)}
+              </span>
+              <Button
+                className="t-button-medium"
+                data-testid={`home_thaw_move_${hint.product.id}`}
+                onClick={() => onMoveToFridge(hint.batch)}
+              >
+                {str('home_thaw_move_fridge')}
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </HighlightCard>
   );
 }
 
 /**
- * Your kitchen this month (DESIGN 5.7, 19.8): the percentage used, large, with the counts and the ring on a primary
- * card. The whole card opens Your kitchen; VoiceOver reads the title and the ring's sentence once.
+ * Your kitchen this month (Tactile Expressive, DESIGN 5.7, 19.8): primary hero metric card directly on Home with
+ * oversized %, live ring, and translucent bottom comparison strip linking to Insights.
  */
-function KitchenCard({ insights, onOpen }: { insights: InsightsSummary; onOpen: () => void }) {
+function KitchenCard({ wide, insights, onOpen }: { wide: boolean; insights: InsightsSummary; onOpen: () => void }) {
   const month = insights.current;
   const thrown = MonthTotals.thrown(month);
   const share = MonthTotals.usedShare(month);
+  const pctStr = share !== null ? str('insights_percent', percent(share)) : '';
   const description =
     share === null ? str('insights_ring_empty') : str('insights_ring_description', month.used, thrown, percent(share));
   return (
@@ -952,12 +1169,15 @@ function KitchenCard({ insights, onOpen }: { insights: InsightsSummary; onOpen: 
     >
       <span className="sn-kitchen-card__top">
         <span className="sn-kitchen-card__text" aria-hidden>
-          <span className="t-row-supporting">{str('home_kitchen_used_before_expiring')}</span>
+          <span className="sn-kitchen-card__eyebrow t-row-supporting">
+            <Icon name="round/emoji_events" size={15} />
+            <span>{str('home_kitchen_used_before_expiring')}</span>
+          </span>
           {share === null ? (
             <span className="t-body-medium">{moodText(insights.mood)}</span>
           ) : (
             <>
-              <span className="t-big-number">{str('insights_percent', percent(share))}</span>
+              <span className="t-big-number">{pctStr}</span>
               <OnPrimaryLegend used={month.used} thrown={thrown} />
             </>
           )}
@@ -965,53 +1185,72 @@ function KitchenCard({ insights, onOpen }: { insights: InsightsSummary; onOpen: 
         <UsageRing
           used={month.used}
           thrown={thrown}
-          centerText=""
+          centerText={wide ? pctStr : ''}
           description={description}
-          size={84}
+          size={wide ? 86 : 78}
           small
           colors={ON_PRIMARY_RING}
         />
       </span>
-      {insights.wasteComparison && (
-        <span className="sn-kitchen-card__mom" aria-hidden>
-          <WasteComparisonLine cmp={insights.wasteComparison} currentMonth={month.month} />
+      <span className="sn-kitchen-card__strip" aria-hidden>
+        <span className="sn-kitchen-card__strip-left">
+          {insights.wasteComparison ? (
+            <WasteComparisonLine cmp={insights.wasteComparison} currentMonth={month.month} />
+          ) : share !== null ? (
+            <span>{moodText(insights.mood)}</span>
+          ) : (
+            <span>{str('insights_see')}</span>
+          )}
         </span>
-      )}
+        <span className="sn-kitchen-card__strip-right">{str('home_kitchen_insights_link')}</span>
+      </span>
     </button>
   );
 }
 
 /**
- * "Use it up" (DESIGN 5.6, 19.8): an accent card with saved recipes that use food expiring soon, each with what it
- * uses and when that expires, each opening its recipe. Shown only when there is a match.
+ * Rescue recipes / "Use it up" (Tactile Expressive, DESIGN 5.6, 19.8): crisp outlined 2-column cards with circular
+ * culinary icon badges and 1-tap Plan button.
  */
 function UseItUpCard({
   suggestions,
   today,
   onOpen,
+  onBrowseAll,
   onPlan,
 }: {
   suggestions: UseItUpSuggestion[];
   today: LocalDate;
   onOpen: (id: string) => void;
+  onBrowseAll: () => void;
   onPlan: (recipe: Recipe) => void;
 }) {
   return (
-    <AccentCard data-testid="card_home_use_it_up">
-      <LeafBadge icon="round/restaurant_menu" />
-      <div className="sn-use-it-up__list">
-        <h2 className="t-row-supporting">{str('home_use_it_up')}</h2>
+    <section className="sn-rescue-section" data-testid="card_home_use_it_up">
+      <div className="sn-attention-section__header">
+        <h2 className="t-section-title">{str('home_rescue_recipes_title')}</h2>
+        <Button variant="text" className="t-button-medium sn-attention-section__see-all" onClick={onBrowseAll}>
+          {str('home_browse_recipes')}
+        </Button>
+      </div>
+      <div className="sn-rescue-grid">
         {suggestions.map(({ recipe, uses }) => (
-          <div key={recipe.id} className="sn-use-it-up__row">
+          <div key={recipe.id} className="sn-rescue-card">
             <button
               type="button"
-              className="sn-use-it-up m3-state"
+              className="sn-use-it-up sn-rescue-card__main m3-state"
               aria-description={str('home_use_it_up_open')}
               onClick={() => onOpen(recipe.id)}
             >
+              <span className="sn-rescue-card__top">
+                <span className="sn-rescue-card__icon" aria-hidden>
+                  <Icon name="round/restaurant_menu" size={20} />
+                </span>
+                <span className="sn-status-pill sn-status-pill--urgent">{str('recipe_filter_expiring')}</span>
+              </span>
               <span className="sn-use-it-up__text">
                 <span className="t-row-title sn-home-row__name">{recipe.content.title}</span>
-                <span className="t-row-supporting">
+                <span className="t-row-supporting c-on-surface-variant">
                   {str(
                     'home_use_it_up_uses',
                     uses
@@ -1020,18 +1259,18 @@ function UseItUpCard({
                   )}
                 </span>
               </span>
-              <Icon name="round/chevron_right" />
             </button>
             <IconButton
               icon="round/calendar_month"
               label={str('action_plan_recipe')}
+              className="sn-rescue-card__plan"
               data-testid={`home_plan_${recipe.id}`}
               onClick={() => onPlan(recipe)}
             />
           </div>
         ))}
       </div>
-    </AccentCard>
+    </section>
   );
 }
 

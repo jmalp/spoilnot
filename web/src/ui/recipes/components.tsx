@@ -30,12 +30,17 @@ function hashCode(text: string): number {
 }
 
 const TONES = ['primary', 'secondary', 'tertiary'] as const;
+const RECIPE_ICONS: readonly IconName[] = [
+  'round/restaurant_menu',
+  'round/soup_kitchen',
+  'round/local_fire_department',
+  'round/bolt',
+  'round/schedule',
+];
 
 /**
- * A recipe's photo (DESIGN 11.6: remote images, placeholder on failure). Without one (DESIGN 19.12) a block in one of
- * the theme's container colors with the recipe's first letter in a leaf of the matching strong color, chosen by the
- * title so each recipe keeps its color, as in the app. [size] 'header' is a recipe's hero: a bigger leaf, low in the
- * block.
+ * A recipe's photo (Tactile Expressive, spoilnot-tactile-mobile & spoilnot-tactile-web). Without a photo, shows a
+ * pastel container block with a vibrant primary circular culinary icon badge (zero leaf shapes, zero grey letters).
  */
 export function RecipeImage({
   url,
@@ -50,14 +55,18 @@ export function RecipeImage({
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const failed = url !== null && failedUrl === url;
-  const initial = [...(title?.trim() ?? '')].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? null;
-  const tone = initial === null ? 'none' : TONES[((hashCode(NameKey.of(title!)) % 3) + 3) % 3];
+  const trimmed = title?.trim() ?? '';
+  const hash = trimmed ? Math.abs(hashCode(NameKey.of(trimmed))) : 0;
+  const tone = trimmed ? TONES[hash % TONES.length]! : 'none';
+  const badgeIcon = RECIPE_ICONS[hash % RECIPE_ICONS.length]!;
   return (
     <div className={`sn-recipe-image sn-recipe-image--${tone} sn-recipe-image--${size} ${className ?? ''}`} aria-hidden>
       {url && !failed && SourceUrl.isWebUrl(url) ? (
         <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedUrl(url)} />
-      ) : initial !== null ? (
-        <span className="sn-recipe-leaf">{initial}</span>
+      ) : trimmed ? (
+        <span className="sn-recipe-leaf">
+          <Icon name={badgeIcon} size={size === 'header' ? 38 : 26} />
+        </span>
       ) : (
         <Icon name="outlined/menu_book" size={40} />
       )}
@@ -124,7 +133,7 @@ export function RecipeCard({
           </span>
           {stockMatch && stockMatch.total > 0 && (
             <span
-              className={`sn-recipe-card__stock t-row-supporting ${stockMatch.ready ? 'c-primary' : 'c-on-surface-variant'}`}
+              className={`sn-status-pill sn-recipe-card__stock ${stockMatch.ready ? 'sn-status-pill--fresh' : 'sn-status-pill--soon'}`}
             >
               {stockMatch.ready && <Icon name="round/check_circle" size={14} />}
               {stockMatch.ready
@@ -133,7 +142,7 @@ export function RecipeCard({
             </span>
           )}
           {showExpiring && stockMatch && stockMatch.expiring > 0 && (
-            <span className="sn-recipe-card__stock sn-recipe-card__expiring t-row-supporting">
+            <span className="sn-status-pill sn-status-pill--urgent sn-recipe-card__stock">
               <Icon name="round/warning_amber" size={14} />
               {plural('recipe_uses_expiring', stockMatch.expiring, stockMatch.expiring)}
             </span>

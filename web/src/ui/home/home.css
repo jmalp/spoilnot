@@ -1,14 +1,353 @@
-/* Home in the 2026-11 look (DESIGN 5.6, 19.8, 19.12): cards 12 px apart on the tinted page, as HomeScreen lays them
-   out in the app. */
+/* Home in Tactile Expressive M3E (spoilnot-tactile-mobile & spoilnot-tactile-web). */
 .sn-home {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 8px 16px 16px;
+  gap: 14px;
+  padding: 8px 16px 20px;
 }
 .sn-home h2,
 .sn-home h3 {
   margin: 0;
+}
+/* Desktop Home header: Cmd+K Quick Jump search pill + % rescued trophy pill. */
+.sn-home-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sn-cmd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px 0 16px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 999px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--sp-13);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sn-cmd-pill__text {
+  white-space: nowrap;
+}
+.sn-cmd-pill__kbd {
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--sp-12);
+  font-weight: 700;
+}
+.sn-rescued-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-size: var(--sp-13);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Clean section headers on the page (Needs attention, Rescue recipes). */
+.sn-attention-section,
+.sn-rescue-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sn-attention-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+}
+.sn-attention-section__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sn-attention-section__see-all {
+  padding-inline: 8px;
+  min-height: 36px;
+}
+.sn-home-row__name-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Mobile Needs attention tap-to-expand inline action tray. */
+.sn-home-attention-expanded {
+  display: flex;
+  flex-direction: column;
+}
+.sn-home-attention-tray {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 10px 12px;
+}
+.sn-home-tray-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  font-size: var(--sp-13);
+  font-weight: 800;
+  cursor: pointer;
+}
+.sn-home-tray-btn--primary {
+  flex: 1;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.sn-home-tray-btn--tonal {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+.sn-home-tray-btn--danger {
+  background: color-mix(in srgb, var(--sn-status-expired) 14%, var(--sn-surface-row));
+  color: var(--sn-status-expired);
+}
+/* Desktop Needs attention always-visible inline action pills. */
+.sn-home-attention-wrap--inline {
+  padding-right: 6px;
+  gap: 6px;
+}
+.sn-home-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.sn-home-inline-pill {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--sp-12);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sn-home-inline-pill--primary {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+/* Hero Tonight · Dinner card (mint primaryContainer). */
+.sn-today-hero {
+  padding: 18px 18px 16px;
+  gap: 12px;
+}
+.sn-today-hero__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sn-today-hero__lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sn-today-hero__flame {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+}
+.sn-today-hero__eyebrow-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sn-today-hero__eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+  opacity: 0.85;
+}
+.sn-today-hero__thaw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--sp-12);
+  font-weight: 700;
+}
+.sn-today-hero__open-plan {
+  color: var(--md-sys-color-on-primary-container);
+  min-height: 36px;
+  padding-inline: 8px;
+}
+.sn-today-hero__meals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sn-today-meal--featured {
+  background: transparent;
+  padding: 2px 0;
+  border-radius: 12px;
+  color: inherit;
+}
+.sn-today-meal--featured .sn-today-meal__slot {
+  display: none;
+}
+.sn-today-meal--secondary {
+  background: color-mix(in srgb, var(--sn-surface-row) 86%, transparent);
+  color: var(--md-sys-color-on-surface);
+  padding: 10px 14px;
+  border-radius: 18px;
+}
+.sn-today-meal--secondary .sn-today-meal__slot {
+  color: var(--md-sys-color-on-surface-variant);
+}
+.sn-today-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sn-today-hero__surface-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+}
+.sn-today-hero__thaw-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+.sn-today-hero__thaw-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--sn-surface-row) 88%, transparent);
+  color: var(--md-sys-color-on-surface);
+}
+.sn-today-hero__thaw-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+.sn-today-hero__thaw-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+/* Rescue Recipes 2-column outlined cards. */
+.sn-rescue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.sn-rescue-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+  overflow: hidden;
+  transition: border-color 180ms ease;
+}
+.sn-rescue-card:hover {
+  border-color: var(--md-sys-color-primary);
+}
+.sn-rescue-card__main {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  width: 100%;
+  text-align: start;
+}
+.sn-rescue-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 36px;
+}
+.sn-rescue-card__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.sn-rescue-card__plan {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+/* Recent activity rows with circular member avatars. */
+.sn-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sn-activity__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: var(--sp-11);
+  font-weight: 800;
+}
+.sn-activity__text {
+  flex: 1;
+  min-width: 0;
+}
+.sn-activity__time {
+  flex: none;
+  white-space: nowrap;
 }
 /* A card's filled button: primary, fully round, 48 px (DESIGN 19.9). */
 .sn-card-button {
@@ -195,11 +534,11 @@
   padding-top: 4px;
 }
 
-/* Your kitchen this month (DESIGN 19.8): primary hero metric card directly on Home. */
+/* Your kitchen this month (Tactile Expressive): primary hero card + translucent comparison/Insights pill strip. */
 .sn-kitchen-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   padding: 18px 20px;
   border: none;
@@ -207,6 +546,7 @@
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
   text-align: start;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
   cursor: pointer;
 }
 .sn-kitchen-card__top {
@@ -215,12 +555,39 @@
   gap: 16px;
   width: 100%;
 }
-.sn-kitchen-card__mom {
-  display: block;
+.sn-kitchen-card__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.9;
+  font-weight: 700;
 }
-.sn-kitchen-card__mom .sn-month-card__mom {
+.sn-kitchen-card__strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: var(--sp-12);
+  font-weight: 800;
+}
+.sn-kitchen-card__strip-left {
+  flex: 1;
+  min-width: 0;
+}
+.sn-kitchen-card__strip-left .sn-month-card__mom {
   margin: 0;
-  color: var(--md-sys-color-on-primary);
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.sn-kitchen-card__strip-right {
+  flex: none;
+  white-space: nowrap;
 }
 .sn-home-autostore {
   display: flex;
@@ -295,7 +662,8 @@
 }
 .sn-activity {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   padding: 2px 0;
 }
 /* Running low, inside the Grocery list card (after v1, R1). */

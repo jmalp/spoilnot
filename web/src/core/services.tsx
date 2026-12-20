@@ -95,3 +95,7 @@ export function useHouseholdSession(): InHousehold {
   if (!session) throw new Error('useHouseholdSession outside the app shell');
   return session;
 }
+
+export function useOptionalHouseholdSession(): InHousehold | null {
+  return useContext(HouseholdSession);
+}

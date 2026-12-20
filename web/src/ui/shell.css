@@ -10,33 +10,64 @@
   min-height: 0;
 }
 
-/* Floating Cook Mode timer pill shown across other tabs while a timer is active. */
+/* Floating Cook Mode timer pill (Tactile Expressive): vibrant primary pill with pulsing live dot & tabular countdown. */
 .sn-floating-timer {
   position: absolute;
-  left: calc(16px + var(--sn-safe-left));
+  right: calc(16px + var(--sn-safe-right));
   bottom: 16px;
   z-index: 35;
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: min(360px, calc(100% - 32px));
-  padding: 4px 6px 4px 4px;
+  max-width: min(380px, calc(100% - 32px));
+  padding: 5px 8px 5px 6px;
   border-radius: 999px;
-  background: var(--md-sys-color-inverse-surface);
-  color: var(--md-sys-color-inverse-on-surface);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.24);
 }
 .sn-floating-timer--done {
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+.sn-floating-timer .m3-icon-button {
+  width: 36px;
+  height: 36px;
+  color: inherit;
+}
+.sn-floating-timer .m3-icon-button > .m3-icon-button__layer {
+  width: 32px;
+  height: 32px;
+  background: rgb(255 255 255 / 0.16);
+}
+.sn-floating-timer__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.sn-floating-timer__dot--live {
+  animation: sn-pulse-dot 1.6s ease-in-out infinite;
+}
+@keyframes sn-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
 }
 .sn-floating-timer__main {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 40px;
-  padding: 0 8px 0 12px;
+  min-height: 36px;
+  padding: 0 8px 0 10px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -47,6 +78,10 @@
 .sn-floating-timer__time {
   font-variant-numeric: tabular-nums;
   flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+  font-weight: 800;
 }
 .sn-floating-timer__title {
   overflow: hidden;
@@ -178,13 +213,45 @@
 .sn-bottom-card__field {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
+  min-height: 46px;
+  background: var(--sn-surface-page);
 }
 .sn-bottom-card__field .sn-search__input {
   padding: 10px 8px;
 }
 .sn-bottom-card__add {
   flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+/* Floating pill toolbar replacing the bottom card during mobile multi-select or In-Store Mode. */
+.sn-floating-dock {
+  position: relative;
+  z-index: 26;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px calc(16px + var(--sn-safe-right)) calc(14px + var(--sn-safe-bottom)) calc(16px + var(--sn-safe-left));
+  background: var(--sn-surface-page);
+}
+.sn-floating-pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.2);
+}
+.sn-floating-pill-bar--surface {
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 6px 8px;
 }
 .sn-bottom-card__suggestions {
   display: flex;

@@ -21,6 +21,7 @@ import { NotificationExplainer } from './notifications/NotificationExplainer';
 import { useReminders, useTurnOnReminders } from './notifications/reminders';
 import { closesOnLeave, top, type Route, type Tab } from '../core/navigation';
 import {
+  Icon,
   INDEFINITE,
   LONG_MS,
   NavigationBar,
@@ -71,9 +72,18 @@ export const TAB_ITEMS: NavigationItem<Tab>[] = (
   selectedIcon: `round/${icon}` as IconName,
 }));
 
+const RAIL_EXPANDED_KEY = 'spoilnot.railExpanded';
+const readRailExpanded = (): boolean => {
+  try {
+    return localStorage.getItem(RAIL_EXPANDED_KEY) !== 'compact';
+  } catch {
+    return true;
+  }
+};
+
 /**
  * The signed-in app (DESIGN 6.2): five tabs in a bottom navigation bar, each with its own back stack. In a wide window
- * the bar is a rail on the left (wide.css, DESIGN 18.9).
+ * the bar is an expandable Tactile Expressive navigation rail on the left (wide.css, DESIGN 18.9).
  */
 export function AppShell() {
   const nav = useNav();
@@ -96,20 +106,98 @@ export function AppShell() {
   const turnOnReminders = () => void turnOn(() => nav.navigate({ name: 'notifications' }));
   // In a wide window the rail comes first, so Tab reaches it before the screen, in the order it is drawn.
   const wide = useWide();
+  const [railExpanded, setRailExpanded] = useState<boolean>(readRailExpanded);
+  const toggleRail = () => {
+    setRailExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(RAIL_EXPANDED_KEY, next ? 'expanded' : 'compact');
+      } catch {
+        // Ignore storage restrictions.
+      }
+      return next;
+    });
+  };
+  const [railAddSignal, setRailAddSignal] = useState(0);
   const { keyboardShortcuts } = usePreferences();
   // "/", N, and 1–5 (DESIGN 18.9), opt-out in Settings for WCAG 2.1.4.
   useShortcuts(wide && keyboardShortcuts, nav.selectTab);
   const joinRequests = useJoinRequests();
+  const householdName = useHouseholdName();
   const settingsOpen = closesOnLeave(route);
-  // In a wide window Settings is at the rail's foot, one place for every tab (DESIGN 18.9).
+  const insightsOpen = route.name === 'insights';
+  // In a wide window: expandable M3E rail with brand emblem, Add item button, Your Kitchen, and Settings profile.
+  const railHeader = wide ? (
+    <div className="sn-rail__top">
+      <div className="sn-rail__brand">
+        <span className="sn-rail__emblem" aria-hidden>
+          S
+        </span>
+        {railExpanded && (
+          <div className="sn-rail__brand-text">
+            <span className="sn-rail__brand-name">{str('web_app_name')}</span>
+            {householdName && <span className="sn-rail__brand-sub">{householdName}</span>}
+          </div>
+        )}
+        <button
+          type="button"
+          className="sn-rail__toggle m3-state"
+          aria-label={str(railExpanded ? 'rail_collapse' : 'rail_expand')}
+          title={str(railExpanded ? 'rail_collapse' : 'rail_expand')}
+          data-testid="rail_toggle"
+          onClick={toggleRail}
+        >
+          <Icon name={railExpanded ? 'round/menu_open' : 'round/menu'} size={20} />
+        </button>
+      </div>
+      <button
+        type="button"
+        className="sn-rail__add m3-state"
+        aria-label={str('action_add_item')}
+        title={str('action_add_item')}
+        data-testid="rail_add_item"
+        onClick={() => {
+          setRailAddSignal((n) => n + 1);
+          nav.showRoot('pantry');
+        }}
+      >
+        <Icon name="round/add" size={20} />
+        {railExpanded && <span>{str('action_add_item')}</span>}
+      </button>
+    </div>
+  ) : undefined;
+  const railFooter = wide ? (
+    <div className="sn-rail__footer">
+      <button
+        type="button"
+        className={`m3-navigation-bar__item sn-rail__kitchen ${insightsOpen ? 'sn-rail__kitchen--active' : ''}`}
+        aria-current={insightsOpen ? 'page' : undefined}
+        aria-label={str('rail_your_kitchen')}
+        title={str('rail_your_kitchen')}
+        data-testid="rail_insights"
+        onClick={() => nav.navigate({ name: 'insights' })}
+      >
+        <span className="m3-navigation-bar__indicator m3-state">
+          <Icon name="round/bar_chart" />
+        </span>
+        <span className="m3-navigation-bar__label">{str('rail_your_kitchen')}</span>
+      </button>
+      <RailSettingsButton
+        joinRequests={joinRequests}
+        selected={settingsOpen}
+        expanded={railExpanded}
+        onClick={nav.openSettings}
+      />
+    </div>
+  ) : undefined;
   const tabs = (
     <NavigationBar
       items={TAB_ITEMS}
-      selected={wide && settingsOpen ? null : nav.state.tab}
+      selected={wide && (settingsOpen || insightsOpen) ? null : nav.state.tab}
       onSelect={nav.selectTab}
-      footer={
-        wide && <RailSettingsButton joinRequests={joinRequests} selected={settingsOpen} onClick={nav.openSettings} />
-      }
+      expanded={wide && railExpanded}
+      header={railHeader}
+      footer={railFooter}
     />
   );
   return (
@@ -131,6 +219,7 @@ export function AppShell() {
                   route={route}
                   reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
                   joinRequests={joinRequests}
+                  railAddSignal={railAddSignal}
                 />
               </Suspense>
               <FloatingTimerBar
@@ -239,16 +328,35 @@ function useJoinRequests(): number {
   );
 }
 
+/** Household name for the desktop expanded navigation rail brand subtitle. */
+function useHouseholdName(): string | null {
+  const me = useHouseholdSession();
+  const { households } = useServices();
+  return useObservable(
+    useMemo(
+      () =>
+        households.observeHousehold(me.householdId).pipe(
+          map((h) => h?.name ?? null),
+          catchError(() => of(null)),
+        ),
+      [households, me.householdId],
+    ),
+    null,
+  );
+}
+
 function Screen({
   tab,
   route,
   reminders,
   joinRequests,
+  railAddSignal,
 }: {
   tab: Tab;
   route: Route;
   reminders: { off: boolean; turnOn: () => void };
   joinRequests: number;
+  railAddSignal: number;
 }) {
   const nav = useNav();
   const { showRoot } = nav;
@@ -329,6 +437,13 @@ function Screen({
   const [pantryOpenAdd, setPantryOpenAdd] = useState<boolean>(
     () => initialLink?.tab === 'pantry' && Boolean(initialLink.openAdd),
   );
+  const lastRailAddRef = useRef(railAddSignal);
+  useEffect(() => {
+    if (railAddSignal !== lastRailAddRef.current) {
+      lastRailAddRef.current = railAddSignal;
+      setPantryOpenAdd(true);
+    }
+  }, [railAddSignal]);
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);
   const [planWeek, setPlanWeek] = useState(0);
@@ -482,6 +597,7 @@ function Screen({
           openInsights: () => nav.navigate({ name: 'insights' }),
           openGroceries: () => nav.showRoot('groceries'),
           openRecipe,
+          openCookMode: (id) => nav.navigate({ name: 'cookMode', id, servings: null }),
           openRecipes: () => nav.showRoot('recipes'),
           openPlan: () => nav.showRoot('plan'),
           reviewJoinRequests: () => nav.navigate({ name: 'householdSettings' }),

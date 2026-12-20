@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { str } from '../../core/i18n';
 import { useServices } from '../../core/services';
 import { StepTimers, type DetectedTimer } from '../../domain/recipes/timers';
-import { Button, Icon, IconButton } from '../kit';
+import { Button, IconButton } from '../kit';
 
 /** A running, paused or finished timer started from a recipe step in Cook Mode, persisted across tabs. */
 export type ActiveCookTimer = {
@@ -218,11 +218,14 @@ export function FloatingTimerBar({
       aria-label={str('web_cook_timer_open', primary.recipeTitle)}
     >
       <button type="button" className="sn-floating-timer__main m3-state" onClick={() => onOpenRecipe(primary.recipeId)}>
-        <Icon name={finished ? 'round/notifications_active' : 'round/timer'} size={18} />
+        <span
+          className={`sn-floating-timer__dot ${primary.running && !finished ? 'sn-floating-timer__dot--live' : ''}`}
+          aria-hidden
+        />
+        <span className="sn-floating-timer__title t-button-medium">{primary.recipeTitle}</span>
         <span className="sn-floating-timer__time t-button-medium">
           {finished ? str('cook_timer_done') : StepTimers.formatCountdown(primary.remainingSeconds)}
         </span>
-        <span className="sn-floating-timer__title t-row-supporting">{primary.recipeTitle}</span>
         {extraCount > 0 && (
           <span className="sn-floating-timer__more t-row-supporting">{str('web_cook_timer_more', extraCount)}</span>
         )}

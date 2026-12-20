@@ -105,15 +105,22 @@ test('the bottom bar becomes a rail at 840 px, and sheets become dialogs', async
   await expect(page.getByTestId('sheet_add_item').locator('.m3-sheet__handle')).toHaveAccessibleName('Add item');
   await page.keyboard.press('Escape');
 
-  // At the breakpoint: a rail down the left edge, before the screen in the page (so Tab reaches it first), and the
-  // sheet a dialog clear of every edge, its handle a Close button.
+  // At the breakpoint: an expandable rail down the left edge (224 px expanded, 84 px collapsed), before the screen
+  // in the page (so Tab reaches it first), and the sheet a dialog clear of every edge, its handle a Close button.
   await page.setViewportSize({ width: 840, height: 900 });
   await expect.poll(async () => (await nav.boundingBox())?.height).toBe(900);
   bar = await box(nav);
-  expect([bar.x, bar.y, bar.width]).toEqual([0, 0, 96]);
+  expect([bar.x, bar.y, bar.width]).toEqual([0, 0, 224]);
   expect(await page.evaluate(() => document.querySelector('.sn-shell')!.firstElementChild!.tagName)).toBe('NAV');
-  const screen = await box(page.getByTestId('screen_pantry'));
-  expect(screen.x).toBe(96);
+  let screen = await box(page.getByTestId('screen_pantry'));
+  expect(screen.x).toBe(224);
+  // Collapsing and re-expanding the rail toggles cleanly between 84 px and 224 px.
+  await page.getByTestId('rail_toggle').click();
+  await expect.poll(async () => Math.round((await nav.boundingBox())?.width ?? 0)).toBe(84);
+  screen = await box(page.getByTestId('screen_pantry'));
+  expect(screen.x).toBe(84);
+  await page.getByTestId('rail_toggle').click();
+  await expect.poll(async () => Math.round((await nav.boundingBox())?.width ?? 0)).toBe(224);
   await page.getByTestId('button_add_first_item').click();
   const dialog = page.getByTestId('sheet_add_item');
   await expect(dialog).toBeVisible();
@@ -135,17 +142,24 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab, 
   const nav = page.getByRole('navigation');
   await expect(nav).toMatchAriaSnapshot(`
     - navigation:
+      - button "Compact navigation"
+      - button "Add item"
       - button "Home"
       - button "Pantry"
       - button "Plan"
       - button "Recipes"
       - button "Groceries"
+      - button "Your Kitchen"
       - button "Open settings"
   `);
   await expect(tab(page, 'Home')).toHaveAttribute('aria-current', 'page');
   // Tab from the top of the page lands on the rail first, with the focus ring showing. Safari's Tab reaches only text
   // fields unless "Press Tab to highlight each item" is on; Option-Tab reaches every control (as in a11y.spec.ts).
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('rail_toggle')).toBeFocused();
+  await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('rail_add_item')).toBeFocused();
   await page.keyboard.press('Alt+Tab');
   await expect(tab(page, 'Home')).toBeFocused();
   expect(await tab(page, 'Home').evaluate((el) => el.matches(':focus-visible'))).toBe(true);
@@ -155,9 +169,11 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab, 
   await expect(page.getByTestId('screen_pantry')).toBeVisible();
   await expect(tab(page, 'Pantry')).toHaveAttribute('aria-current', 'page');
   await expect(tab(page, 'Home')).not.toHaveAttribute('aria-current', 'page');
-  // After the last tab, Settings.
+  // After the last tab, Your Kitchen, then Settings.
   for (let i = 0; i < 3; i++) await page.keyboard.press('Alt+Tab');
   await expect(tab(page, 'Groceries')).toBeFocused();
+  await page.keyboard.press('Alt+Tab');
+  await expect(page.getByTestId('rail_insights')).toBeFocused();
   await page.keyboard.press('Alt+Tab');
   await expect(page.getByTestId('rail_settings')).toBeFocused();
   // Every tab is at least 48 px tall, and its label is not cut.
@@ -443,7 +459,7 @@ test('the main actions sit in headers: Add item beside Sort, Add to pantry besid
         (b) => b.getAttribute('data-testid') ?? b.getAttribute('aria-label'),
       ),
     ),
-  ).toEqual(['Sort and group', 'button_add_item']);
+  ).toEqual(['button_select_items', 'Sort and group', 'button_add_item']);
   await page.getByTestId('button_add_item').click();
   await expect(page.getByTestId('sheet_add_item')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -676,7 +692,7 @@ test('secondary text is a step larger and darker than on a phone', async ({ page
   const eyebrow = page.getByTestId('screen_eyebrow');
   const label = tab(page, 'Plan').locator('.m3-navigation-bar__label');
   const wide = [await style(second), await style(eyebrow), await style(label)];
-  expect(wide.map((s) => s.size)).toEqual(['14px', '16px', '13px']);
+  expect(wide.map((s) => s.size)).toEqual(['14px', '16px', '14px']);
   await page.setViewportSize({ width: 839, height: 900 });
   await expect.poll(async () => (await style(second)).size).toBe('13px');
   const narrow = [await style(second), await style(eyebrow), await style(label)];

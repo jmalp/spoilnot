@@ -72,6 +72,97 @@
   flex-direction: column;
   flex: none;
 }
+.sn-pantry-toolbar--card {
+  margin: 8px 16px 0;
+  padding: 12px 14px !important;
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  background: var(--sn-surface-row);
+}
+.sn-pantry-toolbar--card .sn-search {
+  background: var(--sn-surface-page);
+}
+.sn-pantry-quick-preview {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+}
+/* Header Select / Done pill (mobile & desktop Pantry). */
+.sn-header-select-pill {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 999px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--sp-13);
+  font-weight: 800;
+  cursor: pointer;
+}
+.sn-header-select-pill--on {
+  border-color: transparent;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+@media (max-width: 839px) {
+  :root[data-large-text] .sn-header-select-pill {
+    display: none;
+  }
+}
+/* Floating primary-pill bulk toolbar (Tactile Expressive M3E). */
+.sn-pantry-bulk-float {
+  position: sticky;
+  bottom: 14px;
+  z-index: 15;
+  display: flex;
+  justify-content: center;
+  padding: 6px 16px 12px;
+  pointer-events: none;
+}
+.sn-pantry-bulk-pill {
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sn-pantry-bulk-pill__count {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+}
+.sn-pantry-bulk-pill__btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  color: inherit;
+  font-size: var(--sp-12);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sn-pantry-bulk-pill__btn--surface {
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+}
+.sn-pantry-bulk-pill__btn--tonal {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.sn-pantry-bulk-pill__close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.2);
+  color: inherit;
+  cursor: pointer;
+}
 .sn-pantry-search.sn-pantry-search--look {
   padding: 8px 16px 0;
   flex: none;
@@ -214,8 +305,8 @@
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
   flex-shrink: 0;
 }
 .sn-qty-stepper__val {

@@ -31,6 +31,13 @@ type CommandItem = {
   run: () => void;
 };
 
+const OPEN_CMD_EVENT = 'spoilnot:open-cmd';
+
+/** Programmatically opens the desktop Cmd+K Quick Jump command palette (e.g. from Home's search pill). */
+export function openCommandPalette(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(OPEN_CMD_EVENT));
+}
+
 /**
  * Global Cmd+K / Ctrl+K command palette for wide desktop viewports. Subscribes to pantry, recipes, and grocery lists
  * lazily ONLY while the dialog is open (zero standing Firestore listeners while closed).
@@ -47,8 +54,13 @@ export function CommandPalette({ enabled, handlers }: { enabled: boolean; handle
         setOpen((prev) => !prev);
       }
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(OPEN_CMD_EVENT, onOpen);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(OPEN_CMD_EVENT, onOpen);
+    };
   }, [enabled]);
 
   if (!enabled || !open) return null;

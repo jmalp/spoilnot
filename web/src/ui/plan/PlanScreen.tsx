@@ -130,6 +130,7 @@ export function PlanScreen({
   const days = plan ? MealWeek.build(start, plan.meals, today) : [];
   const canShop = MealPlanGrocery.toShop(days, recipeList).length > 0;
   const weekMeals = days.flatMap(PlanDays.meals);
+  const openDinnerCount = days.filter((d) => d.slots.dinner.length === 0).length;
 
   // Add meal or a meal's sheet, with what was picked in it, kept through a reload (after v1, REL-09).
   const [sheet, setSheet] = useSessionDraft<PlanSheetDraft | null>(`plan.${hid}`, PlanDrafts.parse, null);
@@ -372,8 +373,9 @@ export function PlanScreen({
         <>
           {recipeList.length > 0 && (
             <Button
-              variant="tonal"
+              variant={wide ? 'tonal' : 'filled'}
               icon="round/auto_awesome"
+              className="sn-plan-header-pill"
               data-testid="plan_rescue_week"
               onClick={autoFillRescueWeek}
             >
@@ -382,8 +384,9 @@ export function PlanScreen({
           )}
           {wide && recipeList.length > 0 && (
             <Button
-              variant={recipeDrawerOpen ? 'tonal' : 'text'}
+              variant={recipeDrawerOpen ? 'tonal' : 'outlined'}
               icon="outlined/menu_book"
+              className="sn-plan-header-pill"
               data-testid="plan_recipes_drawer_toggle"
               onClick={() => setRecipeDrawerOpen((o) => !o)}
             >
@@ -391,12 +394,16 @@ export function PlanScreen({
             </Button>
           )}
           {canShop && (
-            <IconButton
+            <Button
+              variant={wide ? 'filled' : 'tonal'}
               icon="round/add_shopping_cart"
-              label={str('plan_shop')}
+              className="sn-plan-header-pill"
+              aria-label={str('plan_shop')}
               data-testid="plan_shop"
               onClick={() => setShopping(true)}
-            />
+            >
+              {str('plan_shop_short')}
+            </Button>
           )}
           <PlanMenu
             canClear={weekMeals.length > 0}
@@ -430,6 +437,18 @@ export function PlanScreen({
           </Button>
         )}
         <DayRow dates={MealWeek.days(start)} today={today} onPick={(date) => showDay(daysList.current, date)} />
+        {!wide && plan !== null && openDinnerCount > 0 && recipeList.length > 0 && weekMeals.length > 0 && (
+          <div className="sn-plan-rescue-banner" data-testid="plan_open_nights_banner">
+            <span className="t-body-small sn-plan-rescue-banner__text">
+              <strong>{plural('plan_open_nights', openDinnerCount, openDinnerCount)}</strong>
+              {' · '}
+              {str('plan_open_nights_hint')}
+            </span>
+            <button type="button" className="sn-plan-rescue-banner__btn m3-state" onClick={autoFillRescueWeek}>
+              {str('plan_fill_short')}
+            </button>
+          </div>
+        )}
       </div>
       {plan === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
@@ -450,6 +469,7 @@ export function PlanScreen({
           loaded={plan.start === start}
           onCopyLastWeek={copyLastWeek}
           onRescueWeek={recipeList.length > 0 ? autoFillRescueWeek : undefined}
+          onBrowseTemplates={!wide ? () => setBrowsingTemplates(true) : undefined}
           listRef={daysList}
           draggable={wide}
           dragging={dragging}
@@ -746,6 +766,7 @@ function PlanDaysList({
   loaded,
   onCopyLastWeek,
   onRescueWeek,
+  onBrowseTemplates,
   listRef,
   draggable = false,
   dragging = null,
@@ -765,6 +786,7 @@ function PlanDaysList({
   loaded: boolean;
   onCopyLastWeek: () => void;
   onRescueWeek?: () => void;
+  onBrowseTemplates?: () => void;
   listRef: RefObject<HTMLDivElement | null>;
   draggable?: boolean;
   dragging?: PlanDragPayload | null;
@@ -807,6 +829,17 @@ function PlanDaysList({
           onDropSlot={onDropSlot}
         />
       ))}
+      {onBrowseTemplates && (
+        <div className="sn-plan-templates-card">
+          <div className="sn-plan-templates-card__text">
+            <span className="t-row-title">{str('plan_templates_card_title')}</span>
+            <span className="t-body-small c-on-surface-variant">{str('plan_templates_card_sub')}</span>
+          </div>
+          <button type="button" className="sn-plan-rescue-banner__btn m3-state" onClick={onBrowseTemplates}>
+            {str('plan_browse_short')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

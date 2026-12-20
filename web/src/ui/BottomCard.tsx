@@ -18,6 +18,8 @@ export type BottomCardConfig = {
   suggestions?: string[];
   onSuggestionClick?: (name: string) => void;
   hidden?: boolean;
+  /** Optional floating pill toolbar that replaces the bottom card completely (multi-select or In-Store Mode). */
+  replaceDock?: ReactNode;
 };
 
 type BottomCardContextValue = {
@@ -67,6 +69,7 @@ export function useBottomCard(tab: Tab, config: BottomCardConfig | null): boolea
   const fieldTestId = config?.fieldTestId;
   const actionTestId = config?.actionTestId;
   const hidden = config?.hidden ?? false;
+  const hasReplaceDock = Boolean(config?.replaceDock);
   const suggestionsKey = (config?.suggestions ?? []).join('\u0000');
 
   useEffect(() => {
@@ -84,6 +87,7 @@ export function useBottomCard(tab: Tab, config: BottomCardConfig | null): boolea
       fieldTestId,
       actionTestId,
       hidden,
+      replaceDock: latest.current.replaceDock,
       suggestions: suggestionsKey ? suggestionsKey.split('\u0000') : [],
       onQueryChange: (v) => latest.current?.onQueryChange(v),
       onActionClick: () => latest.current?.onActionClick(),
@@ -103,6 +107,8 @@ export function useBottomCard(tab: Tab, config: BottomCardConfig | null): boolea
     fieldTestId,
     actionTestId,
     hidden,
+    hasReplaceDock,
+    config?.replaceDock,
     suggestionsKey,
   ]);
 
@@ -125,6 +131,13 @@ export function BottomCardDock({
 }) {
   const ctx = useContext(BottomCardContext);
   const config = onTabRoot ? ctx?.configs[activeTab] : undefined;
+  if (config?.replaceDock) {
+    return (
+      <div className="sn-floating-dock" data-testid="bottom_card_floating">
+        {config.replaceDock}
+      </div>
+    );
+  }
   const showSearch = Boolean(config && !config.hidden);
   return (
     <div className="sn-bottom-card" data-testid="bottom_card">

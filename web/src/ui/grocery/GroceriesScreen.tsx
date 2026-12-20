@@ -28,7 +28,6 @@ import {
   Button,
   Dialog,
   Icon,
-  IconButton,
   Menu,
   MenuDivider,
   MenuItem,
@@ -462,8 +461,34 @@ export function GroceriesScreen({
     suggestions,
     onSuggestionClick: (name) => quickAdd(name),
     hidden: inStoreMode,
+    replaceDock:
+      inStoreMode && list ? (
+        <>
+          <div className="sn-floating-pill-bar sn-floating-pill-bar--surface">
+            <Button
+              icon="round/inventory_2"
+              disabled={checkedCount === 0}
+              data-testid="fab_add_to_pantry"
+              onClick={() => setShopping(AddToPantryDrafts.open(list.id))}
+            >
+              {str('grocery_in_store_checkout', checkedCount)}
+            </Button>
+            <Button variant="tonal" onClick={toggleInStore} data-testid="grocery_in_store_leave_dock">
+              {str('grocery_in_store_leave')}
+            </Button>
+          </div>
+          <button
+            type="button"
+            className="sn-instore-fab m3-state"
+            aria-label={str('grocery_add_to_list')}
+            onClick={toggleInStore}
+          >
+            <Icon name="round/add" />
+          </button>
+        </>
+      ) : undefined,
   });
-  // In a wide window In cart stays pinned in a right-hand pane beside the 2-column aisles (with Add to pantry in its header).
+  // In a wide window In cart stays pinned in a right-hand pane beside the 2-column aisles (with wavy progress & Unpack).
   const wide = useWide();
   const clearChecked = () =>
     list && actUndo(() => groceryService.clearChecked(hid, actor, list.id, shown), str('grocery_cleared'));
@@ -476,24 +501,41 @@ export function GroceriesScreen({
             aria-label={plural('grocery_in_cart', checkedCount, checkedCount)}
             data-testid="groceries_cart_pane"
           >
-            <div className="sn-cart-header sn-cart-pane__header" data-testid="cart_header">
-              <h2 className="sn-cart-header__heading">
-                <button
-                  type="button"
-                  className="sn-cart-header__toggle m3-state"
-                  aria-expanded={cartOpen}
-                  onClick={() => setCartOpen(!cartOpen)}
-                >
-                  <span className="t-group-heading sn-cart-header__label">
-                    {plural('grocery_in_cart', checkedCount, checkedCount)}
+            <div className="sn-cart-pane__header" data-testid="cart_header">
+              <div className="sn-cart-pane__top">
+                <div className="sn-cart-pane__lead">
+                  <span className="sn-cart-pane__icon" aria-hidden>
+                    <Icon name="round/shopping_cart" size={20} />
                   </span>
-                  <Icon name={cartOpen ? 'round/expand_less' : 'round/expand_more'} />
-                </button>
-              </h2>
-              <Button variant="text" onClick={clearChecked} data-testid="button_clear_checked">
-                {str('grocery_clear_checked')}
-              </Button>
+                  <div className="sn-cart-pane__titles">
+                    <h2 className="sn-cart-header__heading">
+                      <button
+                        type="button"
+                        className="sn-cart-header__toggle m3-state"
+                        aria-expanded={cartOpen}
+                        onClick={() => setCartOpen(!cartOpen)}
+                      >
+                        <span className="t-group-heading sn-cart-header__label">
+                          {plural('grocery_in_cart', checkedCount, checkedCount)}
+                        </span>
+                        <Icon name={cartOpen ? 'round/expand_less' : 'round/expand_more'} />
+                      </button>
+                    </h2>
+                    <span className="t-body-small c-on-surface-variant">
+                      {str('grocery_in_store_progress', checkedCount, totalCount)}
+                    </span>
+                  </div>
+                </div>
+                <Button variant="text" onClick={clearChecked} data-testid="button_clear_checked">
+                  {str('grocery_clear_checked')}
+                </Button>
+              </div>
+              <WavyProgress
+                progress={totalCount > 0 ? checkedCount / totalCount : 0}
+                label={str('grocery_in_store_progress', checkedCount, totalCount)}
+              />
               <Button
+                full
                 icon="round/inventory_2"
                 data-testid="button_add_to_pantry"
                 onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
@@ -546,18 +588,25 @@ export function GroceriesScreen({
       actions={
         list && (
           <>
-            <IconButton
-              icon="round/location_on"
-              label={str('grocery_store_location')}
+            <button
+              type="button"
+              className={`sn-geo-pin-btn m3-state ${list.storeLocation?.autoInStore ? 'sn-geo-pin-btn--armed' : ''}`}
+              aria-label={str('grocery_store_location')}
+              title={str('grocery_store_location')}
               data-testid="grocery_store_location"
               onClick={() => setEditingStore(true)}
-            />
-            <IconButton
-              icon="round/storefront"
-              label={str(inStoreMode ? 'grocery_in_store_on' : 'grocery_in_store_mode')}
+            >
+              <Icon name="round/location_on" size={18} />
+            </button>
+            <button
+              type="button"
+              className={`sn-instore-pill m3-state ${inStoreMode ? 'sn-instore-pill--on' : ''}`}
+              aria-pressed={inStoreMode}
               data-testid="grocery_in_store_toggle"
               onClick={toggleInStore}
-            />
+            >
+              {str(inStoreMode ? 'grocery_in_store_on' : 'grocery_instore_short')}
+            </button>
           </>
         )
       }
@@ -568,7 +617,7 @@ export function GroceriesScreen({
       wide
       aside={cartAside}
       bottomBar={
-        !wide && checkedCount > 0 ? (
+        !wide && !inStoreMode && checkedCount > 0 ? (
           <div className="sn-grocery-cart-bar">
             <Button
               primary
@@ -652,6 +701,17 @@ export function GroceriesScreen({
           <QuickAddField text={text} onText={setText} suggestions={suggestions} onAdd={(value) => quickAdd(value)} />
         )}
       </div>
+      {!inStoreMode && list?.storeLocation && (
+        <div className="sn-geo-status-line" data-testid="grocery_geofence_status">
+          <Icon name="round/location_on" size={14} />
+          <span>
+            {str(
+              list.storeLocation.autoInStore ? 'grocery_geofence_armed' : 'grocery_geofence_off',
+              list.storeLocation.address || list.name,
+            )}
+          </span>
+        </div>
+      )}
       {items === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
       ) : items.length === 0 ? (

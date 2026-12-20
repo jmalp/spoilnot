@@ -47,23 +47,31 @@ export type NavigationItem<T extends string> = {
   label: string;
   icon: IconName;
   selectedIcon: IconName;
+  badge?: number;
 };
 
-/** The bottom NavigationBar: filled icon and pill when selected, outlined icon otherwise, labels always shown. */
+/** The bottom NavigationBar (and expandable desktop rail): filled icon and pill when selected, labels always shown. */
 export function NavigationBar<T extends string>({
   items,
   selected,
   onSelect,
+  header,
   footer,
+  expanded = false,
 }: {
   items: NavigationItem<T>[];
   selected: T | null;
   onSelect: (id: T) => void;
-  /** After the tabs: the rail's Settings button in a wide window (DESIGN 18.9). */
+  /** Before the tabs in a wide rail: brand emblem, collapse toggle, and primary Add action. */
+  header?: ReactNode;
+  /** After the tabs: Your Kitchen and Settings at the foot of the wide rail (DESIGN 18.9). */
   footer?: ReactNode;
+  /** Wide desktop expanded rail mode (icon + horizontal label side by side). */
+  expanded?: boolean;
 }) {
   return (
-    <nav className="m3-navigation-bar">
+    <nav className={`m3-navigation-bar ${expanded ? 'm3-navigation-bar--expanded' : ''}`}>
+      {header}
       {items.map((item) => {
         const isSelected = item.id === selected;
         return (
@@ -80,6 +88,11 @@ export function NavigationBar<T extends string>({
               <Icon name={isSelected ? item.selectedIcon : item.icon} />
             </span>
             <span className="m3-navigation-bar__label">{item.label}</span>
+            {item.badge !== undefined && item.badge > 0 && (
+              <span className="m3-navigation-bar__badge" aria-hidden>
+                {item.badge}
+              </span>
+            )}
           </button>
         );
       })}

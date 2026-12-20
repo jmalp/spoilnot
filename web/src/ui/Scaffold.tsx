@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTrueAfter } from '../core/hooks';
 import { plural, str } from '../core/i18n';
+import { useOptionalHouseholdSession } from '../core/services';
 import {
   Button,
   Icon,
@@ -103,12 +104,26 @@ export function TabScaffold({
   );
 }
 
+/** Derives 1–2 crisp initials from a member's display name for circular avatars. */
+export function userInitials(name: string | null | undefined): string | null {
+  const parts = (name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter((p) => p.length > 0);
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return [...parts[0]!].slice(0, 2).join('').toUpperCase();
+  const first = [...parts[0]!][0] ?? '';
+  const last = [...parts[parts.length - 1]!][0] ?? '';
+  return `${first}${last}`.toUpperCase() || null;
+}
+
 /**
- * The button that opens Settings (DESIGN 6.2, 19.7): a 48 px tonal circle with a person, and the owner's waiting join
- * requests as a badge. "Open settings, 1 join request waiting", as the app says it; the badge's number isn't read
- * again.
+ * The button that opens Settings (Tactile Expressive, DESIGN 6.2, 19.7): circular initials avatar (or person icon
+ * fallback), with the owner's waiting join requests as a badge.
  */
 function SettingsButton({ joinRequests, onClick }: { joinRequests: number; onClick: () => void }) {
+  const session = useOptionalHouseholdSession();
+  const initials = userInitials(session?.displayName);
   const label = settingsLabel(joinRequests);
   return (
     <button
@@ -119,7 +134,7 @@ function SettingsButton({ joinRequests, onClick }: { joinRequests: number; onCli
       onClick={onClick}
       onPointerDown={ripple}
     >
-      <Icon name="round/person" />
+      {initials ? <span aria-hidden>{initials}</span> : <Icon name="round/person" />}
       {joinRequests > 0 && (
         <span className="m3-badge" aria-hidden>
           {joinRequests}
@@ -133,24 +148,28 @@ const settingsLabel = (joinRequests: number) =>
   joinRequests > 0 ? plural('open_settings_with_requests', joinRequests, joinRequests) : str('open_settings');
 
 /**
- * Settings at the foot of the navigation rail in a wide window (DESIGN 18.9), where every tab's header had its own
- * Settings button: the same tonal circle with a person and the join request badge, in a rail item's place with
- * "Settings" under it, named as the header's button is.
+ * Settings at the foot of the navigation rail in a wide window (Tactile Expressive, DESIGN 18.9): circular primary
+ * initials avatar with name and "Settings" when the rail is expanded, or compact avatar + label when collapsed.
  */
 export function RailSettingsButton({
   joinRequests,
   onClick,
   selected = false,
+  expanded = false,
 }: {
   joinRequests: number;
   onClick: () => void;
   selected?: boolean;
+  expanded?: boolean;
 }) {
+  const session = useOptionalHouseholdSession();
+  const initials = userInitials(session?.displayName);
+  const displayName = session?.displayName?.trim() || str('settings');
   const label = settingsLabel(joinRequests);
   return (
     <button
       type="button"
-      className="m3-navigation-bar__item sn-rail-settings"
+      className={`m3-navigation-bar__item sn-rail-settings ${expanded ? 'sn-rail-settings--expanded' : ''}`}
       aria-label={label}
       aria-current={selected ? 'page' : undefined}
       title={label}
@@ -159,16 +178,23 @@ export function RailSettingsButton({
       onPointerDown={ripple}
     >
       <span className="sn-settings-button sn-rail-settings__circle m3-state">
-        <Icon name="round/person" />
+        {initials ? <span aria-hidden>{initials}</span> : <Icon name="round/person" />}
         {joinRequests > 0 && (
           <span className="m3-badge" aria-hidden>
             {joinRequests}
           </span>
         )}
       </span>
-      <span className="m3-navigation-bar__label" aria-hidden>
-        {str('settings')}
-      </span>
+      {expanded ? (
+        <span className="sn-rail-settings__text" aria-hidden>
+          <span className="sn-rail-settings__name">{displayName}</span>
+          <span className="sn-rail-settings__sub">{str('settings')}</span>
+        </span>
+      ) : (
+        <span className="m3-navigation-bar__label" aria-hidden>
+          {str('settings')}
+        </span>
+      )}
     </button>
   );
 }

@@ -227,7 +227,12 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
         <div className="sn-cook__title-row">
           {/* This Back leaves cook mode; the one at the bottom turns the page (after v1, review A11Y-08). */}
           <RoundIconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />
-          <h1 className="t-row-title sn-cook__title">{recipe.content.title}</h1>
+          <div className="sn-cook__title-col">
+            <span className="sn-cook__awake" aria-hidden>
+              {str('cook_mode_awake')}
+            </span>
+            <h1 className="t-row-title sn-cook__title">{recipe.content.title}</h1>
+          </div>
           {/* Said again as the page turns (it was a line above the step). */}
           <span className="sn-cook__chip t-button-medium" aria-live="polite">
             {progress}

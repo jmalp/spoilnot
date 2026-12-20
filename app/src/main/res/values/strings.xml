@@ -1086,4 +1086,39 @@
     <string name="notif_action_used_up">Used up</string>
     <string name="notif_action_still_good">+3 days</string>
     <string name="notif_action_move_fridge">Move to Fridge</string>
+
+    <!-- Tactile Expressive full UI visual overhaul -->
+    <string name="home_kitchen_insights_link">Insights →</string>
+    <string name="home_tonight_dinner">Tonight · Dinner</string>
+    <string name="home_today_featured">Today · %1$s</string>
+    <string name="home_cook_now">Cook now</string>
+    <string name="home_view_recipe">View recipe</string>
+    <string name="home_quick_jump_placeholder">Jump to item, recipe, or action…</string>
+    <string name="home_rescued_badge">%1$d%% rescued</string>
+    <string name="home_see_all_short">See all →</string>
+    <string name="home_attention_snooze_short">+3d</string>
+    <string name="home_attention_throw_short">Throw</string>
+    <string name="home_rescue_recipes_title">Rescue recipes</string>
+    <string name="home_browse_recipes">Browse all →</string>
+    <string name="rail_expand">Expand navigation</string>
+    <string name="rail_collapse">Compact navigation</string>
+    <string name="rail_your_kitchen">Your Kitchen</string>
+    <plurals name="plan_open_nights">
+        <item quantity="one">%1$d open night</item>
+        <item quantity="other">%1$d open nights</item>
+    </plurals>
+    <string name="plan_open_nights_hint">Auto-fill rescues expiring stock</string>
+    <string name="plan_fill_short">Fill</string>
+    <string name="plan_shop_short">Shop</string>
+    <string name="plan_templates_card_title">Week templates &amp; copy</string>
+    <string name="plan_templates_card_sub">Apply a saved week or copy a previous week</string>
+    <string name="plan_browse_short">Browse</string>
+    <string name="pantry_select">Select</string>
+    <string name="pantry_done">Done</string>
+    <string name="pantry_eyebrow_auto">%1$s · %2$d auto-restock</string>
+    <string name="grocery_geofence_armed">Geofence armed · %1$s</string>
+    <string name="grocery_geofence_off">Geofence off · %1$s</string>
+    <string name="grocery_instore_short">In-Store</string>
+    <string name="grocery_in_store_checkout">Checkout %1$d → Pantry</string>
+    <string name="cook_mode_awake">COOK MODE · AWAKE</string>
 </resources>
