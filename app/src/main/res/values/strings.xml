@@ -1002,4 +1002,88 @@
     <string name="insights_waste_still_zero">Still 0 wasted — same as %1$s</string>
     <string name="insights_section_top_rescued">Top rescued items</string>
     <string name="insights_top_rescued_help">Used up within 3 days of expiring</string>
+
+    <!-- Tactile Expressive redesign, unified bottom search card, Store Geofence In-Store Mode & Smart Automations -->
+    <string name="home_kitchen_used_before_expiring">Your kitchen · Used before expiring</string>
+    <string name="home_search_placeholder">Search pantry, recipes, lists…</string>
+    <string name="home_search_no_matches">No matches found</string>
+    <string name="home_auto_store_badge">Auto-Store</string>
+    <string name="home_auto_store_armed">Geofence armed for %1$s</string>
+    <string name="home_thaw_moved_auto">Moved %1$s to Fridge · Expiry set to +3 days</string>
+
+    <string name="pantry_filter_auto_restock">Auto-restock</string>
+    <string name="pantry_badge_auto_restock">Auto</string>
+    <string name="pantry_badge_quiet_staple">Quiet</string>
+    <string name="pantry_auto_frozen_expiry">Moved %1$s to Freezer · Extended to +90 days</string>
+    <string name="pantry_auto_thawed_expiry">Moved %1$s to Fridge · Set to +3 days</string>
+    <string name="pantry_bulk_frozen_expiry">Moved %1$d items to Freezer (+90 days)</string>
+    <string name="pantry_auto_restocked">%1$s used up · Added to %2$s</string>
+
+    <string name="grocery_in_store_mode">In-Store Mode</string>
+    <string name="grocery_in_store_on">In-Store: ON</string>
+    <string name="grocery_in_store_arrived">Arrived at %1$s · Auto In-Store Mode</string>
+    <string name="grocery_in_store_leave">Leave</string>
+    <string name="grocery_in_store_exit_prompt">Finished at %1$s? Unpack %2$d items to Pantry</string>
+    <string name="grocery_in_store_unpack">Unpack</string>
+    <string name="grocery_in_store_progress">%1$d of %2$d in cart</string>
+    <string name="grocery_store_location">Store location &amp; geofence</string>
+    <string name="grocery_store_location_hint">Auto-start In-Store Mode when you enter this store (armed only when items are left to buy).</string>
+    <string name="grocery_store_address_label">Store address or label</string>
+    <string name="grocery_store_address_hint">e.g. 1240 Market Way</string>
+    <string name="grocery_store_use_current">Use my current location</string>
+    <string name="grocery_store_radius">Geofence radius</string>
+    <string name="grocery_store_radius_m">%1$d m</string>
+    <string name="grocery_store_auto_enter">Auto-start In-Store Mode on arrival</string>
+    <string name="grocery_store_auto_exit">Prompt to unpack cart on exit</string>
+    <string name="grocery_store_saved">Saved store location for %1$s</string>
+    <string name="grocery_store_removed">Removed store location</string>
+    <string name="grocery_store_remove">Remove store location</string>
+    <string name="grocery_store_locating">Getting current location…</string>
+    <string name="grocery_store_location_denied">Location permission is needed to detect this store.</string>
+    <string name="grocery_store_location_unavailable">Could not get your current location. Enter an address or try again.</string>
+    <string name="grocery_store_coords_saved">Saved GPS (%1$.4f, %2$.4f)</string>
+    <string name="grocery_auto_routed">Added %1$s · Auto-routed to %2$s</string>
+    <string name="grocery_remembered_chip">Remembered</string>
+    <string name="grocery_shared_added">Added %1$d shared items to %2$s</string>
+
+    <string name="plan_rescue_week">Auto-fill</string>
+    <string name="plan_rescue_week_desc">Fill open dinners with recipes using expiring pantry items</string>
+    <plurals name="plan_rescue_filled">
+        <item quantity="one">Auto-filled %1$d open night from expiring stock</item>
+        <item quantity="other">Auto-filled %1$d open nights from expiring stock</item>
+    </plurals>
+    <string name="plan_rescue_none">No open dinners or matching pantry recipes to fill.</string>
+
+    <string name="cook_save_leftovers_sub">Adds to Fridge · expires in 3 days</string>
+    <string name="cook_saved_leftovers">Saved %1$s to Fridge (+3 days)</string>
+
+    <string name="settings_automations">Smart automations</string>
+    <string name="settings_auto_geofence">Store geofence In-Store Mode</string>
+    <string name="settings_auto_geofence_sub">Switch to a store\'s list &amp; start In-Store Mode when you arrive</string>
+    <string name="settings_auto_exit_unpack">Exit-store unpack prompt</string>
+    <string name="settings_auto_exit_unpack_sub">Remind to unpack checked items when leaving a saved store</string>
+    <string name="settings_auto_route_store">Smart store routing</string>
+    <string name="settings_auto_route_store_sub">Route quick-added items to their usual grocery store</string>
+    <string name="settings_auto_freeze_thaw">Freeze (+90d) &amp; thaw (+3d) expiry</string>
+    <string name="settings_auto_freeze_thaw_sub">Auto-adjust expiry dates when moving items between Fridge &amp; Freezer</string>
+    <string name="settings_auto_quiet_best_before">Quiet best-before staples</string>
+    <string name="settings_auto_quiet_best_before_sub">Keep past best-before pantry staples calm instead of red alerts</string>
+    <string name="settings_auto_lock_actions">Notification quick actions</string>
+    <string name="settings_auto_lock_actions_sub">Show Used up, +3 days, and Move to Fridge buttons on alerts</string>
+
+    <string name="channel_store">Store arrival</string>
+    <string name="channel_store_description">Alerts when you enter or leave a saved grocery store with items on your list</string>
+    <string name="notif_store_arrived_title">At %1$s</string>
+    <plurals name="notif_store_arrived_body">
+        <item quantity="one">%1$d item on your list · Tap for In-Store Mode</item>
+        <item quantity="other">%1$d items on your list · Tap for In-Store Mode</item>
+    </plurals>
+    <string name="notif_store_left_title">Finished at %1$s?</string>
+    <plurals name="notif_store_left_body">
+        <item quantity="one">Tap to unpack %1$d item to your pantry</item>
+        <item quantity="other">Tap to unpack %1$d items to your pantry</item>
+    </plurals>
+    <string name="notif_action_used_up">Used up</string>
+    <string name="notif_action_still_good">+3 days</string>
+    <string name="notif_action_move_fridge">Move to Fridge</string>
 </resources>

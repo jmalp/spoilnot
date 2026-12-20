@@ -23,7 +23,7 @@ export const FIELDS = {
     'openedOn', ...AUDIT],
   stats: ['used', 'usedRescued', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'thrownByCategory',
     'lastThrownDate', 'updatedAt', 'updatedBy'],
-  groceryLists: ['name', 'isDefault', 'aisleOrder', 'createdAt', 'updatedAt'],
+  groceryLists: ['name', 'isDefault', 'aisleOrder', 'storeLocation', 'createdAt', 'updatedAt'],
   items: ['name', 'nameKey', 'quantity', 'unit', 'note', 'category', 'checked', 'checkedBy', 'checkedAt', 'source',
     'productId', 'recipeId', 'aliasOf', ...AUDIT],
   recipes: ['title', 'sourceUrl', 'sourceName', 'imageUrl', 'description', 'servings', 'servingsText', 'prepMinutes',
@@ -124,6 +124,13 @@ const CHECKS: Record<Collection, Check[]> = {
     ['name', (v) => str(v, 1, 60)],
     ['isDefault', (v) => typeof v === 'boolean'],
     ['aisleOrder', (v) => optStrList(v, 30, 30 * 40)],
+    ['storeLocation', (v) => absent(v) || (isPlainObject(v)
+      && Object.keys(v).every((k) => ['address', 'lat', 'lng', 'radiusMeters', 'autoInStore', 'exitUnpack'].includes(k))
+      && optStr(v.address, 0, 120)
+      && typeof v.lat === 'number' && Number.isFinite(v.lat) && v.lat >= -90 && v.lat <= 90
+      && typeof v.lng === 'number' && Number.isFinite(v.lng) && v.lng >= -180 && v.lng <= 180
+      && int(v.radiusMeters, 50, 1000)
+      && optBool(v.autoInStore) && optBool(v.exitUnpack))],
     ['createdAt', optTime],
   ],
   items: [

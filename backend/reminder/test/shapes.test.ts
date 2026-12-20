@@ -70,7 +70,10 @@ describe('the shapes a restore checks (DESIGN 13.4)', () => {
       used: 3, usedRescued: 1, thrownByDay: { '1': 2, '31': 1 }, thrownByCategory: { dairy: 2, produce: 1 },
       lastThrownDate: '2026-11-25', updatedBy: 'u1',
     }), null);
-    assert.equal(refusal('groceryLists', { name: 'Groceries', isDefault: true, aisleOrder: ['Dairy'] }), null);
+    assert.equal(refusal('groceryLists', {
+      name: 'Groceries', isDefault: true, aisleOrder: ['Dairy'],
+      storeLocation: { address: '1240 Market Way', lat: 37.7749, lng: -122.4194, radiusMeters: 150, autoInStore: true, exitUnpack: true },
+    }), null);
     assert.equal(idOk('stats', '2026-11'), true);
     assert.equal(idOk('products', 'aB3xYz'), true);
   });

@@ -939,6 +939,20 @@ describe('store order', () => {
     await assertFails(updateDoc(ref, { aisleOrder: ['dairy'], isDefault: false, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(as('carol'), `households/${HID}/groceryLists/g1`), { aisleOrder: ['dairy'] }));
   });
+
+  it('members save and clear a list\'s storeLocation geofence, and malformed locations are refused', async () => {
+    const ref = doc(as('bob'), `households/${HID}/groceryLists/g1`);
+    const valid = {
+      address: '1240 Market Way', lat: 37.7749, lng: -122.4194,
+      radiusMeters: 120, autoInStore: true, exitUnpack: true,
+    };
+    await assertSucceeds(updateDoc(ref, { storeLocation: valid, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { storeLocation: null, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { storeLocation: { ...valid, lat: 95 }, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { storeLocation: { ...valid, radiusMeters: 10 }, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { storeLocation: { ...valid, extra: 1 }, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as('carol'), `households/${HID}/groceryLists/g1`), { storeLocation: valid }));
+  });
 });
 
 // Meal planner (after v1, DESIGN 5.9).

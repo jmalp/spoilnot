@@ -113,3 +113,11 @@ round/view_list
 round/grid_view
 round/drag_indicator
 round/bolt
+
+# Tactile Expressive redesign & Smart Automations
+round/location_on
+round/my_location
+round/autorenew
+round/auto_awesome
+round/storefront
+round/mic

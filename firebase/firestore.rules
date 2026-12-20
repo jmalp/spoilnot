@@ -387,20 +387,32 @@ service cloud.firestore {
         // Counts are deleted only by the owner (Clear household data, deleting the household).
         allow delete: if isOwner(hid);
       }
+      function storeLocationOk(d) {
+        let m = d.get('storeLocation', null);
+        return m == null || (m is map
+          && m.keys().hasOnly(['address', 'lat', 'lng', 'radiusMeters', 'autoInStore', 'exitUnpack'])
+          && optS(m, 'address', 0, 120)
+          && m.get('lat', null) is number && m.lat >= -90 && m.lat <= 90
+          && m.get('lng', null) is number && m.lng >= -180 && m.lng <= 180
+          && m.get('radiusMeters', null) is int && m.radiusMeters >= 50 && m.radiusMeters <= 1000
+          && optBool(m, 'autoInStore') && optBool(m, 'exitUnpack'));
+      }
       match /groceryLists/{listId} {
         allow read: if isMember(hid);
         // existsAfter (deviation): the default list is created in the same batch as the household; any later list
         // is not the default (invariant 5).
         allow create: if signedIn() && existsAfter(memberPath(hid, me()))
-          && request.resource.data.keys().hasOnly(['name', 'isDefault', 'aisleOrder', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['name', 'isDefault', 'aisleOrder', 'storeLocation', 'createdAt', 'updatedAt'])
           && s(request.resource.data.name, 1, 60)
           && request.resource.data.isDefault is bool
           && (request.resource.data.isDefault == false || !exists(hhPath(hid)))
-          && optStrList(request.resource.data, 'aisleOrder', 30, 30 * 40);
-        // After v1 (DESIGN 5.3): the store's aisle order, learned from check-offs.
-        allow update: if isMember(hid) && onlyChanges(['name', 'updatedAt', 'aisleOrder'])
+          && optStrList(request.resource.data, 'aisleOrder', 30, 30 * 40)
+          && storeLocationOk(request.resource.data);
+        // After v1 (DESIGN 5.3): the store's aisle order, learned from check-offs, and optional store geofence.
+        allow update: if isMember(hid) && onlyChanges(['name', 'updatedAt', 'aisleOrder', 'storeLocation'])
           && s(request.resource.data.name, 1, 60)
-          && optStrList(request.resource.data, 'aisleOrder', 30, 30 * 40);
+          && optStrList(request.resource.data, 'aisleOrder', 30, 30 * 40)
+          && storeLocationOk(request.resource.data);
         // Only the owner removes the default list, when deleting the household.
         allow delete: if isMember(hid) && (resource.data.isDefault != true || isOwner(hid));
         match /items/{itemId} {
