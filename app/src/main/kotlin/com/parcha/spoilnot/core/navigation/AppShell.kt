@@ -2,6 +2,8 @@ package com.parcha.spoilnot.core.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,9 +13,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,6 +35,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -57,6 +71,7 @@ import com.parcha.spoilnot.core.designsystem.component.CoachMarks
 import com.parcha.spoilnot.core.designsystem.component.ExpandedMinWidth
 import com.parcha.spoilnot.core.designsystem.component.LocalCoachMarks
 import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
+import com.parcha.spoilnot.core.designsystem.component.LocalUserDisplayName
 import com.parcha.spoilnot.core.designsystem.component.SettingsButton
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.coachMark
@@ -65,6 +80,8 @@ import com.parcha.spoilnot.core.designsystem.motion.Motion
 import com.parcha.spoilnot.core.designsystem.motion.StretchOverscrollWarmUp
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.grocery.ui.GroceriesScreen
 import com.parcha.spoilnot.feature.home.ui.HomeNavigation
@@ -196,6 +213,9 @@ fun AppShell(
                     reviewJoinRequests = { navigator.navigate(HouseholdSettingsRoute(navigator.currentTab)) },
                     openInsights = { navigator.navigate(InsightsRoute(navigator.currentTab)) },
                     openRecipe = openRecipe,
+                    openCookMode = { recipeId ->
+                        navigator.navigate(CookModeRoute(recipeId, null, navigator.currentTab))
+                    },
                     openRecipes = { navigator.showRoot(TopLevelDestination.Recipes) },
                     openPlan = { navigator.showRoot(TopLevelDestination.Plan) },
                     turnOnReminders = turnOnReminders,
@@ -334,6 +354,7 @@ fun AppShell(
         val isExpanded = maxWidth >= ExpandedMinWidth
         CompositionLocalProvider(
             LocalJoinRequestCount provides pendingJoinRequests,
+            LocalUserDisplayName provides session.displayName,
             LocalUnits provides session.units,
             LocalCoachMarks provides coachMarks,
             LocalIsExpanded provides isExpanded,
@@ -365,6 +386,8 @@ fun AppShell(
                         currentTab = currentTab,
                         onSelect = onSelectTab,
                         onOpenSettings = openSettings,
+                        onAddItem = { shellViewModel.open(DeepLink.Pantry(PantryFilter.All, openAdd = true)) },
+                        onOpenInsights = { navigator.navigate(InsightsRoute(navigator.currentTab)) },
                         modifier = railModifier,
                     )
                 },
@@ -409,6 +432,21 @@ internal fun TabBar(
         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val replacement = bottomConfig?.replaceDock
+    if (replacement != null) {
+        Box(
+            modifier
+                .fillMaxWidth()
+                .background(SpoilNotSurfaces.current.page)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            replacement()
+        }
+        return
+    }
     val showSearch = bottomConfig != null && !bottomConfig.hidden
     Box(modifier.imePadding()) {
         // Drawn first, so the card's opaque surface covers it (DESIGN 13.1).
@@ -417,6 +455,7 @@ internal fun TabBar(
             modifier = Modifier.fillMaxWidth().testTag("bottom_card"),
             shape = RoundedCornerShape(topStart = SpoilNotCorners.Highlight, topEnd = SpoilNotCorners.Highlight),
             color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
             tonalElevation = 3.dp,
             shadowElevation = 6.dp,
         ) {
@@ -452,18 +491,20 @@ internal fun TabBar(
     }
 }
 
-/** Material 3 NavigationRail on expanded screens (>= 840 dp), with Settings at the rail foot. */
+/** Material 3 Expressive NavigationRail on expanded screens (>= 840 dp), with emblem, Add item, Insights & Settings. */
 @Composable
 internal fun TabRail(
     currentTab: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddItem: (() -> Unit)? = null,
+    onOpenInsights: (() -> Unit)? = null,
 ) {
     val colors = NavigationRailItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
         selectedTextColor = MaterialTheme.colorScheme.onSurface,
-        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        indicatorColor = MaterialTheme.colorScheme.primary,
         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -471,6 +512,33 @@ internal fun TabRail(
         modifier = modifier.testTag("nav_rail"),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
+        Spacer(Modifier.padding(top = 10.dp))
+        Box(
+            Modifier
+                .size(40.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "S",
+                style = SpoilNotText.CardTitle.copy(fontWeight = FontWeight.Black),
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+        if (onAddItem != null) {
+            Spacer(Modifier.padding(top = 10.dp))
+            FilledTonalIconButton(
+                onClick = onAddItem,
+                shape = RoundedCornerShape(16.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier.size(48.dp).testTag("rail_add_item"),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.action_add_item))
+            }
+        }
         Spacer(Modifier.padding(top = 8.dp))
         TopLevelDestination.entries.forEach { tab ->
             val selected = tab == currentTab
@@ -484,6 +552,18 @@ internal fun TabRail(
             )
         }
         Spacer(Modifier.weight(1f))
+        if (onOpenInsights != null) {
+            IconButton(
+                onClick = onOpenInsights,
+                modifier = Modifier.padding(bottom = 4.dp).testTag("rail_insights"),
+            ) {
+                Icon(
+                    Icons.Rounded.BarChart,
+                    contentDescription = stringResource(R.string.rail_your_kitchen),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         SettingsButton(onOpenSettings, modifier = Modifier.padding(bottom = 12.dp))
     }
 }

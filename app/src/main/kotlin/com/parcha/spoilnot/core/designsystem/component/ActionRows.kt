@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -40,7 +40,7 @@ fun IconTile(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = IconTi
             .size(size)
             .background(
                 MaterialTheme.colorScheme.secondaryContainer,
-                RoundedCornerShape(percent = TILE_CORNER_PERCENT),
+                CircleShape,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -131,8 +131,5 @@ fun RowLines(title: String, summary: String?, modifier: Modifier = Modifier) {
     }
 }
 
-/** 14 dp corners on the 40 dp tile. */
-private const val TILE_CORNER_PERCENT = 35
-
-/** A 22 dp icon in the 40 dp tile. */
+/** A 22 dp icon in the 40 dp circle. */
 private const val ICON_SHARE = 22f / 40f

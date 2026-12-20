@@ -1,5 +1,8 @@
 package com.parcha.spoilnot.core.designsystem.component
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,9 +100,21 @@ fun ListSegment(
     outerCorner: Dp = SpoilNotCorners.GroupOuter,
     minHeight: Dp = ListSegmentMinHeight,
     contentPadding: PaddingValues = PaddingValues(start = 12.dp),
+    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+    expanded: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val shape = segmentShape(position, outer = outerCorner)
+    val innerCorner by animateDpAsState(
+        targetValue = if (expanded) outerCorner else SpoilNotCorners.GroupInner,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 400f),
+        label = "segment_inner_corner",
+    )
+    val shape = segmentShape(position, outer = outerCorner, inner = innerCorner)
+    val effectiveBorder = if (expanded) {
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        border
+    }
     // Clipped before the click, so the ripple keeps to the row's corners.
     val click = when {
         onClick != null && onLongClick != null -> Modifier.clip(shape).combinedClickable(
@@ -117,6 +133,7 @@ fun ListSegment(
         shape = shape,
         color = color,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = effectiveBorder,
     ) {
         Row(
             Modifier.heightIn(min = minHeight).padding(contentPadding),

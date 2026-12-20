@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.component.PillField
 import com.parcha.spoilnot.core.designsystem.component.coachMark
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 
 /**
  * Configuration a top-level tab contributes to the unified compact bottom card (search / quick-add pill + circular
@@ -65,6 +66,8 @@ data class BottomCardConfig(
     val suggestions: List<String> = emptyList(),
     val onSuggestionClick: (String) -> Unit = {},
     val hidden: Boolean = false,
+    /** Replaces the entire compact bottom card with a floating pill toolbar (multi-select or In-Store Mode). */
+    val replaceDock: (@Composable () -> Unit)? = null,
 )
 
 /** Holds each tab's current [BottomCardConfig] so switching tabs immediately displays the active tab's bar. */
@@ -145,6 +148,7 @@ internal fun BottomCardSearchRow(config: BottomCardConfig, modifier: Modifier = 
                 onValueChange = config.onQueryChange,
                 placeholder = config.placeholder,
                 leadingIcon = if (config.isQuickAdd) Icons.Rounded.Bolt else Icons.Rounded.Search,
+                containerColor = SpoilNotSurfaces.current.page,
                 keyboardOptions = KeyboardOptions(
                     capitalization = if (config.isQuickAdd) {
                         KeyboardCapitalization.Words

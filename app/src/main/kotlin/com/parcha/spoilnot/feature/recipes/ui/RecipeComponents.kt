@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +16,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SoupKitchen
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -40,15 +45,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
-import com.parcha.spoilnot.core.designsystem.theme.LeafShape
+import com.parcha.spoilnot.core.designsystem.component.StatusPill
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.designsystem.theme.StatusTone
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeStockMatch
@@ -77,44 +82,48 @@ fun RecipeImage(
     title: String? = null,
     letterSize: RecipeLetterSize = RecipeLetterSize.Card,
 ) {
-    val initial = title?.trim()?.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()
+    val hasTitle = !title.isNullOrBlank()
     val colors = MaterialTheme.colorScheme
-    // Block, leaf, letter.
-    val tones = listOf(
-        Triple(colors.primaryContainer, colors.primary, colors.onPrimary),
-        Triple(colors.secondaryContainer, colors.secondary, colors.onSecondary),
-        Triple(colors.tertiaryContainer, colors.tertiary, colors.onTertiary),
+    val backdrops = listOf(colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer)
+    val culinaryIcons = listOf(
+        Icons.Rounded.RestaurantMenu,
+        Icons.Rounded.SoupKitchen,
+        Icons.Rounded.LocalFireDepartment,
+        Icons.Rounded.Bolt,
+        Icons.Rounded.Schedule,
     )
-    val (block, leaf, letter) = if (initial == null) {
-        Triple(colors.surfaceContainerHigh, Color.Transparent, colors.onSurfaceVariant)
+    val hash = if (hasTitle) NameKey.of(title).hashCode() else 0
+    val block = if (hasTitle) backdrops[Math.floorMod(hash, backdrops.size)] else colors.surfaceContainerHigh
+    val badgeIcon = if (hasTitle) {
+        culinaryIcons[Math.floorMod(hash, culinaryIcons.size)]
     } else {
-        tones[Math.floorMod(NameKey.of(title).hashCode(), tones.size)]
+        Icons.AutoMirrored.Outlined.MenuBook
     }
     val placeholder = @Composable {
         Box(
             Modifier.fillMaxSize().background(block).padding(bottom = letterSize.bottom ?: 0.dp),
             contentAlignment = if (letterSize.bottom != null) Alignment.BottomCenter else Alignment.Center,
         ) {
-            if (initial != null) {
-                // A picture, not a word: TalkBack read "S, Spinach omelette" (review A11Y-07).
+            if (hasTitle) {
                 Box(
-                    Modifier.size(letterSize.leaf).background(leaf, LeafShape).clearAndSetSemantics { },
+                    Modifier
+                        .size(letterSize.leaf)
+                        .background(colors.primary, CircleShape)
+                        .clearAndSetSemantics { },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        initial.toString(),
-                        style = SpoilNotText.ScreenTitle,
-                        fontSize = letterSize.letter.sp,
-                        lineHeight = letterSize.letter.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = letter,
+                    Icon(
+                        badgeIcon,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(letterSize.leaf * 0.48f),
                     )
                 }
             } else {
                 Icon(
-                    Icons.AutoMirrored.Outlined.MenuBook,
+                    badgeIcon,
                     contentDescription = null,
-                    tint = letter,
+                    tint = colors.onSurfaceVariant,
                     modifier = Modifier.size(40.dp),
                 )
             }
@@ -172,6 +181,7 @@ fun RecipeCard(
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column {
             Box {
@@ -241,53 +251,21 @@ fun RecipeCard(
                     } else {
                         pluralStringResource(R.plurals.recipe_missing_items, stockMatch.missing, stockMatch.missing)
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (stockMatch.ready) {
-                            Icon(
-                                Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Text(
-                            label,
-                            style = SpoilNotText.RowSupporting,
-                            color = if (stockMatch.ready) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    StatusPill(
+                        text = label,
+                        tone = if (stockMatch.ready) StatusTone.Fresh else StatusTone.NoDate,
+                        icon = if (stockMatch.ready) Icons.Rounded.CheckCircle else null,
+                    )
                     if (showExpiring && stockMatch.expiring > 0) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Rounded.WarningAmber,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.tertiary,
-                            )
-                            Text(
-                                pluralStringResource(
-                                    R.plurals.recipe_uses_expiring,
-                                    stockMatch.expiring,
-                                    stockMatch.expiring,
-                                ),
-                                style = SpoilNotText.RowSupporting,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        StatusPill(
+                            text = pluralStringResource(
+                                R.plurals.recipe_uses_expiring,
+                                stockMatch.expiring,
+                                stockMatch.expiring,
+                            ),
+                            tone = StatusTone.Urgent,
+                            icon = Icons.Rounded.WarningAmber,
+                        )
                     }
                 }
             }
@@ -344,10 +322,17 @@ fun InfoPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
     val color = SpoilNotSurfaces.current.row
     val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
     if (onClick != null) {
         // Material's clickable surface keeps a 48 dp touch target around the 32 dp pill.
-        Surface(onClick = onClick, shape = CircleShape, color = color, contentColor = contentColor) { content() }
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = color,
+            contentColor = contentColor,
+            border = border,
+        ) { content() }
     } else {
-        Surface(shape = CircleShape, color = color, contentColor = contentColor) { content() }
+        Surface(shape = CircleShape, color = color, contentColor = contentColor, border = border) { content() }
     }
 }

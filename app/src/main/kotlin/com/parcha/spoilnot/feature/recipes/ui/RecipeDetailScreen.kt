@@ -3,6 +3,7 @@ package com.parcha.spoilnot.feature.recipes.ui
 import android.content.Context
 import android.content.Intent
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +47,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SoupKitchen
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -89,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.BackButton
 import com.parcha.spoilnot.core.designsystem.component.BottomActionBar
+import com.parcha.spoilnot.core.designsystem.component.CircularCheckbox
 import com.parcha.spoilnot.core.designsystem.component.CountStepper
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.GroupHeading
@@ -493,7 +494,12 @@ fun IngredientChecklist(
         val isChecked = index in checked
         val isMissing = onAddSingle != null && index in missingIndices
         val isAdded = index in addedIndices
-        Surface(shape = segmentShape(position), color = color, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Surface(
+            shape = segmentShape(position),
+            color = color,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+        ) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -505,15 +511,15 @@ fun IngredientChecklist(
                         .weight(1f)
                         .toggleable(isChecked, role = Role.Checkbox) { if (it) checked += index else checked -= index }
                         .padding(
-                            start = 16.dp,
+                            start = 12.dp,
                             end = if (isMissing) 4.dp else 16.dp,
                             top = 8.dp,
                             bottom = 8.dp,
                         ),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Checkbox(checked = isChecked, onCheckedChange = null)
+                    CircularCheckbox(checked = isChecked, onCheckedChange = null)
                     Text(
                         line,
                         style = MaterialTheme.typography.bodyLarge,
@@ -559,7 +565,12 @@ fun IngredientChecklist(
 @Composable
 internal fun StepList(steps: List<Pair<String?, String>>, color: Color = SpoilNotSurfaces.current.row) {
     GroupedRows(steps) { index, text, position ->
-        Surface(shape = segmentShape(position), color = color, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Surface(
+            shape = segmentShape(position),
+            color = color,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+        ) {
             Row(
                 Modifier
                     .fillMaxWidth()

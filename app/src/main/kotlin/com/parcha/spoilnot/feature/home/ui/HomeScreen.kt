@@ -3,12 +3,16 @@ package com.parcha.spoilnot.feature.home.ui
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,13 +47,18 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestaurantMenu
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -84,16 +93,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
-import com.parcha.spoilnot.core.designsystem.component.AccentCard
 import com.parcha.spoilnot.core.designsystem.component.HighlightCard
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
-import com.parcha.spoilnot.core.designsystem.component.LeafBadge
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
@@ -103,6 +111,7 @@ import com.parcha.spoilnot.core.designsystem.component.NameWithTrailing
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
+import com.parcha.spoilnot.core.designsystem.component.StatusPill
 import com.parcha.spoilnot.core.designsystem.component.StatusTile
 import com.parcha.spoilnot.core.designsystem.component.StatusTileSizeNested
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
@@ -110,8 +119,11 @@ import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
+import com.parcha.spoilnot.core.designsystem.component.segmentShape
+import com.parcha.spoilnot.core.designsystem.component.userInitials
 import com.parcha.spoilnot.core.designsystem.motion.Motion
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
+import com.parcha.spoilnot.core.designsystem.theme.STATUS_TINT_ALPHA
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -138,6 +150,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryItem
 import com.parcha.spoilnot.feature.pantry.domain.PantryRow
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.ui.Badge
+import com.parcha.spoilnot.feature.pantry.ui.ThrowAwayDialog
 import com.parcha.spoilnot.feature.pantry.ui.chipText
 import com.parcha.spoilnot.feature.pantry.ui.icon
 import com.parcha.spoilnot.feature.pantry.ui.label
@@ -166,6 +179,7 @@ class HomeNavigation(
     val reviewJoinRequests: () -> Unit,
     val openInsights: () -> Unit = {},
     val openRecipe: (String) -> Unit = {},
+    val openCookMode: (String) -> Unit = { openRecipe(it) },
     val openRecipes: () -> Unit = {},
     val openPlan: () -> Unit = {},
     val openPantryItem: (PantryFilter, String) -> Unit = { filter, _ -> openPantry(filter) },
@@ -196,6 +210,7 @@ fun HomeScreen(
     val searchText by viewModel.searchText.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var planningRecipe by remember { mutableStateOf<Recipe?>(null) }
+    var throwingBatch by remember { mutableStateOf<StockBatch?>(null) }
     MessageEffect(viewModel.messages, snackbar, onUndo = viewModel::undo)
     rememberUsingBottomCard(
         tab = TopLevelDestination.Home,
@@ -270,10 +285,20 @@ fun HomeScreen(
                         armedStoreName = state.armedStoreName,
                         onPlanRecipe = { planningRecipe = it },
                         onMoveToFridge = viewModel::moveToFridge,
+                        onUsedUp = viewModel::usedUp,
+                        onStillGood = viewModel::snooze,
+                        onThrowAway = { throwingBatch = it },
                     )
                 }
             }
         }
+    }
+    throwingBatch?.let { batch ->
+        ThrowAwayDialog(
+            name = batch.productName,
+            onReason = { reason -> viewModel.throwAway(batch, reason) },
+            onDismiss = { throwingBatch = null },
+        )
     }
     planningRecipe?.let { recipe ->
         val slotLabels = MealSlot.entries.associateWith { slotLabel(it) }
@@ -311,23 +336,44 @@ internal fun HomeCards(
     onPlanRecipe: ((Recipe) -> Unit)? = null,
     thawHints: List<ThawHint> = emptyList(),
     onMoveToFridge: ((StockBatch) -> Unit)? = null,
+    onUsedUp: ((StockBatch) -> Unit)? = null,
+    onStillGood: ((StockBatch) -> Unit)? = null,
+    onThrowAway: ((StockBatch) -> Unit)? = null,
 ) {
     if (summary.pantryEmpty && summary.groceryCount == 0 && recipesEmpty) {
         StartHereCard(navigation)
     }
     if (LocalIsExpanded.current) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                NeedsAttentionCard(summary, today, navigation, remindersOff)
-                if (thawHints.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.weight(7f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (todayMeals.isNotEmpty()) {
+                    TodaySection(
+                        meals = todayMeals,
+                        members = members,
+                        myUid = myUid,
+                        thawHints = thawHints,
+                        onOpenPlan = navigation.openPlan,
+                        onOpenRecipe = navigation.openRecipe,
+                        onCookRecipe = navigation.openCookMode,
+                        onMoveToFridge = onMoveToFridge,
+                    )
+                } else if (thawHints.isNotEmpty()) {
                     ThawHintsCard(thawHints, navigation.openPlan, onMoveToFridge)
                 }
-                if (todayMeals.isNotEmpty()) {
-                    TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
+                NeedsAttentionCard(
+                    summary = summary,
+                    today = today,
+                    navigation = navigation,
+                    remindersOff = remindersOff,
+                    onUsedUp = onUsedUp,
+                    onStillGood = onStillGood,
+                    onThrowAway = onThrowAway,
+                )
+                if (useItUp.isNotEmpty()) {
+                    UseItUpCard(useItUp, today, navigation.openRecipe, navigation.openRecipes, onPlanRecipe)
                 }
-                if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe, onPlanRecipe)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(5f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 insights?.let { KitchenCard(it, navigation.openInsights) }
                 GroceryCard(summary, armedStoreName, navigation.openGroceries)
                 PlainCard(
@@ -342,14 +388,32 @@ internal fun HomeCards(
         }
     } else {
         insights?.let { KitchenCard(it, navigation.openInsights) }
-        NeedsAttentionCard(summary, today, navigation, remindersOff)
-        if (thawHints.isNotEmpty()) {
+        if (todayMeals.isNotEmpty()) {
+            TodaySection(
+                meals = todayMeals,
+                members = members,
+                myUid = myUid,
+                thawHints = thawHints,
+                onOpenPlan = navigation.openPlan,
+                onOpenRecipe = navigation.openRecipe,
+                onCookRecipe = navigation.openCookMode,
+                onMoveToFridge = onMoveToFridge,
+            )
+        } else if (thawHints.isNotEmpty()) {
             ThawHintsCard(thawHints, navigation.openPlan, onMoveToFridge)
         }
-        if (todayMeals.isNotEmpty()) {
-            TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
+        NeedsAttentionCard(
+            summary = summary,
+            today = today,
+            navigation = navigation,
+            remindersOff = remindersOff,
+            onUsedUp = onUsedUp,
+            onStillGood = onStillGood,
+            onThrowAway = onThrowAway,
+        )
+        if (useItUp.isNotEmpty()) {
+            UseItUpCard(useItUp, today, navigation.openRecipe, navigation.openRecipes, onPlanRecipe)
         }
-        if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe, onPlanRecipe)
         GroceryCard(summary, armedStoreName, navigation.openGroceries)
         PlainCard(
             title = stringResource(R.string.home_recent_activity),
@@ -492,9 +556,9 @@ private fun StartHereCard(navigation: HomeNavigation) {
 }
 
 /**
- * Needs attention (DESIGN 5.6, 19.8): the highlight card, its count in a badge, what can still be used first and the
- * expired folded into one row, as in Pantry (after v1, UX-01). With nothing to show it is a calm plain card that says
- * so, or for a new household how to start (UX-07). The tour's Home step points at it (DESIGN 5.8).
+ * Needs attention (Tactile Expressive, DESIGN 5.6, 19.8): clean on-page section heading with an urgent count pill
+ * and "See all N in Pantry" action, followed by crisp outlined segmented rows with right-aligned status pills and a
+ * tap-to-expand inline quick action tray (Used up / +3d / Throw).
  */
 @Composable
 private fun NeedsAttentionCard(
@@ -502,6 +566,9 @@ private fun NeedsAttentionCard(
     today: LocalDate,
     navigation: HomeNavigation,
     remindersOff: Boolean,
+    onUsedUp: ((StockBatch) -> Unit)? = null,
+    onStillGood: ((StockBatch) -> Unit)? = null,
+    onThrowAway: ((StockBatch) -> Unit)? = null,
 ) {
     val attention = summary.attention
     val title = stringResource(R.string.home_attention)
@@ -524,25 +591,67 @@ private fun NeedsAttentionCard(
         )
         return
     }
-    HighlightCard(modifier) {
+    var expandedId by remember { mutableStateOf<String?>(null) }
+    val allShown = attention.expired.isEmpty() && attention.usable.size <= CARD_ROWS
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            Modifier.padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Rounded.WarningAmber, contentDescription = null)
-            Text(title, style = SpoilNotText.CardTitle, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(title, style = SpoilNotText.SectionTitle, modifier = Modifier.semantics { heading() })
             CountBadge(attention.size)
+            Spacer(Modifier.weight(1f))
+            TextButton(
+                onClick = { navigation.openPantry(PantryFilter.NeedsAttention) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    if (allShown) {
+                        stringResource(R.string.home_open_pantry)
+                    } else {
+                        pluralStringResource(R.plurals.home_see_all, attention.size, attention.size)
+                    },
+                    style = SpoilNotText.ButtonMedium,
+                )
+            }
         }
         val usable = attention.usable.take(CARD_ROWS)
         val rows = usable.size + if (attention.expired.isEmpty()) 0 else 1
         Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
             usable.forEachIndexed { index, item ->
+                val isOpen = expandedId == item.batch.id
                 AttentionRow(
                     item = item,
                     today = today,
                     position = segmentPosition(index, rows),
-                    onClick = { navigation.openPantryItem(PantryFilter.NeedsAttention, item.batch.id) },
+                    expanded = isOpen,
+                    onClick = {
+                        if (onUsedUp != null || onStillGood != null || onThrowAway != null) {
+                            expandedId = if (isOpen) null else item.batch.id
+                        } else {
+                            navigation.openPantryItem(PantryFilter.NeedsAttention, item.batch.id)
+                        }
+                    },
+                    onOpenPantry = { navigation.openPantryItem(PantryFilter.NeedsAttention, item.batch.id) },
+                    onUsedUp = onUsedUp?.let { fn ->
+                        {
+                            expandedId = null
+                            fn(item.batch)
+                        }
+                    },
+                    onStillGood = onStillGood?.let { fn ->
+                        {
+                            expandedId = null
+                            fn(item.batch)
+                        }
+                    },
+                    onThrowAway = onThrowAway?.let { fn ->
+                        {
+                            expandedId = null
+                            fn(item.batch)
+                        }
+                    },
                 )
             }
             if (attention.expired.isNotEmpty()) {
@@ -553,86 +662,210 @@ private fun NeedsAttentionCard(
                 )
             }
         }
-        if (remindersOff) RemindersOffLine(navigation.turnOnReminders, MaterialTheme.colorScheme.onPrimaryContainer)
-        // "See 1 in Pantry" next to the one item already shown led to the same thing (after v1, UX-18). The same set
-        // and count as Pantry's Needs attention filter (after v1, R8).
-        val allShown = attention.expired.isEmpty() && attention.usable.size <= CARD_ROWS
-        CardButton(
-            text = if (allShown) {
-                stringResource(R.string.home_open_pantry)
-            } else {
-                pluralStringResource(R.plurals.home_see_all, attention.size, attention.size)
-            },
-            onClick = { navigation.openPantry(PantryFilter.NeedsAttention) },
-            modifier = Modifier.align(Alignment.End),
-        )
+        if (remindersOff) RemindersOffLine(navigation.turnOnReminders, MaterialTheme.colorScheme.primary)
     }
 }
 
 /**
- * The number of purchases needing attention, beside the card's title. It isn't read: the rows and *See all N* say it,
- * and a bare number after the heading would not.
+ * The number of purchases needing attention, beside the section heading. Not read: the rows and "See all N" say it.
  */
 @Composable
 private fun CountBadge(count: Int) {
+    val urgent = SpoilNotStatus.colors.urgent
     Box(
         Modifier
-            .heightIn(min = 40.dp)
-            .widthIn(min = 40.dp)
-            .background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape)
-            .padding(horizontal = 12.dp)
+            .heightIn(min = 24.dp)
+            .widthIn(min = 24.dp)
+            .background(urgent.copy(alpha = STATUS_TINT_ALPHA), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Text(count.toString(), style = SpoilNotText.SectionTitle, color = MaterialTheme.colorScheme.primaryContainer)
+        Text(
+            count.toString(),
+            style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+            color = urgent,
+        )
     }
 }
 
 /**
- * One purchase that can still be used (DESIGN 19.6): its status tile, the name, and the status in words in its color,
- * under the name from 1.5× text (review A11Y-04). TalkBack reads one sentence with the full wording, "Milk, Expires
- * tomorrow" (review A11Y-07).
+ * One purchase that can still be used (Tactile Expressive, DESIGN 19.6): circular status badge, name, right-aligned
+ * tinted [StatusPill], and tap-to-expand inline action tray (Used up / +3d / Throw).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AttentionRow(item: PantryItem.Purchase, today: LocalDate, position: SegmentPosition, onClick: () -> Unit) {
+private fun AttentionRow(
+    item: PantryItem.Purchase,
+    today: LocalDate,
+    position: SegmentPosition,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    onOpenPantry: () -> Unit,
+    onUsedUp: (() -> Unit)? = null,
+    onStillGood: (() -> Unit)? = null,
+    onThrowAway: (() -> Unit)? = null,
+) {
     val batch = item.batch
     val status = ExpiryStatus.of(batch.expiryDate, today)
     val full = statusText(batch.expiryDate, batch.dateType, today)
-    NestedRow(
-        position = position,
-        onClick = onClick,
-        modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("home_attention_row"),
+    val outer = SpoilNotCorners.GroupOuter
+    val inner by animateDpAsState(
+        targetValue = if (expanded) outer else SpoilNotCorners.GroupInner,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 400f),
+        label = "attention_corner",
+    )
+    val shape = segmentShape(position, outer = outer, inner = inner)
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = SpoilNotSurfaces.current.row,
+        contentColor = colors.onSurface,
+        border = BorderStroke(
+            width = if (expanded) 1.5.dp else 1.dp,
+            color = if (expanded) colors.primary else colors.outlineVariant.copy(alpha = 0.85f),
+        ),
     ) {
-        StatusTile(status.tone(), status.icon(), size = StatusTileSizeNested)
-        NameWithTrailing(
-            modifier = Modifier.weight(1f),
-            name = {
-                Text(
-                    item.name,
-                    style = SpoilNotText.RowTitle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = it,
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .clickable(onClick = onClick)
+                    .heightIn(min = ListSegmentMinHeightOneLine)
+                    .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("home_attention_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatusTile(status.tone(), status.icon(), size = StatusTileSizeNested)
+                NameWithTrailing(
+                    modifier = Modifier.weight(1f),
+                    name = {
+                        Text(
+                            item.name,
+                            style = SpoilNotText.RowTitle,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = it,
+                        )
+                    },
+                    trailing = {
+                        StatusPill(
+                            text = chipText(batch.expiryDate, batch.dateType, today),
+                            tone = status.tone(),
+                            modifier = Modifier.semantics { contentDescription = full },
+                        )
+                    },
                 )
-            },
-            trailing = {
-                Text(
-                    chipText(batch.expiryDate, batch.dateType, today),
-                    style = SpoilNotText.RowStatus,
-                    color = SpoilNotStatus.colors.forTone(status.tone()),
-                    modifier = Modifier.semantics { contentDescription = full },
-                )
-            },
-        )
+            }
+            AnimatedVisibility(visible = expanded) {
+                FlowRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onUsedUp != null) {
+                        Surface(
+                            onClick = onUsedUp,
+                            shape = CircleShape,
+                            color = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer,
+                            modifier = Modifier.testTag("home_used_up_${batch.id}"),
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(Icons.Rounded.Done, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(stringResource(R.string.action_used_up), style = SpoilNotText.ButtonMedium)
+                            }
+                        }
+                    }
+                    if (onStillGood != null) {
+                        Surface(
+                            onClick = onStillGood,
+                            shape = CircleShape,
+                            color = colors.surfaceContainerHigh,
+                            contentColor = colors.onSurface,
+                            modifier = Modifier.testTag("home_snooze_${batch.id}"),
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(
+                                    stringResource(R.string.home_attention_snooze_short),
+                                    style = SpoilNotText.ButtonMedium,
+                                )
+                            }
+                        }
+                    }
+                    if (onThrowAway != null) {
+                        Surface(
+                            onClick = onThrowAway,
+                            shape = CircleShape,
+                            color = colors.errorContainer,
+                            contentColor = colors.onErrorContainer,
+                            modifier = Modifier.testTag("home_throw_away_${batch.id}"),
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    stringResource(R.string.home_attention_throw_short),
+                                    style = SpoilNotText.ButtonMedium,
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = onOpenPantry,
+                        shape = CircleShape,
+                        color = colors.surfaceContainerLow,
+                        contentColor = colors.onSurfaceVariant,
+                        border = BorderStroke(1.dp, colors.outlineVariant),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.ChevronRight,
+                                contentDescription = stringResource(R.string.action_edit),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 /** "3 expired items to throw away or check": the expired folded into the last row (after v1, UX-01). */
 @Composable
 private fun ExpiredRow(count: Int, position: SegmentPosition, onClick: () -> Unit) {
-    NestedRow(
+    ListSegment(
         position = position,
         onClick = onClick,
+        color = SpoilNotSurfaces.current.row,
+        minHeight = ListSegmentMinHeightOneLine,
+        contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("home_attention_expired"),
     ) {
         StatusTile(StatusTone.Expired, Icons.Rounded.DeleteOutline, size = StatusTileSizeNested)
@@ -644,100 +877,246 @@ private fun ExpiredRow(count: Int, position: SegmentPosition, onClick: () -> Uni
     }
 }
 
-/** A row inside the highlight card: the nested row surface and corners (DESIGN 19.5). */
-@Composable
-private fun NestedRow(
-    position: SegmentPosition,
-    modifier: Modifier,
-    onClick: (() -> Unit)? = null,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) {
-    ListSegment(
-        position = position,
-        onClick = onClick,
-        modifier = modifier,
-        color = SpoilNotSurfaces.current.nestedRow,
-        outerCorner = SpoilNotCorners.NestedOuter,
-        minHeight = ListSegmentMinHeightOneLine,
-        contentPadding = PaddingValues(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-        content = content,
-    )
-}
-
 /**
- * Today's planned meals and who cooks them (DESIGN 5.9, 19.12): a section on the page with *Open plan* beside its
- * heading, one tile per meal, two side by side and one per line from 1.5× text. Shown only when something is planned.
+ * Hero "Tonight · Dinner" mint HighlightCard (Tactile Expressive, DESIGN 5.9, 19.12): highlights the main meal
+ * with primary Cook now + View recipe pills, inline thaw pill, and embedded thaw strips on expanded screens.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TodaySection(
     meals: List<PlannedMeal>,
     members: List<Member>,
     myUid: String,
+    thawHints: List<ThawHint> = emptyList(),
     onOpenPlan: () -> Unit,
     onOpenRecipe: (String) -> Unit,
+    onCookRecipe: (String) -> Unit = onOpenRecipe,
+    onMoveToFridge: ((StockBatch) -> Unit)? = null,
 ) {
-    Column(Modifier.testTag("card_home_today"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.home_today),
-                style = SpoilNotText.SectionTitle,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            TextButton(onClick = onOpenPlan, modifier = Modifier.heightIn(min = 48.dp)) {
+    val colors = MaterialTheme.colorScheme
+    val featured = meals.firstOrNull { it.slot == MealSlot.Dinner } ?: meals.last()
+    val firstThaw = thawHints.firstOrNull()
+    val expanded = LocalIsExpanded.current
+    val eyebrow = if (featured.slot == MealSlot.Dinner) {
+        stringResource(R.string.home_tonight_dinner)
+    } else {
+        stringResource(R.string.home_today_featured, slotLabel(featured.slot))
+    }
+    HighlightCard(Modifier.testTag("card_home_today")) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier.size(36.dp).background(colors.primary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    eyebrow,
+                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (!expanded && firstThaw != null) {
+                    Row(
+                        Modifier
+                            .background(Color.White.copy(alpha = 0.65f), CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.AcUnit,
+                            contentDescription = null,
+                            tint = colors.onPrimaryContainer,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            firstThaw.product.name,
+                            style = SpoilNotText.ChipLabel,
+                            color = colors.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            TextButton(
+                onClick = onOpenPlan,
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
                 Text(stringResource(R.string.home_today_open), style = SpoilNotText.ButtonMedium)
             }
         }
-        val perRow = if (isLargeText()) 1 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            meals.chunked(perRow).forEach { line ->
-                Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    line.forEach { meal ->
-                        MealTile(
-                            meal = meal,
-                            cooks = cookNames(meal.cooks, members, myUid),
-                            onClick = { meal.recipeId?.let(onOpenRecipe) ?: onOpenPlan() },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            meals.forEach { meal ->
+                val isFeatured = meal.id == featured.id
+                MealTile(
+                    meal = meal,
+                    cooks = cookNames(meal.cooks, members, myUid),
+                    featured = isFeatured,
+                    onClick = { meal.recipeId?.let(onOpenRecipe) ?: onOpenPlan() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        if (featured.recipeId != null || (!expanded && firstThaw != null && onMoveToFridge != null)) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                featured.recipeId?.let { rid ->
+                    Button(
+                        onClick = { onCookRecipe(rid) },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text(stringResource(R.string.home_cook_now), style = SpoilNotText.ButtonMedium)
+                    }
+                    Surface(
+                        onClick = { onOpenRecipe(rid) },
+                        shape = CircleShape,
+                        color = SpoilNotSurfaces.current.nestedRow,
+                        contentColor = colors.onSurface,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
+                    ) {
+                        Text(
+                            stringResource(R.string.home_view_recipe),
+                            style = SpoilNotText.ButtonMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
-                    repeat(perRow - line.size) { Spacer(Modifier.weight(1f)) }
+                }
+                if (!expanded && firstThaw != null && onMoveToFridge != null) {
+                    Surface(
+                        onClick = { onMoveToFridge(firstThaw.batch) },
+                        shape = CircleShape,
+                        color = SpoilNotSurfaces.current.nestedRow,
+                        contentColor = colors.onSurface,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
+                        modifier = Modifier.testTag("home_thaw_move_${firstThaw.product.id}"),
+                    ) {
+                        Text(
+                            stringResource(R.string.home_thaw_move_fridge),
+                            style = SpoilNotText.ButtonMedium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+        }
+        if (expanded && thawHints.isNotEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp).testTag("card_home_thaw"),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                thawHints.forEach { hint ->
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = SpoilNotSurfaces.current.nestedRow.copy(alpha = 0.88f),
+                        contentColor = colors.onSurface,
+                        modifier = Modifier.fillMaxWidth().testTag("home_thaw_${hint.product.id}"),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.AcUnit,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                stringResource(R.string.home_thaw_hint, hint.product.name, hint.mealTitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onMoveToFridge != null) {
+                                Button(
+                                    onClick = { onMoveToFridge(hint.batch) },
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("home_thaw_move_${hint.product.id}"),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.home_thaw_move_fridge),
+                                        style = SpoilNotText.ButtonMedium,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** One meal: its slot, its title, the cooks and Cooked. One stop for TalkBack (review A11Y-07). */
+/** One meal inside TodaySection: featured uses bold headline on mint; secondary sits on crisp nested pill surface. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MealTile(meal: PlannedMeal, cooks: List<String>, onClick: () -> Unit, modifier: Modifier) {
+private fun MealTile(
+    meal: PlannedMeal,
+    cooks: List<String>,
+    featured: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
     // "Breakfast: Porridge, cooking: You, Cooked".
     val description = listOfNotNull(
         stringResource(R.string.home_today_meal_description, slotLabel(meal.slot), meal.title),
         cooks.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.home_today_cooking, it.joinToString()) },
         meal.cookedAt?.let { stringResource(R.string.plan_cooked) },
     ).joinToString(", ")
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
-        shape = RoundedCornerShape(SpoilNotCorners.Card),
-        color = SpoilNotSurfaces.current.row,
+        shape = RoundedCornerShape(if (featured) 16.dp else 18.dp),
+        color = if (featured) Color.Transparent else SpoilNotSurfaces.current.nestedRow.copy(alpha = 0.85f),
+        contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface,
+        border = if (featured) null else BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(
-            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.padding(
+                horizontal = if (featured) 2.dp else 14.dp,
+                vertical = if (featured) 4.dp else 10.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (!featured) {
+                Text(
+                    slotLabel(meal.slot),
+                    style = SpoilNotText.ChipLabel,
+                    color = colors.onSurfaceVariant,
+                )
+            }
             Text(
-                slotLabel(meal.slot),
-                style = SpoilNotText.RowSupporting,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                meal.title,
+                style = if (featured) SpoilNotText.CardTitle else SpoilNotText.RowTitle,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            Text(meal.title, style = SpoilNotText.RowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (cooks.isNotEmpty() || meal.cookedAt != null) {
                 FlowRow(
-                    Modifier.padding(top = 4.dp),
+                    Modifier.padding(top = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -750,8 +1129,8 @@ private fun MealTile(meal: PlannedMeal, cooks: List<String>, onClick: () -> Unit
 }
 
 /**
- * Your kitchen this month (DESIGN 5.7, 19.8): the percentage used, large, with the counts and the ring on a `primary`
- * card. The whole card opens Your kitchen; TalkBack reads the title and the ring's sentence once.
+ * Your kitchen this month (Tactile Expressive, DESIGN 5.7, 19.8): primary hero metric card with trophy eyebrow,
+ * oversized %, usage ring, and translucent bottom insight strip.
  */
 @Composable
 private fun KitchenCard(insights: InsightsSummary, onOpen: () -> Unit) {
@@ -776,19 +1155,29 @@ private fun KitchenCard(insights: InsightsSummary, onOpen: () -> Unit) {
     ) {
         Column(
             Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // onPrimary, not the lighter primaryContainer: that is under 4.5:1 on four light themes' primary.
-                    Text(
-                        stringResource(R.string.home_kitchen_used_before_expiring),
-                        style = SpoilNotText.RowSupporting,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.EmojiEvents,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        // onPrimary, not the lighter primaryContainer: that is under 4.5:1 on four light themes' primary.
+                        Text(
+                            stringResource(R.string.home_kitchen_used_before_expiring),
+                            style = SpoilNotText.RowSupporting,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
                     // The ring's sentence says the numbers; what is written here isn't read again.
                     Column(Modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (share == null) {
@@ -811,71 +1200,141 @@ private fun KitchenCard(insights: InsightsSummary, onOpen: () -> Unit) {
                     colors = UsageRingColors.onPrimary(),
                 )
             }
-            insights.wasteComparison?.let { cmp ->
-                WasteComparisonLine(cmp, month.month)
+            // Translucent bottom insight strip (visual decoration; whole card is already a clickable button).
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colors.onPrimary.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .clearAndSetSemantics { },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.weight(1f)) {
+                    val cmp = insights.wasteComparison
+                    when {
+                        cmp != null -> WasteComparisonLine(cmp, month.month)
+
+                        share != null -> Text(
+                            moodText(insights.mood),
+                            style = SpoilNotText.RowSupporting,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+
+                        else -> Text(
+                            stringResource(R.string.insights_see),
+                            style = SpoilNotText.RowSupporting,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.home_kitchen_insights_link),
+                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                )
             }
         }
     }
 }
 
 /**
- * "Use it up" (DESIGN 5.6, 19.8): an accent card with saved recipes that use food expiring soon, each with what it
- * uses and when that expires, each opening its recipe. Shown only when there is a match.
+ * Rescue recipes / "Use it up" (Tactile Expressive, DESIGN 5.6, 19.8): clean section heading + crisp white outlined
+ * cards with circular culinary icon badges and 1-tap Plan button.
  */
 @Composable
 private fun UseItUpCard(
     suggestions: List<UseItUpSuggestion>,
     today: LocalDate,
     onOpen: (String) -> Unit,
+    onBrowseAll: () -> Unit = {},
     onPlan: ((Recipe) -> Unit)? = null,
 ) {
-    AccentCard(Modifier.testTag("card_home_use_it_up")) {
-        LeafBadge { Icon(Icons.Rounded.RestaurantMenu, contentDescription = null) }
-        Column(Modifier.weight(1f)) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().testTag("card_home_use_it_up"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                stringResource(R.string.home_use_it_up),
-                style = SpoilNotText.RowSupporting,
-                modifier = Modifier.semantics { heading() },
+                stringResource(R.string.home_rescue_recipes_title),
+                style = SpoilNotText.SectionTitle,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
+            TextButton(onClick = onBrowseAll, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.home_browse_recipes), style = SpoilNotText.ButtonMedium)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             suggestions.forEach { suggestion ->
-                // map is inline, so the composable chip text can be read for each use.
                 val uses = suggestion.uses.map { use ->
                     "${use.product.name} (${chipText(use.batch.expiryDate, use.batch.dateType, today)})"
                 }.joinToString(", ")
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    shape = RoundedCornerShape(SpoilNotCorners.Card),
+                    color = SpoilNotSurfaces.current.row,
+                    contentColor = colors.onSurface,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClickLabel = stringResource(R.string.home_use_it_up_open)) {
-                                onOpen(suggestion.recipe.id)
-                            }
-                            .heightIn(min = 48.dp)
-                            .padding(vertical = 4.dp),
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Box(
+                            Modifier.size(44.dp).background(colors.primaryContainer, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.RestaurantMenu,
+                                contentDescription = null,
+                                tint = colors.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClickLabel = stringResource(R.string.home_use_it_up_open)) {
+                                    onOpen(suggestion.recipe.id)
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
                             Text(
                                 suggestion.recipe.title,
                                 style = SpoilNotText.RowTitle,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(stringResource(R.string.home_use_it_up_uses, uses), style = SpoilNotText.RowSupporting)
+                            Text(
+                                stringResource(R.string.home_use_it_up_uses, uses),
+                                style = SpoilNotText.RowSupporting,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
-                    }
-                    if (onPlan != null) {
-                        IconButton(
-                            onClick = { onPlan(suggestion.recipe) },
-                            modifier = Modifier.testTag("home_plan_${suggestion.recipe.id}"),
-                        ) {
+                        if (onPlan != null) {
+                            IconButton(
+                                onClick = { onPlan(suggestion.recipe) },
+                                modifier = Modifier.testTag("home_plan_${suggestion.recipe.id}"),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CalendarMonth,
+                                    contentDescription = stringResource(R.string.action_plan_recipe),
+                                    tint = colors.primary,
+                                )
+                            }
+                        } else {
                             Icon(
-                                Icons.Rounded.CalendarMonth,
-                                contentDescription = stringResource(R.string.action_plan_recipe),
+                                Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(end = 6.dp),
                             )
                         }
                     }
@@ -972,6 +1431,7 @@ private fun PlainCard(
         Modifier.fillMaxWidth().testTag(tag),
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -997,6 +1457,7 @@ private fun CalmCard(
         modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1115,10 +1576,32 @@ private fun ActivityLine(event: ActivityEvent, myUid: String) {
             DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), now, DateUtils.MINUTE_IN_MILLIS).toString()
         }
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+    val initials = userInitials(who) ?: who.take(1).uppercase()
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+                .clearAndSetSemantics { },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                initials,
+                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         time?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                it,
+                style = SpoilNotText.ChipLabel,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

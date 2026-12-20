@@ -41,12 +41,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.navigation.LocalJoinRequestCount
 
 /** Content never grows wider than this on compact screens (DESIGN 6.2). */
@@ -60,6 +64,22 @@ val MaxExpandedContentWidth = 1280.dp
 
 /** True when the shell width is at least [ExpandedMinWidth] (840 dp); compact screens stay false. */
 val LocalIsExpanded = compositionLocalOf { false }
+
+/** Signed-in member's display name for circular initials avatar on SettingsButton; null falls back to person icon. */
+val LocalUserDisplayName = compositionLocalOf<String?> { null }
+
+/** Extracts 1–2 uppercase initials from a member display name ("Sam Rivera" -> "SR", "Sam" -> "SA"). */
+fun userInitials(name: String?): String? {
+    val trimmed = name?.trim().orEmpty()
+    if (trimmed.isEmpty()) return null
+    val parts = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val raw = if (parts.size >= 2) {
+        "${parts.first().first()}${parts.last().first()}"
+    } else {
+        trimmed.take(2)
+    }
+    return raw.uppercase()
+}
 
 /** The least room under a list's last row: a floating button at 1.0× text with its margins. */
 private val MinListBottomPadding = 96.dp
@@ -160,13 +180,20 @@ fun TabScaffold(
 @Composable
 internal fun SettingsButton(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val requests = LocalJoinRequestCount.current
+    val initials = userInitials(LocalUserDisplayName.current)
     val description = if (requests > 0) {
         pluralStringResource(R.plurals.open_settings_with_requests, requests, requests)
     } else {
         stringResource(R.string.open_settings)
     }
     // The tour's last step points here (DESIGN 5.8); the key matches TourTarget.Settings.
-    FilledTonalIconButton(onClick = onOpenSettings, modifier = modifier.size(48.dp).coachMark("tour_settings")) {
+    FilledTonalIconButton(
+        onClick = onOpenSettings,
+        modifier = modifier
+            .size(48.dp)
+            .coachMark("tour_settings")
+            .semantics { contentDescription = description },
+    ) {
         BadgedBox(
             badge = {
                 if (requests > 0) {
@@ -179,7 +206,15 @@ internal fun SettingsButton(onOpenSettings: () -> Unit, modifier: Modifier = Mod
                 }
             },
         ) {
-            Icon(Icons.Rounded.Person, contentDescription = description)
+            if (initials != null) {
+                Text(
+                    initials,
+                    style = SpoilNotText.ButtonMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+            } else {
+                Icon(Icons.Rounded.Person, contentDescription = null)
+            }
         }
     }
 }

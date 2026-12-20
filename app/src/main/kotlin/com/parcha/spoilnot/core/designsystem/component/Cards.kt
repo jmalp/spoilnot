@@ -1,6 +1,11 @@
 package com.parcha.spoilnot.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -12,21 +17,39 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.LocalAppSurfaces
+import com.parcha.spoilnot.core.designsystem.theme.STATUS_TINT_ALPHA
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.designsystem.theme.StatusTone
 
 /**
  * The one card a screen wants read first (DESIGN 19.8): Home's Needs attention, Plan's today, the account in Settings.
@@ -86,6 +109,7 @@ fun PlainCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     spacing: Dp = 12.dp,
+    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val surfaces = SpoilNotSurfaces.current
@@ -94,6 +118,7 @@ fun PlainCard(
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = surfaces.row,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = border,
     ) {
         // A field on the card takes the page's color: the field color is the row's own in light (step 8, the gate).
         CompositionLocalProvider(LocalAppSurfaces provides surfaces.copy(field = surfaces.page)) {
@@ -107,8 +132,7 @@ fun PlainCard(
 }
 
 /**
- * The leaf from the app icon holding an icon, a letter or a number (DESIGN 19.3). The default colors are the accent
- * card's, swapped, so the badge stands out on it.
+ * Circular badge holding an icon, a letter or a number (Tactile Expressive, DESIGN 19.3).
  */
 @Composable
 fun LeafBadge(
@@ -120,5 +144,88 @@ fun LeafBadge(
 ) {
     Box(modifier.size(size).background(color, LeafShape), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+    }
+}
+
+/**
+ * A crisp tinted status pill (Tactile Expressive) showing expiry or readiness wording in its fixed status tone.
+ */
+@Composable
+fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val color = SpoilNotStatus.colors.forTone(tone)
+    val bg = if (tone == StatusTone.NoDate) {
+        SpoilNotSurfaces.current.tile
+    } else {
+        color.copy(alpha = STATUS_TINT_ALPHA)
+    }
+    Row(
+        modifier = modifier
+            .background(bg, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        }
+        Text(
+            text = text,
+            style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Tactile Expressive circular checkbox (replaces M3's 2 dp square box across Groceries, Pantry multi-select, and
+ * Recipe checklists). Pass [onCheckedChange] = null when the enclosing row already handles `toggleable`.
+ */
+@Composable
+fun CircularCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val fill by animateColorAsState(
+        targetValue = if (checked) colors.primary else Color.Transparent,
+        label = "circle_check_fill",
+    )
+    val border by animateColorAsState(
+        targetValue = if (checked) colors.primary else colors.outline,
+        label = "circle_check_border",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (checked) 1f else 0.94f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+        label = "circle_check_scale",
+    )
+    val boxMod = if (onCheckedChange != null) {
+        modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+    } else {
+        modifier.size(36.dp).clearAndSetSemantics { }
+    }
+    Box(boxMod, contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(fill, CircleShape)
+                .border(2.dp, border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
     }
 }

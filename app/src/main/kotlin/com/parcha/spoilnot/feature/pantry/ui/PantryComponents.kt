@@ -1,7 +1,7 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -78,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.CircularCheckbox
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
@@ -244,6 +244,7 @@ private fun PurchaseRow(
             ListSegment(
                 position = position,
                 color = rowColor,
+                expanded = selected,
                 onClick = {
                     if (selectionMode) {
                         onToggleSelect(batch)
@@ -258,35 +259,27 @@ private fun PurchaseRow(
                     if (selectionMode) onToggleSelect(batch) else onStartSelect(batch)
                 },
                 onLongClickLabel = selectLabel,
-                modifier = Modifier
-                    .then(
-                        if (selected) {
-                            Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
-                        } else {
-                            Modifier
+                modifier = Modifier.semantics {
+                    contentDescription = description
+                    customActions = listOf(
+                        CustomAccessibilityAction(usedUpLabel) {
+                            actions.onUsedUp(batch)
+                            true
+                        },
+                        CustomAccessibilityAction(throwAwayLabel) {
+                            actions.onThrowAway(batch)
+                            true
+                        },
+                        CustomAccessibilityAction(moveLabel) {
+                            actions.onMove(batch)
+                            true
+                        },
+                        CustomAccessibilityAction(selectLabel) {
+                            onStartSelect(batch)
+                            true
                         },
                     )
-                    .semantics {
-                        contentDescription = description
-                        customActions = listOf(
-                            CustomAccessibilityAction(usedUpLabel) {
-                                actions.onUsedUp(batch)
-                                true
-                            },
-                            CustomAccessibilityAction(throwAwayLabel) {
-                                actions.onThrowAway(batch)
-                                true
-                            },
-                            CustomAccessibilityAction(moveLabel) {
-                                actions.onMove(batch)
-                                true
-                            },
-                            CustomAccessibilityAction(selectLabel) {
-                                onStartSelect(batch)
-                                true
-                            },
-                        )
-                    },
+                },
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     top = 10.dp,
@@ -295,7 +288,7 @@ private fun PurchaseRow(
                 ),
             ) {
                 if (selectionMode) {
-                    Checkbox(
+                    CircularCheckbox(
                         checked = selected,
                         onCheckedChange = { onToggleSelect(batch) },
                         modifier = Modifier.testTag("select_check_${batch.id}"),
@@ -364,8 +357,8 @@ private fun QuantityPill(
     if (expanded) {
         Surface(
             shape = pillShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.testTag("qty_stepper_${batch.id}"),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -405,6 +398,7 @@ private fun QuantityPill(
             shape = pillShape,
             color = SpoilNotSurfaces.current.field,
             contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
             modifier = Modifier
                 .heightIn(min = 36.dp)
                 .semantics { contentDescription = "$amount, $adjustDesc" }

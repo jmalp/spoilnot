@@ -1,5 +1,7 @@
 package com.parcha.spoilnot.core.designsystem.component
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -125,6 +127,7 @@ fun PillField(
     placeholder: String,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
+    containerColor: Color = SpoilNotSurfaces.current.row,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     trailing: @Composable () -> Unit = {},
@@ -148,8 +151,12 @@ fun PillField(
             Row(
                 Modifier
                     .heightIn(min = FieldMinHeight)
-                    .background(SpoilNotSurfaces.current.row, CircleShape)
-                    .border(FieldBorderWidth, if (focused) colors.primary else Color.Transparent, CircleShape)
+                    .background(containerColor, CircleShape)
+                    .border(
+                        width = if (focused) FieldBorderWidth else 1.dp,
+                        color = if (focused) colors.primary else colors.outlineVariant.copy(alpha = 0.85f),
+                        shape = CircleShape,
+                    )
                     .padding(start = 20.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -192,6 +199,11 @@ fun SpoilNotFilterChip(
 ) {
     val colors = MaterialTheme.colorScheme
     val leading = if (selected) Icons.Rounded.Check else icon
+    val corner by animateDpAsState(
+        targetValue = if (selected) 24.dp else SpoilNotCorners.FilterChip,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "chip_corner",
+    )
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -205,7 +217,7 @@ fun SpoilNotFilterChip(
         },
         leadingIcon = leading?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
         modifier = modifier.heightIn(min = 44.dp),
-        shape = if (selected) CircleShape else RoundedCornerShape(SpoilNotCorners.FilterChip),
+        shape = RoundedCornerShape(corner),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = color,
             labelColor = colors.onSurfaceVariant,

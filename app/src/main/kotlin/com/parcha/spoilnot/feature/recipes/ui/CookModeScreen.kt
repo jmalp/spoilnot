@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.media.ToneGenerator
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -207,13 +208,21 @@ internal fun CookSteps(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 BackButton(onBack)
-                Text(
-                    recipe.title,
-                    style = SpoilNotText.RowTitle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.cook_mode_awake),
+                        style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        recipe.title,
+                        style = SpoilNotText.RowTitle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
             }
             EmptyState(
                 icon = Icons.AutoMirrored.Outlined.MenuBook,
@@ -295,13 +304,21 @@ internal fun CookSteps(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BackButton(onBack)
-                Text(
-                    recipe.title,
-                    style = SpoilNotText.RowTitle,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.cook_mode_awake),
+                        style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        recipe.title,
+                        style = SpoilNotText.RowTitle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 // Said again as the page turns (it was a line above the step).
                 Text(
                     progress,
@@ -329,6 +346,7 @@ internal fun CookSteps(
                     shape = RoundedCornerShape(SpoilNotCorners.Highlight),
                     color = SpoilNotSurfaces.current.row,
                     contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 ) {
                     Column(
                         Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -596,6 +614,7 @@ private fun CookStepCard(
         shape = RoundedCornerShape(SpoilNotCorners.Highlight),
         color = SpoilNotSurfaces.current.row,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(24.dp),

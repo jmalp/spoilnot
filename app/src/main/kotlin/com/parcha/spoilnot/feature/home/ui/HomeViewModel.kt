@@ -257,6 +257,54 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Marks an expiring batch as used up directly from Home's Needs attention tray, with Undo. */
+    fun usedUp(batch: StockBatch) {
+        val current = me.value ?: return
+        val actor = Actor(current.user.uid, current.displayName)
+        viewModelScope.launch {
+            try {
+                val undo = pantryService.usedUp(current.householdId, actor, batch)
+                _messages.send(UiMessage(R.string.undo_used_up, batch.productName, undo))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(UiMessage(e.messageRes()))
+            }
+        }
+    }
+
+    /** Snoozes an expiring batch by +3 days directly from Home's Needs attention tray, with Undo. */
+    fun snooze(batch: StockBatch) {
+        val current = me.value ?: return
+        val actor = Actor(current.user.uid, current.displayName)
+        viewModelScope.launch {
+            try {
+                val undo = pantryService.snooze(current.householdId, actor, batch, 3L)
+                _messages.send(UiMessage(R.string.undo_still_good, batch.productName, undo))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(UiMessage(e.messageRes()))
+            }
+        }
+    }
+
+    /** Throws away an expiring batch directly from Home's Needs attention tray, with Undo. */
+    fun throwAway(batch: StockBatch, reason: DiscardReason) {
+        val current = me.value ?: return
+        val actor = Actor(current.user.uid, current.displayName)
+        viewModelScope.launch {
+            try {
+                val undo = pantryService.throwAway(current.householdId, actor, batch, reason)
+                _messages.send(UiMessage(R.string.undo_thrown_away, batch.productName, undo))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(UiMessage(e.messageRes()))
+            }
+        }
+    }
+
     /** Moves a freezer batch to the Fridge to thaw for tomorrow's meal (with +3d auto-expiry & Undo). */
     fun moveToFridge(batch: StockBatch) {
         val current = me.value ?: return

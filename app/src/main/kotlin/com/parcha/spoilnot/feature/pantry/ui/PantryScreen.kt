@@ -1,6 +1,7 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -65,6 +67,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,6 +87,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
+import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
@@ -129,6 +133,7 @@ fun PantryScreen(
     var openingId by rememberSaveable { mutableStateOf<String?>(null) }
     var usingSomeId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
     var bulkThrowing by rememberSaveable { mutableStateOf(false) }
     val addingFor = addingForId?.let { id -> state.data.products.firstOrNull { it.id == id } }
     val throwing = throwingId?.let { id -> state.data.batches.firstOrNull { it.id == id } }
@@ -143,7 +148,10 @@ fun PantryScreen(
         state.data.batches.filter { it.id in set && it.quantity > 0 }
     }
     val freezerLabel = stringResource(R.string.location_freezer)
-    BackHandler(enabled = activeSelected.isNotEmpty()) { selectedIds = emptyList() }
+    BackHandler(enabled = selecting || activeSelected.isNotEmpty()) {
+        selecting = false
+        selectedIds = emptyList()
+    }
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
     LaunchedEffect(Unit) {
@@ -157,6 +165,7 @@ fun PantryScreen(
         onOpenSettings = onOpenSettings,
         modifier = modifier,
         selectedIds = activeSelected.toSet(),
+        selecting = selecting,
         handlers = PantryHandlers(
             onAdd = { adding = true },
             onSearch = viewModel::setSearch,
@@ -175,21 +184,35 @@ fun PantryScreen(
                     }
                 }
             },
+            onToggleSelectMode = {
+                if (selecting || activeSelected.isNotEmpty()) {
+                    selecting = false
+                    selectedIds = emptyList()
+                } else {
+                    selecting = true
+                }
+            },
             onToggleSelect = { batch ->
+                selecting = true
                 selectedIds = if (batch.id in activeSelected) {
                     activeSelected - batch.id
                 } else {
                     activeSelected + batch.id
                 }
             },
-            onClearSelection = { selectedIds = emptyList() },
+            onClearSelection = {
+                selecting = false
+                selectedIds = emptyList()
+            },
             onBulkUsedUp = {
                 viewModel.bulkUsedUp(selectedBatches)
+                selecting = false
                 selectedIds = emptyList()
             },
             onBulkThrowAway = { bulkThrowing = true },
             onBulkMoveToFreezer = {
                 viewModel.bulkMoveToFreezer(selectedBatches, freezerLabel)
+                selecting = false
                 selectedIds = emptyList()
             },
             actions = BatchActions(
@@ -241,6 +264,7 @@ fun PantryScreen(
             ),
             onConfirm = { reason, _ ->
                 viewModel.bulkThrowAway(selectedBatches, reason)
+                selecting = false
                 selectedIds = emptyList()
             },
             onDismiss = { bulkThrowing = false },
@@ -321,6 +345,7 @@ internal data class PantryHandlers(
     val onOpen: (PantryItem) -> Unit,
     val actions: BatchActions,
     val onCustomLocationFilter: (String?) -> Unit = {},
+    val onToggleSelectMode: () -> Unit = {},
     val onToggleSelect: (StockBatch) -> Unit = {},
     val onClearSelection: () -> Unit = {},
     val onBulkUsedUp: () -> Unit = {},
@@ -343,10 +368,25 @@ internal fun PantryTab(
     searchText: String = state.query.search,
     listState: LazyListState = rememberLazyListState(),
     selectedIds: Set<String> = emptySet(),
+    selecting: Boolean = false,
 ) {
     val searchFocus = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
-    val selectionMode = selectedIds.isNotEmpty()
+    val selectionMode = selecting || selectedIds.isNotEmpty()
+    val autoRestockCount = remember(state.data.products) { state.data.products.count { it.autoAddToGrocery } }
+    val bulkDock: (@Composable () -> Unit)? = if (selectionMode) {
+        {
+            SelectionPillBar(
+                count = selectedIds.size,
+                onClear = handlers.onClearSelection,
+                onUsedUp = handlers.onBulkUsedUp,
+                onThrowAway = handlers.onBulkThrowAway,
+                onMoveToFreezer = handlers.onBulkMoveToFreezer,
+            )
+        }
+    } else {
+        null
+    }
     val usingBottomCard = rememberUsingBottomCard(
         tab = TopLevelDestination.Pantry,
         config = BottomCardConfig(
@@ -362,15 +402,18 @@ internal fun PantryTab(
             focusRequester = searchFocus,
             onFocusChange = { searchFocused = it },
             hidden = state.pantryEmpty || selectionMode,
+            replaceDock = bulkDock,
         ),
     )
+    val baseEyebrow = pluralStringResource(R.plurals.pantry_eyebrow_items, state.itemCount, state.itemCount)
+    val eyebrow = when {
+        state.loading -> null
+        autoRestockCount > 0 -> stringResource(R.string.pantry_eyebrow_auto, baseEyebrow, autoRestockCount)
+        else -> baseEyebrow
+    }
     TabScaffold(
         title = stringResource(R.string.tab_pantry),
-        eyebrow = if (state.loading) {
-            null
-        } else {
-            pluralStringResource(R.plurals.pantry_eyebrow_items, state.itemCount, state.itemCount)
-        },
+        eyebrow = eyebrow,
         onOpenSettings = onOpenSettings,
         modifier = modifier
             .hardwareShortcuts(
@@ -379,7 +422,30 @@ internal fun PantryTab(
                 typingInField = { searchFocused },
             )
             .testTag("screen_pantry"),
-        actions = { SortGroupMenu(state.query.sort, state.query.grouping, handlers.onSort, handlers.onGroup) },
+        actions = {
+            if (!state.loading && !state.pantryEmpty && !isLargeText()) {
+                val colors = MaterialTheme.colorScheme
+                Surface(
+                    onClick = handlers.onToggleSelectMode,
+                    shape = CircleShape,
+                    color = if (selectionMode) colors.primary else SpoilNotSurfaces.current.row,
+                    contentColor = if (selectionMode) colors.onPrimary else colors.onSurfaceVariant,
+                    border = if (selectionMode) {
+                        null
+                    } else {
+                        BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f))
+                    },
+                    modifier = Modifier.testTag("button_select_items"),
+                ) {
+                    Text(
+                        stringResource(if (selectionMode) R.string.pantry_done else R.string.pantry_select),
+                        style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            SortGroupMenu(state.query.sort, state.query.grouping, handlers.onSort, handlers.onGroup)
+        },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
             if (!state.pantryEmpty && !selectionMode && !usingBottomCard) {
@@ -392,125 +458,168 @@ internal fun PantryTab(
             }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.loadFailed) {
-                LoadError(onRetry = handlers.onRetry)
-            } else {
-                OfflineBanner(offline = state.offline && !state.loading)
-            }
-            when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (!state.loadFailed) CircularProgressIndicator()
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                if (state.loadFailed) {
+                    LoadError(onRetry = handlers.onRetry)
+                } else {
+                    OfflineBanner(offline = state.offline && !state.loading)
                 }
+                when {
+                    state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (!state.loadFailed) CircularProgressIndicator()
+                    }
 
-                state.pantryEmpty -> EmptyPantry(handlers.onAdd)
+                    state.pantryEmpty -> EmptyPantry(handlers.onAdd)
 
-                else -> {
-                    if (selectionMode) {
-                        SelectionActionBar(
-                            count = selectedIds.size,
-                            onClear = handlers.onClearSelection,
-                            onUsedUp = handlers.onBulkUsedUp,
-                            onThrowAway = handlers.onBulkThrowAway,
-                            onMoveToFreezer = handlers.onBulkMoveToFreezer,
-                        )
-                    } else {
-                        if (!usingBottomCard) {
-                            SearchField(
-                                value = searchText,
-                                onValueChange = handlers.onSearch,
-                                placeholder = stringResource(R.string.pantry_search),
-                                clearLabel = stringResource(R.string.action_cancel),
-                                modifier = Modifier
-                                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                                    .focusRequester(searchFocus)
-                                    .onFocusChanged { searchFocused = it.hasFocus }
-                                    .testTag("pantry_search"),
+                    else -> {
+                        if (!selectionMode) {
+                            if (!usingBottomCard) {
+                                SearchField(
+                                    value = searchText,
+                                    onValueChange = handlers.onSearch,
+                                    placeholder = stringResource(R.string.pantry_search),
+                                    clearLabel = stringResource(R.string.action_cancel),
+                                    modifier = Modifier
+                                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                                        .focusRequester(searchFocus)
+                                        .onFocusChanged { searchFocused = it.hasFocus }
+                                        .testTag("pantry_search"),
+                                )
+                            }
+                            FilterRow(
+                                selected = state.query.filter,
+                                selectedCustom = state.query.customLocation,
+                                customLocations = state.customLocations,
+                                onSelect = handlers.onFilter,
+                                onSelectCustom = handlers.onCustomLocationFilter,
                             )
                         }
-                        FilterRow(
-                            selected = state.query.filter,
-                            selectedCustom = state.query.customLocation,
-                            customLocations = state.customLocations,
-                            onSelect = handlers.onFilter,
-                            onSelectCustom = handlers.onCustomLocationFilter,
+                        PantryList(
+                            groups = state.groups,
+                            query = state.query,
+                            batches = state.data.batches,
+                            today = state.today,
+                            listState = listState,
+                            actions = handlers.actions,
+                            onOpen = handlers.onOpen,
+                            selectedIds = selectedIds,
+                            selectionMode = selectionMode,
+                            onToggleSelect = handlers.onToggleSelect,
+                            quietBestBefore = state.quietBestBefore,
                         )
                     }
-                    PantryList(
-                        groups = state.groups,
-                        query = state.query,
-                        batches = state.data.batches,
-                        today = state.today,
-                        listState = listState,
-                        actions = handlers.actions,
-                        onOpen = handlers.onOpen,
-                        selectedIds = selectedIds,
-                        onToggleSelect = handlers.onToggleSelect,
-                        quietBestBefore = state.quietBestBefore,
-                    )
+                }
+            }
+            if (selectionMode && !usingBottomCard && bulkDock != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    bulkDock()
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Floating primary-pill bulk action toolbar (Tactile Expressive M3E). */
 @Composable
-private fun SelectionActionBar(
+private fun SelectionPillBar(
     count: Int,
     onClear: () -> Unit,
     onUsedUp: () -> Unit,
     onThrowAway: () -> Unit,
     onMoveToFreezer: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val enabled = count > 0
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testTag("pantry_selection_bar"),
+        shape = CircleShape,
+        color = colors.primary,
+        contentColor = colors.onPrimary,
+        shadowElevation = 8.dp,
+        modifier = Modifier.testTag("pantry_selection_bar"),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = onClear, modifier = Modifier.testTag("selection_clear")) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear_selection))
-                }
-                Text(
-                    pluralStringResource(R.plurals.pantry_selected_count, count, count),
-                    style = SpoilNotText.CardTitle,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                pluralStringResource(R.plurals.pantry_selected_count, count, count),
+                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                maxLines = 1,
+                modifier = Modifier.padding(end = 2.dp),
+            )
+            Surface(
+                onClick = onUsedUp,
+                enabled = enabled,
+                shape = CircleShape,
+                color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
+                modifier = Modifier.testTag("bulk_used_up"),
             ) {
-                FilledTonalButton(onClick = onUsedUp, modifier = Modifier.testTag("bulk_used_up")) {
-                    Icon(Icons.Rounded.Done, contentDescription = null, modifier = Modifier.size(18.dp))
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.Done, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.action_used_up), style = SpoilNotText.ChipLabel, maxLines = 1)
+                }
+            }
+            Surface(
+                onClick = onMoveToFreezer,
+                enabled = enabled,
+                shape = CircleShape,
+                color = colors.onPrimary.copy(alpha = 0.16f),
+                contentColor = colors.onPrimary,
+                modifier = Modifier.testTag("bulk_move_freezer"),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Outlined.AcUnit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.location_freezer), style = SpoilNotText.ChipLabel, maxLines = 1)
+                }
+            }
+            Surface(
+                onClick = onThrowAway,
+                enabled = enabled,
+                shape = CircleShape,
+                color = colors.onPrimary.copy(alpha = 0.16f),
+                contentColor = colors.onPrimary,
+                modifier = Modifier.testTag("bulk_throw_away"),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(
-                        stringResource(R.string.action_used_up),
-                        modifier = Modifier.padding(start = 6.dp),
-                        style = SpoilNotText.ButtonMedium,
+                        stringResource(R.string.home_attention_throw_short),
+                        style = SpoilNotText.ChipLabel,
+                        maxLines = 1,
                     )
                 }
-                FilledTonalButton(onClick = onThrowAway, modifier = Modifier.testTag("bulk_throw_away")) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(
-                        stringResource(R.string.action_throw_away),
-                        modifier = Modifier.padding(start = 6.dp),
-                        style = SpoilNotText.ButtonMedium,
-                    )
-                }
-                FilledTonalButton(onClick = onMoveToFreezer, modifier = Modifier.testTag("bulk_move_freezer")) {
-                    Icon(Icons.Outlined.AcUnit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(
-                        stringResource(R.string.action_move_to_freezer),
-                        modifier = Modifier.padding(start = 6.dp),
-                        style = SpoilNotText.ButtonMedium,
-                    )
-                }
+            }
+            IconButton(
+                onClick = onClear,
+                modifier = Modifier.size(36.dp).testTag("selection_clear"),
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.action_clear_selection),
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
@@ -527,6 +636,7 @@ private fun PantryList(
     actions: BatchActions,
     onOpen: (PantryItem) -> Unit,
     selectedIds: Set<String> = emptySet(),
+    selectionMode: Boolean = selectedIds.isNotEmpty(),
     onToggleSelect: (StockBatch) -> Unit = {},
     quietBestBefore: Boolean = false,
 ) {
@@ -560,7 +670,6 @@ private fun PantryList(
     // A backlog of expired food folds into one row (after v1); its rows show on request.
     var showExpired by rememberSaveable { mutableStateOf(false) }
     var expandedQtyId by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectionMode = selectedIds.isNotEmpty()
     LaunchedEffect(selectionMode) { if (selectionMode) expandedQtyId = null }
     val blocks = remember(shown, shownQuery, showExpired) { PantryBlocks.of(shown, shownQuery, showExpired) }
     val page = SpoilNotSurfaces.current.page

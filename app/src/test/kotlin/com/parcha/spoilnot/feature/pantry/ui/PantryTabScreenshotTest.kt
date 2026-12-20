@@ -116,8 +116,8 @@ class PantryTabScreenshotTest(private val dark: Boolean, private val fontScale: 
     fun theDefaultViewInTwoGroups() {
         show(state(products, batches))
 
-        // 3 cheese, milk, yogurt, eggs, rice and the Out olive oil: every row of the unfiltered list.
-        compose.onNodeWithText("8 items").assertExists()
+        // 3 cheese, milk, yogurt, eggs, rice and the Out olive oil: every row of the unfiltered list + auto-restock count.
+        compose.onNodeWithText("8 items · 1 auto-restock").assertExists()
         compose.onNode(isHeading() and hasText("Use first")).assertExists()
         compose.onNode(isHeading() and hasText("Everything else")).assertExists()
         compose.onNodeWithText("3 expired items").assertExists()
