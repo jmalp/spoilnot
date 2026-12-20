@@ -3,7 +3,7 @@
 Spoil Not is a household app for tracking food, grocery lists and recipes. It keeps only what it needs to work.
 This page lists exactly what is collected, where it is kept, who sees it and what is left after you delete your
 account (DESIGN 12.2, control 11). It was last checked against both apps, the reminder job and the nightly backup on
-2026-11-12.
+2026-12-20.
 
 ## What is stored on servers
 
@@ -15,7 +15,7 @@ account (DESIGN 12.2, control 11). It was last checked against both apps, the re
 | One device record per phone or Home Screen web app: its notification token, platform (Android or web), app version and when it was last updated. The record is named by an install ID: on Android, Firebase's installation ID for the app on that phone; on the iPhone web app, a random ID the app makes | Firestore (`users/{you}/devices`), readable only by you | Delivering reminders to that device | When you sign out on that device, delete your account, or the token stops working |
 | Your membership: your display name, your role (owner or member) and when you joined | Firestore, under the household (`members`) | Showing the household who is in it | When you leave, are removed or delete your account |
 | When you ask to join a household: your display name, the code, the time you asked and your email address masked (the first two characters, three stars and the domain, such as `ro***@example.com`; your full address is never stored there) | Firestore, under that household (`joinRequests`), readable only by you and its owner | So the owner can tell who is asking before approving | When you join, cancel or are declined, or by the daily cleanup after 7 days |
-| Household data: products (including rescued/thrown counts), purchases with dates and storage locations (built-in or custom), grocery lists, recipes (with their link and source name), the meal plan (what is planned for which day, who is cooking and who marked it cooked), saved meal week templates, monthly counts of items used up and thrown away (Insights; numbers only, no names or items) | Firestore, under the household | The app's purpose; shared with the household's members | Past meal-plan weeks after 4 weeks; deleted things after 7 days (until then they wait as markers so every phone removes them); the rest when the owner deletes it, clears the household's data or deletes the household |
+| Household data: products (including rescued/thrown counts), purchases with dates and storage locations (built-in or custom), grocery lists (including optional store location labels/coordinates you save for In-Store Mode), recipes (with their link and source name), the meal plan (what is planned for which day, who is cooking and who marked it cooked), saved meal week templates, monthly counts of items used up and thrown away (Insights; numbers only, no names or items) | Firestore, under the household | The app's purpose; shared with the household's members | Past meal-plan weeks after 4 weeks; deleted things after 7 days (until then they wait as markers so every phone removes them); the rest when the owner deletes it, clears the household's data or deletes the household |
 | Who did what on household records: your user ID (a random account ID, not your name or email) on what you add, change, check off, cook or are cooking, and on an invite code you created | Firestore, under the household | Showing "added by" and the household's history | With the record. It stays on records that outlive your account, with no name left to match it |
 | The activity log: who did what (your user ID and display name), with item names, quantities and reasons | Firestore, under the household (`activity`) | Home's Recent activity | After 30 days |
 | Your reminder's text: the names of products that are expiring or expired and of the meals you cook that day | Sent through Firebase Cloud Messaging (and, for the iPhone web app, Apple's web push service) to your devices; not stored by the app | The daily reminder | Shown as a notification on your devices; not kept by the app |
@@ -83,8 +83,7 @@ connection it is deleted the next time the app opens online, before anyone signs
 
 - No analytics, no advertising, no tracking. Release builds of the Android app also leave the debug and
   informational messages of the app and its libraries out of the phone's system log.
-- No location, contacts, photos or files. Recipe images stay links to the recipe's website; showing a recipe loads
-  its photo from that site (the iPhone web app sends no referrer).
+- No live location tracking, contacts, photos or files. Optional store geofencing (Settings > Smart automations) compares your phone's GPS strictly on-device against store coordinates you explicitly save on a grocery list; your live GPS coordinates are never uploaded or logged, and geofences are armed only for lists with unchecked items. Recipe images stay links to the recipe's website; showing a recipe loads its photo from that site (the iPhone web app sends no referrer).
 
 ## Other services
 
