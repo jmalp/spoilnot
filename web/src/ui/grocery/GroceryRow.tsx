@@ -23,6 +23,7 @@ export const GroceryRow = memo(function GroceryRow({
   addedBy,
   checkedBy,
   highlight,
+  inStoreMode = false,
   onToggle,
   onDelete,
   onEdit,
@@ -35,6 +36,7 @@ export const GroceryRow = memo(function GroceryRow({
   /** The member who checked it off, shown in In cart. */
   checkedBy: string | null;
   highlight: boolean;
+  inStoreMode?: boolean;
   onToggle: (item: GroceryItem) => void;
   onDelete: (item: GroceryItem) => void;
   onEdit: (item: GroceryItem) => void;
@@ -77,7 +79,7 @@ export const GroceryRow = memo(function GroceryRow({
     .join(', ');
   return (
     <div
-      className={`sn-segment sn-grocery-row ${item.checked ? 'sn-grocery-row--cart' : ''} ${highlight ? 'sn-remote-highlight' : ''}`}
+      className={`sn-segment sn-grocery-row ${item.checked ? 'sn-grocery-row--cart' : ''} ${inStoreMode ? 'sn-grocery-row--instore' : ''} ${highlight ? 'sn-remote-highlight' : ''}`}
       data-testid={`grocery_item_${item.id}`}
       data-remote={highlight || undefined}
     >

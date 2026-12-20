@@ -119,6 +119,42 @@ export class MealPlanService {
     );
   }
 
+  /** Plans a batch of rescue-week recipe assignments in one atomic write, returning count and a single Undo. */
+  async addRecipes(
+    householdId: string,
+    actor: Actor,
+    assignments: { date: LocalDate; recipe: Recipe }[],
+    slot: MealSlot = 'dinner',
+    existing: PlannedMeal[] = [],
+  ): Promise<[number, Undo] | null> {
+    if (assignments.length === 0) return null;
+    const created: PlannedMeal[] = assignments.map(({ date, recipe }) => {
+      const inSlot = existing.filter((m) => m.date === date && m.slot === slot);
+      return {
+        id: this.writer.newId(),
+        date,
+        slot,
+        position: MealWeek.nextPosition(inSlot),
+        recipeId: recipe.id,
+        title: validTitle(recipe.content.title),
+        servings: validServings(recipe.content.servings),
+        cooks: [],
+        note: null,
+        cookedAt: null,
+        cookedBy: null,
+        createdAt: null,
+        createdBy: null,
+        pendingSync: false,
+      };
+    });
+    await this.write(
+      householdId,
+      actor,
+      created.map((meal): Change => ({ type: 'meal.create', meal })),
+    );
+    return [created.length, { changes: created.map((m): Change => ({ type: 'meal.delete', mealId: m.id })) }];
+  }
+
   /** Plans a meal without a recipe, such as "Leftovers" or "Eat out". Returns the id. */
   addOther(
     householdId: string,

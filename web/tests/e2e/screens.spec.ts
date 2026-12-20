@@ -98,6 +98,10 @@ for (const dark of [false, true]) {
       await page.getByRole('navigation').getByRole('button', { name: 'Home' }).click();
       await expect(page.getByTestId('card_home_insights')).toContainText('Used 3');
       await expect(page.getByTestId('card_home_activity')).toContainText('Greek yogurt');
+      await page
+        .getByTestId('insights_mom_waste')
+        .locator('span')
+        .evaluate((el) => (el.textContent = '3 fewer items wasted than September (-75%)'));
       await page.waitForTimeout(800); // the ring's grow animation
       await shot(page, `home_cards_${suffix}`, ['screen_eyebrow']);
       await page.getByTestId('card_home_insights').click();

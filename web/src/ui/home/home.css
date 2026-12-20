@@ -195,11 +195,11 @@
   padding-top: 4px;
 }
 
-/* Your kitchen this month (DESIGN 19.8): primary, the percentage large, the whole card one control. */
+/* Your kitchen this month (DESIGN 19.8): primary hero metric card directly on Home. */
 .sn-kitchen-card {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  gap: 10px;
   width: 100%;
   padding: 18px 20px;
   border: none;
@@ -209,12 +209,24 @@
   text-align: start;
   cursor: pointer;
 }
-.sn-kitchen-card--empty {
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 24px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
+.sn-kitchen-card__top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+.sn-kitchen-card__mom {
+  display: block;
+}
+.sn-kitchen-card__mom .sn-month-card__mom {
+  margin: 0;
+  color: var(--md-sys-color-on-primary);
+}
+.sn-home-autostore {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .sn-kitchen-card__text {
   flex: 1;

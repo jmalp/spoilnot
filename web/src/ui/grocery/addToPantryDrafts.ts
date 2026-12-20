@@ -32,6 +32,8 @@ export type EntryLine = {
   expanded: boolean;
   unitLocked: boolean;
   category: Category;
+  /** True when defaults were auto-filled from a remembered pantry product's location/shelf life. */
+  remembered: boolean;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -104,6 +106,7 @@ export const AddToPantryDrafts = {
         expanded: draft.expanded.includes(item.id),
         unitLocked: d.unitLocked,
         category: d.category,
+        remembered: d.product !== null,
       };
     });
   },

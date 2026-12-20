@@ -109,7 +109,13 @@ test('Needs attention, the Grocery list card, Insights and Recent activity, from
   await expect(card).toContainText('Used 3');
   await expect(card).toContainText('Thrown away 1');
   await expect(card).toHaveRole('button');
-  await expect(card).toHaveAccessibleName('Your kitchen this month, This month: 3 used, 1 thrown away, 75% used.');
+  await expect(card).toHaveAccessibleName(
+    'Your kitchen · Used before expiring, This month: 3 used, 1 thrown away, 75% used.',
+  );
+  // Universal bottom-card search on Home finds pantry items live.
+  await page.getByTestId('home_search').fill('Milk');
+  await expect(page.getByTestId('card_home_search_results')).toContainText('Milk');
+  await page.getByTestId('home_search').fill('');
   await card.click();
   await expect(page.getByTestId('screen_insights')).toBeVisible();
   // The 2026-11 look (DESIGN 19.8): this month above the title, the month card's ring read once with its sentence,

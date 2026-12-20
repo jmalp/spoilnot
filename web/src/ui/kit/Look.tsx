@@ -62,6 +62,7 @@ export function PillField({
   placeholder,
   leadingIcon,
   trailing,
+  className,
   ...rest
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'placeholder'> & {
   value: string;
@@ -71,7 +72,7 @@ export function PillField({
   trailing?: ReactNode;
 }) {
   return (
-    <div className={`sn-search ${leadingIcon ? '' : 'sn-search--plain'}`}>
+    <div className={`sn-search ${leadingIcon ? '' : 'sn-search--plain'} ${className ?? ''}`}>
       {leadingIcon && <Icon name={leadingIcon} />}
       <input
         className="sn-search__input"

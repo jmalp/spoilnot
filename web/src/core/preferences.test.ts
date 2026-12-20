@@ -13,6 +13,11 @@ describe('AppPreferences', () => {
       keyboardShortcuts: true,
       skippedGroceryKeys: [],
       selectedGroceryListId: null,
+      autoGeofence: true,
+      autoExitUnpack: true,
+      autoRouteStore: true,
+      autoFreezeThawExpiry: true,
+      quietBestBefore: false,
     });
   });
 
@@ -48,6 +53,11 @@ describe('AppPreferences', () => {
       keyboardShortcuts: false,
       skippedGroceryKeys: ['paper towels', 'dish soap'],
       selectedGroceryListId: 'costco',
+      autoGeofence: true,
+      autoExitUnpack: true,
+      autoRouteStore: true,
+      autoFreezeThawExpiry: true,
+      quietBestBefore: false,
     });
   });
 

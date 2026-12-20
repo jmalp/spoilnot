@@ -273,3 +273,89 @@
 .sn-grocery-cart-bar > .m3-button {
   width: 100%;
 }
+
+.sn-entry__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* In-Store Mode: larger rows for effortless one-handed tapping while pushing a shopping cart. */
+.sn-grocery-row--instore .sn-grocery-row__main {
+  min-height: 76px;
+}
+
+.sn-instore-banner {
+  margin: 8px 16px 4px;
+  padding: 14px 16px;
+  border-radius: 24px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sn-instore-banner__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sn-instore-banner__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sn-instore-banner__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sn-exit-unpack-banner {
+  margin: 8px 16px 4px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 20px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sn-exit-unpack-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sn-store-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sn-store-sheet__hint,
+.sn-store-sheet__error {
+  margin: 0;
+}
+.sn-store-sheet__coords {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  align-self: flex-start;
+}
+.sn-store-sheet__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sn-store-sheet__radii {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

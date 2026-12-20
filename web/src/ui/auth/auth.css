@@ -29,7 +29,7 @@
   flex: none;
   width: 208px;
   height: 208px;
-  border-radius: 50% 15% 50% 15%;
+  border-radius: 50%;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
 }

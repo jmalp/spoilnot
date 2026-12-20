@@ -4,10 +4,11 @@ import { messageId } from '../../core/errors';
 import { useLoadRetry, useNow, useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
-import { useHouseholdSession, useServices } from '../../core/services';
+import { useHouseholdSession, usePreferences, useServices } from '../../core/services';
 import type { GroceryItem } from '../../domain/grocery/models';
 import { ActivityFeed, HomeDashboard, type ActivityEvent, type HomeSummary } from '../../domain/home/models';
 import { MonthTotals, type InsightsSummary } from '../../domain/insights/insights';
+import { autoExpiryForMove } from '../../domain/pantry/autoExpiry';
 import { NeedsAttention, type PantryFilter, type PurchaseItem } from '../../domain/pantry/items';
 import type { PantryData, StockBatch } from '../../domain/pantry/models';
 import { Expiry } from '../../domain/pantry/rules';
@@ -19,7 +20,7 @@ import { UseItUp, type UseItUpSuggestion } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { CookedLabel, cookNames, dayTitle, slotLabel, useFirstDay } from '../plan/components';
 import { PlanRecipeDialog } from '../plan/PlanSheets';
-import { addDays, yearMonthOf, type LocalDate } from '../../domain/time';
+import { addDays, plusMonths, yearMonthOf, type LocalDate } from '../../domain/time';
 import {
   AccentCard,
   Button,
@@ -36,13 +37,14 @@ import {
   useSnackbars,
   type IconName,
 } from '../kit';
-import { ON_PRIMARY_RING, OnPrimaryLegend, UsageRing } from '../insights/Charts';
+import { ON_PRIMARY_RING, OnPrimaryLegend, UsageRing, WasteComparisonLine } from '../insights/Charts';
 import { insights$ } from '../insights/insightsStream';
 import { moodText, percent } from '../insights/labels';
 import { chipText, statusIcon, statusText, tone } from '../pantry/labels';
 import { Badge, ThrowAwayDialog } from '../pantry/PantryRow';
 import { InstallCard } from '../install/InstallHelp';
 import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { useBottomCard } from '../BottomCard';
 import { useWide } from '../wide';
 import { activityText, homeDate, relativeTime } from './labels';
 import './home.css';
@@ -56,6 +58,7 @@ const CARD_ROWS = 4;
 export type HomeNavigation = {
   openSettings: () => void;
   openPantry: (filter: PantryFilter, batchId?: string) => void;
+  openPantryAdd?: () => void;
   openInsights: () => void;
   openGroceries: () => void;
   openRecipe: (id: string) => void;
@@ -99,6 +102,7 @@ export function HomeScreen({
     clock,
   } = useServices();
   const snackbars = useSnackbars();
+  const prefs = usePreferences();
   const wide = useWide();
   const today = useToday(clock);
   const firstDay = useFirstDay();
@@ -106,6 +110,17 @@ export function HomeScreen({
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const [planningRecipe, setPlanningRecipe] = useState<Recipe | null>(null);
   const [throwing, setThrowing] = useState<StockBatch | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  useBottomCard('home', {
+    query: searchQuery,
+    onQueryChange: setSearchQuery,
+    placeholder: str('home_search_placeholder'),
+    clearLabel: str('action_clear_search'),
+    actionLabel: str('action_add_item'),
+    onActionClick: () => (navigation.openPantryAdd ? navigation.openPantryAdd() : navigation.openPantry('all')),
+    fieldTestId: 'home_search',
+    actionTestId: 'home_quick_add',
+  });
   // "Couldn't load. Retry" (DESIGN 6.7): Home's listeners listen again instead of spinning (after v1, WEB-10).
   const { load, failed: loadFailed } = useLoadRetry();
   const data = useObservable<PantryData | null>(
@@ -116,33 +131,42 @@ export function HomeScreen({
     useMemo(() => activity.observeRecent(hid, RECENT).pipe(retryLoading(load), startWith([])), [activity, hid, load]),
     [],
   );
-  // The default list and its items, as the Groceries tab reads them (DESIGN 9.1).
-  const defaultGrocery = useObservable<{ list: { id: string; name: string } | null; items: GroceryItem[] }>(
+  // The default list and its items, plus any store with an armed geofence for the Home Auto-Store badge.
+  const defaultGrocery = useObservable<{
+    list: { id: string; name: string } | null;
+    items: GroceryItem[];
+    armedStoreName: string | null;
+  }>(
     useMemo(
       () =>
         grocery.observeLists(hid).pipe(
           map((lists) => {
             const def = lists.find((l) => l.isDefault) ?? lists[0] ?? null;
-            return def ? { id: def.id, name: def.name } : null;
+            const armed = lists.find((l) => l.storeLocation?.autoInStore)?.name ?? null;
+            return { list: def ? { id: def.id, name: def.name } : null, armedStoreName: armed };
           }),
-          distinctUntilChanged((a, b) => a?.id === b?.id && a?.name === b?.name),
-          switchMap((def) =>
+          distinctUntilChanged(
+            (a, b) =>
+              a.list?.id === b.list?.id && a.list?.name === b.list?.name && a.armedStoreName === b.armedStoreName,
+          ),
+          switchMap(({ list: def, armedStoreName }) =>
             def === null
-              ? of({ list: null, items: [] as GroceryItem[] })
-              : grocery.observeItems(hid, def.id).pipe(map((items) => ({ list: def, items }))),
+              ? of({ list: null, items: [] as GroceryItem[], armedStoreName })
+              : grocery.observeItems(hid, def.id).pipe(map((items) => ({ list: def, items, armedStoreName }))),
           ),
           retryLoading(load),
-          startWith({ list: null, items: [] as GroceryItem[] }),
+          startWith({ list: null, items: [] as GroceryItem[], armedStoreName: null }),
         ),
       [grocery, hid, load],
     ),
-    { list: null, items: [] },
+    { list: null, items: [], armedStoreName: null },
   );
   const groceryItems = defaultGrocery.items;
   const defaultList = defaultGrocery.list;
-  // Only the current month: one document per open (DESIGN 9.7).
+  const armedStoreName = defaultGrocery.armedStoreName;
+  // Current + previous month (at most 2 tiny docs) so the Home hero card shows month-over-month waste delta.
   const insights = useObservable<InsightsSummary | null>(
-    useMemo(() => insights$(stats, hid, of(today), yearMonthOf), [stats, hid, today]),
+    useMemo(() => insights$(stats, hid, of(today), (d) => plusMonths(yearMonthOf(d), -1)), [stats, hid, today]),
     null,
   );
   const box = useObservable(recipes.box$, null);
@@ -180,11 +204,13 @@ export function HomeScreen({
   const useItUp = data && box ? UseItUp.suggestions(box.recipes, data, today, week.planned) : [];
   const thawHints = data && box ? ThawHints.forTomorrow(week.allMeals, box.recipes, data, today) : [];
   const moveToFridge = (batch: StockBatch) => {
-    void pantryService.move(hid, actor, batch, 'fridge').then(
+    const adjusted = autoExpiryForMove(batch, 'fridge', today, prefs.autoFreezeThawExpiry);
+    const expiryChanged = adjusted.adjustment !== 'unchanged';
+    void pantryService.move(hid, actor, batch, 'fridge', batch.quantity, adjusted.expiryDate).then(
       (undo) => {
         if (undo) {
           snackbars.showUndo(
-            str('home_thaw_moved', batch.productName),
+            str(expiryChanged ? 'home_thaw_moved_auto' : 'home_thaw_moved', batch.productName),
             () => void pantryService.undo(hid, actor, undo),
           );
         }
@@ -192,6 +218,30 @@ export function HomeScreen({
       (e: unknown) => snackbars.show(str(messageId(e))),
     );
   };
+  const searchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const results: { id: string; title: string; kind: 'pantry' | 'recipe' | 'grocery' }[] = [];
+    for (const b of data?.batches ?? []) {
+      if (b.quantity > 0 && b.productName.toLowerCase().includes(q)) {
+        results.push({ id: b.id, title: b.productName, kind: 'pantry' });
+        if (results.filter((r) => r.kind === 'pantry').length >= 4) break;
+      }
+    }
+    for (const r of box?.recipes ?? []) {
+      if (r.content.title.toLowerCase().includes(q)) {
+        results.push({ id: r.id, title: r.content.title, kind: 'recipe' });
+        if (results.filter((x) => x.kind === 'recipe').length >= 4) break;
+      }
+    }
+    for (const g of groceryItems) {
+      if (!g.checked && g.name.toLowerCase().includes(q)) {
+        results.push({ id: g.id, title: g.name, kind: 'grocery' });
+        if (results.filter((x) => x.kind === 'grocery').length >= 4) break;
+      }
+    }
+    return results;
+  }, [searchQuery, data, box, groceryItems]);
   const usedUpBatch = (batch: StockBatch) => {
     void pantryService.usedUp(hid, actor, batch).then(
       (undo) => {
@@ -250,6 +300,23 @@ export function HomeScreen({
       <div className={`sn-home ${wide ? 'sn-home--wide' : ''}`}>
         <InstallCard />
         {joinRequests > 0 && <JoinRequestsCard count={joinRequests} onReview={navigation.reviewJoinRequests} />}
+        {searchQuery.trim() !== '' && (
+          <HomeSearchResultsCard
+            matches={searchMatches}
+            onOpenPantryItem={(id) => {
+              setSearchQuery('');
+              navigation.openPantry('all', id);
+            }}
+            onOpenRecipe={(id) => {
+              setSearchQuery('');
+              navigation.openRecipe(id);
+            }}
+            onOpenGroceries={() => {
+              setSearchQuery('');
+              navigation.openGroceries();
+            }}
+          />
+        )}
         {summary === null ? (
           !loadFailed &&
           (wide ? (
@@ -284,6 +351,7 @@ export function HomeScreen({
             onStillGood={snoozeBatch}
             onThrowAway={setThrowing}
             groceryItems={groceryItems}
+            armedStoreName={armedStoreName}
             canQuickAddGrocery={defaultList !== null && data !== null}
             onToggleGrocery={toggleGroceryItem}
             onQuickAddGrocery={quickAddGrocery}
@@ -379,6 +447,7 @@ function HomeCards({
   onStillGood,
   onThrowAway,
   groceryItems,
+  armedStoreName,
   canQuickAddGrocery,
   onToggleGrocery,
   onQuickAddGrocery,
@@ -401,6 +470,7 @@ function HomeCards({
   onStillGood: (batch: StockBatch) => void;
   onThrowAway: (batch: StockBatch) => void;
   groceryItems: GroceryItem[];
+  armedStoreName: string | null;
   canQuickAddGrocery: boolean;
   onToggleGrocery: (item: GroceryItem) => void;
   onQuickAddGrocery: (raw: string) => Promise<boolean>;
@@ -444,6 +514,7 @@ function HomeCards({
       wide={wide}
       summary={summary}
       items={groceryItems}
+      armedStoreName={armedStoreName}
       canQuickAdd={canQuickAddGrocery}
       onToggleItem={onToggleGrocery}
       onQuickAdd={onQuickAddGrocery}
@@ -492,14 +563,67 @@ function HomeCards({
   return (
     <>
       {startHere}
+      {kitchen}
       {attention}
       {thawCard}
       {todayMealsCard}
-      {kitchen}
       {useItUpCard}
       {groceries}
       {activity}
     </>
+  );
+}
+
+function HomeSearchResultsCard({
+  matches,
+  onOpenPantryItem,
+  onOpenRecipe,
+  onOpenGroceries,
+}: {
+  matches: { id: string; title: string; kind: 'pantry' | 'recipe' | 'grocery' }[];
+  onOpenPantryItem: (id: string) => void;
+  onOpenRecipe: (id: string) => void;
+  onOpenGroceries: () => void;
+}) {
+  return (
+    <HomePlainCard
+      title={str('home_search_placeholder')}
+      icon="round/search"
+      testId="card_home_search_results"
+      calm={matches.length === 0 ? str('home_search_no_matches') : undefined}
+    >
+      <ListGroup nested>
+        {matches.map((m) => (
+          <button
+            key={`${m.kind}_${m.id}`}
+            type="button"
+            className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
+            onClick={() => {
+              if (m.kind === 'pantry') onOpenPantryItem(m.id);
+              else if (m.kind === 'recipe') onOpenRecipe(m.id);
+              else onOpenGroceries();
+            }}
+          >
+            <Icon
+              name={
+                m.kind === 'pantry'
+                  ? 'round/kitchen'
+                  : m.kind === 'recipe'
+                    ? 'round/restaurant_menu'
+                    : 'round/shopping_cart'
+              }
+            />
+            <span className="sn-home-row__text">
+              <span className="t-row-title sn-home-row__name">{m.title}</span>
+              <span className="t-row-supporting c-on-surface-variant">
+                {str(m.kind === 'pantry' ? 'tab_pantry' : m.kind === 'recipe' ? 'tab_recipes' : 'tab_groceries')}
+              </span>
+            </span>
+            <Icon name="round/chevron_right" />
+          </button>
+        ))}
+      </ListGroup>
+    </HomePlainCard>
   );
 }
 
@@ -817,52 +941,42 @@ function KitchenCard({ insights, onOpen }: { insights: InsightsSummary; onOpen: 
   const share = MonthTotals.usedShare(month);
   const description =
     share === null ? str('insights_ring_empty') : str('insights_ring_description', month.used, thrown, percent(share));
-  if (share === null) {
-    return (
-      <button
-        type="button"
-        className="sn-kitchen-card sn-kitchen-card--empty m3-state"
-        data-testid="card_home_insights"
-        aria-label={`${str('insights_card_title')}, ${description}`}
-        aria-description={str('insights_see')}
-        onClick={onOpen}
-      >
-        <span className="c-primary sn-icon-wrap" aria-hidden>
-          <Icon name="round/emoji_events" size={22} />
-        </span>
-        <span className="sn-kitchen-card__text" aria-hidden>
-          <span className="t-row-title">{str('insights_card_title')}</span>
-          <span className="t-row-supporting c-on-surface-variant">{moodText(insights.mood)}</span>
-        </span>
-        <span className="c-on-surface-variant sn-icon-wrap" aria-hidden>
-          <Icon name="round/chevron_right" />
-        </span>
-      </button>
-    );
-  }
   return (
     <button
       type="button"
       className="sn-kitchen-card m3-state"
       data-testid="card_home_insights"
-      aria-label={`${str('insights_card_title')}, ${description}`}
+      aria-label={`${str('home_kitchen_used_before_expiring')}, ${description}`}
       aria-description={str('insights_see')}
       onClick={onOpen}
     >
-      <span className="sn-kitchen-card__text" aria-hidden>
-        <span className="t-row-supporting">{str('insights_card_title')}</span>
-        <span className="t-big-number">{str('insights_percent', percent(share))}</span>
-        <OnPrimaryLegend used={month.used} thrown={thrown} />
+      <span className="sn-kitchen-card__top">
+        <span className="sn-kitchen-card__text" aria-hidden>
+          <span className="t-row-supporting">{str('home_kitchen_used_before_expiring')}</span>
+          {share === null ? (
+            <span className="t-body-medium">{moodText(insights.mood)}</span>
+          ) : (
+            <>
+              <span className="t-big-number">{str('insights_percent', percent(share))}</span>
+              <OnPrimaryLegend used={month.used} thrown={thrown} />
+            </>
+          )}
+        </span>
+        <UsageRing
+          used={month.used}
+          thrown={thrown}
+          centerText=""
+          description={description}
+          size={84}
+          small
+          colors={ON_PRIMARY_RING}
+        />
       </span>
-      <UsageRing
-        used={month.used}
-        thrown={thrown}
-        centerText=""
-        description={description}
-        size={84}
-        small
-        colors={ON_PRIMARY_RING}
-      />
+      {insights.wasteComparison && (
+        <span className="sn-kitchen-card__mom" aria-hidden>
+          <WasteComparisonLine cmp={insights.wasteComparison} currentMonth={month.month} />
+        </span>
+      )}
     </button>
   );
 }
@@ -929,6 +1043,7 @@ function GroceryCard({
   wide,
   summary,
   items,
+  armedStoreName,
   canQuickAdd,
   onToggleItem,
   onQuickAdd,
@@ -937,6 +1052,7 @@ function GroceryCard({
   wide: boolean;
   summary: HomeSummary;
   items: GroceryItem[];
+  armedStoreName: string | null;
   canQuickAdd: boolean;
   onToggleItem: (item: GroceryItem) => void;
   onQuickAdd: (raw: string) => Promise<boolean>;
@@ -958,6 +1074,12 @@ function GroceryCard({
       testId="card_home_groceries"
       action={[str('home_open_list'), onOpen]}
     >
+      {armedStoreName && (
+        <div className="sn-home-autostore">
+          <LabelChip text={str('home_auto_store_badge')} icon="round/location_on" kind="person" />
+          <span className="t-row-supporting c-on-surface-variant">{str('home_auto_store_armed', armedStoreName)}</span>
+        </div>
+      )}
       <span className="t-body-large">
         {summary.groceryCount === 0
           ? str('home_grocery_empty')

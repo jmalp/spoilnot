@@ -44,3 +44,4 @@ export {
   StepButton,
   SwitchRow,
 } from './Look';
+export { WavyProgress } from './WavyProgress';

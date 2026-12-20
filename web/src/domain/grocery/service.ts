@@ -19,11 +19,13 @@ import { guessAisle } from './aisles';
 import {
   GroceryRules,
   groceryItemFieldsOf,
+  STORE_LOCATION_DEFAULTS,
   type GroceryChange,
   type GroceryItem,
   type GroceryItemFields,
   type GroceryList,
   type GroceryRepository,
+  type StoreLocation,
 } from './models';
 
 /** "2 kg rice - organic" in the quick-add field: optional leading quantity & unit, name, and optional inline note. */
@@ -296,6 +298,30 @@ export class GroceryService {
     if (list.aisleOrder.length === 0) return null;
     await this.write(householdId, actor, [{ type: 'grocery.setAisleOrder', listId: list.id, order: [] }]);
     const restore: Change = { type: 'grocery.setAisleOrder', listId: list.id, order: list.aisleOrder };
+    return { changes: [restore] };
+  }
+
+  /** Saves or clears [list]'s store geofence for Auto In-Store Mode, with Undo. */
+  async setStoreLocation(
+    householdId: string,
+    actor: Actor,
+    list: GroceryList,
+    location: StoreLocation | null,
+  ): Promise<Undo | null> {
+    const clean = location
+      ? {
+          ...location,
+          address: location.address.trim().slice(0, 120),
+          radiusMeters: Math.max(
+            STORE_LOCATION_DEFAULTS.minRadiusMeters,
+            Math.min(STORE_LOCATION_DEFAULTS.maxRadiusMeters, Math.round(location.radiusMeters)),
+          ),
+        }
+      : null;
+    const prev = list.storeLocation ?? null;
+    if (JSON.stringify(prev) === JSON.stringify(clean)) return null;
+    await this.write(householdId, actor, [{ type: 'grocery.setStoreLocation', listId: list.id, storeLocation: clean }]);
+    const restore: Change = { type: 'grocery.setStoreLocation', listId: list.id, storeLocation: prev };
     return { changes: [restore] };
   }
 

@@ -12,8 +12,7 @@ import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
 import { StepTimers } from '../../domain/recipes/timers';
 import { addDays } from '../../domain/time';
-import { BottomSheet, Button, Icon, IconButton, Progress, RoundIconButton, useSnackbars } from '../kit';
-import { AddItemSheet, type InitialItem } from '../pantry/ItemForm';
+import { BottomSheet, Button, Icon, IconButton, Progress, RoundIconButton, WavyProgress, useSnackbars } from '../kit';
 import { useFirstDay } from '../plan/components';
 import { EmptyState } from '../Scaffold';
 import { isTyping } from '../shortcuts';
@@ -107,7 +106,6 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
   const [page, setPage] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
   const [showCooked, setShowCooked] = useState(false);
-  const [leftover, setLeftover] = useState<{ initial: InitialItem; pantry: PantryData } | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
   const {
     timers: allTimers,
@@ -191,22 +189,33 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
           undo = await pantryService.use(hid, actor, amounts, data, [event], [removeEvent]);
         }
         setShowCooked(false);
-        const message = str('recipe_cooked_done', recipe.content.title);
-        if (undo) snackbars.showUndo(message, () => void pantryService.undo(hid, actor, undo));
-        else if (todayMeal || amounts.size > 0) snackbars.show(message);
+        const leftoverName = str('leftover_name', recipe.content.title);
         if (saveLeftovers) {
-          setLeftover({
-            initial: {
-              name: str('leftover_name', recipe.content.title),
-              category: 'cooked',
+          await pantryService.add(
+            hid,
+            actor,
+            {
+              name: leftoverName,
+              quantity: 1,
+              unit: 'pcs',
+              expiryDate: addDays(today, 3),
+              dateType: 'use_by',
               location: 'fridge',
-              expiry: addDays(today, 3),
+              category: 'cooked',
+              note: null,
+              minQuantity: null,
+              autoAddToGrocery: false,
+              buyQuantity: null,
             },
-            pantry: data,
-          });
-        } else {
-          onBack();
+            data,
+          );
         }
+        const message = saveLeftovers
+          ? str('cook_saved_leftovers', leftoverName)
+          : str('recipe_cooked_done', recipe.content.title);
+        if (undo) snackbars.showUndo(message, () => void pantryService.undo(hid, actor, undo));
+        else if (todayMeal || amounts.size > 0 || saveLeftovers) snackbars.show(message);
+        onBack();
       } catch (e: unknown) {
         snackbars.show(str(messageId(e)));
       }
@@ -284,6 +293,12 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
                   <span className="t-section-title sn-cook__timer-time">
                     {finished ? str('cook_timer_done') : StepTimers.formatCountdown(t.remainingSeconds)}
                   </span>
+                  <WavyProgress
+                    progress={t.totalSeconds > 0 ? 1 - t.remainingSeconds / t.totalSeconds : 1}
+                    animate={t.running && !finished}
+                    label={stepLabel}
+                    className="sn-cook__timer-wave"
+                  />
                 </div>
                 {finished ? (
                   <Button
@@ -355,30 +370,6 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
           offerLeftovers
           onDismiss={() => setShowCooked(false)}
           onUse={(amounts, saveLeftovers) => finishCooking(amounts, saveLeftovers, pantryData)}
-        />
-      )}
-      {leftover && (
-        <AddItemSheet
-          products={leftover.pantry.products}
-          productsWithStock={new Set(leftover.pantry.batches.filter((b) => b.quantity > 0).map((b) => b.productId))}
-          today={today}
-          imperialFirst={me.units === 'imperial'}
-          prefill={null}
-          initial={leftover.initial}
-          onDismiss={() => {
-            setLeftover(null);
-            onBack();
-          }}
-          onSave={(draft) => {
-            void pantryService.add(hid, actor, draft, leftover.pantry).then(
-              (result) => {
-                setLeftover(null);
-                snackbars.show(str(result.merged ? 'added_merged_message' : 'added_message', draft.name.trim()));
-                onBack();
-              },
-              (e: unknown) => snackbars.show(str(messageId(e))),
-            );
-          }}
         />
       )}
       {showIngredients && (

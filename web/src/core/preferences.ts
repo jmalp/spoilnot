@@ -26,6 +26,12 @@ export type Preferences = {
   skippedGroceryKeys: readonly string[];
   /** Last selected grocery list ID on this device (persisted across reloads). */
   selectedGroceryListId: string | null;
+  /** Smart automations (all $0 on-device, toggleable in Settings). */
+  autoGeofence: boolean;
+  autoExitUnpack: boolean;
+  autoRouteStore: boolean;
+  autoFreezeThawExpiry: boolean;
+  quietBestBefore: boolean;
 };
 
 export const PREFERENCE_KEYS = {
@@ -38,6 +44,11 @@ export const PREFERENCE_KEYS = {
   keyboardShortcuts: 'spoilnot.keyboardShortcuts',
   skippedGroceryKeys: 'spoilnot.skippedGroceryKeys',
   selectedGroceryListId: 'spoilnot.selectedGroceryListId',
+  autoGeofence: 'spoilnot.autoGeofence',
+  autoExitUnpack: 'spoilnot.autoExitUnpack',
+  autoRouteStore: 'spoilnot.autoRouteStore',
+  autoFreezeThawExpiry: 'spoilnot.autoFreezeThawExpiry',
+  quietBestBefore: 'spoilnot.quietBestBefore',
 } as const;
 
 const MAX_SKIPPED_KEYS = 200;
@@ -115,6 +126,11 @@ export class AppPreferences {
       keyboardShortcuts: read(PREFERENCE_KEYS.keyboardShortcuts) !== 'false',
       skippedGroceryKeys: parseStringList(read(PREFERENCE_KEYS.skippedGroceryKeys)),
       selectedGroceryListId: read(PREFERENCE_KEYS.selectedGroceryListId) || null,
+      autoGeofence: read(PREFERENCE_KEYS.autoGeofence) !== 'false',
+      autoExitUnpack: read(PREFERENCE_KEYS.autoExitUnpack) !== 'false',
+      autoRouteStore: read(PREFERENCE_KEYS.autoRouteStore) !== 'false',
+      autoFreezeThawExpiry: read(PREFERENCE_KEYS.autoFreezeThawExpiry) !== 'false',
+      quietBestBefore: read(PREFERENCE_KEYS.quietBestBefore) === 'true',
     };
   }
 

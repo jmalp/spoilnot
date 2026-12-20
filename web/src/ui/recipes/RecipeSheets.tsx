@@ -123,7 +123,10 @@ export function CookedSheet({
         )}
         {offerLeftovers && (
           <label className="sn-switch-row" data-testid="switch_save_leftovers">
-            <span className="t-row-title">{str('action_save_leftovers')}</span>
+            <span className="sn-cook-leftover-text">
+              <span className="t-row-title">{str('action_save_leftovers')}</span>
+              <span className="t-row-supporting c-on-surface-variant">{str('cook_save_leftovers_sub')}</span>
+            </span>
             <Switch checked={saveLeftovers} onCheckedChange={setSaveLeftovers} />
           </label>
         )}

@@ -39,9 +39,13 @@ test('theme, colors and units: chosen in Settings, kept after the app opens agai
   await expect(page.getByTestId('card_account')).toContainText('Sam');
   await expect(page.getByTestId('row_household')).toHaveRole('button');
   await expect(page.getByTestId('row_household')).toHaveAccessibleName(/^Household Looks/);
-  for (const heading of ['Settings', 'Appearance', 'Data']) {
+  for (const heading of ['Settings', 'Smart automations', 'Appearance', 'Data']) {
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   }
+  const quietSwitch = page.getByTestId('row_auto_quiet_best_before').getByRole('switch');
+  await expect(quietSwitch).not.toBeChecked();
+  await quietSwitch.click();
+  await expect(quietSwitch).toBeChecked();
 
   const appearance = page.getByTestId('card_appearance');
   await appearance.getByRole('radio', { name: 'Dark' }).click();

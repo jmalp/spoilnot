@@ -8,6 +8,7 @@ import {
   type Location,
   type StockBatch,
 } from '../../domain/pantry/models';
+import { autoExpiryForMove } from '../../domain/pantry/autoExpiry';
 import { ShelfLife } from '../../domain/pantry/rules';
 import { NeedsAttention, type OutItem, type PantryItem, type PurchaseItem } from '../../domain/pantry/items';
 import type { LocalDate } from '../../domain/time';
@@ -17,6 +18,7 @@ import {
   Dialog,
   Icon,
   IconButton,
+  LabelChip,
   Menu,
   MenuItem,
   Radio,
@@ -77,6 +79,7 @@ export const PantryItemRow = memo(function PantryItemRow({
   onToggleSelect,
   qtyExpanded = false,
   onToggleQty,
+  quietBestBefore = false,
 }: {
   item: PantryItem;
   today: LocalDate;
@@ -91,6 +94,7 @@ export const PantryItemRow = memo(function PantryItemRow({
   onToggleSelect?: (b: StockBatch, shiftKey?: boolean) => void;
   qtyExpanded?: boolean;
   onToggleQty?: (batchId: string | null) => void;
+  quietBestBefore?: boolean;
 }) {
   return item.kind === 'purchase' ? (
     <PurchaseRow
@@ -105,6 +109,7 @@ export const PantryItemRow = memo(function PantryItemRow({
       onToggleSelect={onToggleSelect}
       qtyExpanded={qtyExpanded}
       onToggleQty={onToggleQty}
+      quietBestBefore={quietBestBefore}
     />
   ) : (
     <OutRow item={item} onOpen={onOpen} />
@@ -125,6 +130,7 @@ function PurchaseRow({
   onToggleSelect,
   qtyExpanded,
   onToggleQty,
+  quietBestBefore,
 }: {
   item: PurchaseItem;
   today: LocalDate;
@@ -137,6 +143,7 @@ function PurchaseRow({
   onToggleSelect?: (b: StockBatch, shiftKey?: boolean) => void;
   qtyExpanded: boolean;
   onToggleQty?: (batchId: string | null) => void;
+  quietBestBefore: boolean;
 }) {
   const batch = item.batch;
   const wide = useWide();
@@ -158,7 +165,11 @@ function PurchaseRow({
   const pillAmount = amount ?? `× ${formatQuantity(batch.quantity)}`;
   const quietPill = amount === null;
   const location = locationLabel(batch.location);
-  const needsAttention = NeedsAttention.includes(item.status);
+  const isQuiet = quietBestBefore && batch.dateType === 'best_before' && item.status === 'expired';
+  const displayTone: StatusTone = isQuiet ? 'no-date' : tone(item.status);
+  const displayIcon = isQuiet ? 'round/check_circle' : statusIcon(item.status);
+  const isAutoRestock = item.product?.autoAddToGrocery === true;
+  const needsAttention = NeedsAttention.includes(item.status) && !isQuiet;
   const description =
     str(
       'row_description',
@@ -227,13 +238,19 @@ function PurchaseRow({
               />
             </span>
           ) : (
-            <StatusTile tone={tone(item.status)} icon={statusIcon(item.status)} />
+            <StatusTile tone={displayTone} icon={displayIcon} />
           )}
           <span className="sn-pantry-row__text">
-            <NameLine name={item.name} low={item.isLow} pending={batch.pendingSync} />
+            <NameLine
+              name={item.name}
+              low={item.isLow}
+              pending={batch.pendingSync}
+              autoRestock={isAutoRestock}
+              quiet={isQuiet}
+            />
             <SecondLine
               status={chipText(batch.expiryDate, batch.dateType, today)}
-              tone={tone(item.status)}
+              tone={displayTone}
               rest={[location, ...(batch.openedOn ? [str('pantry_opened')] : [])]}
               // From 1.5x text the amount joins the second line, so the name keeps the row's width (review A11Y-04).
               amount={amount}
@@ -386,11 +403,25 @@ function SecondLine({
   );
 }
 
-function NameLine({ name, low, pending }: { name: string; low: boolean; pending: boolean }) {
+function NameLine({
+  name,
+  low,
+  pending,
+  autoRestock = false,
+  quiet = false,
+}: {
+  name: string;
+  low: boolean;
+  pending: boolean;
+  autoRestock?: boolean;
+  quiet?: boolean;
+}) {
   return (
     <span className="sn-pantry-row__name">
       <span className="t-row-title sn-pantry-row__name-text">{name}</span>
       {low && <Badge text={str('badge_low')} />}
+      {autoRestock && <LabelChip text={str('pantry_badge_auto_restock')} icon="round/autorenew" kind="person" />}
+      {quiet && <LabelChip text={str('pantry_badge_quiet_staple')} />}
       {pending && (
         <span className="c-on-surface-variant">
           <Icon name="round/cloud_off" size={16} label={str('pending_sync')} />
@@ -625,21 +656,27 @@ export function MoveDialog({
   batch,
   today,
   customLocations = [],
+  autoFreezeThawExpiry = true,
   onMove,
   onDismiss,
 }: {
   batch: StockBatch;
   today: LocalDate;
   customLocations?: readonly string[];
+  autoFreezeThawExpiry?: boolean;
   onMove: (location: Location, quantity: number, expiryDate: LocalDate | null) => void;
   onDismiss: () => void;
 }) {
   const options = allLocations(customLocations).filter((l) => l !== batch.location);
   const [target, setTarget] = useState<Location>(options[0]!);
   const [amountInput, setAmountInput] = useState(() => formatQuantity(batch.quantity));
-  const [updateExpiry, setUpdateExpiry] = useState(true);
+  const [updateExpiry, setUpdateExpiry] = useState(autoFreezeThawExpiry);
   const [submitted, setSubmitted] = useState(false);
-  const suggested = ShelfLife.moveSuggestedExpiry(batch.location, target, today);
+  const autoRes = autoExpiryForMove(batch, target, today, true);
+  const suggested =
+    autoRes.adjustment !== 'unchanged'
+      ? autoRes.expiryDate
+      : ShelfLife.moveSuggestedExpiry(batch.location, target, today);
   const parsedAmount = parseQuantity(amountInput);
   const amountBad = parsedAmount === null || parsedAmount <= 0 || parsedAmount > batch.quantity + 1e-6;
   const confirm = () => {

@@ -350,3 +350,29 @@ test('an item added before the list has loaded is added once it has (after v1, 2
   await expect(row(page, 'Eggs')).toBeVisible();
   await expect.poll(() => documentIds(items)).toHaveLength(1);
 });
+
+test('In-Store Mode wavy progress and Store location geofence sheet', async ({ page }) => {
+  await groceriesOfNewHousehold(page);
+  await add(page, 'milk');
+  await add(page, 'bread');
+  await expect(row(page, 'Milk')).toBeVisible();
+
+  // Toggle In-Store Mode on, check off one item, verify wavy progress banner, then leave.
+  await page.getByTestId('grocery_in_store_toggle').click();
+  const banner = page.getByTestId('grocery_in_store_banner');
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('0 of 2 in cart');
+  await row(page, 'Milk').getByRole('checkbox').click();
+  await expect(banner).toContainText('1 of 2 in cart');
+  await page.getByTestId('grocery_in_store_leave').click();
+  await expect(banner).toHaveCount(0);
+
+  // Store location & geofence sheet opens with address and radius controls.
+  await page.getByTestId('grocery_store_location').click();
+  const sheet = page.getByTestId('sheet_store_location');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByTestId('store_use_current_location')).toBeVisible();
+  await expect(sheet.getByTestId('store_radius_150')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+});

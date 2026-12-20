@@ -269,7 +269,9 @@ test('freeze split with undo, use some, used up & add to list, and optional note
   await page.getByTestId('move_to_freezer').click();
   await page.getByTestId('move_amount').fill('500');
   await page.getByTestId('button_move_confirm').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Chicken moved to Freezer' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Moved Chicken to Freezer · Extended to +90 days' }),
+  ).toBeVisible();
   await expect(rows(page).filter({ hasText: 'Chicken' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows(page).filter({ hasText: 'Chicken' })).toHaveCount(1);

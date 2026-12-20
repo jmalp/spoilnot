@@ -24,6 +24,7 @@ import {
   useSnackbars,
 } from '../kit';
 import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
+import { useBottomCard } from '../BottomCard';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { AddRecipeSheet, PasteRecipeSheet } from './AddRecipeSheets';
@@ -124,6 +125,17 @@ export function RecipesScreen({
     void recipeService
       .setFavorite(me.householdId, actor, recipe, !recipe.favorite)
       .catch((e: unknown) => snackbars.show(str(messageId(e))));
+  const usingBottomCard = useBottomCard('recipes', {
+    query: query.search,
+    onQueryChange: (search) => onQueryChange({ ...query, search }),
+    placeholder: str('recipe_search'),
+    clearLabel: str('action_clear_search'),
+    actionLabel: str('recipe_add'),
+    onActionClick: () => setAddSheet('choose'),
+    fieldTestId: 'recipe_search',
+    actionTestId: 'fab_add_recipe',
+    hidden: !box || box.recipes.length === 0,
+  });
 
   return (
     <TabScaffold
@@ -164,7 +176,7 @@ export function RecipesScreen({
         ) : undefined
       }
       fab={
-        !wideWindow && box && box.recipes.length > 0 ? (
+        !wideWindow && !usingBottomCard && box && box.recipes.length > 0 ? (
           <Fab
             icon="round/add"
             label={str('recipe_add')}
@@ -203,17 +215,19 @@ export function RecipesScreen({
       ) : (
         <>
           {/* The page's round search field and the chips on the page (DESIGN 19.10), as on Pantry. */}
-          <div className="sn-pantry-search sn-pantry-search--look">
-            <SearchField
-              value={query.search}
-              onValueChange={(search) => onQueryChange({ ...query, search })}
-              placeholder={str('recipe_search')}
-              clearLabel={str('action_clear_search')}
-              testId="recipe_search"
-              title={wideWindow ? str('web_shortcut_tooltip', str('recipe_search'), SHORTCUTS.search) : undefined}
-              {...shortcutProps(SHORTCUTS.search, wideWindow)}
-            />
-          </div>
+          {!usingBottomCard && (
+            <div className="sn-pantry-search sn-pantry-search--look">
+              <SearchField
+                value={query.search}
+                onValueChange={(search) => onQueryChange({ ...query, search })}
+                placeholder={str('recipe_search')}
+                clearLabel={str('action_clear_search')}
+                testId="recipe_search"
+                title={wideWindow ? str('web_shortcut_tooltip', str('recipe_search'), SHORTCUTS.search) : undefined}
+                {...shortcutProps(SHORTCUTS.search, wideWindow)}
+              />
+            </div>
+          )}
           <FilterRow
             selected={shownQuery.filter}
             tags={tags}

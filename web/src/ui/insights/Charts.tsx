@@ -1,5 +1,9 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { str } from '../../core/i18n';
+import { plural, str } from '../../core/i18n';
+import type { WasteComparison } from '../../domain/insights/insights';
+import type { YearMonth } from '../../domain/time';
+import { Icon } from '../kit';
+import { monthName } from './labels';
 import './insights.css';
 
 /**
@@ -306,5 +310,37 @@ export function ReasonBars({ reasons }: { reasons: [string, number][] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Month-over-month waste comparison line shown inside Your kitchen cards (Home & Insights). */
+export function WasteComparisonLine({ cmp, currentMonth }: { cmp: WasteComparison; currentMonth: YearMonth }) {
+  const prevName = monthName(cmp.previousMonth, 'long', currentMonth);
+  const delta = Math.abs(cmp.diff);
+  const pct = cmp.percentChange;
+  let icon: 'round/trending_down' | 'round/trending_up' | 'round/check_circle' = 'round/check_circle';
+  let text: string;
+  if (cmp.diff < 0) {
+    icon = 'round/trending_down';
+    text =
+      pct !== null
+        ? plural('insights_waste_fewer_pct', delta, delta, prevName, pct)
+        : plural('insights_waste_fewer', delta, delta, prevName);
+  } else if (cmp.diff > 0) {
+    icon = 'round/trending_up';
+    text =
+      pct !== null
+        ? plural('insights_waste_more_pct', delta, delta, prevName, pct)
+        : plural('insights_waste_more', delta, delta, prevName);
+  } else if (cmp.currentThrown === 0) {
+    text = str('insights_waste_still_zero', prevName);
+  } else {
+    text = str('insights_waste_same', prevName);
+  }
+  return (
+    <p className="t-row-supporting sn-month-card__mom" data-testid="insights_mom_waste">
+      <Icon name={icon} size={18} />
+      <span>{text}</span>
+    </p>
   );
 }

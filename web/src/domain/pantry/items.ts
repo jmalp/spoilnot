@@ -15,7 +15,7 @@ import { Expiry, NameKey, naturalOrder, type ExpiryStatus } from './rules';
 
 /** Pantry's filter chips (DESIGN 5.2). 'needsAttention' is the one set Home and the daily reminder use (after v1, R8). */
 export type PantryFilter =
-  'all' | 'fridge' | 'freezer' | 'pantry' | 'other' | 'needsAttention' | 'expired' | 'lowStock';
+  'all' | 'fridge' | 'freezer' | 'pantry' | 'other' | 'needsAttention' | 'expired' | 'lowStock' | 'autoRestock';
 export type PantrySort = 'soonestExpiry' | 'name' | 'recentlyAdded';
 export type PantryGrouping = 'none' | 'location' | 'category';
 export type PantryQuery = {
@@ -190,6 +190,8 @@ function matches(item: PantryItem, filter: PantryFilter): boolean {
       return item.kind === 'purchase' && item.status === 'expired';
     case 'lowStock':
       return item.isLow;
+    case 'autoRestock':
+      return item.product?.autoAddToGrocery === true;
   }
 }
 

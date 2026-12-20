@@ -22,7 +22,7 @@ import { PasswordField } from '../forms';
 import { DetailScaffold } from '../Scaffold';
 import { useWide } from '../wide';
 import { formatHour, useNotificationPrefs, usePushStatus } from '../notifications/reminders';
-import { AboutGroup, AppearanceCard, DataSection } from './SettingsSections';
+import { AboutGroup, AppearanceCard, DataSection, SmartAutomationsSection } from './SettingsSections';
 import { useDeleteAccount } from './DeleteAccount';
 import { UnsyncedSignOutDialog } from '../household/UnsyncedSignOut';
 import '../household/household.css';
@@ -61,7 +61,17 @@ export function SettingsScreen({
 }) {
   const me = useHouseholdSession();
   const { session, auth, users, households, exporter, preferences, clock } = useServices();
-  const { themeMode, colorTheme, weekStart, keyboardShortcuts } = usePreferences();
+  const {
+    themeMode,
+    colorTheme,
+    weekStart,
+    keyboardShortcuts,
+    autoGeofence,
+    autoExitUnpack,
+    autoRouteStore,
+    autoFreezeThawExpiry,
+    quietBestBefore,
+  } = usePreferences();
   const wide = useWide();
   const snackbars = useSnackbars();
   const action = useAction();
@@ -123,6 +133,18 @@ export function SettingsScreen({
             testId="row_notifications"
           />
         </ListGroup>
+        <SmartAutomationsSection
+          autoGeofence={autoGeofence}
+          autoExitUnpack={autoExitUnpack}
+          autoRouteStore={autoRouteStore}
+          autoFreezeThawExpiry={autoFreezeThawExpiry}
+          quietBestBefore={quietBestBefore}
+          onAutoGeofence={(on) => preferences.set({ autoGeofence: on })}
+          onAutoExitUnpack={(on) => preferences.set({ autoExitUnpack: on })}
+          onAutoRouteStore={(on) => preferences.set({ autoRouteStore: on })}
+          onAutoFreezeThawExpiry={(on) => preferences.set({ autoFreezeThawExpiry: on })}
+          onQuietBestBefore={(on) => preferences.set({ quietBestBefore: on })}
+        />
         <AppearanceCard
           themeMode={themeMode}
           colorTheme={colorTheme}

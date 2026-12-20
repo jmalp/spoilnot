@@ -3,8 +3,30 @@ import type { Observable } from 'rxjs';
 import type { Category, QuantityUnit } from '../pantry/models';
 import type { HouseholdChange } from '../write';
 
+/** Saved GPS geofence for a store-linked grocery list ($0 on-device, no paid Places API). */
+export type StoreLocation = {
+  address: string;
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+  autoInStore: boolean;
+  exitUnpack: boolean;
+};
+
+export const STORE_LOCATION_DEFAULTS = {
+  radiusMeters: 120,
+  minRadiusMeters: 50,
+  maxRadiusMeters: 1000,
+} as const;
+
 /** households/{hid}/groceryLists/{listId}. [aisleOrder]: this list's store order, learned from check-offs. */
-export type GroceryList = { id: string; name: string; isDefault: boolean; aisleOrder: Category[] };
+export type GroceryList = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  aisleOrder: Category[];
+  storeLocation?: StoreLocation | null;
+};
 
 /** Where an item came from. `meal_plan` (after v1) reads as manual on older app versions. */
 export const ITEM_SOURCES = ['manual', 'low_stock', 'recipe', 'meal_plan'] as const;
@@ -58,6 +80,8 @@ export type GroceryChange =
   | { type: 'grocery.renameList'; listId: string; name: string }
   /** The store order learned from check-offs (DESIGN 5.3). */
   | { type: 'grocery.setAisleOrder'; listId: string; order: Category[] }
+  /** Sets or clears a store geofence for Auto In-Store Mode. */
+  | { type: 'grocery.setStoreLocation'; listId: string; storeLocation: StoreLocation | null }
   | { type: 'grocery.deleteList'; listId: string }
   | { type: 'grocery.createItem'; listId: string; item: GroceryItem }
   /** Puts a deleted item back (Undo): removes the tombstone and nothing else (after v1, DESIGN 8.6). */

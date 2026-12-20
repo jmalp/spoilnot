@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { catchError, concatMap, firstValueFrom, map, of, timeout } from 'rxjs';
 import { errorText } from '../core/errors';
 import { useObservable } from '../core/hooks';
@@ -31,6 +31,7 @@ import {
   type NavigationItem,
 } from './kit';
 import { EmptyState, PaneHint, RailSettingsButton, TabScaffold } from './Scaffold';
+import { BottomCardDock, BottomCardProvider } from './BottomCard';
 import { CommandPalette, type CommandPaletteHandlers } from './CommandPalette';
 import { CookTimersProvider, FloatingTimerBar } from './recipes/cookTimers';
 import { useShortcuts } from './shortcuts';
@@ -112,39 +113,41 @@ export function AppShell() {
     />
   );
   return (
-    <div className="sn-shell">
-      {wide && tabs}
-      <div className="sn-shell__main">
-        <SnackbarProvider>
-          <CookTimersProvider>
-            <Suspense
-              fallback={
-                <div className="sn-centered sn-full">
-                  <Progress label={str('loading')} />
-                </div>
-              }
-            >
-              <Screen
-                tab={nav.state.tab}
-                route={route}
-                reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
-                joinRequests={joinRequests}
+    <BottomCardProvider enabled={!wide}>
+      <div className="sn-shell">
+        {wide && tabs}
+        <div className="sn-shell__main">
+          <SnackbarProvider>
+            <CookTimersProvider>
+              <Suspense
+                fallback={
+                  <div className="sn-centered sn-full">
+                    <Progress label={str('loading')} />
+                  </div>
+                }
+              >
+                <Screen
+                  tab={nav.state.tab}
+                  route={route}
+                  reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
+                  joinRequests={joinRequests}
+                />
+              </Suspense>
+              <FloatingTimerBar
+                hidden={route.name === 'cookMode'}
+                onOpenRecipe={(id) => nav.navigate({ name: 'cookMode', id, servings: null })}
               />
-            </Suspense>
-            <FloatingTimerBar
-              hidden={route.name === 'cookMode'}
-              onOpenRecipe={(id) => nav.navigate({ name: 'cookMode', id, servings: null })}
-            />
-            {reminders.ask && (
-              <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
-            )}
-            <UpdatePrompt />
-            <WriteRefusals />
-          </CookTimersProvider>
-        </SnackbarProvider>
+              {reminders.ask && (
+                <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
+              )}
+              <UpdatePrompt />
+              <WriteRefusals />
+            </CookTimersProvider>
+          </SnackbarProvider>
+        </div>
+        {!wide && <BottomCardDock activeTab={nav.state.tab} onTabRoot={route.name === 'root'} tabs={tabs} />}
       </div>
-      {!wide && tabs}
-    </div>
+    </BottomCardProvider>
   );
 }
 
@@ -258,12 +261,38 @@ function Screen({
     useMemo(() => (splitCandidate ? recipes.box$ : of(null)), [splitCandidate, recipes]),
     null,
   );
+  const initialLink = useMemo(() => DeepLinks.parse(location.pathname + location.search), []);
   // The Pantry tab's search and filter live here, as its view model outlives the screen in the app.
-  const [pantryQuery, setPantryQuery] = useState<PantryQuery>(() => {
-    // A tapped digest opened the app at its route (DeepLink in the app).
-    const link = DeepLinks.parse(location.pathname + location.search);
-    return link?.tab === 'pantry' ? { ...DEFAULT_QUERY, filter: link.filter } : DEFAULT_QUERY;
-  });
+  const [pantryQuery, setPantryQuery] = useState<PantryQuery>(() =>
+    initialLink?.tab === 'pantry' ? { ...DEFAULT_QUERY, filter: initialLink.filter } : DEFAULT_QUERY,
+  );
+  const [groceryDeepLink, setGroceryDeepLink] = useState<{
+    inStore?: boolean;
+    openCheckout?: boolean;
+    quickAddItems?: string[];
+  } | null>(() =>
+    initialLink?.tab === 'groceries' &&
+    (initialLink.inStore || initialLink.openCheckout || (initialLink.quickAddItems?.length ?? 0) > 0)
+      ? {
+          inStore: initialLink.inStore,
+          openCheckout: initialLink.openCheckout,
+          quickAddItems: initialLink.quickAddItems,
+        }
+      : null,
+  );
+  const { preferences } = useServices();
+  const [groceryListId, setGroceryListIdState] = useState<string | null>(() =>
+    initialLink?.tab === 'groceries' && initialLink.listId
+      ? initialLink.listId
+      : preferences.get().selectedGroceryListId,
+  );
+  const setGroceryListId = useCallback(
+    (id: string | null) => {
+      setGroceryListIdState(id);
+      preferences.set({ selectedGroceryListId: id });
+    },
+    [preferences],
+  );
   // Strip a consumed notification deep-link query once on mount so reload doesn't re-apply it, without touching
   // sub-route query params like cook mode's ?servings=.
   useEffect(() => {
@@ -281,19 +310,25 @@ function Screen({
       const link = DeepLinks.parse(typeof message.route === 'string' ? message.route : null);
       if (!link) return;
       if (link.tab === 'pantry') setPantryQuery((q) => ({ ...q, filter: link.filter }));
+      if (link.tab === 'groceries') {
+        if (link.listId) setGroceryListId(link.listId);
+        if (link.inStore || link.openCheckout || (link.quickAddItems?.length ?? 0) > 0) {
+          setGroceryDeepLink({
+            inStore: link.inStore,
+            openCheckout: link.openCheckout,
+            quickAddItems: link.quickAddItems,
+          });
+        }
+      }
       showRoot(link.tab);
     };
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
-  }, [showRoot]);
-  const { preferences } = useServices();
-  const [groceryListId, setGroceryListIdState] = useState<string | null>(() => preferences.get().selectedGroceryListId);
-  const setGroceryListId = (id: string | null) => {
-    setGroceryListIdState(id);
-    preferences.set({ selectedGroceryListId: id });
-  };
+  }, [showRoot, setGroceryListId]);
   const [pantryOpenBatchId, setPantryOpenBatchId] = useState<string | null>(null);
-  const [pantryOpenAdd, setPantryOpenAdd] = useState(false);
+  const [pantryOpenAdd, setPantryOpenAdd] = useState<boolean>(
+    () => initialLink?.tab === 'pantry' && Boolean(initialLink.openAdd),
+  );
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);
   const [planWeek, setPlanWeek] = useState(0);
@@ -440,6 +475,10 @@ function Screen({
             if (batchId) setPantryOpenBatchId(batchId);
             nav.showRoot('pantry');
           },
+          openPantryAdd: () => {
+            setPantryOpenAdd(true);
+            nav.showRoot('pantry');
+          },
           openInsights: () => nav.navigate({ name: 'insights' }),
           openGroceries: () => nav.showRoot('groceries'),
           openRecipe,
@@ -484,6 +523,8 @@ function Screen({
         listId={groceryListId}
         onSelectList={setGroceryListId}
         onOpenPantry={() => nav.showRoot('pantry')}
+        deepLink={groceryDeepLink}
+        onDeepLinkConsumed={() => setGroceryDeepLink(null)}
       />,
     );
   }

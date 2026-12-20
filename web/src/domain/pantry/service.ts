@@ -32,6 +32,7 @@ import {
 } from './models';
 import { EmptyBatchCleanups } from './cleanups';
 import { NameCase } from './nameCase';
+import { autoExpiryForMove } from './autoExpiry';
 import { NameKey, ShelfLife } from './rules';
 
 /** What a person enters in the Add item sheet. */
@@ -535,13 +536,21 @@ export class PantryService {
   }
 
   /** Moves all [batches] not already at [location] to [location] in one action with one Undo. */
-  async moveAll(householdId: string, actor: Actor, batches: StockBatch[], location: Location): Promise<Undo | null> {
+  async moveAll(
+    householdId: string,
+    actor: Actor,
+    batches: StockBatch[],
+    location: Location,
+    autoExpiry = false,
+  ): Promise<Undo | null> {
     const changes: Change[] = [];
     const undo: Change[] = [];
+    const today = this.today();
     for (const batch of batches) {
       if (batch.location === location) continue;
       const before = batchEditOf(batch);
-      const after: BatchEdit = { ...before, location };
+      const nextExpiry = autoExpiryForMove(batch, location, today, autoExpiry).expiryDate;
+      const after: BatchEdit = { ...before, location, expiryDate: nextExpiry };
       changes.push({ type: 'pantry.updateBatch', batchId: batch.id, before, after });
       undo.push({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
     }

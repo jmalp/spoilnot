@@ -10,7 +10,16 @@ import { isDark, systemDark } from '../../theme/follow';
 import { appliedTextScale } from '../../theme/textScale';
 import type { ThemeId } from '../../theme/theme';
 import { SCHEMES, THEME_IDS } from '../../theme/tokens.generated';
-import { ActionRow, ConnectedButtonGroup, GroupHeading, Icon, ListGroup, PlainCard, SelectField } from '../kit';
+import {
+  ActionRow,
+  ConnectedButtonGroup,
+  GroupHeading,
+  Icon,
+  ListGroup,
+  PlainCard,
+  SelectField,
+  SwitchRow,
+} from '../kit';
 import { weekdayName } from '../plan/components';
 import './settings.css';
 
@@ -36,6 +45,82 @@ function ChoiceLabel({ text, id }: { text: string; id?: string }) {
     <span className="t-field-label c-on-surface-variant" id={id}>
       {text}
     </span>
+  );
+}
+
+/**
+ * Smart automations ($0 on-device, toggleable): geofence In-Store Mode, exit-store unpack prompt, smart store routing,
+ * freeze/thaw expiry auto-adjustment, and quiet best-before staples.
+ */
+export function SmartAutomationsSection({
+  autoGeofence,
+  autoExitUnpack,
+  autoRouteStore,
+  autoFreezeThawExpiry,
+  quietBestBefore,
+  onAutoGeofence,
+  onAutoExitUnpack,
+  onAutoRouteStore,
+  onAutoFreezeThawExpiry,
+  onQuietBestBefore,
+}: {
+  autoGeofence: boolean;
+  autoExitUnpack: boolean;
+  autoRouteStore: boolean;
+  autoFreezeThawExpiry: boolean;
+  quietBestBefore: boolean;
+  onAutoGeofence: (on: boolean) => void;
+  onAutoExitUnpack: (on: boolean) => void;
+  onAutoRouteStore: (on: boolean) => void;
+  onAutoFreezeThawExpiry: (on: boolean) => void;
+  onQuietBestBefore: (on: boolean) => void;
+}) {
+  return (
+    <section className="sn-settings__section" data-testid="section_smart_automations">
+      <GroupHeading text={str('settings_automations')} />
+      <ListGroup>
+        <SwitchRow
+          icon="round/location_on"
+          title={str('settings_auto_geofence')}
+          summary={str('settings_auto_geofence_sub')}
+          checked={autoGeofence}
+          onCheckedChange={onAutoGeofence}
+          testId="row_auto_geofence"
+        />
+        <SwitchRow
+          icon="round/inventory_2"
+          title={str('settings_auto_exit_unpack')}
+          summary={str('settings_auto_exit_unpack_sub')}
+          checked={autoExitUnpack}
+          onCheckedChange={onAutoExitUnpack}
+          testId="row_auto_exit_unpack"
+        />
+        <SwitchRow
+          icon="round/storefront"
+          title={str('settings_auto_route_store')}
+          summary={str('settings_auto_route_store_sub')}
+          checked={autoRouteStore}
+          onCheckedChange={onAutoRouteStore}
+          testId="row_auto_route_store"
+        />
+        <SwitchRow
+          icon="round/ac_unit"
+          title={str('settings_auto_freeze_thaw')}
+          summary={str('settings_auto_freeze_thaw_sub')}
+          checked={autoFreezeThawExpiry}
+          onCheckedChange={onAutoFreezeThawExpiry}
+          testId="row_auto_freeze_thaw"
+        />
+        <SwitchRow
+          icon="round/notifications_off"
+          title={str('settings_auto_quiet_best_before')}
+          summary={str('settings_auto_quiet_best_before_sub')}
+          checked={quietBestBefore}
+          onCheckedChange={onQuietBestBefore}
+          testId="row_auto_quiet_best_before"
+        />
+      </ListGroup>
+    </section>
   );
 }
 

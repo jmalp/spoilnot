@@ -3,19 +3,21 @@ import { catchError, map, of } from 'rxjs';
 import { useObservable, useToday } from '../../core/hooks';
 import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
-import {
-  Insights,
-  MonthTotals,
-  type InsightsSummary,
-  type MonthStats,
-  type WasteComparison,
-} from '../../domain/insights/insights';
+import { Insights, MonthTotals, type InsightsSummary, type MonthStats } from '../../domain/insights/insights';
 import { DISCARD_REASONS, type Product } from '../../domain/pantry/models';
 import type { YearMonth } from '../../domain/time';
 import { AccentCard, Icon, LeafBadge, PlainCard, Progress } from '../kit';
 import { categoryLabel, reasonLabel } from '../pantry/labels';
 import { DetailScaffold } from '../Scaffold';
-import { LegendItem, MonthBars, ON_PRIMARY_RING, OnPrimaryLegend, ReasonBars, UsageRing } from './Charts';
+import {
+  LegendItem,
+  MonthBars,
+  ON_PRIMARY_RING,
+  OnPrimaryLegend,
+  ReasonBars,
+  UsageRing,
+  WasteComparisonLine,
+} from './Charts';
 import { insights$ } from './insightsStream';
 import { monthName, moodText, percent, streakParts } from './labels';
 import './insights.css';
@@ -234,37 +236,6 @@ function MonthCard({ summary }: { summary: InsightsSummary }) {
         </p>
       )}
     </section>
-  );
-}
-
-function WasteComparisonLine({ cmp, currentMonth }: { cmp: WasteComparison; currentMonth: YearMonth }) {
-  const prevName = monthName(cmp.previousMonth, 'long', currentMonth);
-  const delta = Math.abs(cmp.diff);
-  const pct = cmp.percentChange;
-  let icon: 'round/trending_down' | 'round/trending_up' | 'round/check_circle' = 'round/check_circle';
-  let text: string;
-  if (cmp.diff < 0) {
-    icon = 'round/trending_down';
-    text =
-      pct !== null
-        ? plural('insights_waste_fewer_pct', delta, delta, prevName, pct)
-        : plural('insights_waste_fewer', delta, delta, prevName);
-  } else if (cmp.diff > 0) {
-    icon = 'round/trending_up';
-    text =
-      pct !== null
-        ? plural('insights_waste_more_pct', delta, delta, prevName, pct)
-        : plural('insights_waste_more', delta, delta, prevName);
-  } else if (cmp.currentThrown === 0) {
-    text = str('insights_waste_still_zero', prevName);
-  } else {
-    text = str('insights_waste_same', prevName);
-  }
-  return (
-    <p className="t-row-supporting sn-month-card__mom" data-testid="insights_mom_waste">
-      <Icon name={icon} size={18} />
-      <span>{text}</span>
-    </p>
   );
 }
 

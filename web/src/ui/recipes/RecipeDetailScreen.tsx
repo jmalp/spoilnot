@@ -5,9 +5,10 @@ import { useObservable, useToday } from '../../core/hooks';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
 import { useNav } from '../../core/NavProvider';
-import { useHouseholdSession, useServices } from '../../core/services';
+import { useHouseholdSession, usePreferences, useServices } from '../../core/services';
 import type { GroceryItem, GroceryList } from '../../domain/grocery/models';
 import type { PantryData } from '../../domain/pantry/models';
+import { NameKey } from '../../domain/pantry/rules';
 import { MealWeek } from '../../domain/plan/week';
 import { PantryMatch, RecipeLines } from '../../domain/recipes/box';
 import { Cooking } from '../../domain/recipes/cooking';
@@ -17,7 +18,6 @@ import { RecipeGrocery, type GroceryCandidate } from '../../domain/recipes/servi
 import { SourceUrl } from '../../domain/recipes/text';
 import { addDays } from '../../domain/time';
 import { Button, CountStepper, Icon, Menu, MenuItem, Progress, RoundIconButton, SHORT_MS, useSnackbars } from '../kit';
-import { AddItemSheet, type InitialItem } from '../pantry/ItemForm';
 import { dayTitle, slotLabel, useFirstDay } from '../plan/components';
 import { PlanRecipeDialog } from '../plan/PlanSheets';
 import { DetailScaffold, EmptyState } from '../Scaffold';
@@ -55,6 +55,7 @@ export function RecipeDetailScreen({
   const nav = useNav();
   const me = useHouseholdSession();
   const { recipes, recipeService, pantry, pantryService, grocery, mealPlan, mealPlanService, clock } = useServices();
+  const prefs = usePreferences();
   const snackbars = useSnackbars();
   const today = useToday(clock);
   const firstDay = useFirstDay();
@@ -78,7 +79,6 @@ export function RecipeDetailScreen({
   const [addingToList, setAddingToList] = useState(false);
   const [cookFactor, setCookFactor] = useState<number | null>(null);
   const [planning, setPlanning] = useState(false);
-  const [leftover, setLeftover] = useState<{ initial: InitialItem; pantry: PantryData } | null>(null);
   // The stepper starts at the recipe's servings and follows them when they change (rememberSaveable(servings)).
   const [servingsState, setServings] = useState<{ base: number | null; value: number | null }>({
     base: null,
@@ -110,12 +110,17 @@ export function RecipeDetailScreen({
             catchError(() => of([] as GroceryList[])),
           ),
         );
-        const list = lists.find((l) => l.isDefault) ?? lists[0] ?? null;
-        if (!list) return;
         const pData = pantryData ?? NO_PANTRY;
         const factor = Scaling.factor(r.content.servings, servings);
         const candidate = RecipeGrocery.candidates(r, pData, [], recipeWords(), factor, today)[index];
         if (!candidate) return;
+        const matchedProduct = pData.products.find((p) => p.nameKey === NameKey.of(candidate.name)) ?? null;
+        const preferredList =
+          prefs.autoRouteStore && matchedProduct?.preferredListId
+            ? (lists.find((l) => l.id === matchedProduct.preferredListId) ?? null)
+            : null;
+        const list = preferredList ?? lists.find((l) => l.isDefault) ?? lists[0] ?? null;
+        if (!list) return;
         const added = await recipeService.addSingleIngredient(hid, actor, list.id, r, candidate, pData, list.name);
         if (!added) return;
         const [itemName, undo] = added;
@@ -226,41 +231,36 @@ export function RecipeDetailScreen({
                   undo = await pantryService.use(hid, actor, amounts, pantry, [event], [removeEvent]);
                 }
                 setCookFactor(null);
-                const message = str('recipe_cooked_done', recipe.content.title);
-                if (undo) snackbars.showUndo(message, () => void pantryService.undo(hid, actor, undo));
-                else if (todayMeal || amounts.size > 0) snackbars.show(message);
+                const leftoverName = str('leftover_name', recipe.content.title);
                 if (saveLeftovers) {
-                  setLeftover({
-                    initial: {
-                      name: str('leftover_name', recipe.content.title),
-                      category: 'cooked',
+                  await pantryService.add(
+                    hid,
+                    actor,
+                    {
+                      name: leftoverName,
+                      quantity: 1,
+                      unit: 'pcs',
+                      expiryDate: addDays(today, 3),
+                      dateType: 'use_by',
                       location: 'fridge',
-                      expiry: addDays(today, 3),
+                      category: 'cooked',
+                      note: null,
+                      minQuantity: null,
+                      autoAddToGrocery: false,
+                      buyQuantity: null,
                     },
                     pantry,
-                  });
+                  );
                 }
+                const message = saveLeftovers
+                  ? str('cook_saved_leftovers', leftoverName)
+                  : str('recipe_cooked_done', recipe.content.title);
+                if (undo) snackbars.showUndo(message, () => void pantryService.undo(hid, actor, undo));
+                else if (todayMeal || amounts.size > 0 || saveLeftovers) snackbars.show(message);
               } catch (e: unknown) {
                 failed(e);
               }
             })();
-          }}
-        />
-      )}
-      {leftover && (
-        <AddItemSheet
-          products={leftover.pantry.products}
-          productsWithStock={new Set(leftover.pantry.batches.filter((b) => b.quantity > 0).map((b) => b.productId))}
-          today={today}
-          imperialFirst={me.units === 'imperial'}
-          prefill={null}
-          initial={leftover.initial}
-          onDismiss={() => setLeftover(null)}
-          onSave={(draft) => {
-            void pantryService.add(hid, actor, draft, leftover.pantry).then((result) => {
-              setLeftover(null);
-              snackbars.show(str(result.merged ? 'added_merged_message' : 'added_message', draft.name.trim()));
-            }, failed);
           }}
         />
       )}

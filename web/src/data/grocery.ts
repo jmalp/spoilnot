@@ -19,9 +19,11 @@ import {
   GroceryRules,
   isGroceryChange,
   itemSourceOf,
+  STORE_LOCATION_DEFAULTS,
   type GroceryItem,
   type GroceryList,
   type GroceryRepository,
+  type StoreLocation,
 } from '../domain/grocery/models';
 import { CATEGORIES, categoryOf, isPantryChange, unitOf, type Category } from '../domain/pantry/models';
 import { lostRace, type AppError } from '../core/errors';
@@ -40,13 +42,39 @@ import { list as entries, mapEach, millis, num, str as text } from './fields';
 export const lists = (hid: string) => `households/${hid}/groceryLists`;
 export const items = (hid: string, listId: string) => `households/${hid}/groceryLists/${listId}/items`;
 
+function parseStoreLocation(raw: unknown): StoreLocation | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Record<string, unknown>;
+  const lat = num(m.lat);
+  const lng = num(m.lng);
+  if (lat === null || lng === null || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  const rawRadius = num(m.radiusMeters);
+  const radiusMeters =
+    rawRadius !== null
+      ? Math.max(
+          STORE_LOCATION_DEFAULTS.minRadiusMeters,
+          Math.min(STORE_LOCATION_DEFAULTS.maxRadiusMeters, Math.round(rawRadius)),
+        )
+      : STORE_LOCATION_DEFAULTS.radiusMeters;
+  return {
+    address: (text(m.address) ?? '').slice(0, 120),
+    lat,
+    lng,
+    radiusMeters,
+    autoInStore: m.autoInStore !== false,
+    exitUnpack: m.exitUnpack !== false,
+  };
+}
+
 export function toList(s: DocumentSnapshot): GroceryList {
   const order = entries(s.get('aisleOrder'));
+  const storeLocation = parseStoreLocation(s.get('storeLocation'));
   return {
     id: s.id,
     name: capTo(text(s.get('name')) ?? '', ReadCaps.LIST_NAME),
     isDefault: s.get('isDefault') === true,
     aisleOrder: order.filter((c): c is Category => (CATEGORIES as readonly unknown[]).includes(c)),
+    ...(storeLocation ? { storeLocation } : {}),
   };
 }
 
@@ -203,6 +231,21 @@ export const groceryMapper: ChangeMapper = {
         break;
       case 'grocery.setAisleOrder':
         batch.update(list(change.listId), { aisleOrder: change.order, updatedAt: serverTimestamp() });
+        break;
+      case 'grocery.setStoreLocation':
+        batch.update(list(change.listId), {
+          storeLocation: change.storeLocation
+            ? {
+                address: change.storeLocation.address,
+                lat: change.storeLocation.lat,
+                lng: change.storeLocation.lng,
+                radiusMeters: change.storeLocation.radiusMeters,
+                autoInStore: change.storeLocation.autoInStore,
+                exitUnpack: change.storeLocation.exitUnpack,
+              }
+            : null,
+          updatedAt: serverTimestamp(),
+        });
         break;
       case 'grocery.deleteList':
         batch.delete(list(change.listId));

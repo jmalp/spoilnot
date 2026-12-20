@@ -6,7 +6,7 @@ import type { PantryEntry } from '../../domain/grocery/service';
 import { CATEGORIES, stepDelta, unitMenu, type Category, type PantryData } from '../../domain/pantry/models';
 import type { QuantityUnit } from '../../domain/pantry/models';
 import type { LocalDate } from '../../domain/time';
-import { BottomSheet, Button, Icon, SelectField, Switch, TextField } from '../kit';
+import { BottomSheet, Button, Icon, LabelChip, SelectField, Switch, TextField } from '../kit';
 import { isLargeText } from '../../theme/textScale';
 import { ExpiryField, FormSheetColumn, LocationChoice, parseQuantity, QuantityStepper } from '../pantry/ItemForm';
 import {
@@ -167,7 +167,12 @@ function EntryRow({
         onClick={onToggle}
       >
         <span className="sn-entry__text">
-          <span className="t-row-title">{draft.item.name}</span>
+          <span className="sn-entry__name-row">
+            <span className="t-row-title">{draft.item.name}</span>
+            {line.remembered && !draft.skip && (
+              <LabelChip text={str('grocery_remembered_chip')} icon="round/auto_awesome" kind="person" />
+            )}
+          </span>
           <span className={`t-row-supporting ${valid(line) ? 'c-on-surface-variant' : 'c-error'}`}>
             {summary(draft, today)}
           </span>

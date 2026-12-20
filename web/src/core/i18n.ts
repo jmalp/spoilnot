@@ -10,12 +10,20 @@ const rules = new Intl.PluralRules('en');
 
 export function format(template: string, args: readonly Arg[]): string {
   let next = 0;
-  return template.replace(/%(?:(\d+)\$)?([sd%])/g, (match, position: string | undefined, kind: string) => {
-    if (kind === '%') return '%';
-    const value = args[position ? Number(position) - 1 : next++];
-    if (value === undefined) return match;
-    return kind === 'd' ? String(Math.trunc(Number(value))) : String(value);
-  });
+  return template.replace(
+    /%(?:(\d+)\$)?(?:\.(\d+))?([sdf%])/g,
+    (match, position: string | undefined, precision: string | undefined, kind: string) => {
+      if (kind === '%') return '%';
+      const value = args[position ? Number(position) - 1 : next++];
+      if (value === undefined) return match;
+      if (kind === 'd') return String(Math.trunc(Number(value)));
+      if (kind === 'f') {
+        const digits = precision !== undefined ? Number(precision) : 2;
+        return Number(value).toFixed(digits);
+      }
+      return String(value);
+    },
+  );
 }
 
 /** `getString(R.string.id, args)`. */
