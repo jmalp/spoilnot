@@ -12,9 +12,14 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
+import com.parcha.spoilnot.feature.pantry.domain.Category
+import com.parcha.spoilnot.feature.pantry.domain.DateType
+import com.parcha.spoilnot.feature.pantry.domain.Location
+import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.PantryService
+import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.StockDraft
 import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
 import com.parcha.spoilnot.feature.plan.domain.MealPlanService
@@ -67,7 +72,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
     private val pantryService: PantryService,
     private val events: RecipeEvents,
     private val words: RecipeWords,
-    preferences: AppPreferences,
+    private val preferences: AppPreferences,
     private val clock: Clock,
 ) : RecipeScopeViewModel(session) {
     private val firstDayState: StateFlow<DayOfWeek> = preferences.weekStart
@@ -203,9 +208,9 @@ class RecipeDetailViewModel @AssistedInject constructor(
 
     /**
      * Takes [amounts] off the pantry and logs "cooked", linking today's matching uncooked [PlannedMeal] in one write
-     * if one exists, with one Undo for all of it.
+     * if one exists, and optionally saving 1-tap leftovers to Fridge (+3 days) without an extra sheet.
      */
-    fun cooked(amounts: Map<String, Double>, onDone: () -> Unit = {}) {
+    fun cooked(amounts: Map<String, Double>, saveLeftoversName: String? = null, onDone: () -> Unit = {}) {
         val recipe = state.value.recipe ?: return
         val pantryData = cook.value.pantry
         act { hid, actor ->
@@ -224,9 +229,33 @@ class RecipeDetailViewModel @AssistedInject constructor(
 
                 else -> null
             }
+            if (!saveLeftoversName.isNullOrBlank()) {
+                pantryService.add(
+                    hid,
+                    actor,
+                    StockDraft(
+                        name = saveLeftoversName.trim(),
+                        quantity = 1.0,
+                        unit = QuantityUnit.Pieces,
+                        expiryDate = today.plusDays(3),
+                        dateType = DateType.UseBy,
+                        location = Location.Fridge,
+                        category = Category.Cooked,
+                        note = null,
+                        minQuantity = null,
+                        autoAddToGrocery = false,
+                        buyQuantity = null,
+                    ),
+                    pantryData,
+                )
+            }
             cookFactor.value = null
-            if (todayMeal != null || amounts.isNotEmpty()) {
-                show(UiMessage(R.string.recipe_cooked_done, recipe.title, undo))
+            when {
+                !saveLeftoversName.isNullOrBlank() ->
+                    show(UiMessage(R.string.cook_saved_leftovers, saveLeftoversName.trim(), undo))
+
+                todayMeal != null || amounts.isNotEmpty() ->
+                    show(UiMessage(R.string.recipe_cooked_done, recipe.title, undo))
             }
             onDone()
         }
@@ -288,7 +317,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** 1-tap adds a single missing ingredient directly to the default/chosen grocery list, with Undo. */
+    /** 1-tap adds a single missing ingredient (with Smart Store Routing when enabled), with Undo. */
     fun addSingleIngredient(index: Int, factor: Double) {
         val recipe = state.value.recipe ?: return
         if (index !in recipe.content.ingredients.indices) return
@@ -296,19 +325,30 @@ class RecipeDetailViewModel @AssistedInject constructor(
             val lists = withTimeoutOrNull(2_000L) {
                 runCatching { groceries.observeLists(hid).first { it.isNotEmpty() } }.getOrNull()
             }.orEmpty()
-            val list = lists.firstOrNull { it.id == chosenList.value }
-                ?: lists.firstOrNull { it.isDefault }
-                ?: lists.firstOrNull()
-                ?: return@act
             val pantryData = withTimeoutOrNull(2_000L) {
                 runCatching { pantry.observe(hid).first() }.getOrNull()
             } ?: PantryData(emptyList(), emptyList(), fromCache = true)
             val candidates = RecipeGrocery.candidates(recipe, pantryData, emptyList(), words, factor, today())
             val candidate = candidates.getOrNull(index) ?: return@act
+            val defaultList = lists.firstOrNull { it.id == chosenList.value }
+                ?: lists.firstOrNull { it.isDefault }
+                ?: lists.firstOrNull()
+                ?: return@act
+            val autoRoute = preferences.autoRouteStore.first()
+            val preferredList = if (autoRoute) {
+                val key = NameKey.of(candidate.name)
+                val product = pantryData.products.firstOrNull { it.nameKey == key || key in it.aliases }
+                product?.preferredListId?.let { id -> lists.firstOrNull { it.id == id } }
+            } else {
+                null
+            }
+            val list = preferredList ?: defaultList
+            val routed = preferredList != null && preferredList.id != defaultList.id
             val added = service.addSingleIngredient(hid, actor, list.id, recipe, candidate, pantryData, list.name)
                 ?: return@act
             addedIndices.value = addedIndices.value + index
-            show(UiMessage(R.string.recipe_added_ingredient_to_list, listOf(added.first, list.name), added.second))
+            val msgRes = if (routed) R.string.grocery_auto_routed else R.string.recipe_added_ingredient_to_list
+            show(UiMessage(msgRes, listOf(added.first, list.name), added.second))
         }
     }
 }

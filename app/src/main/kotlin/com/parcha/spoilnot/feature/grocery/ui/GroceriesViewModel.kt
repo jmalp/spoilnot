@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.coroutines.LoadRetry
 import com.parcha.spoilnot.core.coroutines.retryLoading
+import com.parcha.spoilnot.core.navigation.DeepLink
+import com.parcha.spoilnot.core.navigation.DeepLinkRouter
 import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
+import com.parcha.spoilnot.feature.grocery.data.StoreGeofenceManager
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryLayout
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
@@ -23,6 +26,8 @@ import com.parcha.spoilnot.feature.grocery.domain.QuickAddParser
 import com.parcha.spoilnot.feature.grocery.domain.QuickAddResult
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
 import com.parcha.spoilnot.feature.grocery.domain.ShoppingTrip
+import com.parcha.spoilnot.feature.grocery.domain.StoreGeofence
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.grocery.domain.StoreOrder
 import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
@@ -55,6 +60,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -76,6 +82,8 @@ class GroceriesViewModel @Inject constructor(
     clock: Clock,
     private val savedState: SavedStateHandle,
     private val preferences: AppPreferences,
+    private val deepLinks: DeepLinkRouter,
+    private val geofenceManager: StoreGeofenceManager,
 ) : ViewModel() {
     /** What was typed in the Add to pantry sheet, by item id (after v1, REL-08). */
     val pantryDrafts = AddToPantryDrafts(savedState)
@@ -105,6 +113,12 @@ class GroceriesViewModel @Inject constructor(
         val skippedKeys: Set<String> = emptySet(),
         /** Custom storage locations defined on the household doc (up to 6). */
         val customLocations: List<String> = emptyList(),
+        /** Large-target shopping trip mode, toggled manually or auto-started by a store geofence. */
+        val inStoreMode: Boolean = false,
+        /** Store name when In-Store Mode was automatically triggered by arrival at a saved store. */
+        val autoTriggeredStore: String? = null,
+        /** Store name when the shopper left a saved store with items in cart, prompting to unpack. */
+        val exitPromptStore: String? = null,
         /** A list failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     ) {
@@ -128,6 +142,12 @@ class GroceriesViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val hid = me.map { it?.householdId }.distinctUntilChanged()
     private val selectedListId = MutableStateFlow<String?>(null)
+    private val inStoreMode = MutableStateFlow(false)
+    private val autoTriggeredStore = MutableStateFlow<String?>(null)
+    private val exitPromptStore = MutableStateFlow<String?>(null)
+    private val _openCheckoutRequests = Channel<Unit>(Channel.BUFFERED)
+    val openCheckoutRequests: Flow<Unit> = _openCheckoutRequests.receiveAsFlow()
+    private val pendingSharedItems = AtomicReference<List<String>>(emptyList())
 
     private val lists = hid.flatMapLatest {
         if (it ==
@@ -200,9 +220,16 @@ class GroceriesViewModel @Inject constructor(
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
         .combine(preferences.skippedGroceryKeys) { s, skipped -> s.copy(skippedKeys = skipped) }
         .combine(customLocations) { s, locs -> s.copy(customLocations = locs) }
+        .combine(
+            combine(inStoreMode, autoTriggeredStore, exitPromptStore) { mode, auto, exit -> Triple(mode, auto, exit) },
+        ) { s, (mode, auto, exit) ->
+            s.copy(inStoreMode = mode, autoTriggeredStore = auto, exitPromptStore = exit)
+        }
         .onStart { known = null }
         .onEach(::announceOthersAdditions)
         .onEach(::flushPendingQuickAdd)
+        .onEach(::flushPendingSharedItems)
+        .onEach(::syncStoreGeofences)
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LIST_LINGER_MS), UiState())
 
@@ -251,12 +278,138 @@ class GroceriesViewModel @Inject constructor(
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
 
+    init {
+        deepLinks.pending.onEach { link ->
+            if (link is DeepLink.Groceries) {
+                link.listId?.let { id ->
+                    selectedListId.value = id
+                    viewModelScope.launch { preferences.setSelectedGroceryListId(id) }
+                }
+                if (link.inStore) {
+                    inStoreMode.value = true
+                    val name = state.value.lists.firstOrNull { it.id == link.listId }?.name
+                        ?: state.value.list?.name
+                    autoTriggeredStore.value = name
+                    exitPromptStore.value = null
+                }
+                if (link.openCheckout) {
+                    inStoreMode.value = false
+                    autoTriggeredStore.value = null
+                    _openCheckoutRequests.trySend(Unit)
+                }
+                if (link.quickAddItems.isNotEmpty()) {
+                    pendingSharedItems.updateAndGet { it + link.quickAddItems }
+                    flushPendingSharedItems(state.value)
+                }
+                deepLinks.consume(link)
+            }
+        }.launchIn(viewModelScope)
+    }
+
     /** Retry on "Couldn't load": listens again at once. */
     fun retryLoad() = load.retry()
 
     fun selectList(list: GroceryList) {
         selectedListId.update { list.id }
+        exitPromptStore.value = null
         viewModelScope.launch { preferences.setSelectedGroceryListId(list.id) }
+    }
+
+    fun toggleInStoreMode() {
+        val next = !inStoreMode.value
+        inStoreMode.value = next
+        if (!next) autoTriggeredStore.value = null
+        if (next) exitPromptStore.value = null
+    }
+
+    fun leaveStore() {
+        val name = autoTriggeredStore.value ?: state.value.list?.name
+        inStoreMode.value = false
+        autoTriggeredStore.value = null
+        if (state.value.view.inCart.isNotEmpty() && name != null) {
+            viewModelScope.launch {
+                if (preferences.autoExitUnpack.first()) {
+                    exitPromptStore.value = name
+                }
+            }
+        }
+    }
+
+    fun dismissExitPrompt() {
+        exitPromptStore.value = null
+    }
+
+    fun saveStoreLocation(location: StoreLocation?) = act { hid, actor ->
+        val list = state.value.list ?: return@act
+        val undo = service.setStoreLocation(hid, actor, list, location) ?: return@act
+        if (location != null) {
+            _messages.send(UiMessage(R.string.grocery_store_saved, list.name, undo))
+        } else {
+            _messages.send(UiMessage(R.string.grocery_store_removed, null, undo))
+        }
+    }
+
+    fun hasLocationPermission(): Boolean = geofenceManager.hasLocationPermission()
+
+    suspend fun captureCurrentLocation(): Triple<Double, Double, String?>? {
+        val coords = geofenceManager.currentCoordinates() ?: return null
+        val label = geofenceManager.reverseGeocodeLabel(coords.first, coords.second)
+        return Triple(coords.first, coords.second, label)
+    }
+
+    suspend fun geocodeAddress(address: String): Pair<Double, Double>? = geofenceManager.geocodeAddress(address)
+
+    /**
+     * Checks foreground GPS against saved stores when Groceries opens; if inside a saved store's radius with unchecked
+     * items and Auto In-Store Mode is enabled, switches to that list and turns In-Store Mode on automatically.
+     */
+    fun checkForegroundStoreArrival() {
+        viewModelScope.launch {
+            if (!preferences.autoGeofence.first()) return@launch
+            if (!geofenceManager.hasLocationPermission()) return@launch
+            val coords = geofenceManager.lastKnownCoordinates() ?: return@launch
+            val s = state.value
+            val counts = s.lists.associate { list ->
+                val count = if (list.id == s.itemsListId) s.toBuy else 1
+                list.id to count
+            }
+            val matched = StoreGeofence.matchingStore(coords.first, coords.second, s.lists, counts) ?: return@launch
+            if (matched.id != s.list?.id) selectList(matched)
+            if (!inStoreMode.value) {
+                inStoreMode.value = true
+                autoTriggeredStore.value = matched.name
+                exitPromptStore.value = null
+            }
+        }
+    }
+
+    private fun syncStoreGeofences(s: UiState) {
+        if (s.lists.isEmpty()) return
+        viewModelScope.launch {
+            val enabled = preferences.autoGeofence.first()
+            val counts = s.lists.associate { list ->
+                val count = if (list.id == s.itemsListId) s.toBuy else 1
+                list.id to count
+            }
+            geofenceManager.syncGeofences(s.lists, counts, enabled)
+        }
+    }
+
+    private fun flushPendingSharedItems(s: UiState) {
+        val list = s.list ?: return
+        if (!s.ready) return
+        val queued = pendingSharedItems.getAndSet(emptyList())
+        if (queued.isEmpty()) return
+        act { hid, actor ->
+            var added = 0
+            for (raw in queued) {
+                val res = service.quickAdd(hid, actor, list.id, raw, s.items, s.pantry, addAnyway = false, list.name)
+                if (res is QuickAddResult.Added) added++
+            }
+            if (added > 0) {
+                _messages.send(UiMessage(R.string.grocery_shared_added, listOf(added.toString(), list.name)))
+            }
+        }
     }
 
     /** A quick add typed before the list and its own items loaded, flushed once ready (parity with web #192). */
@@ -289,9 +442,44 @@ class GroceriesViewModel @Inject constructor(
         addAnyway: Boolean,
         onAdded: () -> Unit,
     ) = act { hid, actor ->
+        val parsed = QuickAddParser.parse(text)
+        val key = NameKey.of(parsed.name)
+        // Smart Store Routing: route to the product's preferred store list when enabled.
+        if (!addAnyway && key.isNotEmpty() && preferences.autoRouteStore.first()) {
+            val product = pantryData.products.firstOrNull { it.nameKey == key || key in it.aliases }
+            val preferred = product?.preferredListId
+                ?.takeIf { it != list.id }
+                ?.let { targetId -> state.value.lists.firstOrNull { it.id == targetId } }
+            if (preferred != null) {
+                val targetItems = withTimeoutOrNull(1_500L) {
+                    runCatching { grocery.observeItems(hid, preferred.id).first() }.getOrNull()
+                }.orEmpty()
+                when (
+                    val routedResult = service.quickAdd(
+                        hid,
+                        actor,
+                        preferred.id,
+                        text,
+                        targetItems,
+                        pantryData,
+                        addAnyway = false,
+                        preferred.name,
+                    )
+                ) {
+                    QuickAddResult.Added -> {
+                        onAdded()
+                        _messages.send(UiMessage(R.string.grocery_auto_routed, listOf(parsed.name, preferred.name)))
+                        return@act
+                    }
+
+                    is QuickAddResult.AlreadyOnList -> {
+                        otherListDuplicate.value = CrossListMatch(preferred, routedResult.existing, text)
+                        return@act
+                    }
+                }
+            }
+        }
         if (!addAnyway) {
-            val parsed = QuickAddParser.parse(text)
-            val key = NameKey.of(parsed.name)
             val onCurrent = items.any { !it.checked && it.nameKey == key }
             if (!onCurrent && key.isNotEmpty()) {
                 val otherLists = state.value.lists.filter { it.id != list.id }
@@ -439,6 +627,9 @@ class GroceriesViewModel @Inject constructor(
         val undo = service.addToPantry(hid, actor, id, entries, skipped, state.value.pantry)
         preferences.updateSkippedGroceryKeys(skipped.map { it.nameKey }, entries.map { it.item.nameKey })
         pantryDrafts.clear()
+        inStoreMode.value = false
+        autoTriggeredStore.value = null
+        exitPromptStore.value = null
         onDone()
         if (undo != null) {
             val addedCount = entries.size

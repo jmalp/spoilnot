@@ -77,6 +77,45 @@ class SettingsViewModel @Inject constructor(
         )
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Device())
 
+    /** Settings > Smart automations (all $0 on-device). */
+    data class Automations(
+        val autoGeofence: Boolean = true,
+        val autoExitUnpack: Boolean = true,
+        val autoRouteStore: Boolean = true,
+        val autoFreezeThawExpiry: Boolean = true,
+        val quietBestBefore: Boolean = true,
+        val actionableNotifications: Boolean = true,
+    )
+
+    val automations: StateFlow<Automations> = combine(
+        combine(
+            preferences.autoGeofence,
+            preferences.autoExitUnpack,
+            preferences.autoRouteStore,
+        ) { geo, exit, route -> Triple(geo, exit, route) },
+        combine(
+            preferences.autoFreezeThawExpiry,
+            preferences.quietBestBefore,
+            preferences.actionableNotifications,
+        ) { freeze, quiet, actions -> Triple(freeze, quiet, actions) },
+    ) { (geo, exit, route), (freeze, quiet, actions) ->
+        Automations(geo, exit, route, freeze, quiet, actions)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Automations())
+
+    fun setAutoGeofence(enabled: Boolean) = viewModelScope.launch { preferences.setAutoGeofence(enabled) }
+
+    fun setAutoExitUnpack(enabled: Boolean) = viewModelScope.launch { preferences.setAutoExitUnpack(enabled) }
+
+    fun setAutoRouteStore(enabled: Boolean) = viewModelScope.launch { preferences.setAutoRouteStore(enabled) }
+
+    fun setAutoFreezeThawExpiry(enabled: Boolean) =
+        viewModelScope.launch { preferences.setAutoFreezeThawExpiry(enabled) }
+
+    fun setQuietBestBefore(enabled: Boolean) = viewModelScope.launch { preferences.setQuietBestBefore(enabled) }
+
+    fun setActionableNotifications(enabled: Boolean) =
+        viewModelScope.launch { preferences.setActionableNotifications(enabled) }
+
     val units: StateFlow<Units> = session.session
         .filterIsInstance<Session.InHousehold>()
         .map { it.units }

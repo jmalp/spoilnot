@@ -88,6 +88,7 @@ import com.parcha.spoilnot.core.designsystem.component.MaxContentWidth
 import com.parcha.spoilnot.core.designsystem.component.MaxExpandedContentWidth
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
+import com.parcha.spoilnot.core.designsystem.component.WavyProgressBar
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -120,7 +121,6 @@ fun CookModeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cook by viewModel.cook.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var savingLeftovers by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true
@@ -155,43 +155,20 @@ fun CookModeScreen(
         }
     }
     if (!cook.loading && recipe != null) {
+        val leftoverLabel = stringResource(R.string.leftover_name, recipe.title)
         CookedSheet(
             lines = cook.lines,
             onUse = viewModel::cooked,
             offerLeftovers = true,
             onUseWithLeftovers = { amounts, leftovers ->
-                viewModel.cooked(amounts) {
-                    if (leftovers) savingLeftovers = true else onBack()
-                }
-            },
-            onDismiss = { viewModel.openCookSheet(null) },
-        )
-    }
-    if (savingLeftovers && recipe != null) {
-        val today = viewModel.today()
-        val pantryData = cook.pantry
-        AddItemSheet(
-            products = pantryData.products,
-            productsWithStock = remember(pantryData.batches) {
-                pantryData.batches.filter { it.quantity > 0 }.mapTo(HashSet()) { it.productId }
-            },
-            today = today,
-            initial = InitialItem(
-                name = stringResource(R.string.leftover_name, recipe.title),
-                category = Category.Cooked,
-                location = Location.Fridge,
-                expiry = today.plusDays(3),
-            ),
-            onSave = { draft ->
-                viewModel.saveLeftover(draft, pantryData) {
-                    savingLeftovers = false
+                viewModel.cooked(
+                    amounts = amounts,
+                    saveLeftoversName = if (leftovers) leftoverLabel else null,
+                ) {
                     onBack()
                 }
             },
-            onDismiss = {
-                savingLeftovers = false
-                onBack()
-            },
+            onDismiss = { viewModel.openCookSheet(null) },
         )
     }
 }
@@ -712,55 +689,66 @@ private fun ActiveTimersBar(
                         },
                     ),
             ) {
-                Row(
-                    Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        if (finished) Icons.Rounded.NotificationsActive else Icons.Rounded.Timer,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stepLabel,
-                            style = SpoilNotText.RowSupporting,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                Column(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            if (finished) Icons.Rounded.NotificationsActive else Icons.Rounded.Timer,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
                         )
-                        Text(
-                            if (finished) {
-                                stringResource(R.string.cook_timer_done)
-                            } else {
-                                StepTimers.formatCountdown(timer.remainingSeconds)
-                            },
-                            style = SpoilNotText.SectionTitle,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                    if (!finished) {
-                        IconButton(onClick = { onTogglePause(timer.id) }) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stepLabel,
+                                style = SpoilNotText.RowSupporting,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (finished) {
+                                    stringResource(R.string.cook_timer_done)
+                                } else {
+                                    StepTimers.formatCountdown(timer.remainingSeconds)
+                                },
+                                style = SpoilNotText.SectionTitle,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        if (!finished) {
+                            IconButton(onClick = { onTogglePause(timer.id) }) {
+                                Icon(
+                                    if (timer.running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(
+                                        if (timer.running) R.string.cook_timer_pause else R.string.cook_timer_resume,
+                                    ),
+                                )
+                            }
+                        }
+                        IconButton(onClick = { onReset(timer.id) }) {
                             Icon(
-                                if (timer.running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = stringResource(
-                                    if (timer.running) R.string.cook_timer_pause else R.string.cook_timer_resume,
-                                ),
+                                Icons.Rounded.Replay,
+                                contentDescription = stringResource(R.string.cook_timer_reset),
+                            )
+                        }
+                        IconButton(onClick = { onDismiss(timer.id) }) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cook_timer_dismiss),
                             )
                         }
                     }
-                    IconButton(onClick = { onReset(timer.id) }) {
-                        Icon(
-                            Icons.Rounded.Replay,
-                            contentDescription = stringResource(R.string.cook_timer_reset),
-                        )
-                    }
-                    IconButton(onClick = { onDismiss(timer.id) }) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.cook_timer_dismiss),
-                        )
-                    }
+                    val elapsed = (timer.totalSeconds - timer.remainingSeconds).coerceAtLeast(0)
+                    val progress = elapsed.toFloat() / timer.totalSeconds.coerceAtLeast(1).toFloat()
+                    WavyProgressBar(
+                        progress = if (finished) 1f else progress,
+                        color = content,
+                        trackColor = content.copy(alpha = 0.22f),
+                        animate = timer.running && !finished,
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                    )
                 }
             }
         }

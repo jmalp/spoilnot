@@ -39,8 +39,10 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.RestaurantMenu
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -100,11 +102,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.AccentCard
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.GroupHeading
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
+import com.parcha.spoilnot.core.designsystem.component.LeafBadge
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.LoadError
@@ -115,13 +119,18 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
+import com.parcha.spoilnot.core.designsystem.component.WavyProgressBar
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.navigation.BottomCardConfig
+import com.parcha.spoilnot.core.navigation.TopLevelDestination
+import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
@@ -154,6 +163,7 @@ fun GroceriesScreen(
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var shopping by rememberSaveable { mutableStateOf(false) }
+    var editingStoreLocation by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var movingId by rememberSaveable { mutableStateOf<String?>(null) }
     var listDialog by rememberSaveable { mutableStateOf<ListDialog?>(null) }
@@ -163,6 +173,12 @@ fun GroceriesScreen(
     val clearText = { viewModel.setQuickAddText("") }
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
+    LaunchedEffect(Unit) {
+        viewModel.openCheckoutRequests.collect { shopping = true }
+    }
+    LaunchedEffect(state.ready) {
+        if (state.ready) viewModel.checkForegroundStoreArrival()
+    }
     LaunchedEffect(snackbar.currentSnackbarData) {
         if (snackbar.currentSnackbarData == null && canViewInPantry) viewModel.clearViewInPantry()
     }
@@ -196,6 +212,10 @@ fun GroceriesScreen(
             onEdit = { editingId = it.id },
             onMove = { movingId = it.id },
             onResetAisles = viewModel::resetAisleOrder,
+            onToggleInStore = viewModel::toggleInStoreMode,
+            onLeaveStore = viewModel::leaveStore,
+            onDismissExitPrompt = viewModel::dismissExitPrompt,
+            onOpenStoreLocation = { editingStoreLocation = true },
         ),
     )
 
@@ -327,6 +347,24 @@ fun GroceriesScreen(
             onDelete = viewModel::deleteList,
         )
     }
+    if (editingStoreLocation && state.list != null) {
+        StoreLocationSheet(
+            listName = state.list!!.name,
+            existing = state.list!!.storeLocation,
+            onCaptureCurrentLocation = viewModel::captureCurrentLocation,
+            onGeocodeAddress = viewModel::geocodeAddress,
+            hasLocationPermission = viewModel::hasLocationPermission,
+            onSave = { loc ->
+                viewModel.saveStoreLocation(loc)
+                editingStoreLocation = false
+            },
+            onRemove = {
+                viewModel.saveStoreLocation(null)
+                editingStoreLocation = false
+            },
+            onDismiss = { editingStoreLocation = false },
+        )
+    }
 }
 
 /** What the Groceries tab does with a tap, so [GroceriesTab] can be drawn without its view model. */
@@ -344,6 +382,10 @@ internal data class GroceriesHandlers(
     val onEdit: (GroceryItem) -> Unit,
     val onMove: (GroceryItem) -> Unit = {},
     val onResetAisles: () -> Unit = {},
+    val onToggleInStore: () -> Unit = {},
+    val onLeaveStore: () -> Unit = {},
+    val onDismissExitPrompt: () -> Unit = {},
+    val onOpenStoreLocation: () -> Unit = {},
 )
 
 /**
@@ -366,8 +408,30 @@ internal fun GroceriesTab(
 ) {
     var cartOpen by rememberSaveable { mutableStateOf(true) }
     val checkedCount = state.view.inCart.size
+    val totalCount = state.items.size
     val quickAddFocus = remember { FocusRequester() }
     var quickAddFocused by remember { mutableStateOf(false) }
+    val usingBottomCard = rememberUsingBottomCard(
+        tab = TopLevelDestination.Groceries,
+        config = BottomCardConfig(
+            query = text,
+            onQueryChange = { handlers.onText(it.take(GroceryRules.MAX_NAME_LENGTH)) },
+            placeholder = stringResource(R.string.grocery_quick_add),
+            clearLabel = stringResource(R.string.action_cancel),
+            actionLabel = stringResource(R.string.grocery_add_to_list),
+            onActionClick = { if (text.isNotBlank()) handlers.onAdd(text) },
+            onSubmit = { if (text.isNotBlank()) handlers.onAdd(text) },
+            isQuickAdd = true,
+            actionEnabled = text.isNotBlank(),
+            fieldTestTag = "grocery_quick_add",
+            fieldCoachMark = TourTarget.QuickAdd.key,
+            focusRequester = quickAddFocus,
+            onFocusChange = { quickAddFocused = it },
+            suggestions = suggestions,
+            onSuggestionClick = handlers.onAdd,
+            hidden = state.inStoreMode,
+        ),
+    )
     TabScaffold(
         title = state.list?.name ?: stringResource(R.string.tab_groceries),
         // What is left to buy (DESIGN 19.7).
@@ -381,7 +445,49 @@ internal fun GroceriesTab(
             .hardwareShortcuts(searchFocus = quickAddFocus, typingInField = { quickAddFocused })
             .testTag("screen_groceries"),
         // The list's name is the switcher (after v1; a bare list icon did not say which list this is).
-        titleContent = { ListMenu(state, handlers.onSelectList, handlers.onListDialog, handlers.onResetAisles) },
+        titleContent = {
+            ListMenu(
+                state = state,
+                onSelect = handlers.onSelectList,
+                onDialog = handlers.onListDialog,
+                onResetAisles = handlers.onResetAisles,
+                onStoreLocation = handlers.onOpenStoreLocation,
+            )
+        },
+        actions = {
+            if (state.list != null) {
+                IconButton(
+                    onClick = handlers.onOpenStoreLocation,
+                    modifier = Modifier.testTag("grocery_store_location"),
+                ) {
+                    Icon(
+                        Icons.Rounded.LocationOn,
+                        contentDescription = stringResource(R.string.grocery_store_location),
+                        tint = if (state.list.storeLocation != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+            IconButton(
+                onClick = handlers.onToggleInStore,
+                modifier = Modifier.testTag("grocery_in_store_toggle"),
+            ) {
+                Icon(
+                    Icons.Rounded.Storefront,
+                    contentDescription = stringResource(
+                        if (state.inStoreMode) R.string.grocery_in_store_on else R.string.grocery_in_store_mode,
+                    ),
+                    tint = if (state.inStoreMode) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        },
         snackbarHost = {
             if (showViewInPantry && onViewInPantry != null) {
                 SnackbarHost(snackbar) { data ->
@@ -430,7 +536,7 @@ internal fun GroceriesTab(
             } else {
                 OfflineBanner(offline = state.offline)
             }
-            if (state.lists.size > 1) {
+            if (state.lists.size > 1 && !state.inStoreMode) {
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
@@ -443,19 +549,38 @@ internal fun GroceriesTab(
                             text = list.name,
                             selected = list.id == state.list?.id,
                             onClick = { handlers.onSelectList(list) },
+                            icon = if (list.storeLocation?.autoInStore == true) Icons.Rounded.LocationOn else null,
                             modifier = Modifier.testTag("grocery_list_chip_${list.id}"),
                         )
                     }
                 }
             }
-            QuickAddField(
-                text = text,
-                onText = handlers.onText,
-                suggestions = suggestions,
-                onAdd = handlers.onAdd,
-                focusRequester = quickAddFocus,
-                onFocusChange = { quickAddFocused = it },
-            )
+            if (state.inStoreMode) {
+                InStoreModeHeader(
+                    storeName = state.autoTriggeredStore ?: state.list?.name.orEmpty(),
+                    autoTriggered = state.autoTriggeredStore != null,
+                    checkedCount = checkedCount,
+                    totalCount = totalCount,
+                    onLeave = handlers.onLeaveStore,
+                )
+            } else if (state.exitPromptStore != null && checkedCount > 0) {
+                ExitStoreUnpackBanner(
+                    storeName = state.exitPromptStore,
+                    checkedCount = checkedCount,
+                    onUnpack = handlers.onShop,
+                    onDismiss = handlers.onDismissExitPrompt,
+                )
+            }
+            if (!usingBottomCard && !state.inStoreMode) {
+                QuickAddField(
+                    text = text,
+                    onText = handlers.onText,
+                    suggestions = suggestions,
+                    onAdd = handlers.onAdd,
+                    focusRequester = quickAddFocus,
+                    onFocusChange = { quickAddFocused = it },
+                )
+            }
             when {
                 state.loading -> Box(
                     Modifier.fillMaxSize(),
@@ -532,6 +657,7 @@ private fun GroceryList(
             onDelete = onDelete,
             onEdit = onEdit,
             onMove = onMove,
+            inStoreMode = state.inStoreMode,
             modifier = modifier
                 .padding(top = if (index > 0) ListGroupGap else 0.dp)
                 .remoteHighlight(item.id in remote, segmentShape(position)),
@@ -587,8 +713,94 @@ private fun GroceryList(
 /** The space between two aisles, and above In cart. */
 private val AisleGap = 12.dp
 
-/** A row with a checkbox is at least 64 dp tall (DESIGN 19.5). */
+/** A row with a checkbox is at least 64 dp tall (DESIGN 19.5); 76 dp in In-Store Mode. */
 private val CheckboxRowHeight = 64.dp
+private val InStoreRowHeight = 76.dp
+
+@Composable
+private fun InStoreModeHeader(
+    storeName: String,
+    autoTriggered: Boolean,
+    checkedCount: Int,
+    totalCount: Int,
+    onLeave: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(SpoilNotCorners.Card),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("grocery_in_store_banner"),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(
+                    if (autoTriggered) Icons.Rounded.LocationOn else Icons.Rounded.Storefront,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = if (autoTriggered) {
+                        stringResource(R.string.grocery_in_store_arrived, storeName)
+                    } else {
+                        stringResource(R.string.grocery_in_store_on)
+                    },
+                    style = SpoilNotText.RowTitle,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                TextButton(onClick = onLeave, modifier = Modifier.testTag("grocery_in_store_leave")) {
+                    Text(
+                        stringResource(R.string.grocery_in_store_leave),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = SpoilNotText.ButtonMedium,
+                    )
+                }
+            }
+            if (totalCount > 0) {
+                WavyProgressBar(
+                    progress = checkedCount.toFloat() / totalCount.coerceAtLeast(1).toFloat(),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
+                )
+                Text(
+                    stringResource(R.string.grocery_in_store_progress, checkedCount, totalCount),
+                    style = SpoilNotText.RowSupporting,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExitStoreUnpackBanner(storeName: String, checkedCount: Int, onUnpack: () -> Unit, onDismiss: () -> Unit) {
+    AccentCard(
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("grocery_exit_unpack_banner"),
+    ) {
+        LeafBadge(size = 40.dp) {
+            Icon(Icons.Rounded.Inventory2, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.grocery_in_store_exit_prompt, storeName, checkedCount),
+                style = SpoilNotText.RowTitle,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onUnpack, modifier = Modifier.testTag("grocery_exit_unpack_action")) {
+                    Text(stringResource(R.string.grocery_in_store_unpack), style = SpoilNotText.ButtonMedium)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
+                }
+            }
+        }
+    }
+}
 
 /**
  * A tap checks the item off; it moves to the In cart section (DESIGN 5.3). After v1 (UX-10) a swipe right checks it
@@ -608,6 +820,7 @@ internal fun GroceryRow(
     position: SegmentPosition = SegmentPosition.Only,
     checkedBy: String? = null,
     onMove: ((GroceryItem) -> Unit)? = null,
+    inStoreMode: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -661,8 +874,13 @@ internal fun GroceryRow(
                 .semantics { contentDescription = description },
             // The cart is the shop's done pile: a step darker, its names struck through (DESIGN 19.5).
             color = if (item.checked) MaterialTheme.colorScheme.surfaceContainerHigh else SpoilNotSurfaces.current.row,
-            minHeight = CheckboxRowHeight,
-            contentPadding = PaddingValues(start = 8.dp, end = 4.dp),
+            minHeight = if (inStoreMode) InStoreRowHeight else CheckboxRowHeight,
+            contentPadding = PaddingValues(
+                start = if (inStoreMode) 12.dp else 8.dp,
+                end = 4.dp,
+                top = if (inStoreMode) 4.dp else 0.dp,
+                bottom = if (inStoreMode) 4.dp else 0.dp,
+            ),
         ) {
             Checkbox(checked = item.checked, onCheckedChange = null, modifier = Modifier.padding(4.dp))
             Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1013,6 +1231,7 @@ private fun ListMenu(
     onSelect: (GroceryList) -> Unit,
     onDialog: (ListDialog) -> Unit,
     onResetAisles: () -> Unit = {},
+    onStoreLocation: () -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val name = state.list?.name ?: stringResource(R.string.tab_groceries)
@@ -1078,6 +1297,14 @@ private fun ListMenu(
                 open = false
                 onDialog(ListDialog.Rename)
             })
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.grocery_store_location)) },
+                leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onStoreLocation()
+                },
+            )
             if (state.list?.aisleOrder.orEmpty().isNotEmpty()) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.grocery_reset_aisles)) }, onClick = {
                     open = false

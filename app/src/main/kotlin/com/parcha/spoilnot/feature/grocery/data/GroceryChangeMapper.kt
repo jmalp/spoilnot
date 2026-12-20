@@ -72,6 +72,23 @@ class GroceryChangeMapper @Inject constructor() : FirestoreChangeMapper {
                     mapOf("aisleOrder" to change.order.map { it.wire }, "updatedAt" to FieldValue.serverTimestamp()),
                 )
 
+            is GroceryChange.SetStoreLocation -> {
+                val loc = change.storeLocation?.let { s ->
+                    mapOf(
+                        "address" to s.address,
+                        "lat" to s.lat,
+                        "lng" to s.lng,
+                        "radiusMeters" to s.radiusMeters,
+                        "autoInStore" to s.autoInStore,
+                        "exitUnpack" to s.exitUnpack,
+                    )
+                }
+                batch.update(
+                    db.document("${lists(hid)}/${change.listId}"),
+                    mapOf("storeLocation" to loc, "updatedAt" to FieldValue.serverTimestamp()),
+                )
+            }
+
             is GroceryChange.DeleteList -> batch.delete(db.document("${lists(hid)}/${change.listId}"))
 
             is GroceryChange.CreateItem ->

@@ -276,6 +276,25 @@ class GroceryService @Inject constructor(
         return Undo(listOf(GroceryChange.SetAisleOrder(list.id, list.aisleOrder)))
     }
 
+    /** Saves or clears [list]'s store geofence location for Auto In-Store Mode, with Undo. */
+    suspend fun setStoreLocation(
+        householdId: String,
+        actor: Actor,
+        list: GroceryList,
+        location: StoreLocation?,
+    ): Undo? {
+        val clean = location?.copy(
+            address = location.address.trim().take(120),
+            radiusMeters = location.radiusMeters.coerceIn(
+                StoreLocation.MIN_RADIUS_METERS,
+                StoreLocation.MAX_RADIUS_METERS,
+            ),
+        )
+        if (list.storeLocation == clean) return null
+        writer.apply(householdId, actor, listOf(GroceryChange.SetStoreLocation(list.id, clean)))
+        return Undo(listOf(GroceryChange.SetStoreLocation(list.id, list.storeLocation)))
+    }
+
     /** Moves [item] from [fromListId] to [toListId] in one batch, with Undo. */
     suspend fun moveItem(
         householdId: String,

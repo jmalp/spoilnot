@@ -20,6 +20,7 @@ import com.parcha.spoilnot.core.navigation.DeepLinkRouter
 import com.parcha.spoilnot.core.navigation.SpoilNotRoot
 import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.prefs.ThemeMode
+import com.parcha.spoilnot.feature.grocery.domain.SharedGroceryText
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.recipes.domain.SourceUrl
@@ -63,15 +64,42 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun linkFrom(intent: Intent): DeepLink? = when {
-        intent.action == Intent.ACTION_SEND ->
-            DeepLink.ImportRecipe(SourceUrl.fromSharedText(intent.getStringExtra(Intent.EXTRA_TEXT)))
+        intent.action == Intent.ACTION_SEND -> {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            val url = SourceUrl.fromSharedText(sharedText)
+            if (url != null) {
+                DeepLink.ImportRecipe(url)
+            } else {
+                val items = SharedGroceryText.parse(sharedText)
+                if (items.isNotEmpty()) {
+                    DeepLink.Groceries(quickAddItems = items)
+                } else {
+                    DeepLink.ImportRecipe(null)
+                }
+            }
+        }
 
         intent.data != null -> {
-            val joinCode = intent.data?.getQueryParameter("join") ?: intent.data?.getQueryParameter("code")
-            if (!joinCode.isNullOrBlank()) {
-                DeepLink.JoinHousehold(joinCode)
-            } else {
-                DeepLink.parse(intent.getStringExtra(DeepLink.EXTRA_ROUTE))
+            val data = checkNotNull(intent.data)
+            val joinCode = data.getQueryParameter("join") ?: data.getQueryParameter("code")
+            val addParam = data.getQueryParameter("add")
+            when {
+                !joinCode.isNullOrBlank() -> DeepLink.JoinHousehold(joinCode)
+
+                !addParam.isNullOrBlank() || data.path == DeepLink.GROCERIES -> {
+                    val items = if (addParam.isNullOrBlank()) emptyList() else SharedGroceryText.parse(addParam)
+                    val store = data.getQueryParameter("store")?.takeIf { it.isNotBlank() }
+                    val inStore = data.getQueryParameter("inStore") == "1"
+                    val checkout = data.getQueryParameter("checkout") == "1"
+                    DeepLink.Groceries(
+                        listId = store,
+                        inStore = inStore,
+                        openCheckout = checkout,
+                        quickAddItems = items,
+                    )
+                }
+
+                else -> DeepLink.parse(intent.getStringExtra(DeepLink.EXTRA_ROUTE))
             }
         }
 

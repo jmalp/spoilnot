@@ -252,7 +252,7 @@ private fun MonthCard(summary: InsightsSummary) {
 }
 
 @Composable
-private fun WasteComparisonLine(cmp: WasteComparison, currentMonth: YearMonth) {
+internal fun WasteComparisonLine(cmp: WasteComparison, currentMonth: YearMonth) {
     val prevName = monthName(cmp.previousMonth, TextStyle.FULL, currentMonth)
     val delta = abs(cmp.diff)
     val pct = cmp.percentChange

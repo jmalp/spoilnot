@@ -429,13 +429,21 @@ class PantryService @Inject constructor(
     }
 
     /** Moves all [batches] not already at [location] to [location] in one action with one Undo. */
-    suspend fun moveAll(householdId: String, actor: Actor, batches: List<StockBatch>, location: Location): Undo? {
+    suspend fun moveAll(
+        householdId: String,
+        actor: Actor,
+        batches: List<StockBatch>,
+        location: Location,
+        autoExpiry: Boolean = false,
+    ): Undo? {
         val changes = mutableListOf<HouseholdChange>()
         val undo = mutableListOf<HouseholdChange>()
+        val today = today()
         for (batch in batches) {
             if (batch.location == location) continue
             val before = BatchEdit.of(batch)
-            val after = before.copy(location = location)
+            val nextExpiry = AutoExpiry.forMove(batch, location, today, enabled = autoExpiry).expiryDate
+            val after = before.copy(location = location, expiryDate = nextExpiry)
             changes += PantryChange.UpdateBatch(batch.id, before, after)
             undo += PantryChange.UpdateBatch(batch.id, after, before)
         }

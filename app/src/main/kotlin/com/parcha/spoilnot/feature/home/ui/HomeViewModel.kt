@@ -25,6 +25,7 @@ import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
 import com.parcha.spoilnot.feature.insights.domain.StatsRepository
 import com.parcha.spoilnot.feature.insights.ui.insightsFlow
+import com.parcha.spoilnot.feature.pantry.domain.AutoExpiry
 import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
@@ -54,8 +55,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -88,9 +91,13 @@ class HomeViewModel @Inject constructor(
     private val mealPlanService: MealPlanService,
     private val pantryService: PantryService,
     households: HouseholdRepository,
-    preferences: AppPreferences,
+    private val preferences: AppPreferences,
     private val clock: Clock,
 ) : ViewModel() {
+    data class SearchMatch(val id: String, val title: String, val subtitle: String, val kind: SearchKind)
+
+    enum class SearchKind { Pantry, Recipe, Grocery }
+
     data class UiState(
         /** Null until the pantry has loaded once: the skeleton shows (DESIGN 6.7). */
         val summary: HomeSummary? = null,
@@ -98,7 +105,7 @@ class HomeViewModel @Inject constructor(
         val offline: Boolean = false,
         /** The signed-in member, so their own events read "You". */
         val myUid: String = "",
-        /** This month's counts (DESIGN 5.7); null until loaded. */
+        /** This month's counts and previous-month waste delta (DESIGN 5.7); null until loaded. */
         val insights: InsightsSummary? = null,
         /** Saved recipes that use food expiring soon (DESIGN 5.6). */
         val useItUp: List<UseItUpSuggestion> = emptyList(),
@@ -109,9 +116,20 @@ class HomeViewModel @Inject constructor(
         val members: List<Member> = emptyList(),
         /** True once the recipe box has loaded with zero recipes (for the Start here card). */
         val recipesEmpty: Boolean = false,
+        /** Name of a grocery list with an armed store geofence, for the Home grocery card badge. */
+        val armedStoreName: String? = null,
+        /** Live universal search matches when the Home bottom search card has a query. */
+        val searchMatches: List<SearchMatch> = emptyList(),
         /** A card's data failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     )
+
+    private val _searchText = MutableStateFlow("")
+    val searchText: StateFlow<String> = _searchText.asStateFlow()
+
+    fun setSearch(query: String) {
+        _searchText.value = query
+    }
 
     private val me = session.session.filterIsInstance<Session.InHousehold>()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -126,8 +144,9 @@ class HomeViewModel @Inject constructor(
 
     fun weekStart(): LocalDate = MealWeek.start(LocalDate.now(clock), firstDayState.value)
 
-    /** Only the current month: one document per open (DESIGN 9.7). */
-    private val insights = insightsFlow(session, stats, clock, YearMonth::from).onStart { emit(null) }
+    /** Current + previous month (at most 2 tiny docs) so the Home hero card shows month-over-month waste delta. */
+    private val insights = insightsFlow(session, stats, clock) { YearMonth.from(it).minusMonths(1) }
+        .onStart { emit(null) }
 
     /** "Couldn't load. Retry" (DESIGN 6.7): Home's listeners listen again instead of ending (after v1, REL-04). */
     private val load = LoadRetry()
@@ -140,12 +159,18 @@ class HomeViewModel @Inject constructor(
                 flowOf(UiState())
             } else {
                 val (hid, uid) = me
-                val items: Flow<List<GroceryItem>> = grocery.observeLists(hid)
+                val listsFlow = grocery.observeLists(hid)
+                    .retryLoading(load)
+                    .onStart { emit(emptyList()) }
+                val items: Flow<List<GroceryItem>> = listsFlow
                     .map { lists -> lists.firstOrNull { it.isDefault }?.id }
                     .distinctUntilChanged()
                     .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else grocery.observeItems(hid, id) }
                     .retryLoading(load)
                     .onStart { emit(emptyList()) }
+                val armedStore: Flow<String?> = listsFlow
+                    .map { lists -> lists.firstOrNull { it.storeLocation?.autoInStore == true }?.name }
+                    .distinctUntilChanged()
                 val recent: Flow<List<ActivityEvent>> = activity.observeRecent(hid, RECENT)
                     .retryLoading(load)
                     .onStart { emit(emptyList()) }
@@ -160,9 +185,9 @@ class HomeViewModel @Inject constructor(
                         insights,
                     ) { p, i, r, today, s ->
                         if (p == null) {
-                            UiState(today = today, myUid = uid, insights = s) to null
+                            Triple(UiState(today = today, myUid = uid, insights = s), null, i)
                         } else {
-                            UiState(HomeDashboard.summary(p, i, r, today), today, p.fromCache, uid, s) to p
+                            Triple(UiState(HomeDashboard.summary(p, i, r, today), today, p.fromCache, uid, s), p, i)
                         }
                     }
                 // Today's meals, tomorrow's meals (for thaw hints even on the last day of the week), and planned recipes.
@@ -183,9 +208,13 @@ class HomeViewModel @Inject constructor(
                         .onStart { emit(PlanToday(emptyList(), emptyList(), emptySet())) }
                 }
                 val members = households.observeMembers(hid).retryLoading().onStart { emit(emptyList()) }
-                combine(home, box, week, members) { (state, p), savedBox, plan, people ->
+                val meta = combine(members, armedStore, _searchText) { people, store, query ->
+                    Triple(people, store, query)
+                }
+                combine(home, box, week, meta) { (state, p, groceryItems), savedBox, plan, (people, store, query) ->
                     val saved = savedBox?.recipes.orEmpty()
                     val names = people.associate { it.uid to it.displayName }
+                    val matches = computeSearchMatches(query, p, saved, groceryItems)
                     state.copy(
                         summary = state.summary?.let { it.copy(recent = ActivityFeed.named(it.recent, names)) },
                         useItUp = p?.let { UseItUp.suggestions(saved, it, state.today, plan.planned) }.orEmpty(),
@@ -193,6 +222,8 @@ class HomeViewModel @Inject constructor(
                         thawHints = p?.let { ThawHints.forTomorrow(plan.allMeals, saved, it, state.today) }.orEmpty(),
                         members = people,
                         recipesEmpty = savedBox != null && saved.isEmpty(),
+                        armedStoreName = store,
+                        searchMatches = matches,
                     )
                 }
             }
@@ -226,20 +257,61 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Moves a freezer batch to the Fridge to thaw for tomorrow's meal, with Undo. */
+    /** Moves a freezer batch to the Fridge to thaw for tomorrow's meal (with +3d auto-expiry & Undo). */
     fun moveToFridge(batch: StockBatch) {
         val current = me.value ?: return
         val actor = Actor(current.user.uid, current.displayName)
         viewModelScope.launch {
             try {
-                val undo = pantryService.move(current.householdId, actor, batch, Location.Fridge) ?: return@launch
-                _messages.send(UiMessage(R.string.home_thaw_moved, batch.productName, undo))
+                val autoExpiry = preferences.autoFreezeThawExpiry.first()
+                val today = LocalDate.now(clock)
+                val adjusted = AutoExpiry.forMove(batch, Location.Fridge, today, enabled = autoExpiry)
+                val expiryAdjusted = adjusted.adjustment != AutoExpiry.Adjustment.Unchanged
+                val undo = pantryService.move(
+                    current.householdId,
+                    actor,
+                    batch,
+                    Location.Fridge,
+                    expiryDate = adjusted.expiryDate,
+                ) ?: return@launch
+                val msg = if (expiryAdjusted) R.string.home_thaw_moved_auto else R.string.home_thaw_moved
+                _messages.send(UiMessage(msg, batch.productName, undo))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _messages.send(UiMessage(e.messageRes()))
             }
         }
+    }
+
+    private fun computeSearchMatches(
+        rawQuery: String,
+        pantry: PantryData?,
+        recipes: List<Recipe>,
+        groceries: List<GroceryItem>,
+    ): List<SearchMatch> {
+        val q = rawQuery.trim()
+        if (q.isEmpty()) return emptyList()
+        val matches = mutableListOf<SearchMatch>()
+        pantry?.batches?.asSequence()
+            ?.filter { it.quantity > 0 && it.productName.contains(q, ignoreCase = true) }
+            ?.take(SEARCH_LIMIT_PER_KIND)
+            ?.forEach { batch ->
+                matches += SearchMatch(batch.id, batch.productName, batch.location.wire, SearchKind.Pantry)
+            }
+        recipes.asSequence()
+            .filter { it.title.contains(q, ignoreCase = true) }
+            .take(SEARCH_LIMIT_PER_KIND)
+            .forEach { recipe ->
+                matches += SearchMatch(recipe.id, recipe.title, "", SearchKind.Recipe)
+            }
+        groceries.asSequence()
+            .filter { !it.checked && it.name.contains(q, ignoreCase = true) }
+            .take(SEARCH_LIMIT_PER_KIND)
+            .forEach { item ->
+                matches += SearchMatch(item.id, item.name, "", SearchKind.Grocery)
+            }
+        return matches
     }
 
     fun undo(undo: Undo) {
@@ -266,5 +338,6 @@ class HomeViewModel @Inject constructor(
     private companion object {
         /** DESIGN 5.6: the last 10 events. */
         const val RECENT = 10
+        const val SEARCH_LIMIT_PER_KIND = 4
     }
 }

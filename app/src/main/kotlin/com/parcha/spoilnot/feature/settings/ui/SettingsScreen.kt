@@ -74,6 +74,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val device by viewModel.device.collectAsStateWithLifecycle()
+    val automations by viewModel.automations.collectAsStateWithLifecycle()
     val units by viewModel.units.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val exportedText = stringResource(R.string.settings_exported)
@@ -120,6 +121,7 @@ fun SettingsScreen(
         content = content,
         state = state,
         device = device,
+        automations = automations,
         units = units,
         notifications = notifications,
         notificationsAllowed = rememberNotificationsAllowed(),
@@ -134,6 +136,12 @@ fun SettingsScreen(
             onColorTheme = { viewModel.setColorTheme(it) },
             onUnits = viewModel::setUnits,
             onWeekStart = { viewModel.setWeekStart(it) },
+            onAutoGeofence = { viewModel.setAutoGeofence(it) },
+            onAutoExitUnpack = { viewModel.setAutoExitUnpack(it) },
+            onAutoRouteStore = { viewModel.setAutoRouteStore(it) },
+            onAutoFreezeThaw = { viewModel.setAutoFreezeThawExpiry(it) },
+            onQuietBestBefore = { viewModel.setQuietBestBefore(it) },
+            onActionableNotifications = { viewModel.setActionableNotifications(it) },
             onExport = viewModel::export,
             onCrashReports = { viewModel.setCrashReports(it) },
             onTakeTour = { viewModel.takeTour() },
@@ -215,6 +223,12 @@ internal class SettingsActions(
     val onColorTheme: (ColorTheme) -> Unit = {},
     val onUnits: (Units) -> Unit = {},
     val onWeekStart: (WeekStart) -> Unit = {},
+    val onAutoGeofence: (Boolean) -> Unit = {},
+    val onAutoExitUnpack: (Boolean) -> Unit = {},
+    val onAutoRouteStore: (Boolean) -> Unit = {},
+    val onAutoFreezeThaw: (Boolean) -> Unit = {},
+    val onQuietBestBefore: (Boolean) -> Unit = {},
+    val onActionableNotifications: (Boolean) -> Unit = {},
     val onExport: () -> Unit = {},
     val onCrashReports: (Boolean) -> Unit = {},
     val onTakeTour: () -> Unit = {},
@@ -239,6 +253,7 @@ internal fun SettingsPage(
     error: String?,
     actions: SettingsActions,
     modifier: Modifier = Modifier,
+    automations: SettingsViewModel.Automations = SettingsViewModel.Automations(),
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     PushedScaffold(
@@ -280,6 +295,15 @@ internal fun SettingsPage(
                     position = SegmentPosition.Last,
                 )
             }
+            SmartAutomationsSection(
+                automations = automations,
+                onAutoGeofence = actions.onAutoGeofence,
+                onAutoExitUnpack = actions.onAutoExitUnpack,
+                onAutoRouteStore = actions.onAutoRouteStore,
+                onAutoFreezeThaw = actions.onAutoFreezeThaw,
+                onQuietBestBefore = actions.onQuietBestBefore,
+                onActionableNotifications = actions.onActionableNotifications,
+            )
             AppearanceCard(
                 device = device,
                 units = units,

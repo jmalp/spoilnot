@@ -46,9 +46,12 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestaurantMenu
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -114,6 +117,9 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.designsystem.theme.StatusTone
+import com.parcha.spoilnot.core.navigation.BottomCardConfig
+import com.parcha.spoilnot.core.navigation.TopLevelDestination
+import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.home.domain.ActivityEvent
 import com.parcha.spoilnot.feature.home.domain.ActivityType
@@ -123,6 +129,7 @@ import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
 import com.parcha.spoilnot.feature.insights.ui.OnPrimaryLegend
 import com.parcha.spoilnot.feature.insights.ui.UsageRing
 import com.parcha.spoilnot.feature.insights.ui.UsageRingColors
+import com.parcha.spoilnot.feature.insights.ui.WasteComparisonLine
 import com.parcha.spoilnot.feature.insights.ui.moodText
 import com.parcha.spoilnot.feature.insights.ui.percent
 import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
@@ -162,6 +169,7 @@ class HomeNavigation(
     val openRecipes: () -> Unit = {},
     val openPlan: () -> Unit = {},
     val openPantryItem: (PantryFilter, String) -> Unit = { filter, _ -> openPantry(filter) },
+    val openPantryAdd: () -> Unit = { openPantry(PantryFilter.All) },
     /** Asks for notifications, or opens the system's settings for them (after v1, review UX-02). */
     val turnOnReminders: () -> Unit = {},
 )
@@ -185,9 +193,23 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val searchText by viewModel.searchText.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var planningRecipe by remember { mutableStateOf<Recipe?>(null) }
     MessageEffect(viewModel.messages, snackbar, onUndo = viewModel::undo)
+    rememberUsingBottomCard(
+        tab = TopLevelDestination.Home,
+        config = BottomCardConfig(
+            query = searchText,
+            onQueryChange = viewModel::setSearch,
+            placeholder = stringResource(R.string.home_search_placeholder),
+            clearLabel = stringResource(R.string.action_clear_search),
+            actionLabel = stringResource(R.string.action_add_item),
+            onActionClick = navigation.openPantryAdd,
+            fieldTestTag = "home_search",
+            actionTestTag = "home_quick_add",
+        ),
+    )
     // A start ends when Home's cards (or its error) replace the skeleton, not at the first frame: Android records
     // that as the time to full display, and StartupBenchmark measures it (DESIGN 13.1, after v1 review PERF-05).
     ReportDrawnWhen { state.summary != null || state.loadFailed }
@@ -212,6 +234,23 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (pendingJoinRequests > 0) JoinRequestsCard(pendingJoinRequests, navigation.reviewJoinRequests)
+                if (searchText.isNotBlank()) {
+                    HomeSearchResultsCard(
+                        matches = state.searchMatches,
+                        onOpenPantryItem = { id ->
+                            viewModel.setSearch("")
+                            navigation.openPantryItem(PantryFilter.All, id)
+                        },
+                        onOpenRecipe = { id ->
+                            viewModel.setSearch("")
+                            navigation.openRecipe(id)
+                        },
+                        onOpenGroceries = {
+                            viewModel.setSearch("")
+                            navigation.openGroceries()
+                        },
+                    )
+                }
                 val summary = state.summary
                 if (summary == null) {
                     if (!state.loadFailed) SkeletonCards()
@@ -228,6 +267,7 @@ fun HomeScreen(
                         members = state.members,
                         remindersOff = remindersOff,
                         recipesEmpty = state.recipesEmpty,
+                        armedStoreName = state.armedStoreName,
                         onPlanRecipe = { planningRecipe = it },
                         onMoveToFridge = viewModel::moveToFridge,
                     )
@@ -251,8 +291,9 @@ fun HomeScreen(
 }
 
 /**
- * Home's cards in the 2026-11 look (DESIGN 5.6, 19.8, 19.12): Needs attention first as the highlight, then Today,
- * Your kitchen, Use it up, the grocery list and Recent activity.
+ * Home's cards in the Tactile Expressive look (DESIGN 5.6, 19.8, 19.12): Your kitchen used-before-expiring hero card
+ * at the top on mobile (and top of the right column on expanded desktop), followed by Needs attention, Thaw hints,
+ * Today's meals, Use it up, the grocery list and Recent activity.
  */
 @Composable
 internal fun HomeCards(
@@ -266,6 +307,7 @@ internal fun HomeCards(
     members: List<Member> = emptyList(),
     remindersOff: Boolean = false,
     recipesEmpty: Boolean = false,
+    armedStoreName: String? = null,
     onPlanRecipe: ((Recipe) -> Unit)? = null,
     thawHints: List<ThawHint> = emptyList(),
     onMoveToFridge: ((StockBatch) -> Unit)? = null,
@@ -287,7 +329,7 @@ internal fun HomeCards(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 insights?.let { KitchenCard(it, navigation.openInsights) }
-                GroceryCard(summary, navigation.openGroceries)
+                GroceryCard(summary, armedStoreName, navigation.openGroceries)
                 PlainCard(
                     title = stringResource(R.string.home_recent_activity),
                     icon = Icons.Rounded.History,
@@ -299,6 +341,7 @@ internal fun HomeCards(
             }
         }
     } else {
+        insights?.let { KitchenCard(it, navigation.openInsights) }
         NeedsAttentionCard(summary, today, navigation, remindersOff)
         if (thawHints.isNotEmpty()) {
             ThawHintsCard(thawHints, navigation.openPlan, onMoveToFridge)
@@ -306,9 +349,8 @@ internal fun HomeCards(
         if (todayMeals.isNotEmpty()) {
             TodaySection(todayMeals, members, myUid, navigation.openPlan, navigation.openRecipe)
         }
-        insights?.let { KitchenCard(it, navigation.openInsights) }
         if (useItUp.isNotEmpty()) UseItUpCard(useItUp, today, navigation.openRecipe, onPlanRecipe)
-        GroceryCard(summary, navigation.openGroceries)
+        GroceryCard(summary, armedStoreName, navigation.openGroceries)
         PlainCard(
             title = stringResource(R.string.home_recent_activity),
             icon = Icons.Rounded.History,
@@ -316,6 +358,59 @@ internal fun HomeCards(
             calm = if (summary.recent.isEmpty()) stringResource(R.string.home_activity_none) else null,
         ) {
             summary.recent.forEach { ActivityLine(it, myUid) }
+        }
+    }
+}
+
+@Composable
+private fun HomeSearchResultsCard(
+    matches: List<HomeViewModel.SearchMatch>,
+    onOpenPantryItem: (String) -> Unit,
+    onOpenRecipe: (String) -> Unit,
+    onOpenGroceries: () -> Unit,
+) {
+    PlainCard(
+        title = stringResource(R.string.home_search_placeholder),
+        icon = Icons.Rounded.Search,
+        tag = "card_home_search_results",
+        calm = if (matches.isEmpty()) stringResource(R.string.home_search_no_matches) else null,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+            matches.forEachIndexed { idx, match ->
+                val icon = when (match.kind) {
+                    HomeViewModel.SearchKind.Pantry -> Icons.Rounded.Kitchen
+                    HomeViewModel.SearchKind.Recipe -> Icons.Rounded.RestaurantMenu
+                    HomeViewModel.SearchKind.Grocery -> Icons.Rounded.ShoppingCart
+                }
+                val kindLabel = when (match.kind) {
+                    HomeViewModel.SearchKind.Pantry -> stringResource(R.string.tab_pantry)
+                    HomeViewModel.SearchKind.Recipe -> stringResource(R.string.tab_recipes)
+                    HomeViewModel.SearchKind.Grocery -> stringResource(R.string.tab_groceries)
+                }
+                ListSegment(
+                    position = segmentPosition(idx, matches.size),
+                    onClick = {
+                        when (match.kind) {
+                            HomeViewModel.SearchKind.Pantry -> onOpenPantryItem(match.id)
+                            HomeViewModel.SearchKind.Recipe -> onOpenRecipe(match.id)
+                            HomeViewModel.SearchKind.Grocery -> onOpenGroceries()
+                        }
+                    },
+                    color = SpoilNotSurfaces.current.nestedRow,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text(match.title, style = SpoilNotText.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            kindLabel,
+                            style = SpoilNotText.RowSupporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                }
+            }
         }
     }
 }
@@ -679,36 +774,46 @@ private fun KitchenCard(insights: InsightsSummary, onOpen: () -> Unit) {
         color = colors.primary,
         contentColor = colors.onPrimary,
     ) {
-        Row(
+        Column(
             Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // onPrimary, not the lighter primaryContainer: that is under 4.5:1 on four light themes' primary.
-                Text(
-                    stringResource(R.string.insights_card_title),
-                    style = SpoilNotText.RowSupporting,
-                    modifier = Modifier.semantics { heading() },
-                )
-                // The ring's sentence says the numbers; what is written here isn't read again.
-                Column(Modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (share == null) {
-                        Text(moodText(insights.mood), style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(stringResource(R.string.insights_percent, percent(share)), style = SpoilNotText.BigNumber)
-                        OnPrimaryLegend(month.used, month.thrownTotal)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // onPrimary, not the lighter primaryContainer: that is under 4.5:1 on four light themes' primary.
+                    Text(
+                        stringResource(R.string.home_kitchen_used_before_expiring),
+                        style = SpoilNotText.RowSupporting,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    // The ring's sentence says the numbers; what is written here isn't read again.
+                    Column(Modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (share == null) {
+                            Text(moodText(insights.mood), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Text(
+                                stringResource(R.string.insights_percent, percent(share)),
+                                style = SpoilNotText.BigNumber,
+                            )
+                            OnPrimaryLegend(month.used, month.thrownTotal)
+                        }
                     }
                 }
+                UsageRing(
+                    used = month.used,
+                    thrown = month.thrownTotal,
+                    centerText = "",
+                    description = description,
+                    size = 84.dp,
+                    colors = UsageRingColors.onPrimary(),
+                )
             }
-            UsageRing(
-                used = month.used,
-                thrown = month.thrownTotal,
-                centerText = "",
-                description = description,
-                size = 84.dp,
-                colors = UsageRingColors.onPrimary(),
-            )
+            insights.wasteComparison?.let { cmp ->
+                WasteComparisonLine(cmp, month.month)
+            }
         }
     }
 }
@@ -785,13 +890,32 @@ private fun UseItUpCard(
  * though every low product is already on the list). A household with no Keep some in stock yet is told how to start.
  */
 @Composable
-private fun GroceryCard(summary: HomeSummary, onOpen: () -> Unit) {
+private fun GroceryCard(summary: HomeSummary, armedStoreName: String?, onOpen: () -> Unit) {
     PlainCard(
         title = stringResource(R.string.home_grocery_list),
         icon = Icons.AutoMirrored.Rounded.ListAlt,
         tag = "card_home_groceries",
         action = stringResource(R.string.home_open_list) to onOpen,
     ) {
+        if (armedStoreName != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LabelChip(
+                    text = stringResource(R.string.home_auto_store_badge),
+                    icon = Icons.Rounded.LocationOn,
+                    kind = LabelChipKind.Person,
+                )
+                Text(
+                    stringResource(R.string.home_auto_store_armed, armedStoreName),
+                    style = SpoilNotText.RowSupporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Text(
             if (summary.groceryCount == 0) {
                 stringResource(R.string.home_grocery_empty)

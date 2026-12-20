@@ -2,12 +2,14 @@ package com.parcha.spoilnot.feature.grocery.ui
 
 import androidx.lifecycle.SavedStateHandle
 import com.parcha.spoilnot.core.error.AppError
+import com.parcha.spoilnot.core.navigation.DeepLinkRouter
 import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.HouseholdChange
 import com.parcha.spoilnot.core.write.HouseholdWriter
 import com.parcha.spoilnot.feature.auth.domain.AuthUser
 import com.parcha.spoilnot.feature.auth.domain.UserProfile
+import com.parcha.spoilnot.feature.grocery.data.StoreGeofenceManager
 import com.parcha.spoilnot.feature.grocery.domain.GroceryChange
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
@@ -84,6 +86,9 @@ class GroceriesViewModelTest {
             every { aisleHintDone } returns flowOf(true)
             every { skippedGroceryKeys } returns flowOf(emptySet())
             every { selectedGroceryListId } returns flowOf(null)
+            every { autoGeofence } returns flowOf(false)
+            every { autoRouteStore } returns flowOf(false)
+            every { autoExitUnpack } returns flowOf(false)
         }
         val pantryService = PantryService(writer, clock)
         return GroceriesViewModel(
@@ -95,6 +100,8 @@ class GroceriesViewModelTest {
             clock = clock,
             savedState = SavedStateHandle(),
             preferences = prefs,
+            deepLinks = DeepLinkRouter(),
+            geofenceManager = mockk<StoreGeofenceManager>(relaxed = true),
         )
     }
 

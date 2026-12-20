@@ -4,7 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 /** Pantry's filter chips (DESIGN 5.2). [NeedsAttention] is the one set Home and the daily reminder use (after v1, R8). */
-enum class PantryFilter { All, Fridge, Freezer, Pantry, Other, NeedsAttention, Expired, LowStock }
+enum class PantryFilter { All, Fridge, Freezer, Pantry, Other, NeedsAttention, Expired, LowStock, AutoRestock }
 
 enum class PantrySort { SoonestExpiry, Name, RecentlyAdded }
 
@@ -130,6 +130,7 @@ object PantryItems {
         PantryFilter.NeedsAttention -> NeedsAttention.includes(item)
         PantryFilter.Expired -> item is PantryItem.Purchase && item.status == ExpiryStatus.Expired
         PantryFilter.LowStock -> item.isLow
+        PantryFilter.AutoRestock -> item.product?.autoAddToGrocery == true
     }
 
     private fun sort(items: List<PantryItem>, sort: PantrySort): List<PantryItem> {

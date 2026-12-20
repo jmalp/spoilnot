@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -89,6 +90,9 @@ import com.parcha.spoilnot.core.designsystem.component.segmentShape
 import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.navigation.BottomCardConfig
+import com.parcha.spoilnot.core.navigation.TopLevelDestination
+import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
@@ -269,6 +273,7 @@ fun PantryScreen(
             },
             onDismiss = { movingId = null },
             customLocations = state.customLocations,
+            autoFreezeThawExpiry = state.autoFreezeThawExpiry,
         )
     }
     opening?.let { batch ->
@@ -342,6 +347,23 @@ internal fun PantryTab(
     val searchFocus = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
     val selectionMode = selectedIds.isNotEmpty()
+    val usingBottomCard = rememberUsingBottomCard(
+        tab = TopLevelDestination.Pantry,
+        config = BottomCardConfig(
+            query = searchText,
+            onQueryChange = handlers.onSearch,
+            placeholder = stringResource(R.string.pantry_search),
+            clearLabel = stringResource(R.string.action_cancel),
+            actionLabel = stringResource(R.string.action_add_item),
+            onActionClick = handlers.onAdd,
+            fieldTestTag = "pantry_search",
+            actionTestTag = "fab_add_item",
+            actionCoachMark = TourTarget.AddItem.key,
+            focusRequester = searchFocus,
+            onFocusChange = { searchFocused = it },
+            hidden = state.pantryEmpty || selectionMode,
+        ),
+    )
     TabScaffold(
         title = stringResource(R.string.tab_pantry),
         eyebrow = if (state.loading) {
@@ -360,7 +382,7 @@ internal fun PantryTab(
         actions = { SortGroupMenu(state.query.sort, state.query.grouping, handlers.onSort, handlers.onGroup) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!state.pantryEmpty && !selectionMode) {
+            if (!state.pantryEmpty && !selectionMode && !usingBottomCard) {
                 SpoilNotFab(
                     text = stringResource(R.string.action_add_item),
                     icon = Icons.Rounded.Add,
@@ -393,17 +415,19 @@ internal fun PantryTab(
                             onMoveToFreezer = handlers.onBulkMoveToFreezer,
                         )
                     } else {
-                        SearchField(
-                            value = searchText,
-                            onValueChange = handlers.onSearch,
-                            placeholder = stringResource(R.string.pantry_search),
-                            clearLabel = stringResource(R.string.action_cancel),
-                            modifier = Modifier
-                                .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                                .focusRequester(searchFocus)
-                                .onFocusChanged { searchFocused = it.hasFocus }
-                                .testTag("pantry_search"),
-                        )
+                        if (!usingBottomCard) {
+                            SearchField(
+                                value = searchText,
+                                onValueChange = handlers.onSearch,
+                                placeholder = stringResource(R.string.pantry_search),
+                                clearLabel = stringResource(R.string.action_cancel),
+                                modifier = Modifier
+                                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                                    .focusRequester(searchFocus)
+                                    .onFocusChanged { searchFocused = it.hasFocus }
+                                    .testTag("pantry_search"),
+                            )
+                        }
                         FilterRow(
                             selected = state.query.filter,
                             selectedCustom = state.query.customLocation,
@@ -422,6 +446,7 @@ internal fun PantryTab(
                         onOpen = handlers.onOpen,
                         selectedIds = selectedIds,
                         onToggleSelect = handlers.onToggleSelect,
+                        quietBestBefore = state.quietBestBefore,
                     )
                 }
             }
@@ -503,6 +528,7 @@ private fun PantryList(
     onOpen: (PantryItem) -> Unit,
     selectedIds: Set<String> = emptySet(),
     onToggleSelect: (StockBatch) -> Unit = {},
+    quietBestBefore: Boolean = false,
 ) {
     // A remote change must not move the list under the user's finger (DESIGN 6.4): hold updates while scrolling. The
     // rows are held with the query that picked them and every batch, so all of them change in the same frame.
@@ -597,6 +623,7 @@ private fun PantryList(
                             onStartSelect = onToggleSelect,
                             qtyExpanded = line.item is PantryItem.Purchase && expandedQtyId == line.item.batch.id,
                             onToggleQty = { expandedQtyId = it },
+                            quietBestBefore = quietBestBefore,
                         )
                     }
                 }
@@ -650,7 +677,12 @@ private fun FilterRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val locationFilters = listOf(PantryFilter.Fridge, PantryFilter.Freezer, PantryFilter.Pantry, PantryFilter.Other)
-        val statusFilters = listOf(PantryFilter.NeedsAttention, PantryFilter.Expired, PantryFilter.LowStock)
+        val statusFilters = listOf(
+            PantryFilter.NeedsAttention,
+            PantryFilter.Expired,
+            PantryFilter.LowStock,
+            PantryFilter.AutoRestock,
+        )
         locationFilters.forEach { filter ->
             val isSelected = selectedCustom == null && filter == selected
             SpoilNotFilterChip(
@@ -681,7 +713,7 @@ private fun FilterRow(
                 text = stringResource(filter.label()),
                 selected = isSelected,
                 onClick = { onSelect(if (isSelected) PantryFilter.All else filter) },
-                icon = null,
+                icon = if (filter == PantryFilter.AutoRestock) Icons.Rounded.Autorenew else null,
                 modifier = Modifier
                     .onPlaced { starts[filter.name] = it.positionInParent().x.toInt() }
                     .testTag("pantry_filter_${filter.name}"),
@@ -699,6 +731,7 @@ private fun PantryFilter.label(): Int = when (this) {
     PantryFilter.NeedsAttention -> R.string.filter_needs_attention
     PantryFilter.Expired -> R.string.filter_expired
     PantryFilter.LowStock -> R.string.filter_low_stock
+    PantryFilter.AutoRestock -> R.string.pantry_filter_auto_restock
 }
 
 /** The place a location filter shows, for its chip's icon. */

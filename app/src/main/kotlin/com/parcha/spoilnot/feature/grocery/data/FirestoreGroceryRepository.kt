@@ -24,6 +24,7 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
@@ -98,7 +99,26 @@ class FirestoreGroceryRepository(
             (get("aisleOrder") as? List<*>).orEmpty().mapNotNull { wire ->
                 (wire as? String)?.let { w -> Category.entries.firstOrNull { c -> c.wire == w } }
             },
+            storeLocation = parseStoreLocation(get("storeLocation")),
         )
+
+        private fun parseStoreLocation(raw: Any?): StoreLocation? {
+            val map = raw as? Map<*, *> ?: return null
+            val lat = (map["lat"] as? Number)?.toDouble() ?: return null
+            val lng = (map["lng"] as? Number)?.toDouble() ?: return null
+            if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+            val radius = (map["radiusMeters"] as? Number)?.toInt()
+                ?.coerceIn(StoreLocation.MIN_RADIUS_METERS, StoreLocation.MAX_RADIUS_METERS)
+                ?: StoreLocation.DEFAULT_RADIUS_METERS
+            return StoreLocation(
+                address = (map["address"] as? String).orEmpty().take(120),
+                lat = lat,
+                lng = lng,
+                radiusMeters = radius,
+                autoInStore = (map["autoInStore"] as? Boolean) != false,
+                exitUnpack = (map["exitUnpack"] as? Boolean) != false,
+            )
+        }
 
         // New fields are optional on read with defaults (DESIGN 8.1); `checked` absent means false (DESIGN 8.2).
         fun DocumentSnapshot.toItem() = GroceryItem(

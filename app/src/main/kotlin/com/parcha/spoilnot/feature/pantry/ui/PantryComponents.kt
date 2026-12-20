@@ -24,6 +24,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Done
@@ -77,6 +79,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
+import com.parcha.spoilnot.core.designsystem.component.LabelChip
+import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
@@ -92,6 +96,8 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.designsystem.theme.StatusTone
+import com.parcha.spoilnot.feature.pantry.domain.AutoExpiry
+import com.parcha.spoilnot.feature.pantry.domain.DateType
 import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
 import com.parcha.spoilnot.feature.pantry.domain.Location
@@ -137,6 +143,7 @@ fun PantryItemRow(
     onStartSelect: (StockBatch) -> Unit = {},
     qtyExpanded: Boolean = false,
     onToggleQty: (String?) -> Unit = {},
+    quietBestBefore: Boolean = false,
 ) {
     when (item) {
         is PantryItem.Purchase -> PurchaseRow(
@@ -152,6 +159,7 @@ fun PantryItemRow(
             onStartSelect = onStartSelect,
             qtyExpanded = qtyExpanded,
             onToggleQty = onToggleQty,
+            quietBestBefore = quietBestBefore,
         )
 
         is PantryItem.Out -> OutRow(item, onOpen, modifier, position)
@@ -172,6 +180,7 @@ private fun PurchaseRow(
     onStartSelect: (StockBatch) -> Unit,
     qtyExpanded: Boolean,
     onToggleQty: (String?) -> Unit,
+    quietBestBefore: Boolean = false,
 ) {
     val batch = item.batch
     val haptics = LocalHapticFeedback.current
@@ -181,7 +190,11 @@ private fun PurchaseRow(
     val amount = rowAmount(batch.quantity, batch.unit)
     val location = batch.location.displayName()
     val status = ExpiryStatus.of(batch.expiryDate, today)
-    val needsAttention = NeedsAttention.includes(status)
+    val isQuiet = quietBestBefore && batch.dateType == DateType.BestBefore && status == ExpiryStatus.Expired
+    val displayTone = if (isQuiet) StatusTone.NoDate else status.tone()
+    val displayIcon = if (isQuiet) Icons.Rounded.CheckCircle else status.icon()
+    val isAutoRestock = item.product?.autoAddToGrocery == true
+    val needsAttention = NeedsAttention.includes(status) && !isQuiet
     val opened = if (batch.openedOn != null) stringResource(R.string.row_opened_suffix) else ""
     val description = stringResource(
         R.string.row_description,
@@ -195,7 +208,7 @@ private fun PurchaseRow(
     val large = isLargeText()
     val secondLine = secondLine(
         status = chipText(batch.expiryDate, batch.dateType, today),
-        tone = status.tone(),
+        tone = displayTone,
         rest = listOfNotNull(
             location,
             stringResource(R.string.pantry_opened).takeIf { batch.openedOn != null },
@@ -288,10 +301,16 @@ private fun PurchaseRow(
                         modifier = Modifier.testTag("select_check_${batch.id}"),
                     )
                 } else {
-                    StatusTile(status.tone(), status.icon())
+                    StatusTile(displayTone, displayIcon)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    NameLine(item.name, low = item.isLow, pending = batch.pendingSync)
+                    NameLine(
+                        name = item.name,
+                        low = item.isLow,
+                        pending = batch.pendingSync,
+                        autoRestock = isAutoRestock,
+                        quiet = isQuiet,
+                    )
                     Text(
                         secondLine,
                         style = SpoilNotText.RowSupporting,
@@ -451,10 +470,28 @@ private const val NO_BREAK_SPACE = ' '
 private val AmountStyle = SpoilNotText.RowTitle.copy(fontWeight = FontWeight.ExtraBold)
 
 /** The name with its Low badge and the pending icon beside it, or under it from 1.5× text (review A11Y-04). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NameLine(name: String, low: Boolean, pending: Boolean) {
+private fun NameLine(
+    name: String,
+    low: Boolean,
+    pending: Boolean,
+    autoRestock: Boolean = false,
+    quiet: Boolean = false,
+) {
+    val hasMarks = low || autoRestock || quiet || pending
     val marks = @Composable {
         if (low) Badge(stringResource(R.string.badge_low))
+        if (autoRestock) {
+            LabelChip(
+                text = stringResource(R.string.pantry_badge_auto_restock),
+                icon = Icons.Rounded.Autorenew,
+                kind = LabelChipKind.Person,
+            )
+        }
+        if (quiet) {
+            LabelChip(text = stringResource(R.string.pantry_badge_quiet_staple))
+        }
         if (pending) {
             Icon(
                 Icons.Rounded.CloudOff,
@@ -467,17 +504,24 @@ private fun NameLine(name: String, low: Boolean, pending: Boolean) {
     val nameText = @Composable { modifier: Modifier ->
         Text(name, style = SpoilNotText.RowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier)
     }
-    if (isLargeText() && low) {
+    if (isLargeText() && hasMarks) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             nameText(Modifier)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 marks()
             }
         }
     } else {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            nameText(Modifier.weight(1f, fill = false))
-            marks()
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            nameText(Modifier)
+            if (hasMarks) marks()
         }
     }
 }
@@ -773,14 +817,17 @@ fun MoveDialog(
     onMove: (Location, Double, LocalDate?) -> Unit,
     onDismiss: () -> Unit,
     customLocations: List<String> = emptyList(),
+    autoFreezeThawExpiry: Boolean = true,
 ) {
     val options = Location.all(customLocations).filter { it != batch.location }
     var targetWire by rememberSaveable { mutableStateOf(options.first().wire) }
     val target = Location.fromWire(targetWire)
     var amountInput by rememberSaveable { mutableStateOf(formatQuantity(batch.quantity)) }
-    var updateExpiry by rememberSaveable { mutableStateOf(true) }
+    var updateExpiry by rememberSaveable { mutableStateOf(autoFreezeThawExpiry) }
     var submitted by rememberSaveable { mutableStateOf(false) }
-    val suggested = ShelfLife.moveSuggestedExpiry(batch.location, target, today)
+    val autoRes = AutoExpiry.forMove(batch, target, today, enabled = true)
+    val suggested: LocalDate? = autoRes.expiryDate?.takeIf { autoRes.adjustment != AutoExpiry.Adjustment.Unchanged }
+        ?: ShelfLife.moveSuggestedExpiry(batch.location, target, today)
     val parsedAmount = parseQuantity(amountInput)
     val amountBad = parsedAmount == null || parsedAmount <= 0.0 || parsedAmount > batch.quantity + 1e-6
     val rowColor = SpoilNotSurfaces.current.dialogRow

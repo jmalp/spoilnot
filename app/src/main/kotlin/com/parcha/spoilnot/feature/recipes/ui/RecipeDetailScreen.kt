@@ -139,7 +139,6 @@ fun RecipeDetailScreen(
     val recipe = state.recipe
     var servings by rememberSaveable(recipe?.content?.servings) { mutableStateOf(recipe?.content?.servings) }
     var planning by rememberSaveable { mutableStateOf(false) }
-    var savingLeftovers by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
@@ -223,37 +222,18 @@ fun RecipeDetailScreen(
 
     val cook by viewModel.cook.collectAsStateWithLifecycle()
     if (!cook.loading && recipe != null) {
+        val leftoverLabel = stringResource(R.string.leftover_name, recipe.title)
         CookedSheet(
             lines = cook.lines,
             onUse = viewModel::cooked,
             offerLeftovers = true,
             onUseWithLeftovers = { amounts, leftovers ->
-                viewModel.cooked(amounts) {
-                    if (leftovers) savingLeftovers = true
-                }
+                viewModel.cooked(
+                    amounts = amounts,
+                    saveLeftoversName = if (leftovers) leftoverLabel else null,
+                )
             },
             onDismiss = { viewModel.openCookSheet(null) },
-        )
-    }
-    if (savingLeftovers && recipe != null) {
-        val today = viewModel.today()
-        val pantryData = cook.pantry
-        AddItemSheet(
-            products = pantryData.products,
-            productsWithStock = remember(pantryData.batches) {
-                pantryData.batches.filter { it.quantity > 0 }.mapTo(HashSet()) { it.productId }
-            },
-            today = today,
-            initial = InitialItem(
-                name = stringResource(R.string.leftover_name, recipe.title),
-                category = Category.Cooked,
-                location = Location.Fridge,
-                expiry = today.plusDays(3),
-            ),
-            onSave = { draft ->
-                viewModel.saveLeftover(draft, pantryData) { savingLeftovers = false }
-            },
-            onDismiss = { savingLeftovers = false },
         )
     }
     if (planning && recipe != null) {

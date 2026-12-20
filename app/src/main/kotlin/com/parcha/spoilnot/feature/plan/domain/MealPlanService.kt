@@ -30,6 +30,36 @@ class MealPlanService @Inject constructor(
         inSlot: List<PlannedMeal>,
     ): String = add(householdId, actor, date, slot, recipe.id, recipe.title, recipe.content.servings, cooks, inSlot)
 
+    /**
+     * Plans a batch of rescue-week [assignments] (date -> recipe) into [slot] in one atomic write, returning the count
+     * added and a single Undo that removes them all.
+     */
+    suspend fun addRecipes(
+        householdId: String,
+        actor: Actor,
+        assignments: List<Pair<LocalDate, Recipe>>,
+        slot: MealSlot = MealSlot.Dinner,
+        existing: List<PlannedMeal> = emptyList(),
+    ): Pair<Int, Undo>? {
+        if (assignments.isEmpty()) return null
+        val created = assignments.map { (date, recipe) ->
+            val inSlot = existing.filter { it.date == date && it.slot == slot }
+            PlannedMeal(
+                id = writer.newId(),
+                date = date,
+                slot = slot,
+                position = MealWeek.nextPosition(inSlot),
+                recipeId = recipe.id,
+                title = validTitle(recipe.title),
+                servings = validServings(recipe.content.servings),
+                cooks = emptyList(),
+                note = null,
+            )
+        }
+        writer.apply(householdId, actor, created.map { MealPlanChange.Create(it) })
+        return created.size to Undo(created.map { MealPlanChange.Delete(it.id) })
+    }
+
     /** Plans a meal without a recipe, such as "Leftovers" or "Eat out". Returns the id. */
     suspend fun addOther(
         householdId: String,

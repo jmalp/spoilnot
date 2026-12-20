@@ -4,10 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,6 +114,81 @@ fun AppearanceCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Smart Automations Hub ($0 on-device automations): store geofencing, exit unpack, smart store routing,
+ * freeze/thaw expiry adjustment, quiet best-before staples, and lock-screen notification quick actions.
+ */
+@Composable
+fun SmartAutomationsSection(
+    automations: SettingsViewModel.Automations,
+    onAutoGeofence: (Boolean) -> Unit,
+    onAutoExitUnpack: (Boolean) -> Unit,
+    onAutoRouteStore: (Boolean) -> Unit,
+    onAutoFreezeThaw: (Boolean) -> Unit,
+    onQuietBestBefore: (Boolean) -> Unit,
+    onActionableNotifications: (Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        GroupHeading(stringResource(R.string.settings_automations))
+        Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+            SwitchRow(
+                position = SegmentPosition.First,
+                icon = Icons.Rounded.LocationOn,
+                title = stringResource(R.string.settings_auto_geofence),
+                summary = stringResource(R.string.settings_auto_geofence_sub),
+                checked = automations.autoGeofence,
+                onCheckedChange = onAutoGeofence,
+                modifier = Modifier.testTag("row_auto_geofence"),
+            )
+            SwitchRow(
+                position = SegmentPosition.Middle,
+                icon = Icons.Rounded.Inventory2,
+                title = stringResource(R.string.settings_auto_exit_unpack),
+                summary = stringResource(R.string.settings_auto_exit_unpack_sub),
+                checked = automations.autoExitUnpack,
+                onCheckedChange = onAutoExitUnpack,
+                modifier = Modifier.testTag("row_auto_exit_unpack"),
+            )
+            SwitchRow(
+                position = SegmentPosition.Middle,
+                icon = Icons.Rounded.Storefront,
+                title = stringResource(R.string.settings_auto_route_store),
+                summary = stringResource(R.string.settings_auto_route_store_sub),
+                checked = automations.autoRouteStore,
+                onCheckedChange = onAutoRouteStore,
+                modifier = Modifier.testTag("row_auto_route_store"),
+            )
+            SwitchRow(
+                position = SegmentPosition.Middle,
+                icon = Icons.Rounded.AcUnit,
+                title = stringResource(R.string.settings_auto_freeze_thaw),
+                summary = stringResource(R.string.settings_auto_freeze_thaw_sub),
+                checked = automations.autoFreezeThawExpiry,
+                onCheckedChange = onAutoFreezeThaw,
+                modifier = Modifier.testTag("row_auto_freeze_thaw"),
+            )
+            SwitchRow(
+                position = SegmentPosition.Middle,
+                icon = Icons.Rounded.CheckCircle,
+                title = stringResource(R.string.settings_auto_quiet_best_before),
+                summary = stringResource(R.string.settings_auto_quiet_best_before_sub),
+                checked = automations.quietBestBefore,
+                onCheckedChange = onQuietBestBefore,
+                modifier = Modifier.testTag("row_auto_quiet_best_before"),
+            )
+            SwitchRow(
+                position = SegmentPosition.Last,
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.settings_auto_lock_actions),
+                summary = stringResource(R.string.settings_auto_lock_actions_sub),
+                checked = automations.actionableNotifications,
+                onCheckedChange = onActionableNotifications,
+                modifier = Modifier.testTag("row_auto_lock_actions"),
+            )
         }
     }
 }

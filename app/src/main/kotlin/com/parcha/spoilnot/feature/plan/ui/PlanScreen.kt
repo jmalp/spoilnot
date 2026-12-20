@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddShoppingCart
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreVert
@@ -97,6 +98,9 @@ import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.navigation.BottomCardConfig
+import com.parcha.spoilnot.core.navigation.TopLevelDestination
+import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.plan.domain.MealPlanLimits
@@ -129,6 +133,7 @@ internal class PlanHandlers(
     val onCopyOtherWeek: () -> Unit = {},
     val onSaveTemplate: () -> Unit = {},
     val onOpenTemplates: () -> Unit = {},
+    val onRescueWeek: () -> Unit = {},
 )
 
 /** The Plan tab (DESIGN 5.9). */
@@ -167,6 +172,7 @@ fun PlanScreen(navigation: PlanNavigation, modifier: Modifier = Modifier, viewMo
             onCopyOtherWeek = { pickingCopyWeek = true },
             onSaveTemplate = { savingTemplate = true },
             onOpenTemplates = { browsingTemplates = true },
+            onRescueWeek = viewModel::autoFillRescueWeek,
         )
     }
 
@@ -307,13 +313,37 @@ internal fun PlanTab(
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var searchText by rememberSaveable { mutableStateOf("") }
     val weekMeals = state.days.sumOf { it.meals.size }
+    val quickAddDay = state.days.firstOrNull { it.isToday }?.date ?: state.days.firstOrNull()?.date
+    rememberUsingBottomCard(
+        tab = TopLevelDestination.Plan,
+        config = BottomCardConfig(
+            query = searchText,
+            onQueryChange = { searchText = it },
+            placeholder = stringResource(R.string.plan_search_recipes),
+            clearLabel = stringResource(R.string.action_clear_search),
+            actionLabel = stringResource(R.string.plan_add),
+            onActionClick = { quickAddDay?.let { handlers.onAdd(it, MealSlot.Dinner) } },
+            actionEnabled = quickAddDay != null,
+            fieldTestTag = "plan_search",
+            actionTestTag = "plan_quick_add",
+        ),
+    )
     TabScaffold(
         title = stringResource(R.string.tab_plan),
         eyebrow = if (state.isThisWeek) stringResource(R.string.plan_eyebrow_this_week) else null,
         onOpenSettings = onOpenSettings,
         modifier = modifier.testTag("screen_plan"),
         actions = {
+            if (state.recipes.isNotEmpty()) {
+                IconButton(onClick = handlers.onRescueWeek, modifier = Modifier.testTag("plan_rescue_week")) {
+                    Icon(
+                        Icons.Rounded.AutoAwesome,
+                        contentDescription = stringResource(R.string.plan_rescue_week),
+                    )
+                }
+            }
             if (state.canShop) {
                 IconButton(onClick = handlers.onShop, modifier = Modifier.testTag("plan_shop")) {
                     Icon(Icons.Rounded.AddShoppingCart, contentDescription = stringResource(R.string.plan_shop))
@@ -381,7 +411,7 @@ internal fun PlanTab(
                     if (!state.loadFailed) CircularProgressIndicator()
                 }
             } else {
-                PlanWeek(state = state, handlers = handlers)
+                PlanWeek(state = state, handlers = handlers, searchQuery = searchText)
             }
         }
     }
@@ -396,11 +426,18 @@ internal fun PlanWeek(
     state: PlanViewModel.UiState,
     handlers: PlanHandlers,
     listState: LazyListState = rememberLazyListState(),
+    searchQuery: String = "",
 ) {
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
     // An empty week says how to fill it, with Copy last week out of the ⋮ menu too (after v1, UX-15).
     val empty = state.days.all { it.isEmpty }
+    val query = searchQuery.trim()
+    val shownDays = if (query.isEmpty()) {
+        state.days
+    } else {
+        state.days.filter { day -> day.meals.any { it.title.contains(query, ignoreCase = true) } }
+    }
     // The days follow the empty week's sentence when it shows.
     val firstDay = if (empty) 1 else 0
     // This week opens on today, not on the first day; an empty one at its sentence.
@@ -441,9 +478,16 @@ internal fun PlanWeek(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize().testTag("plan_days"),
         ) {
-            if (empty) item(key = "empty", contentType = "empty") { EmptyWeek(handlers.onCopyLastWeek) }
+            if (empty && query.isEmpty()) {
+                item(key = "empty", contentType = "empty") {
+                    EmptyWeek(
+                        onCopyLastWeek = handlers.onCopyLastWeek,
+                        onRescueWeek = if (state.recipes.isNotEmpty()) handlers.onRescueWeek else null,
+                    )
+                }
+            }
             if (expanded) {
-                val rows = state.days.chunked(2)
+                val rows = shownDays.chunked(2)
                 items(rows, key = { row -> row.joinToString(",") { it.date.toString() } }) { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         pair.forEach { day ->
@@ -463,7 +507,7 @@ internal fun PlanWeek(
                 }
             } else {
                 items(
-                    state.days,
+                    shownDays,
                     key = { it.date.toString() },
                     contentType = { if (it.isToday) "today" else "day" },
                 ) { day ->
@@ -481,9 +525,10 @@ internal fun PlanWeek(
     }
 }
 
-/** "Nothing planned this week…" with Copy last week (after v1, UX-15), on a plain card (DESIGN 19.8). */
+/** "Nothing planned this week…" with Rescue Week & Copy last week (after v1, UX-15), on a plain card. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EmptyWeek(onCopyLastWeek: () -> Unit) {
+private fun EmptyWeek(onCopyLastWeek: () -> Unit, onRescueWeek: (() -> Unit)? = null) {
     Surface(
         Modifier.fillMaxWidth().testTag("plan_week_empty"),
         shape = RoundedCornerShape(SpoilNotCorners.Card),
@@ -491,11 +536,24 @@ private fun EmptyWeek(onCopyLastWeek: () -> Unit) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.plan_week_empty), style = MaterialTheme.typography.bodyLarge)
-            TonalButton(
-                text = stringResource(R.string.plan_copy_last_week),
-                onClick = onCopyLastWeek,
-                modifier = Modifier.testTag("plan_empty_copy"),
-            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (onRescueWeek != null) {
+                    TonalButton(
+                        text = stringResource(R.string.plan_rescue_week),
+                        icon = Icons.Rounded.AutoAwesome,
+                        onClick = onRescueWeek,
+                        modifier = Modifier.testTag("plan_empty_rescue"),
+                    )
+                }
+                TonalButton(
+                    text = stringResource(R.string.plan_copy_last_week),
+                    onClick = onCopyLastWeek,
+                    modifier = Modifier.testTag("plan_empty_copy"),
+                )
+            }
         }
     }
 }

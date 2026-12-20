@@ -1,6 +1,8 @@
 package com.parcha.spoilnot.core.navigation
 
+import com.parcha.spoilnot.feature.grocery.domain.SharedGroceryText
 import com.parcha.spoilnot.feature.pantry.domain.PantryFilter
+import java.net.URLDecoder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,8 +17,16 @@ sealed interface DeepLink {
      */
     data class Pantry(val filter: PantryFilter, val batchId: String? = null, val openAdd: Boolean = false) : DeepLink
 
-    /** The Groceries tab (launcher shortcut `/groceries`). */
-    data object Groceries : DeepLink
+    /**
+     * The Groceries tab: launcher shortcut `/groceries`, geofence store arrival (`/groceries?store=<id>&inStore=1`),
+     * exit-store unpack (`/groceries?store=<id>&checkout=1`), or shared/quick-add items (`/groceries?add=milk,eggs`).
+     */
+    data class Groceries(
+        val listId: String? = null,
+        val inStore: Boolean = false,
+        val openCheckout: Boolean = false,
+        val quickAddItems: List<String> = emptyList(),
+    ) : DeepLink
 
     /** The Plan tab: a digest with only today's meals (`/plan`, after v1, DESIGN 5.9). */
     data object Plan : DeepLink
@@ -34,12 +44,23 @@ sealed interface DeepLink {
         const val GROCERIES = "/groceries"
         const val PLAN = "/plan"
 
+        fun groceriesRoute(listId: String, inStore: Boolean = false, openCheckout: Boolean = false): String {
+            val params = buildList {
+                add("store=$listId")
+                if (inStore) add("inStore=1")
+                if (openCheckout) add("checkout=1")
+            }
+            return "$GROCERIES?${params.joinToString("&")}"
+        }
+
         fun parse(route: String?): DeepLink? = when {
             route == PANTRY_EXPIRING -> Pantry(PantryFilter.NeedsAttention)
 
             route == PANTRY_ADD -> Pantry(PantryFilter.All, openAdd = true)
 
-            route == GROCERIES -> Groceries
+            route == GROCERIES -> Groceries()
+
+            route != null && route.startsWith("$GROCERIES?") -> parseGroceriesQuery(route.substringAfter('?'))
 
             route == PLAN -> Plan
 
@@ -50,6 +71,28 @@ sealed interface DeepLink {
 
             else -> null
         }
+
+        private fun parseGroceriesQuery(query: String): Groceries {
+            val params = query.split('&')
+                .mapNotNull { part ->
+                    val eq = part.indexOf('=')
+                    if (eq <= 0) {
+                        null
+                    } else {
+                        part.substring(0, eq) to decode(part.substring(eq + 1))
+                    }
+                }
+                .toMap()
+            val listId = params["store"]?.trim()?.takeIf { it.isNotEmpty() }
+            val inStore = params["inStore"] == "1" || params["inStore"].equals("true", ignoreCase = true)
+            val openCheckout = params["checkout"] == "1" || params["checkout"].equals("true", ignoreCase = true)
+            val addRaw = params["add"]
+            val items = if (addRaw.isNullOrBlank()) emptyList() else SharedGroceryText.parse(addRaw)
+            return Groceries(listId = listId, inStore = inStore, openCheckout = openCheckout, quickAddItems = items)
+        }
+
+        private fun decode(value: String): String =
+            runCatching { URLDecoder.decode(value, Charsets.UTF_8.name()) }.getOrDefault(value)
     }
 }
 

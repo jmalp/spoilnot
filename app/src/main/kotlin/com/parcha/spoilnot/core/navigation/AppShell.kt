@@ -4,9 +4,15 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -16,6 +22,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -55,6 +64,7 @@ import com.parcha.spoilnot.core.designsystem.component.rememberScreenReaderOn
 import com.parcha.spoilnot.core.designsystem.motion.Motion
 import com.parcha.spoilnot.core.designsystem.motion.StretchOverscrollWarmUp
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.grocery.ui.GroceriesScreen
 import com.parcha.spoilnot.feature.home.ui.HomeNavigation
@@ -67,6 +77,7 @@ import com.parcha.spoilnot.feature.notifications.ui.NotificationExplainer
 import com.parcha.spoilnot.feature.notifications.ui.NotificationSettingsScreen
 import com.parcha.spoilnot.feature.notifications.ui.RemindersViewModel
 import com.parcha.spoilnot.feature.notifications.ui.rememberTurnOnNotifications
+import com.parcha.spoilnot.feature.pantry.domain.PantryFilter
 import com.parcha.spoilnot.feature.pantry.ui.LocalUnits
 import com.parcha.spoilnot.feature.pantry.ui.PantryScreen
 import com.parcha.spoilnot.feature.plan.ui.PlanNavigation
@@ -150,7 +161,9 @@ fun AppShell(
             is DeepLink.Groceries -> {
                 navigator.showRoot(TopLevelDestination.Groceries)
                 shellViewModel.navigated(link)
-                shellViewModel.consume(link)
+                if (link.listId == null && !link.inStore && !link.openCheckout && link.quickAddItems.isEmpty()) {
+                    shellViewModel.consume(link)
+                }
             }
 
             // A link shared from another app opens its preview on the Recipes tab (DESIGN 11.1).
@@ -177,6 +190,7 @@ fun AppShell(
                 navigation = HomeNavigation(
                     openSettings = openSettings,
                     openPantry = { filter -> shellViewModel.open(DeepLink.Pantry(filter)) },
+                    openPantryAdd = { shellViewModel.open(DeepLink.Pantry(PantryFilter.All, openAdd = true)) },
                     openPantryItem = { filter, batchId -> shellViewModel.open(DeepLink.Pantry(filter, batchId)) },
                     openGroceries = { navigator.showRoot(TopLevelDestination.Groceries) },
                     reviewJoinRequests = { navigator.navigate(HouseholdSettingsRoute(navigator.currentTab)) },
@@ -313,6 +327,9 @@ fun AppShell(
         }
     val visibleEntries = navigator.visible(entriesByTab::getValue)
 
+    val bottomCard = remember { BottomCardController() }
+    val onTabRoot = backStacks.getValue(currentTab).size == 1
+
     BoxWithConstraints(modifier.fillMaxSize()) {
         val isExpanded = maxWidth >= ExpandedMinWidth
         CompositionLocalProvider(
@@ -320,6 +337,7 @@ fun AppShell(
             LocalUnits provides session.units,
             LocalCoachMarks provides coachMarks,
             LocalIsExpanded provides isExpanded,
+            LocalBottomCardHost provides if (isExpanded) null else bottomCard,
         ) {
             val reduceMotion = rememberReduceMotion()
             // TalkBack stays on the tour's card while it shows (review A11Y-10). Only with a screen reader on: a finger
@@ -329,11 +347,19 @@ fun AppShell(
                 navigator.selectTab(tab)
                 tourViewModel.on(TourEvent.TabOpened(tab.tourTab()))
             }
+            val activeBottomConfig = if (onTabRoot) bottomCard.configFor(currentTab) else null
             ShellLayout(
                 modifier = Modifier.fillMaxSize(),
                 expanded = isExpanded,
                 hideBehindOverlay = tourStep != null && screenReader,
-                bar = { barModifier -> TabBar(currentTab, barModifier, onSelectTab) },
+                bar = { barModifier ->
+                    TabBar(
+                        currentTab = currentTab,
+                        modifier = barModifier,
+                        bottomConfig = activeBottomConfig,
+                        onSelect = onSelectTab,
+                    )
+                },
                 rail = { railModifier ->
                     TabRail(
                         currentTab = currentTab,
@@ -364,13 +390,15 @@ fun AppShell(
 }
 
 /**
- * The five tabs (DESIGN 6.2), each label on one line (review UX-14). In the 2026-11 look (DESIGN 19.11) the bar is
- * `surfaceContainer` and the current tab's indicator `primaryContainer`.
+ * The unified compact bottom card (Tactile Expressive, DESIGN 6.2 & 19.11): integrates the active tab's contextual
+ * search / quick-add pill + circular `+` button directly above the five tabs inside one rounded-top `surfaceContainer`
+ * card. While the soft keyboard is open, the card rides above the keyboard and hides the tab row for maximum viewport.
  */
 @Composable
 internal fun TabBar(
     currentTab: TopLevelDestination,
     modifier: Modifier = Modifier,
+    bottomConfig: BottomCardConfig? = null,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
     val colors = NavigationBarItemDefaults.colors(
@@ -380,20 +408,45 @@ internal fun TabBar(
         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Box(modifier) {
-        // Drawn first, so the bar's opaque surface covers it (DESIGN 13.1).
+    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val showSearch = bottomConfig != null && !bottomConfig.hidden
+    Box(modifier.imePadding()) {
+        // Drawn first, so the card's opaque surface covers it (DESIGN 13.1).
         StretchOverscrollWarmUp(Modifier.matchParentSize())
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-            TopLevelDestination.entries.forEach { tab ->
-                val selected = tab == currentTab
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelect(tab) },
-                    modifier = Modifier.coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}"),
-                    icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = null) },
-                    label = { TabLabel(stringResource(tab.label)) },
-                    colors = colors,
-                )
+        Surface(
+            modifier = Modifier.fillMaxWidth().testTag("bottom_card"),
+            shape = RoundedCornerShape(topStart = SpoilNotCorners.Highlight, topEnd = SpoilNotCorners.Highlight),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 3.dp,
+            shadowElevation = 6.dp,
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                if (showSearch) {
+                    BottomCardSearchRow(bottomConfig)
+                }
+                if (!imeOpen || !showSearch) {
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp,
+                    ) {
+                        TopLevelDestination.entries.forEach { tab ->
+                            val selected = tab == currentTab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { onSelect(tab) },
+                                modifier = Modifier.coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}"),
+                                icon = {
+                                    Icon(
+                                        if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = { TabLabel(stringResource(tab.label)) },
+                                colors = colors,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

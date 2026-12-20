@@ -127,11 +127,17 @@ fun CookedSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.action_save_leftovers),
-                        style = SpoilNotText.RowTitle,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(R.string.action_save_leftovers),
+                            style = SpoilNotText.RowTitle,
+                        )
+                        Text(
+                            stringResource(R.string.cook_save_leftovers_sub),
+                            style = SpoilNotText.RowSupporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Switch(checked = saveLeftovers, onCheckedChange = null)
                 }
             }

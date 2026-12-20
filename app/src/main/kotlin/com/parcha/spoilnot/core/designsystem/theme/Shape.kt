@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.core.designsystem.theme
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.graphics.Shape
@@ -8,7 +9,7 @@ import androidx.compose.ui.unit.dp
 /** M3 defaults, except cards (medium) at 16 dp per DESIGN 6.4. Bottom sheets use extraLarge (28 dp). */
 internal val SpoilNotShapes = Shapes(medium = RoundedCornerShape(16.dp))
 
-/** Corner sizes of the 2026-11 look (DESIGN 19.3). */
+/** Corner sizes of the Tactile Expressive look (DESIGN 19.3). */
 object SpoilNotCorners {
     /** The outside corners of a group of rows, and a single row on its own. */
     val GroupOuter = 20.dp
@@ -22,7 +23,7 @@ object SpoilNotCorners {
     /** Plain and accent cards. */
     val Card = 24.dp
 
-    /** Highlight cards, sheets and dialogs. */
+    /** Highlight cards, sheets, dialogs, and the unified bottom search card. */
     val Highlight = 28.dp
 
     /** Text fields and pickers. */
@@ -39,8 +40,7 @@ object SpoilNotCorners {
 }
 
 /**
- * The leaf from the app icon (DESIGN 19.3): two opposite corners fully round and the other two at 15%, at any size.
- * It holds a recipe's letter, a step number, an account's initial and the icon of an accent card.
+ * Circular badge shape (Tactile Expressive redesign, DECISIONS): replaces the earlier asymmetric leaf corner badge
+ * everywhere — recipe emblems, step numbers, account initials, accent card icons, and empty states.
  */
-val LeafShape: Shape =
-    RoundedCornerShape(topStartPercent = 50, topEndPercent = 15, bottomEndPercent = 50, bottomStartPercent = 15)
+val LeafShape: Shape = CircleShape

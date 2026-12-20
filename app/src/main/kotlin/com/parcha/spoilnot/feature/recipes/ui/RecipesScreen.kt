@@ -96,6 +96,9 @@ import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.navigation.BottomCardConfig
+import com.parcha.spoilnot.core.navigation.TopLevelDestination
+import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeFilter
@@ -198,6 +201,23 @@ internal fun RecipesTab(
 ) {
     val searchFocus = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
+    val usingBottomCard = rememberUsingBottomCard(
+        tab = TopLevelDestination.Recipes,
+        config = BottomCardConfig(
+            query = state.query.search,
+            onQueryChange = handlers.onSearch,
+            placeholder = stringResource(R.string.recipe_search),
+            clearLabel = stringResource(R.string.action_clear_search),
+            actionLabel = stringResource(R.string.recipe_add),
+            onActionClick = handlers.onAdd,
+            fieldTestTag = "recipe_search",
+            actionTestTag = "fab_add_recipe",
+            actionCoachMark = TourTarget.AddRecipe.key,
+            focusRequester = searchFocus,
+            onFocusChange = { searchFocused = it },
+            hidden = state.boxEmpty,
+        ),
+    )
     TabScaffold(
         title = stringResource(R.string.tab_recipes),
         // How many recipes the box holds (DESIGN 19.7).
@@ -213,7 +233,7 @@ internal fun RecipesTab(
         actions = { if (!state.boxEmpty) SortMenu(state.query.sort, handlers.onSort) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!state.boxEmpty) {
+            if (!state.boxEmpty && !usingBottomCard) {
                 SpoilNotFab(
                     text = stringResource(R.string.recipe_add),
                     icon = Icons.Rounded.Add,
@@ -258,17 +278,19 @@ internal fun RecipesTab(
 
                 else -> {
                     // The page's round search field and the chips on the page (DESIGN 19.10), as on Pantry.
-                    SearchField(
-                        value = state.query.search,
-                        onValueChange = handlers.onSearch,
-                        placeholder = stringResource(R.string.recipe_search),
-                        clearLabel = stringResource(R.string.action_clear_search),
-                        modifier = Modifier
-                            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                            .focusRequester(searchFocus)
-                            .onFocusChanged { searchFocused = it.hasFocus }
-                            .testTag("recipe_search"),
-                    )
+                    if (!usingBottomCard) {
+                        SearchField(
+                            value = state.query.search,
+                            onValueChange = handlers.onSearch,
+                            placeholder = stringResource(R.string.recipe_search),
+                            clearLabel = stringResource(R.string.action_clear_search),
+                            modifier = Modifier
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                                .focusRequester(searchFocus)
+                                .onFocusChanged { searchFocused = it.hasFocus }
+                                .testTag("recipe_search"),
+                        )
+                    }
                     FilterRow(state.query.filter, state.tags, handlers.onFilter)
                     if (state.recipes.isEmpty()) {
                         Text(

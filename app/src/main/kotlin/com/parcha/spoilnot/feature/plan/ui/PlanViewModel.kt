@@ -33,6 +33,7 @@ import com.parcha.spoilnot.feature.plan.domain.MealTemplate
 import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.plan.domain.PlanDay
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
+import com.parcha.spoilnot.feature.plan.domain.RescueWeekPlanner
 import com.parcha.spoilnot.feature.recipes.domain.CookLine
 import com.parcha.spoilnot.feature.recipes.domain.Cooking
 import com.parcha.spoilnot.feature.recipes.domain.GroceryCandidate
@@ -90,7 +91,7 @@ class PlanViewModel @Inject constructor(
     private val service: MealPlanService,
     private val recipeService: RecipeService,
     preferences: AppPreferences,
-    clock: Clock,
+    private val clock: Clock,
     private val words: RecipeWords,
 ) : ViewModel() {
     data class UiState(
@@ -415,6 +416,37 @@ class PlanViewModel @Inject constructor(
     fun clearWeek() = act { hid, actor ->
         val undo = service.clear(hid, actor, state.value.days.flatMap { it.meals }) ?: return@act
         _messages.send(UiMessage(R.string.plan_cleared, null, undo))
+    }
+
+    /**
+     * One-tap Rescue Week auto-fill: fills open dinner slots from today forward with saved recipes that rescue
+     * expiring pantry stock first, then highest pantry stock match, with a single Undo.
+     */
+    fun autoFillRescueWeek() {
+        val shown = state.value
+        if (shown.loading) return
+        act { hid, actor ->
+            val pantrySnapshot = withTimeoutOrNull(COPY_WAIT_MS) {
+                runCatching { pantryData.first() }.getOrNull()
+            } ?: EMPTY_PANTRY
+            val today = LocalDate.now(clock)
+            val planned = RescueWeekPlanner.plan(shown.days, shown.recipes, pantrySnapshot, today)
+            if (planned.isEmpty()) {
+                _messages.send(UiMessage(R.string.plan_rescue_none))
+                return@act
+            }
+            val existing = shown.days.flatMap { it.meals }
+            val result = service.addRecipes(
+                householdId = hid,
+                actor = actor,
+                assignments = planned.map { it.date to it.recipe },
+                slot = MealSlot.Dinner,
+                existing = existing,
+            )
+            if (result != null) {
+                _messages.send(UiMessage.plural(R.plurals.plan_rescue_filled, result.first, result.second))
+            }
+        }
     }
 
     fun chooseList(listId: String) {

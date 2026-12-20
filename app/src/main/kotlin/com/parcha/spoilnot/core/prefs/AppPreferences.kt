@@ -106,6 +106,44 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
     private val skippedGroceryKeysKey = stringSetPreferencesKey("skipped_grocery_keys")
     private val weekStartKey = stringPreferencesKey("week_start")
     private val selectedGroceryListIdKey = stringPreferencesKey("selected_grocery_list_id")
+    private val autoGeofenceKey = booleanPreferencesKey("auto_geofence")
+    private val autoExitUnpackKey = booleanPreferencesKey("auto_exit_unpack")
+    private val autoRouteStoreKey = booleanPreferencesKey("auto_route_store")
+    private val autoFreezeThawExpiryKey = booleanPreferencesKey("auto_freeze_thaw_expiry")
+    private val quietBestBeforeKey = booleanPreferencesKey("quiet_best_before")
+    private val actionableNotificationsKey = booleanPreferencesKey("actionable_notifications")
+
+    /** Smart automations on this phone (all $0 on-device, toggleable in Settings). */
+    val autoGeofence: Flow<Boolean> = context.dataStore.data.map { it[autoGeofenceKey] != false }
+    val autoExitUnpack: Flow<Boolean> = context.dataStore.data.map { it[autoExitUnpackKey] != false }
+    val autoRouteStore: Flow<Boolean> = context.dataStore.data.map { it[autoRouteStoreKey] != false }
+    val autoFreezeThawExpiry: Flow<Boolean> = context.dataStore.data.map { it[autoFreezeThawExpiryKey] != false }
+    val quietBestBefore: Flow<Boolean> = context.dataStore.data.map { it[quietBestBeforeKey] == true }
+    val actionableNotifications: Flow<Boolean> = context.dataStore.data.map { it[actionableNotificationsKey] != false }
+
+    suspend fun setAutoGeofence(enabled: Boolean) {
+        context.dataStore.edit { it[autoGeofenceKey] = enabled }
+    }
+
+    suspend fun setAutoExitUnpack(enabled: Boolean) {
+        context.dataStore.edit { it[autoExitUnpackKey] = enabled }
+    }
+
+    suspend fun setAutoRouteStore(enabled: Boolean) {
+        context.dataStore.edit { it[autoRouteStoreKey] = enabled }
+    }
+
+    suspend fun setAutoFreezeThawExpiry(enabled: Boolean) {
+        context.dataStore.edit { it[autoFreezeThawExpiryKey] = enabled }
+    }
+
+    suspend fun setQuietBestBefore(enabled: Boolean) {
+        context.dataStore.edit { it[quietBestBeforeKey] = enabled }
+    }
+
+    suspend fun setActionableNotifications(enabled: Boolean) {
+        context.dataStore.edit { it[actionableNotificationsKey] = enabled }
+    }
 
     /** First day of each week in Plan; Auto follows the device's locale. */
     val weekStart: Flow<WeekStart> = context.dataStore.data.map { WeekStart.fromWire(it[weekStartKey]) }

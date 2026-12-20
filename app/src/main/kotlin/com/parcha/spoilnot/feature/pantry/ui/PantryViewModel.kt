@@ -8,6 +8,7 @@ import com.parcha.spoilnot.core.coroutines.retryLoading
 import com.parcha.spoilnot.core.error.AppError
 import com.parcha.spoilnot.core.navigation.DeepLink
 import com.parcha.spoilnot.core.navigation.DeepLinkRouter
+import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
@@ -86,6 +87,7 @@ class PantryViewModel @Inject constructor(
     private val service: PantryService,
     private val grocery: GroceryRepository,
     private val groceryService: GroceryService,
+    private val preferences: AppPreferences,
     clock: Clock,
     private val deepLinks: DeepLinkRouter,
 ) : ViewModel() {
@@ -109,6 +111,10 @@ class PantryViewModel @Inject constructor(
         val groceryLists: List<GroceryList> = emptyList(),
         /** Custom storage locations defined on the household doc (up to 6). */
         val customLocations: List<String> = emptyList(),
+        /** Quiet best-before staples automation toggle. */
+        val quietBestBefore: Boolean = true,
+        /** Freeze (+90d) / Thaw (+3d) auto-expiry automation toggle. */
+        val autoFreezeThawExpiry: Boolean = true,
         /** The pantry failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     )
@@ -208,6 +214,9 @@ class PantryViewModel @Inject constructor(
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
         .combine(cachedLists) { s, lists -> s.copy(groceryLists = lists) }
         .combine(customLocations) { s, locs -> s.copy(customLocations = locs) }
+        .combine(
+            combine(preferences.quietBestBefore, preferences.autoFreezeThawExpiry) { q, a -> q to a },
+        ) { s, (quiet, autoExp) -> s.copy(quietBestBefore = quiet, autoFreezeThawExpiry = autoExp) }
         .onEach { s -> s.edit?.removedBy?.let { closeRemoved(s.edit.base, it, s.memberNames) } }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
@@ -345,15 +354,26 @@ class PantryViewModel @Inject constructor(
 
     fun bulkMoveToFreezer(batches: List<StockBatch>, freezerLabel: String) = act { hid, actor ->
         val movable = batches.filter { it.location != Location.Freezer }
-        service.moveAll(hid, actor, movable, Location.Freezer)?.let { undo ->
-            _messages.send(
-                UiMessage(
-                    text = R.plurals.undo_moved_bulk,
-                    args = listOf(movable.size.toString(), freezerLabel),
-                    undo = undo,
-                    count = movable.size,
-                ),
-            )
+        val autoExpiry = preferences.autoFreezeThawExpiry.first()
+        service.moveAll(hid, actor, movable, Location.Freezer, autoExpiry = autoExpiry)?.let { undo ->
+            if (autoExpiry) {
+                _messages.send(
+                    UiMessage(
+                        text = R.string.pantry_bulk_frozen_expiry,
+                        args = listOf(movable.size.toString()),
+                        undo = undo,
+                    ),
+                )
+            } else {
+                _messages.send(
+                    UiMessage(
+                        text = R.plurals.undo_moved_bulk,
+                        args = listOf(movable.size.toString(), freezerLabel),
+                        undo = undo,
+                        count = movable.size,
+                    ),
+                )
+            }
         }
     }
 
@@ -426,9 +446,19 @@ class PantryViewModel @Inject constructor(
         expiryDate: LocalDate? = batch.expiryDate,
         locationLabel: String? = null,
     ) = act { hid, actor ->
+        val expiryChanged = expiryDate != batch.expiryDate
         service.move(hid, actor, batch, location, quantity, expiryDate)?.let { undo ->
             if (locationLabel != null) {
-                _messages.send(UiMessage(R.string.undo_moved, listOf(batch.productName, locationLabel), undo = undo))
+                val msg = when {
+                    expiryChanged && location == Location.Freezer && batch.location != Location.Freezer ->
+                        UiMessage(R.string.pantry_auto_frozen_expiry, batch.productName, undo)
+
+                    expiryChanged && batch.location == Location.Freezer && location == Location.Fridge ->
+                        UiMessage(R.string.pantry_auto_thawed_expiry, batch.productName, undo)
+
+                    else -> UiMessage(R.string.undo_moved, listOf(batch.productName, locationLabel), undo = undo)
+                }
+                _messages.send(msg)
             }
         }
     }

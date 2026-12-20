@@ -6,15 +6,32 @@ import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
+/** Saved GPS geofence for a store-linked grocery list (on-device $0 geofencing). */
+data class StoreLocation(
+    val address: String = "",
+    val lat: Double,
+    val lng: Double,
+    val radiusMeters: Int = DEFAULT_RADIUS_METERS,
+    val autoInStore: Boolean = true,
+    val exitUnpack: Boolean = true,
+) {
+    companion object {
+        const val DEFAULT_RADIUS_METERS = 120
+        const val MIN_RADIUS_METERS = 50
+        const val MAX_RADIUS_METERS = 1000
+    }
+}
+
 /**
  * households/{hid}/groceryLists/{listId} (DESIGN 8.2). [aisleOrder]: the aisles in this list's store order, learned
- * from check-offs (after v1, DESIGN 5.3).
+ * from check-offs (after v1, DESIGN 5.3). [storeLocation]: optional GPS geofence for Auto In-Store Mode.
  */
 data class GroceryList(
     val id: String,
     val name: String,
     val isDefault: Boolean,
     val aisleOrder: List<Category> = emptyList(),
+    val storeLocation: StoreLocation? = null,
 )
 
 enum class ItemSource(val wire: String) {
@@ -75,6 +92,9 @@ sealed interface GroceryChange : HouseholdChange {
 
     /** The store order learned from check-offs (DESIGN 5.3). */
     data class SetAisleOrder(val listId: String, val order: List<Category>) : GroceryChange
+
+    /** Sets or clears a store geofence for Auto In-Store Mode on arrival. */
+    data class SetStoreLocation(val listId: String, val storeLocation: StoreLocation?) : GroceryChange
 
     data class DeleteList(val listId: String) : GroceryChange
 
