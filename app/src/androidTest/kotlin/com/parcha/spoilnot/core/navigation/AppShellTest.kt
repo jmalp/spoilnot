@@ -1,5 +1,7 @@
 package com.parcha.spoilnot.core.navigation
 
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -8,6 +10,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.parcha.spoilnot.EmulatorSupport
@@ -43,16 +47,28 @@ class AppShellTest {
     // A tab label also appears as the screen title, so match the selectable bar item.
     private fun tab(id: Int) = compose.onNode(hasText(str(id)) and isSelectable())
 
+    /**
+     * The shell in a wide window, a tablet in landscape, with the navigation rail beside every screen. A phone shows its
+     * tab bar only at a tab's root (`AppShell`, since 2026-12-21), so only the rail can leave a tab while a screen is
+     * open on it.
+     */
+    private fun setWideContent() = compose.setContent {
+        DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(1280.dp, 800.dp))) {
+            SpoilNotTheme { AppShell(session) }
+        }
+    }
+
     @Test
     fun showsFiveTabsAndStartsOnHome() {
         compose.setContent { SpoilNotTheme { AppShell(session) } }
 
+        // A phone's bar calls Groceries "Shop" (since 2026-12-21); the rail keeps "Groceries".
         listOf(
             R.string.tab_home,
             R.string.tab_pantry,
             R.string.tab_plan,
             R.string.tab_recipes,
-            R.string.tab_groceries,
+            R.string.tab_shop,
         ).forEach {
             tab(it).assertIsDisplayed()
         }
@@ -68,7 +84,7 @@ class AppShellTest {
             R.string.tab_pantry to "screen_pantry",
             R.string.tab_plan to "screen_plan",
             R.string.tab_recipes to "screen_recipes",
-            R.string.tab_groceries to "screen_groceries",
+            R.string.tab_shop to "screen_groceries",
             R.string.tab_home to "screen_home",
         ).forEach { (label, screen) ->
             tab(label).performClick()
@@ -78,7 +94,7 @@ class AppShellTest {
 
     @Test
     fun eachTabKeepsItsBackStack() {
-        compose.setContent { SpoilNotTheme { AppShell(session) } }
+        setWideContent()
 
         // A screen pushed on Recipes (New recipe) is still there after visiting another tab.
         tab(R.string.tab_recipes).performClick()
@@ -98,7 +114,7 @@ class AppShellTest {
 
     @Test
     fun settingsClosesWhenItsTabIsLeft() {
-        compose.setContent { SpoilNotTheme { AppShell(session) } }
+        setWideContent()
 
         tab(R.string.tab_pantry).performClick()
         compose.onNodeWithContentDescription(str(R.string.open_settings)).performClick()

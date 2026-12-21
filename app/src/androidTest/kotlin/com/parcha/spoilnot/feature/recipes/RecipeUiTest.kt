@@ -132,8 +132,8 @@ class RecipeUiTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitTag("screen_home")
         compose.onNode(hasText(str(R.string.tab_recipes)) and isSelectable()).performClick()
-        awaitTag("fab_add_recipe").performClick()
-        awaitTag("add_recipe_manual").performClick()
+        // A new household's box is empty, so it shows its three ways to add a recipe instead of the + (DESIGN 5.5).
+        awaitTag("empty_recipes_manual").performClick()
 
         awaitTag("recipe_field_title").performTextInput("Test flatbread")
         compose.onNodeWithTag("recipe_field_servings").performTextInput("2")
@@ -141,7 +141,8 @@ class RecipeUiTest {
             "recipe_field_ingredients",
         ).performScrollTo().performTextInput("Dough:\n2 cups flour\n1 tsp salt")
         compose.onNodeWithTag("recipe_field_steps").performScrollTo().performTextInput("Mix.\nRest.\nBake.")
-        compose.onNodeWithTag("recipe_save").performScrollTo().performClick()
+        // Save is in the bar under the form, always on screen.
+        compose.onNodeWithTag("recipe_save").performClick()
 
         awaitTag("screen_recipe_detail")
         compose.waitUntilAtLeastOneExists(hasText("2 cups flour"), 10_000)
@@ -157,9 +158,10 @@ class RecipeUiTest {
 
         awaitTag("recipe_cook").performClick()
         awaitTag("screen_cook_mode")
-        compose.onNodeWithText(str(R.string.recipe_step_of, 1, 3)).assertExists()
+        // The step chip shows "1 / 3" and is read as "Step 1 of 3".
+        compose.onNode(hasContentDescription(str(R.string.recipe_step_of, 1, 3))).assertExists()
         awaitTag("cook_next").performClick()
-        compose.waitUntilAtLeastOneExists(hasText(str(R.string.recipe_step_of, 2, 3)), 5_000)
+        compose.waitUntilAtLeastOneExists(hasContentDescription(str(R.string.recipe_step_of, 2, 3)), 5_000)
     }
 
     /** One rule for confirmations (after v1, R13, DESIGN 6.1): Delete recipe deletes at once and offers Undo. */
@@ -168,11 +170,12 @@ class RecipeUiTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitTag("screen_home")
         compose.onNode(hasText(str(R.string.tab_recipes)) and isSelectable()).performClick()
-        awaitTag("fab_add_recipe").performClick()
-        awaitTag("add_recipe_manual").performClick()
+        // A new household's box is empty, so it shows its three ways to add a recipe instead of the + (DESIGN 5.5).
+        awaitTag("empty_recipes_manual").performClick()
         awaitTag("recipe_field_title").performTextInput("Test soup")
         compose.onNodeWithTag("recipe_field_steps").performScrollTo().performTextInput("Heat.")
-        compose.onNodeWithTag("recipe_save").performScrollTo().performClick()
+        // Save is in the bar under the form, always on screen.
+        compose.onNodeWithTag("recipe_save").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test soup"), 10_000)
 
         awaitTag("recipe_more").performClick()

@@ -397,7 +397,12 @@ private fun StorageLocationsCard(
                         enabled = !busy && input.isNotBlank(),
                         modifier = Modifier.padding(top = 24.dp).heightIn(min = 48.dp).testTag("button_add_location"),
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        // Its only content is the icon, so the icon names it (DESIGN 6.8).
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.household_locations_add),
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             }

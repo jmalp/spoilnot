@@ -692,7 +692,8 @@ its Home Screen, and three accounts are ready.
       expiring/expired row, `⋮` > *Still good (+3 days)* extends the expiry by 3 days with Undo. Long-press a row (or
       `⋮` > *Select*), select two rows, run *Used up*, *Move to Freezer* or *Throw away*: one Undo restores all. In
       Settings > Household > *Storage locations*, add "Garage Freezer" (up to 6): it syncs to the other phone and shows
-      in Pantry filters, Add/Edit/Move and Add to pantry.
+      in Pantry filters, Add/Edit/Move and Add to pantry. With TalkBack on, the + beside the field reads "Add
+      location, button" (Android, 2026-12-21).
     - **Recipes & Cook Mode:** on Recipes tap *Ready to cook* and *Uses expiring*: recipes sort by % in stock with
       "Ready to cook" / "Missing N items" / "Uses N expiring". Open a recipe: tap ingredients to check them off with
       strikethrough; tap the cart icon on a missing ingredient to add it to the grocery list with Undo. Start Cook mode
