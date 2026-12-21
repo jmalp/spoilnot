@@ -1,8 +1,13 @@
 package com.parcha.spoilnot.core.navigation
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -35,10 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.PillField
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -112,6 +121,14 @@ fun rememberUsingBottomCard(tab: TopLevelDestination, config: BottomCardConfig?)
 /** Integrated Search / Quick-Add pill and circular `+` button inside the unified compact bottom card. */
 @Composable
 internal fun BottomCardSearchRow(config: BottomCardConfig, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val voiceUnavailable = stringResource(R.string.voice_not_supported)
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+            if (!spoken.isNullOrEmpty()) config.onQueryChange(spoken)
+        }
+    }
     Column(modifier.fillMaxWidth()) {
         if (config.suggestions.isNotEmpty() && config.query.isNotBlank()) {
             Row(
@@ -148,7 +165,7 @@ internal fun BottomCardSearchRow(config: BottomCardConfig, modifier: Modifier = 
                 onValueChange = config.onQueryChange,
                 placeholder = config.placeholder,
                 leadingIcon = if (config.isQuickAdd) Icons.Rounded.Bolt else Icons.Rounded.Search,
-                containerColor = SpoilNotSurfaces.current.page,
+                containerColor = SpoilNotSurfaces.current.row,
                 keyboardOptions = KeyboardOptions(
                     capitalization = if (config.isQuickAdd) {
                         KeyboardCapitalization.Words
@@ -172,7 +189,26 @@ internal fun BottomCardSearchRow(config: BottomCardConfig, modifier: Modifier = 
                         )
                     }
                 } else {
-                    Box(Modifier.size(48.dp))
+                    IconButton(
+                        onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(
+                                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                                )
+                            }
+                            runCatching { voiceLauncher.launch(intent) }.onFailure {
+                                Toast.makeText(context, voiceUnavailable, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.testTag("bottom_card_mic"),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Mic,
+                            contentDescription = stringResource(R.string.voice_quick_add),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 

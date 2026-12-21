@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +38,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -50,8 +51,7 @@ import com.parcha.spoilnot.core.designsystem.component.AccentCard
 import com.parcha.spoilnot.core.designsystem.component.LeafBadge
 import com.parcha.spoilnot.core.designsystem.component.PlainCard
 import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
-import com.parcha.spoilnot.core.designsystem.component.isLargeText
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
+import com.parcha.spoilnot.core.designsystem.component.WavyProgressBar
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
@@ -132,7 +132,7 @@ internal fun InsightsContent(
                     style = SpoilNotText.RowSupporting,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ReasonBars(rescuedProducts)
+                TopRescuedList(rescuedProducts)
             }
         }
         if (summary.thrownByCategory.isNotEmpty() || repeatProducts.isNotEmpty()) {
@@ -168,10 +168,8 @@ internal fun InsightsContent(
 }
 
 /**
- * This month on `primary` (DESIGN 19.8), like Home's card: the percentage used in [SpoilNotText.HeroNumber], the
- * counts as a legend, the ring at the end and the friendly sentence under them. TalkBack reads the title, the ring's
- * sentence and the friendly one; the numbers written out aren't read again (review A11Y-07). From 1.5× text the ring
- * goes under the numbers.
+ * Monthly goal progress (Tactile Mobile): crisp white outlined card with wavy goal progress toward 85%,
+ * cross-referencing the live green score card on Home rather than duplicating it.
  */
 @Composable
 private fun MonthCard(summary: InsightsSummary) {
@@ -183,68 +181,86 @@ private fun MonthCard(summary: InsightsSummary) {
         stringResource(R.string.insights_ring_description, month.used, month.thrownTotal, percent(share))
     }
     val colors = MaterialTheme.colorScheme
-    Surface(
-        Modifier.fillMaxWidth().testTag("card_insights_month"),
-        shape = RoundedCornerShape(SpoilNotCorners.Highlight),
-        color = colors.primary,
-        contentColor = colors.onPrimary,
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val numbers = @Composable {
-                Column {
-                    // onPrimary, not primaryContainer: that is under 4.5:1 on four light themes' primary (19.8).
-                    Text(
-                        stringResource(R.string.insights_card_title),
-                        style = SpoilNotText.RowSupporting,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    if (share != null) {
-                        Column(Modifier.clearAndSetSemantics { }) {
-                            Text(
-                                stringResource(R.string.insights_percent, percent(share)),
-                                style = SpoilNotText.HeroNumber,
-                            )
-                            OnPrimaryLegend(month.used, month.thrownTotal)
-                        }
-                    }
-                }
-            }
-            val ring = @Composable {
-                UsageRing(
-                    used = month.used,
-                    thrown = month.thrownTotal,
-                    centerText = "",
-                    description = description,
-                    size = 112.dp,
-                    colors = UsageRingColors.onPrimary(),
-                )
-            }
-            if (isLargeText()) {
-                numbers()
-                ring()
-            } else {
-                // With nothing counted the title alone sits at the top, not in the middle beside the ring.
-                Row(
-                    verticalAlignment = if (share == null) Alignment.Top else Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Box(Modifier.weight(1f)) { numbers() }
-                    ring()
-                }
-            }
+    val ratioLabel = if (share == null) {
+        "— / 85%"
+    } else {
+        stringResource(R.string.insights_goal_ratio, percent(share), 85)
+    }
+    PlainCard(Modifier.testTag("card_insights_month")) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
-                moodText(summary.mood),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                stringResource(R.string.insights_goal_title),
+                style = SpoilNotText.SectionTitle,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            summary.wasteComparison?.let { cmp ->
-                WasteComparisonLine(cmp, summary.current.month)
-            }
-            if (month.usedRescued > 0) {
+            Text(
+                ratioLabel,
+                style = SpoilNotText.SectionTitle.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.primary,
+            )
+        }
+        WavyProgressBar(
+            progress = if (share == null) 0f else (share / 0.85f).coerceIn(0f, 1f),
+            color = colors.primary,
+            trackColor = colors.primaryContainer,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+        )
+        Text(
+            stringResource(R.string.insights_goal_home_hint),
+            style = SpoilNotText.RowSupporting,
+            color = colors.onSurfaceVariant,
+        )
+        Text(
+            moodText(summary.mood),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        summary.wasteComparison?.let { cmp ->
+            WasteComparisonLine(cmp, summary.current.month)
+        }
+        if (month.usedRescued > 0) {
+            Text(
+                pluralStringResource(R.plurals.insights_rescued_in_time, month.usedRescued, month.usedRescued),
+                style = SpoilNotText.RowSupporting,
+                color = colors.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("insights_rescued"),
+            )
+        }
+    }
+}
+
+/** Positive trophy rows for items rescued within 3 days of expiring (Tactile Mobile). */
+@Composable
+private fun TopRescuedList(items: List<Pair<String, Int>>) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.forEach { (name, count) ->
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = colors.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Text(name, style = SpoilNotText.RowTitle, modifier = Modifier.weight(1f))
                 Text(
-                    pluralStringResource(R.plurals.insights_rescued_in_time, month.usedRescued, month.usedRescued),
-                    style = SpoilNotText.RowSupporting,
-                    modifier = Modifier.testTag("insights_rescued"),
+                    stringResource(R.string.insights_rescued_times, count),
+                    style = SpoilNotText.RowSupporting.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.primary,
                 )
             }
         }

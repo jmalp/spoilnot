@@ -374,12 +374,14 @@ fun AppShell(
                 expanded = isExpanded,
                 hideBehindOverlay = tourStep != null && screenReader,
                 bar = { barModifier ->
-                    TabBar(
-                        currentTab = currentTab,
-                        modifier = barModifier,
-                        bottomConfig = activeBottomConfig,
-                        onSelect = onSelectTab,
-                    )
+                    if (onTabRoot) {
+                        TabBar(
+                            currentTab = currentTab,
+                            modifier = barModifier,
+                            bottomConfig = activeBottomConfig,
+                            onSelect = onSelectTab,
+                        )
+                    }
                 },
                 rail = { railModifier ->
                     TabRail(
@@ -480,7 +482,14 @@ internal fun TabBar(
                                         contentDescription = null,
                                     )
                                 },
-                                label = { TabLabel(stringResource(tab.label)) },
+                                label = {
+                                    val labelRes = if (tab == TopLevelDestination.Groceries) {
+                                        R.string.tab_shop
+                                    } else {
+                                        tab.label
+                                    }
+                                    TabLabel(stringResource(labelRes))
+                                },
                                 colors = colors,
                             )
                         }

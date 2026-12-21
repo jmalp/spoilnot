@@ -1,11 +1,13 @@
 package com.parcha.spoilnot.core.designsystem.component
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -51,7 +54,12 @@ fun RoundIconButton(
 ) {
     FilledIconButton(
         onClick = onClick,
-        modifier = modifier.size(48.dp),
+        modifier = modifier
+            .size(48.dp)
+            .border(
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+                CircleShape,
+            ),
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = SpoilNotSurfaces.current.row,
@@ -89,34 +97,34 @@ fun PushedScaffold(
         snackbarHost = snackbarHost,
         bottomBar = bottomBar,
         topBar = {
-            Column(
+            Row(
                 Modifier
+                    .fillMaxWidth()
                     .background(page)
                     .windowInsetsPadding(
                         WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     )
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    BackButton(onBack)
-                    Spacer(Modifier.weight(1f))
-                    actions()
-                }
-                if (eyebrow != null) {
+                BackButton(onBack)
+                Column(Modifier.weight(1f)) {
+                    if (eyebrow != null) {
+                        Text(
+                            eyebrow,
+                            style = SpoilNotText.ScreenEyebrow.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("screen_eyebrow"),
+                        )
+                    }
                     Text(
-                        eyebrow,
-                        style = SpoilNotText.ScreenEyebrow,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp).testTag("screen_eyebrow"),
+                        title,
+                        style = SpoilNotText.ScreenTitle,
+                        modifier = Modifier.semantics { heading() },
                     )
                 }
-                Text(
-                    title,
-                    style = SpoilNotText.ScreenTitle,
-                    modifier = Modifier
-                        .padding(start = 8.dp, end = 8.dp, top = if (eyebrow != null) 0.dp else 8.dp)
-                        .semantics { heading() },
-                )
+                actions()
             }
         },
     ) { padding -> CenteredContent(padding, content) }

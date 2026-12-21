@@ -96,14 +96,12 @@ class RecipesViewModel @Inject constructor(
         }
     }
 
-    /** Pantry is observed only while a stock-aware filter chip is active (keeps normal browsing zero-read). */
+    /** Pantry is observed from local cache so every recipe card can show Ready to cook / Missing N items. */
     private val stockMatchState = combine(
         householdId,
-        query.map { it.filter == RecipeFilter.ReadyToCook || it.filter == RecipeFilter.UsesExpiring }
-            .distinctUntilChanged(),
         todayFlow(clock),
-    ) { hid, needed, today -> Triple(hid, needed, today) }.flatMapLatest { (hid, needed, today) ->
-        if (hid == null || !needed) {
+    ) { hid, today -> hid to today }.flatMapLatest { (hid, today) ->
+        if (hid == null) {
             flowOf<Pair<PantryData?, LocalDate>>(null to today)
         } else {
             pantry.observe(hid)

@@ -95,11 +95,13 @@ class RecipeDetailViewModel @AssistedInject constructor(
         val missingIndices: Set<Int> = emptySet(),
         /** Indices of ingredients already added to the grocery list during this visit. */
         val addedIndices: Set<Int> = emptySet(),
+        /** Store name each added ingredient index was routed to (for "✓ Trader Joe's" badge). */
+        val addedStores: Map<Int, String> = emptyMap(),
     )
 
     private val householdId = session.session.map { (it as? Session.InHousehold)?.householdId }.distinctUntilChanged()
 
-    private val addedIndices = MutableStateFlow<Set<Int>>(emptySet())
+    private val addedStores = MutableStateFlow<Map<Int, String>>(emptyMap())
 
     private val pantryFlow = householdId.flatMapLatest { hid ->
         if (hid == null) {
@@ -112,7 +114,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
         }
     }
 
-    val state: StateFlow<UiState> = combine(store.box, pantryFlow, addedIndices) { box, pantryData, added ->
+    val state: StateFlow<UiState> = combine(store.box, pantryFlow, addedStores) { box, pantryData, stores ->
         if (box == null) {
             UiState()
         } else {
@@ -125,7 +127,13 @@ class RecipeDetailViewModel @AssistedInject constructor(
             } else {
                 emptySet()
             }
-            UiState(loading = false, recipe = recipe, missingIndices = missing, addedIndices = added)
+            UiState(
+                loading = false,
+                recipe = recipe,
+                missingIndices = missing,
+                addedIndices = stores.keys,
+                addedStores = stores,
+            )
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -346,7 +354,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
             val routed = preferredList != null && preferredList.id != defaultList.id
             val added = service.addSingleIngredient(hid, actor, list.id, recipe, candidate, pantryData, list.name)
                 ?: return@act
-            addedIndices.value = addedIndices.value + index
+            addedStores.value = addedStores.value + (index to list.name)
             val msgRes = if (routed) R.string.grocery_auto_routed else R.string.recipe_added_ingredient_to_list
             show(UiMessage(msgRes, listOf(added.first, list.name), added.second))
         }

@@ -8,8 +8,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.parcha.spoilnot.core.navigation.ShellLayout
-import com.parcha.spoilnot.core.navigation.TabBar
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.household.domain.Role
@@ -18,7 +16,7 @@ import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
 import com.parcha.spoilnot.feature.recipes.domain.recipe
 import com.parcha.spoilnot.testing.Screenshots
-import com.parcha.spoilnot.testing.setThemed
+import com.parcha.spoilnot.testing.setTabShell
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Rule
@@ -51,15 +49,13 @@ class PlanScreenshotTest(private val dark: Boolean, private val fontScale: Float
     private val handlers = PlanHandlers({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
 
     private fun tab(state: PlanViewModel.UiState) {
-        compose.setThemed(dark, fontScale) {
-            ShellLayout(bar = { TabBar(TopLevelDestination.Plan, it) {} }) {
-                PlanTab(
-                    state = state,
-                    snackbar = remember { SnackbarHostState() },
-                    onOpenSettings = {},
-                    handlers = handlers,
-                )
-            }
+        compose.setTabShell(dark, fontScale, TopLevelDestination.Plan) {
+            PlanTab(
+                state = state,
+                snackbar = remember { SnackbarHostState() },
+                onOpenSettings = {},
+                handlers = handlers,
+            )
         }
     }
 
@@ -75,7 +71,7 @@ class PlanScreenshotTest(private val dark: Boolean, private val fontScale: Float
             planned("m5", 28, MealSlot.Dinner, "Old soup", "gone", 3, emptyList()),
         )
         tab(weekState(meals))
-        compose.onNodeWithText("This week").assertIsDisplayed()
+        compose.onNodeWithText("This week", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("plan_day_2026-10-27").assertIsDisplayed()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("plan_week", dark, fontScale))
     }

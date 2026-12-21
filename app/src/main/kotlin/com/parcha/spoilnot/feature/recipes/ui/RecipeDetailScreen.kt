@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Language
@@ -76,6 +79,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +92,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.BackButton
-import com.parcha.spoilnot.core.designsystem.component.BottomActionBar
 import com.parcha.spoilnot.core.designsystem.component.CircularCheckbox
 import com.parcha.spoilnot.core.designsystem.component.CountStepper
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
@@ -106,6 +109,8 @@ import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
 import com.parcha.spoilnot.core.designsystem.theme.LeafShape
+import com.parcha.spoilnot.core.designsystem.theme.STATUS_TINT_ALPHA
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
@@ -148,9 +153,21 @@ fun RecipeDetailScreen(
         modifier = modifier.testTag("screen_recipe_detail"),
         containerColor = SpoilNotSurfaces.current.page,
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
-        // In a bar under the content, not floating (after v1, UX-12): the floating Cook button covered I cooked this.
         bottomBar = {
-            if (recipe != null && recipe.content.steps.isNotEmpty()) StartCookingBar { onCook(servings) }
+            if (recipe != null) {
+                StartCookingBar(
+                    onClick = if (recipe.content.steps.isNotEmpty()) {
+                        { onCook(servings) }
+                    } else {
+                        null
+                    },
+                    onCooked = if (recipe.content.ingredients.isNotEmpty()) {
+                        { viewModel.openCookSheet(Scaling.factor(recipe.content.servings, servings)) }
+                    } else {
+                        null
+                    },
+                )
+            }
         },
         // The picture runs under the status bar; the round buttons sit below it.
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
@@ -179,9 +196,11 @@ fun RecipeDetailScreen(
                         onOpenOriginal = { url -> openOriginal(context, url) },
                         missingIndices = state.missingIndices,
                         addedIndices = state.addedIndices,
+                        addedStores = state.addedStores,
                         onAddSingleIngredient = { index ->
                             viewModel.addSingleIngredient(index, Scaling.factor(recipe.content.servings, servings))
                         },
+                        showCookedInline = false,
                     )
                 }
                 // Back, the star, Edit and ⋮ stay over the picture and the page while it scrolls (DESIGN 19.7).
@@ -290,7 +309,9 @@ internal fun RecipeBody(
     onCooked: (Double) -> Unit = {},
     missingIndices: Set<Int> = emptySet(),
     addedIndices: Set<Int> = emptySet(),
+    addedStores: Map<Int, String> = emptyMap(),
     onAddSingleIngredient: ((Int) -> Unit)? = null,
+    showCookedInline: Boolean = true,
 ) {
     val c = recipe.content
     val factor = Scaling.factor(c.servings, servings)
@@ -345,6 +366,30 @@ internal fun RecipeBody(
                     durationText(c.totalMinutes)?.let { time ->
                         InfoPill(stringResource(R.string.recipe_total_time, time), Icons.Rounded.Schedule)
                     }
+                    if (c.ingredients.isNotEmpty()) {
+                        val inPantry = (c.ingredients.size - missingIndices.size).coerceAtLeast(0)
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Row(
+                                Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    stringResource(R.string.recipe_in_pantry_pill, inPantry, c.ingredients.size),
+                                    style = SpoilNotText.ButtonMedium,
+                                )
+                            }
+                        }
+                    }
                     // One servings control (after v1, R9): the pill only when there is no stepper to show the number.
                     val stepper = c.ingredients.isNotEmpty() && c.servings != null && servings != null
                     if (!stepper) servingsLabel(c.servings, c.servingsText)?.let { InfoPill(it, Icons.Rounded.People) }
@@ -381,9 +426,17 @@ internal fun RecipeBody(
                         checked = checked,
                         missingIndices = missingIndices,
                         addedIndices = addedIndices,
+                        addedStores = addedStores,
                         onAddSingle = onAddSingleIngredient,
                     )
-                    CookActions(onAddToList = onAddToList, onCooked = { onCooked(factor) })
+                    CookActions(
+                        onAddToList = onAddToList,
+                        onCooked = if (showCookedInline) {
+                            { onCooked(factor) }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
             if (c.steps.isNotEmpty()) {
@@ -417,7 +470,7 @@ internal fun RecipeBody(
 
 /** Add to grocery list and I cooked this (DESIGN 19.9): tonal buttons side by side, one under the other from 1.5×. */
 @Composable
-private fun CookActions(onAddToList: () -> Unit, onCooked: () -> Unit) {
+private fun CookActions(onAddToList: () -> Unit, onCooked: (() -> Unit)? = null) {
     val add = @Composable { buttonModifier: Modifier ->
         TonalButton(
             text = stringResource(R.string.recipe_add_to_list),
@@ -425,6 +478,10 @@ private fun CookActions(onAddToList: () -> Unit, onCooked: () -> Unit) {
             icon = Icons.Rounded.AddShoppingCart,
             modifier = buttonModifier.testTag("recipe_add_to_list"),
         )
+    }
+    if (onCooked == null) {
+        add(Modifier.fillMaxWidth())
+        return
     }
     val cooked = @Composable { buttonModifier: Modifier ->
         TonalButton(
@@ -488,17 +545,20 @@ fun IngredientChecklist(
     color: Color = SpoilNotSurfaces.current.row,
     missingIndices: Set<Int> = emptySet(),
     addedIndices: Set<Int> = emptySet(),
+    addedStores: Map<Int, String> = emptyMap(),
     onAddSingle: ((Int) -> Unit)? = null,
 ) {
     GroupedRows(lines, modifier) { index, line, position ->
         val isChecked = index in checked
         val isMissing = onAddSingle != null && index in missingIndices
         val isAdded = index in addedIndices
+        val colors = MaterialTheme.colorScheme
+        val urgent = SpoilNotStatus.colors.urgent
         Surface(
             shape = segmentShape(position),
             color = color,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+            contentColor = colors.onSurface,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
         ) {
             Row(
                 Modifier
@@ -512,7 +572,7 @@ fun IngredientChecklist(
                         .toggleable(isChecked, role = Role.Checkbox) { if (it) checked += index else checked -= index }
                         .padding(
                             start = 12.dp,
-                            end = if (isMissing) 4.dp else 16.dp,
+                            end = if (isMissing) 8.dp else 16.dp,
                             top = 8.dp,
                             bottom = 8.dp,
                         ),
@@ -525,32 +585,48 @@ fun IngredientChecklist(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         textDecoration = if (isChecked) TextDecoration.LineThrough else null,
-                        color = if (isChecked) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
+                        color = if (isChecked) colors.onSurfaceVariant else colors.onSurface,
                     )
                 }
                 if (isMissing) {
-                    IconButton(
+                    val desc = if (isAdded) {
+                        stringResource(R.string.recipe_ingredient_on_list)
+                    } else {
+                        stringResource(R.string.recipe_add_ingredient_to_list, line)
+                    }
+                    val pillText = if (isAdded) {
+                        stringResource(
+                            R.string.recipe_added_store_pill,
+                            addedStores[index] ?: stringResource(R.string.tab_groceries),
+                        )
+                    } else {
+                        stringResource(R.string.recipe_auto_list_pill)
+                    }
+                    Surface(
                         onClick = { if (!isAdded) onAddSingle.invoke(index) },
                         enabled = !isAdded,
-                        modifier = Modifier.testTag("recipe_add_single_$index"),
+                        shape = CircleShape,
+                        color = if (isAdded) colors.primaryContainer else urgent.copy(alpha = STATUS_TINT_ALPHA),
+                        contentColor = if (isAdded) colors.onPrimaryContainer else urgent,
+                        modifier = Modifier
+                            .padding(end = 10.dp)
+                            .semantics { contentDescription = desc }
+                            .testTag("recipe_add_single_$index"),
                     ) {
-                        Icon(
-                            imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.AddShoppingCart,
-                            contentDescription = if (isAdded) {
-                                stringResource(R.string.recipe_ingredient_on_list)
-                            } else {
-                                stringResource(R.string.recipe_add_ingredient_to_list, line)
-                            },
-                            tint = if (isAdded) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
+                        Row(
+                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (isAdded) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                            }
+                            Text(
+                                pillText,
+                                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -626,16 +702,60 @@ private fun ServingsStepper(servings: Int, max: Int, onChange: (Int) -> Unit) {
     )
 }
 
-/** "Start cooking" across the bottom, above the navigation bar; the content scrolls clear of it. */
+/** Floating split CTA dock: primary "Start cooking" pill + white outlined "Cooked ✓" pill. */
 @Composable
-internal fun StartCookingBar(onClick: () -> Unit) {
-    BottomActionBar {
-        PrimaryButton(
-            text = stringResource(R.string.recipe_cook),
-            onClick = onClick,
-            icon = Icons.Rounded.PlayArrow,
-            modifier = Modifier.testTag("recipe_cook"),
-        )
+internal fun StartCookingBar(onClick: (() -> Unit)?, onCooked: (() -> Unit)? = null) {
+    if (onClick == null && onCooked == null) return
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onClick != null) {
+                PrimaryButton(
+                    text = stringResource(R.string.recipe_cook),
+                    onClick = onClick,
+                    icon = Icons.Rounded.PlayArrow,
+                    modifier = Modifier.weight(1f).testTag("recipe_cook"),
+                )
+            }
+            if (onCooked != null) {
+                val cookedDesc = stringResource(R.string.recipe_cooked_this)
+                Surface(
+                    onClick = onCooked,
+                    shape = CircleShape,
+                    color = SpoilNotSurfaces.current.row,
+                    contentColor = colors.onSurface,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .heightIn(min = 56.dp)
+                        .semantics { contentDescription = cookedDesc }
+                        .testTag("recipe_cooked"),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.recipe_cooked_short),
+                            style = SpoilNotText.ButtonMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            maxLines = 1,
+                        )
+                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
     }
 }
 

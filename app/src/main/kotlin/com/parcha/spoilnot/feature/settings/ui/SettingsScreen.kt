@@ -2,13 +2,20 @@ package com.parcha.spoilnot.feature.settings.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -16,11 +23,15 @@ import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,14 +53,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.ActionRow
 import com.parcha.spoilnot.core.designsystem.component.ErrorText
-import com.parcha.spoilnot.core.designsystem.component.HighlightCard
-import com.parcha.spoilnot.core.designsystem.component.LeafBadge
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
+import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.PasswordField
+import com.parcha.spoilnot.core.designsystem.component.PlainCard
 import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
+import com.parcha.spoilnot.core.designsystem.component.userInitials
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.prefs.ThemeMode
@@ -258,6 +270,7 @@ internal fun SettingsPage(
 ) {
     PushedScaffold(
         title = stringResource(R.string.settings),
+        eyebrow = stringResource(R.string.settings_eyebrow),
         onBack = actions.onBack,
         modifier = modifier.testTag("screen_settings"),
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
@@ -270,7 +283,7 @@ internal fun SettingsPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ErrorText(error)
-            AccountCard(content)
+            AccountCard(content, onOpenHousehold = actions.onOpenHousehold)
             Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
                 ActionRow(
                     position = SegmentPosition.First,
@@ -287,6 +300,11 @@ internal fun SettingsPage(
                     onClick = actions.onOpenHousehold,
                     opensPage = true,
                     modifier = Modifier.testTag("row_household"),
+                )
+                StorageLocationsRow(
+                    customLocations = content?.customLocations.orEmpty(),
+                    onClick = actions.onOpenHousehold,
+                    position = SegmentPosition.Middle,
                 )
                 NotificationsRow(
                     notifications,
@@ -344,36 +362,146 @@ internal fun SettingsPage(
 }
 
 /**
- * The account as Settings' highlight card (DESIGN 19.8, 19.12): the name's initial in a leaf, the name and the email.
+ * Crisp white outlined account card (Tactile Mobile): deep-green circular initials, name, household/role, email,
+ * and circular QR invite shortcut opening Household settings.
  */
 @Composable
-private fun AccountCard(content: SettingsViewModel.Content?) {
+private fun AccountCard(content: SettingsViewModel.Content?, onOpenHousehold: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     val name = content?.displayName.orEmpty()
-    HighlightCard(Modifier.testTag("card_account")) {
+    val initials = userInitials(name)
+    val roleLabel = stringResource(
+        if (content?.isOwner == true) R.string.settings_role_owner else R.string.settings_role_member,
+    )
+    val householdLine = content?.householdName?.takeIf { it.isNotBlank() }?.let { "$it · $roleLabel" }
+    PlainCard(Modifier.testTag("card_account"), contentPadding = PaddingValues(16.dp)) {
         Row(
-            Modifier.padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            LeafBadge(
-                size = 56.dp,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                contentColor = MaterialTheme.colorScheme.primaryContainer,
+            Box(
+                Modifier.size(48.dp).background(colors.primary, CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
-                val initial = name.trim().firstOrNull()?.uppercaseChar()
-                if (initial == null) {
-                    Icon(Icons.Rounded.Person, contentDescription = null)
+                if (initials == null) {
+                    Icon(Icons.Rounded.Person, contentDescription = null, tint = colors.onPrimary)
                 } else {
-                    Text(initial.toString(), style = SpoilNotText.CardTitle)
+                    Text(
+                        initials,
+                        style = SpoilNotText.SectionTitle.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.onPrimary,
+                    )
                 }
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = SpoilNotText.CardTitle)
+                if (householdLine != null) {
+                    Text(
+                        householdLine,
+                        style = SpoilNotText.RowSupporting.copy(fontWeight = FontWeight.Bold),
+                        color = colors.primary,
+                    )
+                }
+                if (!content?.email.isNullOrBlank()) {
+                    Text(
+                        content.email.orEmpty(),
+                        style = SpoilNotText.RowSupporting,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+            IconButton(onClick = onOpenHousehold, modifier = Modifier.testTag("account_invite_qr")) {
+                Box(
+                    Modifier.size(40.dp).background(colors.surfaceContainerHigh, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.QrCode2,
+                        contentDescription = stringResource(R.string.settings_household),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Inline Storage locations segmented row showing default + custom places and "+ Add place" pill. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StorageLocationsRow(customLocations: List<String>, onClick: () -> Unit, position: SegmentPosition) {
+    val colors = MaterialTheme.colorScheme
+    val builtIns = listOf(
+        stringResource(R.string.location_fridge),
+        stringResource(R.string.location_freezer),
+        stringResource(R.string.location_pantry),
+    )
+    ListSegment(
+        position = position,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.testTag("row_storage_locations"),
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    Modifier.size(36.dp).background(colors.secondaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Place,
+                        contentDescription = null,
+                        tint = colors.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
                 Text(
-                    content?.email.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    stringResource(R.string.household_locations_title),
+                    style = SpoilNotText.RowTitle,
+                    modifier = Modifier.weight(1f),
                 )
+                Text(
+                    stringResource(R.string.settings_custom_places_count, customLocations.size, 6),
+                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                (builtIns + customLocations).forEach { place ->
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.surfaceContainerHigh,
+                        contentColor = colors.onSurface,
+                    ) {
+                        Text(
+                            place,
+                            style = SpoilNotText.ChipLabel,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+                if (customLocations.size < 6) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.primaryContainer,
+                        contentColor = colors.onPrimaryContainer,
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_add_place_chip),
+                            style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
             }
         }
     }

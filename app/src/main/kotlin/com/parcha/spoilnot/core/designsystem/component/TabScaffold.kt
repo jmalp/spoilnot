@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -113,8 +114,10 @@ fun TabScaffold(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
+    eyebrowIcon: ImageVector? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
@@ -131,6 +134,7 @@ fun TabScaffold(
         floatingActionButton = {
             Box(Modifier.onSizeChanged { fabHeight = it.height }) { floatingActionButton() }
         },
+        bottomBar = bottomBar,
         snackbarHost = snackbarHost,
         topBar = {
             // Pinned, on the page's color: the header never moves or changes color while the list scrolls under it.
@@ -145,6 +149,7 @@ fun TabScaffold(
                     ScreenHeader(
                         title = title,
                         eyebrow = eyebrow,
+                        eyebrowIcon = eyebrowIcon,
                         titleContent = titleContent,
                         modifier = Modifier.widthIn(max = MaxExpandedContentWidth),
                     ) {
@@ -155,6 +160,7 @@ fun TabScaffold(
                 ScreenHeader(
                     title = title,
                     eyebrow = eyebrow,
+                    eyebrowIcon = eyebrowIcon,
                     titleContent = titleContent,
                     modifier = Modifier
                         .background(page)

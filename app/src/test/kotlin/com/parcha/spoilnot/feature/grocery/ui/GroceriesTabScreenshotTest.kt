@@ -10,8 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.parcha.spoilnot.core.navigation.ShellLayout
-import com.parcha.spoilnot.core.navigation.TabBar
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryLayout
@@ -23,7 +21,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.testing.Screenshots
-import com.parcha.spoilnot.testing.setThemed
+import com.parcha.spoilnot.testing.setTabShell
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,22 +99,20 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
 
     @Test
     fun theListInAislesAndTheCart() {
-        compose.setThemed(dark, fontScale) {
-            ShellLayout(bar = { TabBar(TopLevelDestination.Groceries, it) {} }) {
-                GroceriesTab(
-                    state = state,
-                    text = "",
-                    suggestions = emptyList(),
-                    aisleHint = false,
-                    snackbar = remember { SnackbarHostState() },
-                    onOpenSettings = {},
-                    handlers = handlers,
-                )
-            }
+        compose.setTabShell(dark, fontScale, TopLevelDestination.Groceries) {
+            GroceriesTab(
+                state = state,
+                text = "",
+                suggestions = emptyList(),
+                aisleHint = false,
+                snackbar = remember { SnackbarHostState() },
+                onOpenSettings = {},
+                handlers = handlers,
+            )
         }
 
         // Eggs, Olive oil, Tortillas and Flour are left to buy; Milk is in the cart.
-        compose.onNodeWithText("4 to buy").assertExists()
+        compose.onNodeWithText("4 left · Groceries").assertExists()
         compose.onNode(isHeading() and hasText("Dairy and eggs")).assertExists()
         compose.onNodeWithText("added by Jordan", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Added automatically", useUnmergedTree = true).assertExists()

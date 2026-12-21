@@ -43,9 +43,11 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -54,6 +56,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -76,6 +79,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,8 +156,10 @@ import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.ui.Badge
 import com.parcha.spoilnot.feature.pantry.ui.ThrowAwayDialog
 import com.parcha.spoilnot.feature.pantry.ui.chipText
+import com.parcha.spoilnot.feature.pantry.ui.displayName
 import com.parcha.spoilnot.feature.pantry.ui.icon
 import com.parcha.spoilnot.feature.pantry.ui.label
+import com.parcha.spoilnot.feature.pantry.ui.rowAmount
 import com.parcha.spoilnot.feature.pantry.ui.statusText
 import com.parcha.spoilnot.feature.pantry.ui.tone
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
@@ -165,7 +171,9 @@ import com.parcha.spoilnot.feature.plan.ui.cookNames
 import com.parcha.spoilnot.feature.plan.ui.dayTitle
 import com.parcha.spoilnot.feature.plan.ui.slotLabel
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
+import com.parcha.spoilnot.feature.recipes.domain.RecipeStockMatch
 import com.parcha.spoilnot.feature.recipes.domain.UseItUpSuggestion
+import com.parcha.spoilnot.feature.recipes.ui.durationText
 import com.parcha.spoilnot.feature.tutorial.domain.TourTarget
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -211,13 +219,14 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     var planningRecipe by remember { mutableStateOf<Recipe?>(null) }
     var throwingBatch by remember { mutableStateOf<StockBatch?>(null) }
+    var digestOpen by rememberSaveable { mutableStateOf(false) }
     MessageEffect(viewModel.messages, snackbar, onUndo = viewModel::undo)
     rememberUsingBottomCard(
         tab = TopLevelDestination.Home,
         config = BottomCardConfig(
             query = searchText,
             onQueryChange = viewModel::setSearch,
-            placeholder = stringResource(R.string.home_search_placeholder),
+            placeholder = stringResource(R.string.home_search_compact),
             clearLabel = stringResource(R.string.action_clear_search),
             actionLabel = stringResource(R.string.action_add_item),
             onActionClick = navigation.openPantryAdd,
@@ -233,6 +242,9 @@ fun HomeScreen(
         title = stringResource(R.string.tab_home),
         eyebrow = state.today.takeIf { it != LocalDate.MIN }?.let { homeDate(it, locale) },
         onOpenSettings = navigation.openSettings,
+        actions = {
+            BellButton(active = digestOpen, onClick = { digestOpen = !digestOpen })
+        },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         modifier = modifier.testTag("screen_home"),
     ) { padding ->
@@ -248,6 +260,26 @@ fun HomeScreen(
                 ).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (digestOpen && state.summary != null) {
+                    MorningDigestPreviewCard(
+                        summary = state.summary!!,
+                        today = state.today,
+                        thawHint = state.thawHints.firstOrNull(),
+                        onUsedUp = { batch ->
+                            digestOpen = false
+                            viewModel.usedUp(batch)
+                        },
+                        onStillGood = { batch ->
+                            digestOpen = false
+                            viewModel.snooze(batch)
+                        },
+                        onMoveToFridge = { batch ->
+                            digestOpen = false
+                            viewModel.moveToFridge(batch)
+                        },
+                        onClose = { digestOpen = false },
+                    )
+                }
                 if (pendingJoinRequests > 0) JoinRequestsCard(pendingJoinRequests, navigation.reviewJoinRequests)
                 if (searchText.isNotBlank()) {
                     HomeSearchResultsCard(
@@ -283,6 +315,12 @@ fun HomeScreen(
                         remindersOff = remindersOff,
                         recipesEmpty = state.recipesEmpty,
                         armedStoreName = state.armedStoreName,
+                        groceryListNames = state.groceryListNames,
+                        defaultListName = state.defaultListName,
+                        groceryPreviewNames = state.groceryPreviewNames,
+                        featuredRecipe = state.featuredRecipe,
+                        featuredRecipeMatch = state.featuredRecipeMatch,
+                        featuredExpiringName = state.featuredExpiringName,
                         onPlanRecipe = { planningRecipe = it },
                         onMoveToFridge = viewModel::moveToFridge,
                         onUsedUp = viewModel::usedUp,
@@ -333,6 +371,12 @@ internal fun HomeCards(
     remindersOff: Boolean = false,
     recipesEmpty: Boolean = false,
     armedStoreName: String? = null,
+    groceryListNames: Map<String, String> = emptyMap(),
+    defaultListName: String? = null,
+    groceryPreviewNames: List<String> = emptyList(),
+    featuredRecipe: Recipe? = null,
+    featuredRecipeMatch: RecipeStockMatch? = null,
+    featuredExpiringName: String? = null,
     onPlanRecipe: ((Recipe) -> Unit)? = null,
     thawHints: List<ThawHint> = emptyList(),
     onMoveToFridge: ((StockBatch) -> Unit)? = null,
@@ -352,6 +396,9 @@ internal fun HomeCards(
                         members = members,
                         myUid = myUid,
                         thawHints = thawHints,
+                        featuredRecipe = featuredRecipe,
+                        featuredRecipeMatch = featuredRecipeMatch,
+                        featuredExpiringName = featuredExpiringName,
                         onOpenPlan = navigation.openPlan,
                         onOpenRecipe = navigation.openRecipe,
                         onCookRecipe = navigation.openCookMode,
@@ -365,6 +412,8 @@ internal fun HomeCards(
                     today = today,
                     navigation = navigation,
                     remindersOff = remindersOff,
+                    groceryListNames = groceryListNames,
+                    defaultListName = defaultListName,
                     onUsedUp = onUsedUp,
                     onStillGood = onStillGood,
                     onThrowAway = onThrowAway,
@@ -375,7 +424,7 @@ internal fun HomeCards(
             }
             Column(Modifier.weight(5f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 insights?.let { KitchenCard(it, navigation.openInsights) }
-                GroceryCard(summary, armedStoreName, navigation.openGroceries)
+                GroceryCard(summary, armedStoreName, groceryPreviewNames, navigation.openGroceries)
                 PlainCard(
                     title = stringResource(R.string.home_recent_activity),
                     icon = Icons.Rounded.History,
@@ -394,6 +443,9 @@ internal fun HomeCards(
                 members = members,
                 myUid = myUid,
                 thawHints = thawHints,
+                featuredRecipe = featuredRecipe,
+                featuredRecipeMatch = featuredRecipeMatch,
+                featuredExpiringName = featuredExpiringName,
                 onOpenPlan = navigation.openPlan,
                 onOpenRecipe = navigation.openRecipe,
                 onCookRecipe = navigation.openCookMode,
@@ -407,6 +459,8 @@ internal fun HomeCards(
             today = today,
             navigation = navigation,
             remindersOff = remindersOff,
+            groceryListNames = groceryListNames,
+            defaultListName = defaultListName,
             onUsedUp = onUsedUp,
             onStillGood = onStillGood,
             onThrowAway = onThrowAway,
@@ -414,7 +468,7 @@ internal fun HomeCards(
         if (useItUp.isNotEmpty()) {
             UseItUpCard(useItUp, today, navigation.openRecipe, navigation.openRecipes, onPlanRecipe)
         }
-        GroceryCard(summary, armedStoreName, navigation.openGroceries)
+        GroceryCard(summary, armedStoreName, groceryPreviewNames, navigation.openGroceries)
         PlainCard(
             title = stringResource(R.string.home_recent_activity),
             icon = Icons.Rounded.History,
@@ -422,6 +476,156 @@ internal fun HomeCards(
             calm = if (summary.recent.isEmpty()) stringResource(R.string.home_activity_none) else null,
         ) {
             summary.recent.forEach { ActivityLine(it, myUid) }
+        }
+    }
+}
+
+/** Circular outlined Bell icon button in the Home header to toggle the Morning Digest quick-actions card. */
+@Composable
+private fun BellButton(active: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    IconButton(onClick = onClick, modifier = Modifier.testTag("home_bell_preview")) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(if (active) colors.primaryContainer else SpoilNotSurfaces.current.row)
+                .border(
+                    1.dp,
+                    if (active) colors.primary else colors.outlineVariant.copy(alpha = 0.85f),
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Notifications,
+                contentDescription = stringResource(R.string.home_bell_preview),
+                tint = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Floating Morning Digest quick-actions preview card toggled from Home's header Bell icon. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MorningDigestPreviewCard(
+    summary: HomeSummary,
+    today: LocalDate,
+    thawHint: ThawHint?,
+    onUsedUp: (StockBatch) -> Unit,
+    onStillGood: (StockBatch) -> Unit,
+    onMoveToFridge: (StockBatch) -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val topUrgent = summary.attention.usable.firstOrNull()
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("home_digest_preview"),
+        shape = RoundedCornerShape(SpoilNotCorners.Card),
+        color = SpoilNotSurfaces.current.row,
+        contentColor = colors.onSurface,
+        border = BorderStroke(1.5.dp, colors.primary.copy(alpha = 0.45f)),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    Modifier.size(28.dp).background(colors.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Notifications,
+                        contentDescription = null,
+                        tint = colors.onPrimaryContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Text(
+                    stringResource(R.string.home_bell_digest_title),
+                    style = SpoilNotText.RowTitle,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.action_cancel),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (topUrgent == null && thawHint == null) {
+                Text(
+                    stringResource(R.string.home_bell_digest_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            } else {
+                topUrgent?.let { item ->
+                    Text(
+                        "${item.name} · ${statusText(item.batch.expiryDate, item.batch.dateType, today)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                thawHint?.let { hint ->
+                    Text(
+                        stringResource(R.string.home_thaw_hint, hint.product.name, hint.mealTitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    topUrgent?.let { item ->
+                        Surface(
+                            onClick = { onUsedUp(item.batch) },
+                            shape = CircleShape,
+                            color = colors.primary,
+                            contentColor = colors.onPrimary,
+                        ) {
+                            Text(
+                                stringResource(R.string.notif_action_used_up),
+                                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                        Surface(
+                            onClick = { onStillGood(item.batch) },
+                            shape = CircleShape,
+                            color = colors.surfaceContainerHigh,
+                            contentColor = colors.onSurface,
+                        ) {
+                            Text(
+                                stringResource(R.string.notif_action_still_good),
+                                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                    thawHint?.let { hint ->
+                        Surface(
+                            onClick = { onMoveToFridge(hint.batch) },
+                            shape = CircleShape,
+                            color = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer,
+                        ) {
+                            Text(
+                                stringResource(R.string.notif_action_move_fridge),
+                                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -566,6 +770,8 @@ private fun NeedsAttentionCard(
     today: LocalDate,
     navigation: HomeNavigation,
     remindersOff: Boolean,
+    groceryListNames: Map<String, String> = emptyMap(),
+    defaultListName: String? = null,
     onUsedUp: ((StockBatch) -> Unit)? = null,
     onStillGood: ((StockBatch) -> Unit)? = null,
     onThrowAway: ((StockBatch) -> Unit)? = null,
@@ -593,6 +799,12 @@ private fun NeedsAttentionCard(
     }
     var expandedId by remember { mutableStateOf<String?>(null) }
     val allShown = attention.expired.isEmpty() && attention.usable.size <= CARD_ROWS
+    val fullSeeAll = if (allShown) {
+        stringResource(R.string.home_open_pantry)
+    } else {
+        pluralStringResource(R.plurals.home_see_all, attention.size, attention.size)
+    }
+    val compact = !LocalIsExpanded.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 6.dp),
@@ -604,14 +816,10 @@ private fun NeedsAttentionCard(
             Spacer(Modifier.weight(1f))
             TextButton(
                 onClick = { navigation.openPantry(PantryFilter.NeedsAttention) },
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = fullSeeAll },
             ) {
                 Text(
-                    if (allShown) {
-                        stringResource(R.string.home_open_pantry)
-                    } else {
-                        pluralStringResource(R.plurals.home_see_all, attention.size, attention.size)
-                    },
+                    if (compact) stringResource(R.string.home_see_all_short) else fullSeeAll,
                     style = SpoilNotText.ButtonMedium,
                 )
             }
@@ -621,11 +829,20 @@ private fun NeedsAttentionCard(
         Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
             usable.forEachIndexed { index, item ->
                 val isOpen = expandedId == item.batch.id
+                val isAuto = item.product?.autoAddToGrocery == true
+                val autoStore = if (isAuto) {
+                    item.product.preferredListId?.let(groceryListNames::get)
+                        ?: defaultListName
+                        ?: stringResource(R.string.tab_groceries)
+                } else {
+                    null
+                }
                 AttentionRow(
                     item = item,
                     today = today,
                     position = segmentPosition(index, rows),
                     expanded = isOpen,
+                    autoStoreName = autoStore,
                     onClick = {
                         if (onUsedUp != null || onStillGood != null || onThrowAway != null) {
                             expandedId = if (isOpen) null else item.batch.id
@@ -700,6 +917,7 @@ private fun AttentionRow(
     today: LocalDate,
     position: SegmentPosition,
     expanded: Boolean,
+    autoStoreName: String? = null,
     onClick: () -> Unit,
     onOpenPantry: () -> Unit,
     onUsedUp: (() -> Unit)? = null,
@@ -709,6 +927,9 @@ private fun AttentionRow(
     val batch = item.batch
     val status = ExpiryStatus.of(batch.expiryDate, today)
     val full = statusText(batch.expiryDate, batch.dateType, today)
+    val amount = rowAmount(batch.quantity, batch.unit)
+    val locationLabel = batch.location.displayName()
+    val metaPrefix = listOfNotNull(locationLabel, amount).joinToString(" · ")
     val outer = SpoilNotCorners.GroupOuter
     val inner by animateDpAsState(
         targetValue = if (expanded) outer else SpoilNotCorners.GroupInner,
@@ -734,32 +955,62 @@ private fun AttentionRow(
                     .clip(shape)
                     .clickable(onClick = onClick)
                     .heightIn(min = ListSegmentMinHeightOneLine)
-                    .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
+                    .padding(start = 10.dp, end = 14.dp, top = 9.dp, bottom = 9.dp)
                     .semantics(mergeDescendants = true) {}
                     .testTag("home_attention_row"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 StatusTile(status.tone(), status.icon(), size = StatusTileSizeNested)
-                NameWithTrailing(
-                    modifier = Modifier.weight(1f),
-                    name = {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    NameWithTrailing(
+                        name = {
+                            Text(
+                                item.name,
+                                style = SpoilNotText.RowTitle,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = it,
+                            )
+                        },
+                        trailing = {
+                            StatusPill(
+                                text = chipText(batch.expiryDate, batch.dateType, today),
+                                tone = status.tone(),
+                                modifier = Modifier.semantics { contentDescription = full },
+                            )
+                        },
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            item.name,
-                            style = SpoilNotText.RowTitle,
-                            maxLines = 2,
+                            metaPrefix,
+                            style = SpoilNotText.RowSupporting,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = it,
                         )
-                    },
-                    trailing = {
-                        StatusPill(
-                            text = chipText(batch.expiryDate, batch.dateType, today),
-                            tone = status.tone(),
-                            modifier = Modifier.semantics { contentDescription = full },
-                        )
-                    },
-                )
+                        if (autoStoreName != null) {
+                            Text("·", style = SpoilNotText.RowSupporting, color = colors.onSurfaceVariant)
+                            Icon(
+                                Icons.Rounded.Autorenew,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                stringResource(R.string.home_auto_restock_store, autoStoreName),
+                                style = SpoilNotText.RowSupporting.copy(fontWeight = FontWeight.Bold),
+                                color = colors.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
             AnimatedVisibility(visible = expanded) {
                 FlowRow(
@@ -773,8 +1024,8 @@ private fun AttentionRow(
                         Surface(
                             onClick = onUsedUp,
                             shape = CircleShape,
-                            color = colors.primaryContainer,
-                            contentColor = colors.onPrimaryContainer,
+                            color = colors.primary,
+                            contentColor = colors.onPrimary,
                             modifier = Modifier.testTag("home_used_up_${batch.id}"),
                         ) {
                             Row(
@@ -783,7 +1034,16 @@ private fun AttentionRow(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(Icons.Rounded.Done, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text(stringResource(R.string.action_used_up), style = SpoilNotText.ButtonMedium)
+                                Text(
+                                    stringResource(
+                                        if (autoStoreName != null) {
+                                            R.string.home_used_up_restock
+                                        } else {
+                                            R.string.action_used_up
+                                        },
+                                    ),
+                                    style = SpoilNotText.ButtonMedium,
+                                )
                             }
                         }
                     }
@@ -888,6 +1148,9 @@ private fun TodaySection(
     members: List<Member>,
     myUid: String,
     thawHints: List<ThawHint> = emptyList(),
+    featuredRecipe: Recipe? = null,
+    featuredRecipeMatch: RecipeStockMatch? = null,
+    featuredExpiringName: String? = null,
     onOpenPlan: () -> Unit,
     onOpenRecipe: (String) -> Unit,
     onCookRecipe: (String) -> Unit = onOpenRecipe,
@@ -902,6 +1165,17 @@ private fun TodaySection(
     } else {
         stringResource(R.string.home_today_featured, slotLabel(featured.slot))
     }
+    val recipeMinutes = featuredRecipe?.content?.let { c ->
+        c.totalMinutes ?: ((c.prepMinutes ?: 0) + (c.cookMinutes ?: 0)).takeIf { it > 0 }
+    }
+    val duration = durationText(recipeMinutes)
+    val compactMeta = listOfNotNull(
+        duration,
+        featuredExpiringName?.let { stringResource(R.string.home_tonight_uses, it) },
+        featuredRecipeMatch?.takeIf { it.total > 0 }?.let {
+            stringResource(R.string.home_tonight_stocked, it.matched, it.total)
+        },
+    ).joinToString(" · ")
     HighlightCard(Modifier.testTag("card_home_today")) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp),
@@ -909,67 +1183,107 @@ private fun TodaySection(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                Modifier.size(36.dp).background(colors.primary, CircleShape),
+                Modifier.size(34.dp).background(colors.primary, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Rounded.LocalFireDepartment,
                     contentDescription = null,
                     tint = colors.onPrimary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                eyebrow.uppercase(),
+                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.primary,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            if (!expanded && firstThaw != null) {
+                Row(
+                    Modifier
+                        .background(SpoilNotSurfaces.current.nestedRow, CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.AcUnit,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        stringResource(R.string.home_tonight_thaw_pill, firstThaw.product.name),
+                        style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                        color = colors.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                TextButton(
+                    onClick = onOpenPlan,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.home_today_open), style = SpoilNotText.ButtonMedium)
+                }
+            }
+        }
+        if (!expanded) {
+            val cooks = cookNames(featured.cooks, members, myUid)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { featured.recipeId?.let(onOpenRecipe) ?: onOpenPlan() }
+                    .padding(vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
-                    eyebrow,
-                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                    modifier = Modifier.semantics { heading() },
+                    featured.title,
+                    style = SpoilNotText.CardTitle,
+                    color = colors.onPrimaryContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                if (!expanded && firstThaw != null) {
-                    Row(
-                        Modifier
-                            .background(Color.White.copy(alpha = 0.65f), CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                if (compactMeta.isNotEmpty()) {
+                    Text(
+                        compactMeta,
+                        style = SpoilNotText.RowSupporting,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.8f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (cooks.isNotEmpty() || featured.cookedAt != null) {
+                    FlowRow(
+                        Modifier.padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(
-                            Icons.Rounded.AcUnit,
-                            contentDescription = null,
-                            tint = colors.onPrimaryContainer,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            firstThaw.product.name,
-                            style = SpoilNotText.ChipLabel,
-                            color = colors.onPrimaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        cooks.forEach { LabelChip(it, icon = Icons.Rounded.Person, kind = LabelChipKind.Person) }
+                        if (featured.cookedAt != null) CookedLabel()
                     }
                 }
             }
-            TextButton(
-                onClick = onOpenPlan,
-                colors = ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer),
-                modifier = Modifier.heightIn(min = 48.dp),
+        } else {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.home_today_open), style = SpoilNotText.ButtonMedium)
-            }
-        }
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            meals.forEach { meal ->
-                val isFeatured = meal.id == featured.id
-                MealTile(
-                    meal = meal,
-                    cooks = cookNames(meal.cooks, members, myUid),
-                    featured = isFeatured,
-                    onClick = { meal.recipeId?.let(onOpenRecipe) ?: onOpenPlan() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                meals.forEach { meal ->
+                    val isFeatured = meal.id == featured.id
+                    MealTile(
+                        meal = meal,
+                        cooks = cookNames(meal.cooks, members, myUid),
+                        featured = isFeatured,
+                        onClick = { meal.recipeId?.let(onOpenRecipe) ?: onOpenPlan() },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         if (featured.recipeId != null || (!expanded && firstThaw != null && onMoveToFridge != null)) {
@@ -1348,8 +1662,116 @@ private fun UseItUpCard(
  * The grocery list: what is left to buy, and what is running low (after v1, R1 and R2: Low stock was its own card,
  * though every low product is already on the list). A household with no Keep some in stock yet is told how to start.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroceryCard(summary: HomeSummary, armedStoreName: String?, onOpen: () -> Unit) {
+private fun GroceryCard(
+    summary: HomeSummary,
+    armedStoreName: String?,
+    previewNames: List<String> = emptyList(),
+    onOpen: () -> Unit,
+) {
+    if (!LocalIsExpanded.current) {
+        val colors = MaterialTheme.colorScheme
+        val title = if (summary.groceryCount == 0) {
+            stringResource(R.string.home_groceries_compact_empty)
+        } else {
+            stringResource(R.string.home_groceries_compact_title, summary.groceryCount)
+        }
+        val subtitle = when {
+            armedStoreName != null && previewNames.isNotEmpty() ->
+                "${stringResource(R.string.home_auto_store_armed, armedStoreName)} · ${previewNames.joinToString(", ")}"
+
+            armedStoreName != null -> stringResource(R.string.home_auto_store_armed, armedStoreName)
+
+            previewNames.isNotEmpty() -> previewNames.joinToString(", ")
+
+            else -> stringResource(R.string.home_groceries_tap_hint)
+        }
+        Surface(
+            onClick = onOpen,
+            modifier = Modifier.fillMaxWidth().testTag("card_home_groceries"),
+            shape = RoundedCornerShape(SpoilNotCorners.Card),
+            color = SpoilNotSurfaces.current.row,
+            contentColor = colors.onSurface,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier.size(42.dp).background(colors.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.ShoppingCart,
+                            contentDescription = null,
+                            tint = colors.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                title,
+                                style = SpoilNotText.RowTitle,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (armedStoreName != null) {
+                                LabelChip(
+                                    text = stringResource(R.string.home_auto_store_badge),
+                                    icon = Icons.Rounded.LocationOn,
+                                    kind = LabelChipKind.Person,
+                                )
+                            }
+                        }
+                        Text(
+                            subtitle,
+                            style = SpoilNotText.RowSupporting,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        Modifier.size(32.dp).background(colors.surfaceContainerHigh, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = stringResource(R.string.home_open_list),
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                if (summary.lowStock.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(R.string.home_running_low),
+                            style = SpoilNotText.ChipLabel,
+                            color = colors.onSurfaceVariant,
+                        )
+                        summary.lowStock.take(CARD_ROWS).forEach { row -> LowStockRow(row) }
+                    }
+                } else if (summary.noStaples) {
+                    Text(
+                        stringResource(R.string.home_grocery_start),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.testTag("home_grocery_start"),
+                    )
+                }
+            }
+        }
+        return
+    }
     PlainCard(
         title = stringResource(R.string.home_grocery_list),
         icon = Icons.AutoMirrored.Rounded.ListAlt,

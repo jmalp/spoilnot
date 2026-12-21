@@ -190,6 +190,8 @@ class SettingsViewModel @Inject constructor(
         val memberCount: Int,
         /** Only the owner sees Clear household data (after v1). */
         val isOwner: Boolean = false,
+        /** Household custom storage locations (up to 6). */
+        val customLocations: List<String> = emptyList(),
     )
 
     data class UiState(
@@ -210,7 +212,14 @@ class SettingsViewModel @Inject constructor(
         .filterIsInstance<Session.InHousehold>()
         .flatMapLatest { me ->
             combine(households.observeHousehold(me.householdId), households.observeMembers(me.householdId)) { h, m ->
-                Content(me.displayName, me.user.email, h?.name, m.size, me.role == Role.Owner)
+                Content(
+                    displayName = me.displayName,
+                    email = me.user.email,
+                    householdName = h?.name,
+                    memberCount = m.size,
+                    isOwner = me.role == Role.Owner,
+                    customLocations = h?.customLocations.orEmpty(),
+                )
             }
         }
         .retryLoading()

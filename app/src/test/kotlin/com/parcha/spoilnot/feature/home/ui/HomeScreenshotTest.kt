@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -121,7 +122,7 @@ class HomeScreenshotTest(private val dark: Boolean, private val fontScale: Float
             }
         }
         // The count badge isn't read: the rows and "See all 4 in Pantry" say it (DESIGN 19.8).
-        compose.onNodeWithText("See all 4 in Pantry").assertHasClickAction()
+        compose.onNodeWithContentDescription("See all 4 in Pantry").assertHasClickAction()
         compose.onNodeWithText("4").assertDoesNotExist()
         // Each row is one sentence with the full status wording (review A11Y-07).
         compose.onAllNodesWithTag("home_attention_row")[0]

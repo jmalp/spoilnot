@@ -41,6 +41,8 @@ import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
 import com.parcha.spoilnot.feature.plan.domain.ThawHint
 import com.parcha.spoilnot.feature.plan.domain.ThawHints
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
+import com.parcha.spoilnot.feature.recipes.domain.RecipeBox
+import com.parcha.spoilnot.feature.recipes.domain.RecipeStockMatch
 import com.parcha.spoilnot.feature.recipes.domain.RecipeStore
 import com.parcha.spoilnot.feature.recipes.domain.UseItUp
 import com.parcha.spoilnot.feature.recipes.domain.UseItUpSuggestion
@@ -118,6 +120,18 @@ class HomeViewModel @Inject constructor(
         val recipesEmpty: Boolean = false,
         /** Name of a grocery list with an armed store geofence, for the Home grocery card badge. */
         val armedStoreName: String? = null,
+        /** Grocery list names by id (for "Auto → Store" metadata on Needs attention rows). */
+        val groceryListNames: Map<String, String> = emptyMap(),
+        /** Household default grocery list name (fallback for Auto → Store). */
+        val defaultListName: String? = null,
+        /** First few unchecked grocery item names for the compact mobile preview card. */
+        val groceryPreviewNames: List<String> = emptyList(),
+        /** Linked recipe for tonight's featured meal, if any. */
+        val featuredRecipe: Recipe? = null,
+        /** Pantry stock match for tonight's featured recipe, if any. */
+        val featuredRecipeMatch: RecipeStockMatch? = null,
+        /** First expiring pantry item used by tonight's featured recipe, if any. */
+        val featuredExpiringName: String? = null,
         /** Live universal search matches when the Home bottom search card has a query. */
         val searchMatches: List<SearchMatch> = emptyList(),
         /** A card's data failed to load and is being listened to again (DESIGN 6.7). */
@@ -171,6 +185,12 @@ class HomeViewModel @Inject constructor(
                 val armedStore: Flow<String?> = listsFlow
                     .map { lists -> lists.firstOrNull { it.storeLocation?.autoInStore == true }?.name }
                     .distinctUntilChanged()
+                val listNamesFlow: Flow<Pair<Map<String, String>, String?>> = listsFlow
+                    .map { lists ->
+                        lists.associate { it.id to it.name } to
+                            (lists.firstOrNull { it.isDefault } ?: lists.firstOrNull())?.name
+                    }
+                    .distinctUntilChanged()
                 val recent: Flow<List<ActivityEvent>> = activity.observeRecent(hid, RECENT)
                     .retryLoading(load)
                     .onStart { emit(emptyList()) }
@@ -208,13 +228,28 @@ class HomeViewModel @Inject constructor(
                         .onStart { emit(PlanToday(emptyList(), emptyList(), emptySet())) }
                 }
                 val members = households.observeMembers(hid).retryLoading().onStart { emit(emptyList()) }
-                val meta = combine(members, armedStore, _searchText) { people, store, query ->
-                    Triple(people, store, query)
+                val meta = combine(members, armedStore, listNamesFlow, _searchText) { people, store, listsInfo, query ->
+                    HomeMeta(people, store, listsInfo.first, listsInfo.second, query)
                 }
-                combine(home, box, week, meta) { (state, p, groceryItems), savedBox, plan, (people, store, query) ->
+                combine(home, box, week, meta) { (state, p, groceryItems), savedBox, plan, homeMeta ->
+                    val (people, store, listNames, defaultList, query) = homeMeta
                     val saved = savedBox?.recipes.orEmpty()
                     val names = people.associate { it.uid to it.displayName }
                     val matches = computeSearchMatches(query, p, saved, groceryItems)
+                    val featured = plan.meals.firstOrNull { it.slot == MealSlot.Dinner } ?: plan.meals.lastOrNull()
+                    val featuredRecipe = featured?.recipeId?.let { rid -> saved.firstOrNull { it.id == rid } }
+                    val featuredMatch = if (featuredRecipe != null && p != null) {
+                        RecipeBox.stockMatches(listOf(featuredRecipe), p, state.today)[featuredRecipe.id]
+                    } else {
+                        null
+                    }
+                    val featuredExpiring = if (featuredRecipe != null && p != null) {
+                        UseItUp.suggestions(listOf(featuredRecipe), p, state.today)
+                            .firstOrNull()?.uses?.firstOrNull()?.product?.name
+                    } else {
+                        null
+                    }
+                    val previewNames = groceryItems.filter { !it.checked }.take(3).map { it.name }
                     state.copy(
                         summary = state.summary?.let { it.copy(recent = ActivityFeed.named(it.recent, names)) },
                         useItUp = p?.let { UseItUp.suggestions(saved, it, state.today, plan.planned) }.orEmpty(),
@@ -223,6 +258,12 @@ class HomeViewModel @Inject constructor(
                         members = people,
                         recipesEmpty = savedBox != null && saved.isEmpty(),
                         armedStoreName = store,
+                        groceryListNames = listNames,
+                        defaultListName = defaultList,
+                        groceryPreviewNames = previewNames,
+                        featuredRecipe = featuredRecipe,
+                        featuredRecipeMatch = featuredMatch,
+                        featuredExpiringName = featuredExpiring,
                         searchMatches = matches,
                     )
                 }
@@ -381,6 +422,14 @@ class HomeViewModel @Inject constructor(
         val meals: List<PlannedMeal>,
         val allMeals: List<PlannedMeal>,
         val planned: Set<String>,
+    )
+
+    private data class HomeMeta(
+        val members: List<Member>,
+        val armedStore: String?,
+        val groceryListNames: Map<String, String>,
+        val defaultListName: String?,
+        val searchQuery: String,
     )
 
     private companion object {

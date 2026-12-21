@@ -11,8 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.parcha.spoilnot.core.navigation.ShellLayout
-import com.parcha.spoilnot.core.navigation.TabBar
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.Location
@@ -26,7 +24,7 @@ import com.parcha.spoilnot.feature.pantry.domain.Product
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.testing.Screenshots
-import com.parcha.spoilnot.testing.setThemed
+import com.parcha.spoilnot.testing.setTabShell
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,8 +99,8 @@ class PantryTabScreenshotTest(private val dark: Boolean, private val fontScale: 
         actions = BatchActions({}, {}, {}, {}, {}),
     )
 
-    private fun show(state: PantryViewModel.UiState) = compose.setThemed(dark, fontScale) {
-        ShellLayout(bar = { TabBar(TopLevelDestination.Pantry, it) {} }) {
+    private fun show(state: PantryViewModel.UiState) =
+        compose.setTabShell(dark, fontScale, TopLevelDestination.Pantry) {
             PantryTab(
                 state = state,
                 snackbar = remember { SnackbarHostState() },
@@ -110,7 +108,6 @@ class PantryTabScreenshotTest(private val dark: Boolean, private val fontScale: 
                 handlers = handlers,
             )
         }
-    }
 
     @Test
     fun theDefaultViewInTwoGroups() {

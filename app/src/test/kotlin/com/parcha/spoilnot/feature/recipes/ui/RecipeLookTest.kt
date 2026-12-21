@@ -50,14 +50,14 @@ class RecipeLookTest {
             CookSteps(recipe, servings = 4, Modifier.height(800.dp), onBack = { backs++ })
         }
         compose.onNode(isHeading() and hasText("Test pancakes")).assertExists()
-        compose.onNodeWithText("Step 1 of 2").assertExists()
+        compose.onNode(hasText("1 / 2") and hasContentDescription("Step 1 of 2")).assertExists()
         // The screen's Back, and the step's Back named for what it does (review A11Y-08).
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, backs)
         compose.onNode(hasContentDescription("Back to the previous step")).assertIsNotEnabled()
         compose.onNodeWithTag("cook_next").assertIsEnabled().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Step 2 of 2").assertExists()
+        compose.onNode(hasText("2 / 2") and hasContentDescription("Step 2 of 2")).assertExists()
         compose.onNode(hasContentDescription("Back to the previous step")).assertIsEnabled()
         compose.onNodeWithTag("cook_next").assertIsNotEnabled()
         compose.onNodeWithText("Ingredients").assertHasClickAction()

@@ -106,9 +106,18 @@ class RecipeScreenshotTest(private val dark: Boolean, private val fontScale: Flo
             ),
         )
         Column(Modifier.height(640.dp)) {
-            RecipeBody(recipe, servings = 4, onServings = {
-            }, onAddToList = {}, onOpenOriginal = {}, modifier = Modifier.weight(1f))
-            StartCookingBar {}
+            RecipeBody(
+                recipe = recipe,
+                servings = 4,
+                onServings = {},
+                onAddToList = {},
+                onOpenOriginal = {},
+                missingIndices = setOf(2),
+                onAddSingleIngredient = {},
+                showCookedInline = false,
+                modifier = Modifier.weight(1f),
+            )
+            StartCookingBar(onClick = {}, onCooked = {})
         }
     }
 

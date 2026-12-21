@@ -7,13 +7,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.parcha.spoilnot.core.navigation.ShellLayout
-import com.parcha.spoilnot.core.navigation.TabBar
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeContent
 import com.parcha.spoilnot.testing.Screenshots
-import com.parcha.spoilnot.testing.setThemed
+import com.parcha.spoilnot.testing.setTabShell
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,17 +58,15 @@ class RecipesTabScreenshotTest(private val dark: Boolean, private val fontScale:
         )
         val handlers = RecipesHandlers({}, {}, {}, {}, {}, {}, {})
         val navigation = RecipesNavigation({}, {}, {}, {}, {})
-        compose.setThemed(dark, fontScale) {
-            ShellLayout(bar = { TabBar(TopLevelDestination.Recipes, it) {} }) {
-                RecipesTab(
-                    state = state,
-                    snackbar = remember { SnackbarHostState() },
-                    navigation = navigation,
-                    handlers = handlers,
-                )
-            }
+        compose.setTabShell(dark, fontScale, TopLevelDestination.Recipes) {
+            RecipesTab(
+                state = state,
+                snackbar = remember { SnackbarHostState() },
+                navigation = navigation,
+                handlers = handlers,
+            )
         }
-        compose.onNodeWithText("4 recipes").assertExists()
+        compose.onNodeWithText("4 recipes · Share URL to auto-import").assertExists()
         compose.onNodeWithTag("recipe_search").assertExists()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("recipes_tab", dark, fontScale))
     }

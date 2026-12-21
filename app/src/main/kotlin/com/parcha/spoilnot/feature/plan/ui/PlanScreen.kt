@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
@@ -70,6 +71,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -323,7 +325,7 @@ internal fun PlanTab(
         config = BottomCardConfig(
             query = searchText,
             onQueryChange = { searchText = it },
-            placeholder = stringResource(R.string.plan_search_recipes),
+            placeholder = stringResource(R.string.plan_search_meals),
             clearLabel = stringResource(R.string.action_clear_search),
             actionLabel = stringResource(R.string.plan_add),
             onActionClick = { quickAddDay?.let { handlers.onAdd(it, MealSlot.Dinner) } },
@@ -487,50 +489,79 @@ internal fun PlanWeek(
 ) {
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
+    val expanded = LocalIsExpanded.current
     // An empty week says how to fill it, with Copy last week out of the ⋮ menu too (after v1, UX-15).
     val empty = state.days.all { it.isEmpty }
     val openDinnerCount = state.days.count { it.slots[MealSlot.Dinner].orEmpty().isEmpty() }
     val query = searchQuery.trim()
-    val shownDays = if (query.isEmpty()) {
-        state.days
-    } else {
-        state.days.filter { day -> day.meals.any { it.title.contains(query, ignoreCase = true) } }
+    val defaultSelectedDate = (state.days.firstOrNull { it.isToday } ?: state.days.firstOrNull())?.date
+    var selectedDateIso by rememberSaveable(state.weekStart) {
+        mutableStateOf(defaultSelectedDate?.toString().orEmpty())
+    }
+    val selectedDate = remember(selectedDateIso, state.days) {
+        val parsed = runCatching { LocalDate.parse(selectedDateIso) }.getOrNull()
+        if (parsed != null && state.days.any { it.date == parsed }) parsed else defaultSelectedDate
+    }
+    val shownDays = when {
+        query.isNotEmpty() -> state.days.filter { day -> day.meals.any { it.title.contains(query, ignoreCase = true) } }
+        !expanded && selectedDate != null -> state.days.filter { it.date == selectedDate }
+        else -> state.days
     }
     val showRescueBanner = !empty && query.isEmpty() && state.recipes.isNotEmpty() && openDinnerCount > 0
     // The days follow the empty week's sentence or rescue banner when it shows.
     val firstDay = if (empty || showRescueBanner) 1 else 0
-    // This week opens on today, not on the first day; an empty one at its sentence.
-    LaunchedEffect(state.weekStart) {
-        val today = state.days.indexOfFirst { it.isToday }
-        listState.scrollToItem(if (today >= 0 && !empty) firstDay + today else 0)
+    // On expanded screens this week opens on today; on compact mobile the focused day is already at index 0/1.
+    LaunchedEffect(state.weekStart, expanded) {
+        if (expanded) {
+            val today = state.days.indexOfFirst { it.isToday }
+            listState.scrollToItem(if (today >= 0 && !empty) firstDay + today else 0)
+        }
     }
     val recipeIds = remember(state.recipes) { state.recipes.mapTo(HashSet()) { it.id } }
     Column(Modifier.fillMaxSize()) {
         Column(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            WeekSwitcher(state.weekStart, handlers.onPrevious, handlers.onNext)
-            if (!state.isThisWeek) {
-                TextButton(
-                    onClick = handlers.onThisWeek,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .heightIn(min = 48.dp)
-                        .testTag("plan_this_week"),
-                ) { Text(stringResource(R.string.plan_this_week), style = SpoilNotText.ButtonMedium) }
+            if (expanded) {
+                WeekSwitcher(state.weekStart, handlers.onPrevious, handlers.onNext)
+                if (!state.isThisWeek) {
+                    TextButton(
+                        onClick = handlers.onThisWeek,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .heightIn(min = 48.dp)
+                            .testTag("plan_this_week"),
+                    ) { Text(stringResource(R.string.plan_this_week), style = SpoilNotText.ButtonMedium) }
+                }
+            } else {
+                CompactWeekBar(
+                    start = state.weekStart,
+                    isThisWeek = state.isThisWeek,
+                    onPrevious = handlers.onPrevious,
+                    onNext = handlers.onNext,
+                    onThisWeek = handlers.onThisWeek,
+                )
             }
-            DayRow(state.days) { index ->
-                scope.launch {
-                    if (reduceMotion) {
-                        listState.scrollToItem(firstDay + index)
-                    } else {
-                        listState.animateScrollToItem(firstDay + index)
+            DayRow(
+                days = state.days,
+                selectedDate = if (expanded) null else selectedDate,
+            ) { index ->
+                val picked = state.days.getOrNull(index)
+                if (!expanded && picked != null) {
+                    selectedDateIso = picked.date.toString()
+                    scope.launch { listState.scrollToItem(0) }
+                } else {
+                    scope.launch {
+                        if (reduceMotion) {
+                            listState.scrollToItem(firstDay + index)
+                        } else {
+                            listState.animateScrollToItem(firstDay + index)
+                        }
                     }
                 }
             }
         }
-        val expanded = LocalIsExpanded.current
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
@@ -708,6 +739,65 @@ private fun EmptyWeek(onCopyLastWeek: () -> Unit, onRescueWeek: (() -> Unit)? = 
     }
 }
 
+/** Slim inline week switcher for compact mobile: "<  Oct 26 – Nov 1  [This week]  >". */
+@Composable
+private fun CompactWeekBar(
+    start: LocalDate,
+    isThisWeek: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onThisWeek: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        IconButton(onClick = onPrevious, modifier = Modifier.size(36.dp).testTag("plan_previous_week")) {
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                contentDescription = stringResource(R.string.plan_previous_week),
+                tint = colors.onSurfaceVariant,
+            )
+        }
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Text(
+                stringResource(R.string.plan_week_range, shortDate(start), shortDate(MealWeek.end(start))),
+                style = SpoilNotText.RowSupporting.copy(fontWeight = FontWeight.Bold),
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.testTag("plan_week_range"),
+            )
+            if (!isThisWeek) {
+                Surface(
+                    onClick = onThisWeek,
+                    shape = CircleShape,
+                    color = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer,
+                    modifier = Modifier.testTag("plan_this_week"),
+                ) {
+                    Text(
+                        stringResource(R.string.plan_this_week),
+                        style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onNext, modifier = Modifier.size(36.dp).testTag("plan_next_week")) {
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.plan_next_week),
+                tint = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /** "Nov 9 – 15" between Previous and Next week, on a round bar of the row color (DESIGN 19.12). */
 @Composable
 private fun WeekSwitcher(start: LocalDate, onPrevious: () -> Unit, onNext: () -> Unit) {
@@ -749,7 +839,7 @@ private val DayButtonMinWidth = 64.dp
  * today's filled. [onPick] gets the day's index. From 1.5× text the row scrolls sideways instead of shrinking.
  */
 @Composable
-private fun DayRow(days: List<PlanDay>, onPick: (Int) -> Unit) {
+private fun DayRow(days: List<PlanDay>, selectedDate: LocalDate? = null, onPick: (Int) -> Unit) {
     val large = isLargeText()
     Row(
         Modifier
@@ -761,6 +851,8 @@ private fun DayRow(days: List<PlanDay>, onPick: (Int) -> Unit) {
         days.forEachIndexed { index, day ->
             DayButton(
                 day = day,
+                selected = selectedDate == day.date,
+                hasMeals = !day.isEmpty,
                 onClick = { onPick(index) },
                 modifier = if (large) Modifier.widthIn(min = DayButtonMinWidth) else Modifier.weight(1f),
             )
@@ -770,19 +862,31 @@ private fun DayRow(days: List<PlanDay>, onPick: (Int) -> Unit) {
 
 /** One day: a button named in full for screen readers, "Saturday, Nov 14, today", that shows the day's card. */
 @Composable
-private fun DayButton(day: PlanDay, onClick: () -> Unit, modifier: Modifier) {
+private fun DayButton(day: PlanDay, selected: Boolean, hasMeals: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val today = day.isToday
+    val active = selected || (LocalIsExpanded.current && today)
+    val todayTint = !active && today
     val title = dayTitle(day.date)
     val name = if (today) stringResource(R.string.plan_day_today, title) else title
-    val shape = if (today) CircleShape else RoundedCornerShape(16.dp)
+    val shape = if (active) CircleShape else RoundedCornerShape(16.dp)
+    val bg = when {
+        active -> colors.primary
+        todayTint -> colors.primaryContainer
+        else -> SpoilNotSurfaces.current.row
+    }
+    val fg = when {
+        active -> colors.onPrimary
+        todayTint -> colors.onPrimaryContainer
+        else -> colors.onSurface
+    }
     Box(
         modifier
             .heightIn(min = 64.dp)
             .clip(shape)
-            .background(if (today) colors.primary else SpoilNotSurfaces.current.row)
+            .background(bg)
             .then(
-                if (today) {
+                if (active || todayTint) {
                     Modifier
                 } else {
                     Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.85f), shape)
@@ -793,19 +897,30 @@ private fun DayButton(day: PlanDay, onClick: () -> Unit, modifier: Modifier) {
             .testTag("plan_day_button_${day.date}"),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides if (today) colors.onPrimary else colors.onSurface) {
+        CompositionLocalProvider(LocalContentColor provides fg) {
             Column(
-                Modifier.padding(horizontal = 4.dp, vertical = 8.dp).clearAndSetSemantics { },
+                Modifier.padding(horizontal = 4.dp, vertical = 7.dp).clearAndSetSemantics { },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     shortWeekday(day.date),
                     style = SpoilNotText.ChipLabel,
-                    color = if (today) colors.onPrimary else colors.onSurfaceVariant,
+                    color = when {
+                        active -> colors.onPrimary.copy(alpha = 0.88f)
+                        todayTint -> colors.onPrimaryContainer
+                        else -> colors.onSurfaceVariant
+                    },
                     maxLines = 1,
                 )
                 Text(day.date.dayOfMonth.toString(), style = SpoilNotText.SectionTitle, maxLines = 1)
+                if (hasMeals) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .background(if (active) colors.onPrimary else colors.primary, CircleShape),
+                    )
+                }
             }
         }
     }
@@ -826,6 +941,7 @@ internal fun DayCard(
     onOpen: (PlannedMeal) -> Unit,
 ) {
     val title = dayTitle(day.date)
+    val expanded = LocalIsExpanded.current
     if (day.isToday) {
         HighlightCard(Modifier.testTag("plan_day_${day.date}")) {
             // From 1.5× text the badge goes under the title, which keeps the card's width (review A11Y-04).
@@ -836,6 +952,28 @@ internal fun DayCard(
                 trailing = { TodayBadge() },
             )
             SlotRows(day, members, myUid, recipeIds, nested = true, onAdd = onAdd, onOpen = onOpen)
+        }
+    } else if (!expanded) {
+        val colors = MaterialTheme.colorScheme
+        Surface(
+            modifier = Modifier.fillMaxWidth().testTag("plan_day_${day.date}"),
+            shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+            color = colors.surfaceContainerLow,
+            contentColor = colors.onSurface,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
+        ) {
+            Column(
+                Modifier.padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    title,
+                    style = SpoilNotText.CardTitle,
+                    color = if (day.isPast) colors.onSurfaceVariant else colors.onSurface,
+                    modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() },
+                )
+                SlotRows(day, members, myUid, recipeIds, nested = true, onAdd = onAdd, onOpen = onOpen)
+            }
         }
     } else {
         val colors = MaterialTheme.colorScheme
@@ -932,23 +1070,39 @@ private fun SlotRows(
 /** The row color and outside corners of a day's group: nested rows inside today's card. */
 private class RowStyle(val color: Color, val outerCorner: Dp)
 
-/** A slot with nothing planned: its name and + (one line, DESIGN 19.5). */
+/** A slot with nothing planned: its name, italic "Nothing planned" on mobile, and circular + button. */
 @Composable
 private fun EmptySlotRow(slot: MealSlot, position: SegmentPosition, style: RowStyle, add: @Composable () -> Unit) {
+    val compact = !LocalIsExpanded.current
     ListSegment(
         position = position,
         color = style.color,
         outerCorner = style.outerCorner,
         minHeight = ListSegmentMinHeightOneLine,
-        contentPadding = PaddingValues(start = 16.dp, end = 4.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        Text(
-            slotLabel(slot),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
+        if (compact) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    slotLabel(slot),
+                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.plan_nothing_planned),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                )
+            }
+        } else {
+            Text(
+                slotLabel(slot),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+        }
         add()
     }
 }
@@ -1030,7 +1184,24 @@ private fun MealRow(
                 }
             }
         }
-        add?.invoke()
+        if (LocalIsExpanded.current) {
+            add?.invoke()
+        } else {
+            Box(
+                Modifier
+                    .padding(end = 6.dp)
+                    .size(34.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
@@ -1038,11 +1209,19 @@ private fun MealRow(
 @Composable
 private fun AddButton(date: LocalDate, slot: MealSlot, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag("plan_add_${date}_${slot.wire}")) {
-        Icon(
-            Icons.Rounded.Add,
-            contentDescription = stringResource(R.string.plan_add_to, slotLabel(slot), dayTitle(date)),
-            tint = MaterialTheme.colorScheme.primary,
-        )
+        Box(
+            Modifier
+                .size(34.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.plan_add_to, slotLabel(slot), dayTitle(date)),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

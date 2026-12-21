@@ -251,11 +251,32 @@ fun RecipeCard(
                     } else {
                         pluralStringResource(R.plurals.recipe_missing_items, stockMatch.missing, stockMatch.missing)
                     }
-                    StatusPill(
-                        text = label,
-                        tone = if (stockMatch.ready) StatusTone.Fresh else StatusTone.NoDate,
-                        icon = if (stockMatch.ready) Icons.Rounded.CheckCircle else null,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (stockMatch.ready) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        Text(
+                            label,
+                            style = SpoilNotText.ChipLabel.copy(
+                                fontWeight = if (stockMatch.ready) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            ),
+                            color = if (stockMatch.ready) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     if (showExpiring && stockMatch.expiring > 0) {
                         StatusPill(
                             text = pluralStringResource(

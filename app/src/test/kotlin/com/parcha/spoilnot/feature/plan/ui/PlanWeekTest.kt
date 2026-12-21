@@ -79,15 +79,11 @@ class PlanWeekTest {
     }
 
     @Test
-    fun aDayButtonScrollsToThatDay() {
+    fun aDayButtonSwitchesTheFocusedDay() {
         show(state())
         compose.onNodeWithTag("plan_day_button_2026-10-29").performClick()
         compose.waitForIdle()
-        // Thursday is at the top of the list, under its 12 dp of padding.
-        val list = compose.onNodeWithTag("plan_days").getUnclippedBoundsInRoot()
-        val day = compose.onNodeWithTag("plan_day_2026-10-29").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertEquals((list.top + 12.dp).value, day.top.value, 1f)
-        // The last day can't reach the top; the list scrolls to its end, where it shows.
+        compose.onNodeWithTag("plan_day_2026-10-29").assertIsDisplayed()
         compose.onNodeWithTag("plan_day_button_2026-11-01").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("plan_day_2026-11-01").assertIsDisplayed()
@@ -108,28 +104,28 @@ class PlanWeekTest {
     @Test
     fun thisWeekIsSaidAboveTheTitle_otherWeeksOfferThisWeek() {
         show(state())
-        compose.onNodeWithText("This week").assertIsDisplayed()
+        compose.onNodeWithText("This week", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("plan_this_week").assertDoesNotExist()
     }
 
     @Test
     fun anotherWeekHasNoLineAboveTheTitle_andGoesBackToThisWeek() {
         show(state(isThisWeek = false))
-        compose.onNodeWithText("This week").assertDoesNotExist()
+        compose.onNodeWithText("This week", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("plan_this_week").assertIsDisplayed()
     }
 
     @Test
-    fun aMealIsOneSentence_andEachSlotHasOnePlus() {
+    fun aMealIsOneSentence_andEmptySlotsHavePlus() {
         show(state())
         compose.onNodeWithTag("plan_meal_m1")
             .assertContentDescriptionEquals("Dinner: Curry, 4 servings, cooking: You, Alex")
             .assertHasClickAction()
-        // Two dinners, one + for the slot, its own stop.
-        assertEquals(1, compose.onAllNodesWithTag("plan_add_2026-10-27_dinner").fetchSemanticsNodes().size)
-        compose.onNodeWithContentDescription("Add to Dinner, Tuesday, Oct 27").assertHasClickAction()
-        // Today's title and the other days' are headings, so the rotor jumps between days.
+        compose.onNodeWithContentDescription("Add to Breakfast, Tuesday, Oct 27").assertHasClickAction()
+        // Today's title is a heading; switching to Wednesday shows Wednesday's heading.
         compose.onNode(isHeading() and hasText("Tuesday, Oct 27")).assertExists()
+        compose.onNodeWithTag("plan_day_button_2026-10-28").performClick()
+        compose.waitForIdle()
         compose.onNode(isHeading() and hasText("Wednesday, Oct 28")).assertExists()
     }
 }

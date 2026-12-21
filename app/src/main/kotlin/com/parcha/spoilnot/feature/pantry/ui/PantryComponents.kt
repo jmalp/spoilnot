@@ -301,13 +301,11 @@ private fun PurchaseRow(
                         name = item.name,
                         low = item.isLow,
                         pending = batch.pendingSync,
+                    )
+                    SubtitleLine(
+                        secondLine = secondLine,
                         autoRestock = isAutoRestock,
                         quiet = isQuiet,
-                    )
-                    Text(
-                        secondLine,
-                        style = SpoilNotText.RowSupporting,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (!batch.note.isNullOrBlank()) {
                         Text(
@@ -463,19 +461,28 @@ private const val NO_BREAK_SPACE = ' '
 /** "× 2" or "500 g" at the end of a row. */
 private val AmountStyle = SpoilNotText.RowTitle.copy(fontWeight = FontWeight.ExtraBold)
 
-/** The name with its Low badge and the pending icon beside it, or under it from 1.5× text (review A11Y-04). */
+/** Supporting subtitle ("Tomorrow · Fridge") with inline Auto-restock and Quiet chips. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NameLine(
-    name: String,
-    low: Boolean,
-    pending: Boolean,
-    autoRestock: Boolean = false,
-    quiet: Boolean = false,
-) {
-    val hasMarks = low || autoRestock || quiet || pending
-    val marks = @Composable {
-        if (low) Badge(stringResource(R.string.badge_low))
+private fun SubtitleLine(secondLine: AnnotatedString, autoRestock: Boolean, quiet: Boolean) {
+    if (!autoRestock && !quiet) {
+        Text(
+            secondLine,
+            style = SpoilNotText.RowSupporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            secondLine,
+            style = SpoilNotText.RowSupporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (autoRestock) {
             LabelChip(
                 text = stringResource(R.string.pantry_badge_auto_restock),
@@ -484,8 +491,18 @@ private fun NameLine(
             )
         }
         if (quiet) {
-            LabelChip(text = stringResource(R.string.pantry_badge_quiet_staple))
+            LabelChip(text = stringResource(R.string.pantry_badge_quiet))
         }
+    }
+}
+
+/** The name with its Low badge and the pending icon beside it, or under it from 1.5× text (review A11Y-04). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NameLine(name: String, low: Boolean, pending: Boolean) {
+    val hasMarks = low || pending
+    val marks = @Composable {
+        if (low) Badge(stringResource(R.string.badge_low))
         if (pending) {
             Icon(
                 Icons.Rounded.CloudOff,

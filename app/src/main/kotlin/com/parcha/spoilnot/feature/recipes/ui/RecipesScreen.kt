@@ -81,6 +81,7 @@ import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeight
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
 import com.parcha.spoilnot.core.designsystem.component.LoadError
+import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SearchField
@@ -206,7 +207,7 @@ internal fun RecipesTab(
         config = BottomCardConfig(
             query = state.query.search,
             onQueryChange = handlers.onSearch,
-            placeholder = stringResource(R.string.recipe_search),
+            placeholder = stringResource(R.string.recipe_search_compact),
             clearLabel = stringResource(R.string.action_clear_search),
             actionLabel = stringResource(R.string.recipe_add),
             onActionClick = handlers.onAdd,
@@ -218,14 +219,17 @@ internal fun RecipesTab(
             hidden = state.boxEmpty,
         ),
     )
+    val expanded = LocalIsExpanded.current
+    val eyebrow = if (state.loading || state.boxEmpty) {
+        null
+    } else {
+        val countText = pluralStringResource(R.plurals.recipe_eyebrow_count, state.total, state.total)
+        if (expanded) countText else stringResource(R.string.recipe_eyebrow_saved_import, countText)
+    }
     TabScaffold(
         title = stringResource(R.string.tab_recipes),
         // How many recipes the box holds (DESIGN 19.7).
-        eyebrow = if (state.loading || state.boxEmpty) {
-            null
-        } else {
-            pluralStringResource(R.plurals.recipe_eyebrow_count, state.total, state.total)
-        },
+        eyebrow = eyebrow,
         onOpenSettings = navigation.openSettings,
         modifier = modifier
             .hardwareShortcuts(searchFocus = searchFocus.takeIf { !state.boxEmpty }, typingInField = { searchFocused })
@@ -300,8 +304,6 @@ internal fun RecipesTab(
                             modifier = Modifier.fillMaxWidth().padding(32.dp),
                         )
                     }
-                    val stockFilterActive = state.query.filter == RecipeFilter.ReadyToCook ||
-                        state.query.filter == RecipeFilter.UsesExpiring
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(160.dp),
                         state = gridState,
@@ -321,7 +323,7 @@ internal fun RecipesTab(
                                 onOpen = { navigation.openRecipe(recipe.id) },
                                 onToggleFavorite = { handlers.onToggleFavorite(recipe) },
                                 planned = recipe.id in state.plannedIds,
-                                stockMatch = if (stockFilterActive) state.stockMatches[recipe.id] else null,
+                                stockMatch = state.stockMatches[recipe.id],
                                 showExpiring = state.query.filter == RecipeFilter.UsesExpiring,
                                 modifier = Modifier.animateItem(),
                             )
@@ -454,6 +456,7 @@ private fun FilterRow(selected: RecipeFilter, tags: List<String>, onSelect: (Rec
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val chips = listOf(
+            Triple(RecipeFilter.All, stringResource(R.string.recipe_filter_all), null),
             Triple(RecipeFilter.ReadyToCook, stringResource(R.string.recipe_filter_ready), Icons.Rounded.CheckCircle),
             Triple(
                 RecipeFilter.UsesExpiring,
@@ -467,7 +470,13 @@ private fun FilterRow(selected: RecipeFilter, tags: List<String>, onSelect: (Rec
             SpoilNotFilterChip(
                 text = label,
                 selected = isSelected,
-                onClick = { onSelect(if (isSelected) RecipeFilter.All else filter) },
+                onClick = {
+                    if (filter == RecipeFilter.All) {
+                        onSelect(RecipeFilter.All)
+                    } else {
+                        onSelect(if (isSelected) RecipeFilter.All else filter)
+                    }
+                },
                 icon = icon,
             )
         }

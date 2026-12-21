@@ -378,6 +378,7 @@ internal fun PantryTab(
         {
             SelectionPillBar(
                 count = selectedIds.size,
+                autoFreezeThawExpiry = state.autoFreezeThawExpiry,
                 onClear = handlers.onClearSelection,
                 onUsedUp = handlers.onBulkUsedUp,
                 onThrowAway = handlers.onBulkThrowAway,
@@ -428,13 +429,8 @@ internal fun PantryTab(
                 Surface(
                     onClick = handlers.onToggleSelectMode,
                     shape = CircleShape,
-                    color = if (selectionMode) colors.primary else SpoilNotSurfaces.current.row,
-                    contentColor = if (selectionMode) colors.onPrimary else colors.onSurfaceVariant,
-                    border = if (selectionMode) {
-                        null
-                    } else {
-                        BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f))
-                    },
+                    color = if (selectionMode) colors.primary else colors.surfaceContainerHigh,
+                    contentColor = if (selectionMode) colors.onPrimary else colors.onSurface,
                     modifier = Modifier.testTag("button_select_items"),
                 ) {
                     Text(
@@ -528,6 +524,7 @@ internal fun PantryTab(
 @Composable
 private fun SelectionPillBar(
     count: Int,
+    autoFreezeThawExpiry: Boolean,
     onClear: () -> Unit,
     onUsedUp: () -> Unit,
     onThrowAway: () -> Unit,
@@ -559,8 +556,8 @@ private fun SelectionPillBar(
                 onClick = onUsedUp,
                 enabled = enabled,
                 shape = CircleShape,
-                color = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
+                color = SpoilNotSurfaces.current.row,
+                contentColor = colors.primary,
                 modifier = Modifier.testTag("bulk_used_up"),
             ) {
                 Row(
@@ -576,8 +573,8 @@ private fun SelectionPillBar(
                 onClick = onMoveToFreezer,
                 enabled = enabled,
                 shape = CircleShape,
-                color = colors.onPrimary.copy(alpha = 0.16f),
-                contentColor = colors.onPrimary,
+                color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
                 modifier = Modifier.testTag("bulk_move_freezer"),
             ) {
                 Row(
@@ -586,7 +583,13 @@ private fun SelectionPillBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(Icons.Outlined.AcUnit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(stringResource(R.string.location_freezer), style = SpoilNotText.ChipLabel, maxLines = 1)
+                    Text(
+                        stringResource(
+                            if (autoFreezeThawExpiry) R.string.pantry_bulk_freeze_short else R.string.location_freezer,
+                        ),
+                        style = SpoilNotText.ChipLabel,
+                        maxLines = 1,
+                    )
                 }
             }
             Surface(
@@ -785,13 +788,31 @@ private fun FilterRow(
         Modifier.horizontalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val locationFilters = listOf(PantryFilter.Fridge, PantryFilter.Freezer, PantryFilter.Pantry, PantryFilter.Other)
-        val statusFilters = listOf(
+        val leadFilters = listOf(
             PantryFilter.NeedsAttention,
-            PantryFilter.Expired,
-            PantryFilter.LowStock,
+            PantryFilter.All,
             PantryFilter.AutoRestock,
         )
+        val locationFilters = listOf(PantryFilter.Fridge, PantryFilter.Freezer, PantryFilter.Pantry, PantryFilter.Other)
+        val tailFilters = listOf(PantryFilter.Expired, PantryFilter.LowStock)
+        leadFilters.forEach { filter ->
+            val isSelected = selectedCustom == null && filter == selected
+            SpoilNotFilterChip(
+                text = stringResource(filter.label()),
+                selected = isSelected,
+                onClick = {
+                    if (filter == PantryFilter.All) {
+                        onSelect(PantryFilter.All)
+                    } else {
+                        onSelect(if (isSelected) PantryFilter.All else filter)
+                    }
+                },
+                icon = if (filter == PantryFilter.AutoRestock) Icons.Rounded.Autorenew else null,
+                modifier = Modifier
+                    .onPlaced { starts[filter.name] = it.positionInParent().x.toInt() }
+                    .testTag("pantry_filter_${filter.name}"),
+            )
+        }
         locationFilters.forEach { filter ->
             val isSelected = selectedCustom == null && filter == selected
             SpoilNotFilterChip(
@@ -816,13 +837,12 @@ private fun FilterRow(
                     .testTag("pantry_filter_custom_$loc"),
             )
         }
-        statusFilters.forEach { filter ->
+        tailFilters.forEach { filter ->
             val isSelected = selectedCustom == null && filter == selected
             SpoilNotFilterChip(
                 text = stringResource(filter.label()),
                 selected = isSelected,
                 onClick = { onSelect(if (isSelected) PantryFilter.All else filter) },
-                icon = if (filter == PantryFilter.AutoRestock) Icons.Rounded.Autorenew else null,
                 modifier = Modifier
                     .onPlaced { starts[filter.name] = it.positionInParent().x.toInt() }
                     .testTag("pantry_filter_${filter.name}"),
@@ -832,7 +852,7 @@ private fun FilterRow(
 }
 
 private fun PantryFilter.label(): Int = when (this) {
-    PantryFilter.All -> R.string.filter_all
+    PantryFilter.All -> R.string.pantry_filter_all
     PantryFilter.Fridge -> R.string.location_fridge
     PantryFilter.Freezer -> R.string.location_freezer
     PantryFilter.Pantry -> R.string.location_pantry

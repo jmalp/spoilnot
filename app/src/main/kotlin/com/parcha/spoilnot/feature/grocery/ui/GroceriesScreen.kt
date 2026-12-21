@@ -114,6 +114,7 @@ import com.parcha.spoilnot.core.designsystem.component.LeafBadge
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.LoadError
+import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.PillField
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
@@ -410,8 +411,10 @@ internal fun GroceriesTab(
     onViewInPantry: (() -> Unit)? = null,
 ) {
     var cartOpen by rememberSaveable { mutableStateOf(true) }
+    var addingInStore by rememberSaveable { mutableStateOf(false) }
     val checkedCount = state.view.inCart.size
     val totalCount = state.items.size
+    val expanded = LocalIsExpanded.current
     val quickAddFocus = remember { FocusRequester() }
     var quickAddFocused by remember { mutableStateOf(false) }
     val inStoreDock: (@Composable () -> Unit)? = if (state.inStoreMode) {
@@ -420,17 +423,21 @@ internal fun GroceriesTab(
                 checkedCount = checkedCount,
                 onCheckout = handlers.onShop,
                 onLeave = handlers.onLeaveStore,
+                onQuickAdd = { addingInStore = true },
             )
         }
     } else {
         null
     }
+    val quickAddPlaceholder = state.list?.let {
+        stringResource(R.string.grocery_quick_add_store, it.name)
+    } ?: stringResource(R.string.grocery_quick_add)
     val usingBottomCard = rememberUsingBottomCard(
         tab = TopLevelDestination.Groceries,
         config = BottomCardConfig(
             query = text,
             onQueryChange = { handlers.onText(it.take(GroceryRules.MAX_NAME_LENGTH)) },
-            placeholder = stringResource(R.string.grocery_quick_add),
+            placeholder = quickAddPlaceholder,
             clearLabel = stringResource(R.string.action_cancel),
             actionLabel = stringResource(R.string.grocery_add_to_list),
             onActionClick = { if (text.isNotBlank()) handlers.onAdd(text) },
@@ -447,14 +454,23 @@ internal fun GroceriesTab(
             replaceDock = inStoreDock,
         ),
     )
+    val showCompactUnpackBar = !expanded && !state.inStoreMode && checkedCount > 0
+    val eyebrow = when {
+        state.loading -> null
+
+        !expanded && state.list != null -> stringResource(
+            R.string.grocery_eyebrow_left_store,
+            state.toBuy,
+            state.list.name,
+        )
+
+        else -> pluralStringResource(R.plurals.grocery_eyebrow_to_buy, state.toBuy, state.toBuy)
+    }
     TabScaffold(
         title = state.list?.name ?: stringResource(R.string.tab_groceries),
-        // What is left to buy (DESIGN 19.7).
-        eyebrow = if (state.loading) {
-            null
-        } else {
-            pluralStringResource(R.plurals.grocery_eyebrow_to_buy, state.toBuy, state.toBuy)
-        },
+        // What is left to buy + store name on mobile (DESIGN 19.7).
+        eyebrow = eyebrow,
+        eyebrowIcon = if (!state.loading && !expanded && state.list != null) Icons.Rounded.LocationOn else null,
         onOpenSettings = onOpenSettings,
         modifier = modifier
             .hardwareShortcuts(searchFocus = quickAddFocus, typingInField = { quickAddFocused })
@@ -572,13 +588,49 @@ internal fun GroceriesTab(
             }
         },
         floatingActionButton = {
-            if (checkedCount > 0 && !(state.inStoreMode && usingBottomCard)) {
+            if (checkedCount > 0 && !showCompactUnpackBar && !(state.inStoreMode && usingBottomCard)) {
                 SpoilNotFab(
                     text = pluralStringResource(R.plurals.grocery_add_to_pantry, checkedCount, checkedCount),
                     icon = Icons.Rounded.Inventory2,
                     onClick = handlers.onShop,
                     modifier = Modifier.testTag("fab_add_to_pantry"),
                 )
+            }
+        },
+        bottomBar = {
+            if (showCompactUnpackBar) {
+                val colors = MaterialTheme.colorScheme
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Surface(
+                        onClick = handlers.onShop,
+                        shape = CircleShape,
+                        color = colors.primaryContainer,
+                        contentColor = colors.onPrimaryContainer,
+                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("fab_add_to_pantry"),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        ) {
+                            Icon(Icons.Rounded.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(
+                                stringResource(R.string.grocery_unpack_smart, checkedCount),
+                                style = SpoilNotText.ButtonMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         },
     ) { padding ->
@@ -611,36 +663,58 @@ internal fun GroceriesTab(
                 val loc = state.list.storeLocation
                 val placeLabel = loc.address.takeIf { it.isNotBlank() } ?: state.list.name
                 val colors = MaterialTheme.colorScheme
-                Surface(
-                    onClick = handlers.onOpenStoreLocation,
-                    shape = CircleShape,
-                    color = if (loc.autoInStore) {
-                        colors.primaryContainer.copy(
-                            alpha = 0.55f,
-                        )
-                    } else {
-                        SpoilNotSurfaces.current.row
-                    },
-                    contentColor = if (loc.autoInStore) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testTag("grocery_geofence_status"),
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Surface(
+                        onClick = handlers.onOpenStoreLocation,
+                        shape = CircleShape,
+                        color = if (loc.autoInStore) {
+                            colors.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            SpoilNotSurfaces.current.row
+                        },
+                        contentColor = if (loc.autoInStore) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .testTag("grocery_geofence_status"),
                     ) {
-                        Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                            val geofenceRes = if (loc.autoInStore) {
+                                R.string.grocery_geofence_armed
+                            } else {
+                                R.string.grocery_geofence_off
+                            }
+                            Text(
+                                stringResource(geofenceRes, placeLabel),
+                                style = SpoilNotText.ChipLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = handlers.onToggleInStore,
+                        shape = CircleShape,
+                        color = colors.surfaceContainerHigh,
+                        contentColor = colors.onSurface,
+                        modifier = Modifier.testTag("grocery_test_arrival"),
+                    ) {
                         Text(
-                            stringResource(
-                                if (loc.autoInStore) R.string.grocery_geofence_armed else R.string.grocery_geofence_off,
-                                placeLabel,
-                            ),
-                            style = SpoilNotText.ChipLabel,
+                            stringResource(R.string.grocery_test_arrival),
+                            style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         )
                     }
                 }
@@ -694,6 +768,45 @@ internal fun GroceriesTab(
                 )
             }
         }
+    }
+    if (addingInStore) {
+        var draft by rememberSaveable { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { addingInStore = false },
+            title = { Text(stringResource(R.string.grocery_add_to_list), style = SpoilNotText.DialogTitle) },
+            text = {
+                FormTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(GroceryRules.MAX_NAME_LENGTH) },
+                    label = quickAddPlaceholder,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (draft.isNotBlank()) {
+                            handlers.onAdd(draft)
+                            addingInStore = false
+                        }
+                    }),
+                    modifier = Modifier.testTag("grocery_instore_quick_add_field"),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = draft.isNotBlank(),
+                    onClick = {
+                        handlers.onAdd(draft)
+                        addingInStore = false
+                    },
+                ) { Text(stringResource(R.string.grocery_add_to_list), style = SpoilNotText.ButtonMedium) }
+            },
+            dismissButton = {
+                TextButton(onClick = { addingInStore = false }) {
+                    Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
+                }
+            },
+        )
     }
 }
 
@@ -807,13 +920,18 @@ private val AisleGap = 12.dp
 private val CheckboxRowHeight = 64.dp
 private val InStoreRowHeight = 76.dp
 
-/** Floating pill checkout toolbar replacing the bottom card during mobile In-Store Mode (Tactile Expressive). */
+/** Floating pill checkout toolbar + detached square + button during mobile In-Store Mode (Tactile Expressive). */
 @Composable
-private fun InStoreFloatingDock(checkedCount: Int, onCheckout: () -> Unit, onLeave: () -> Unit) {
+private fun InStoreFloatingDock(
+    checkedCount: Int,
+    onCheckout: () -> Unit,
+    onLeave: () -> Unit,
+    onQuickAdd: (() -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.testTag("grocery_instore_dock"),
     ) {
         Surface(
@@ -855,6 +973,24 @@ private fun InStoreFloatingDock(checkedCount: Int, onCheckout: () -> Unit, onLea
                     modifier = Modifier.testTag("grocery_in_store_leave"),
                 ) {
                     Text(stringResource(R.string.grocery_in_store_leave), style = SpoilNotText.ButtonMedium)
+                }
+            }
+        }
+        if (onQuickAdd != null) {
+            Surface(
+                onClick = onQuickAdd,
+                shape = RoundedCornerShape(16.dp),
+                color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
+                shadowElevation = 6.dp,
+                modifier = Modifier.size(52.dp).testTag("grocery_instore_quick_add"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.grocery_add_to_list),
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
             }
         }
