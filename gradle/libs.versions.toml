@@ -41,7 +41,7 @@ androidxTestExtJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
 espresso = "3.7.0"
 robolectric = "4.18.1"
-roborazzi = "1.81.0"
+roborazzi = "1.82.0"
 benchmark = "1.5.0"
 uiautomator = "2.4.1"
 
