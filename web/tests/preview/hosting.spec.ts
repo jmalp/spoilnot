@@ -40,7 +40,9 @@ test('the build runs under the CSP, installs its service worker and opens offlin
   expect(await violations()).toEqual([]);
 
   // Offline: the service worker serves the app (it opens on the tab in the address) and Firestore's copy has the
-  // pantry (DESIGN 9.5).
+  // pantry (DESIGN 9.5). A phone shows its tabs only at a tab's root: back from About and Settings first.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
   await context.setOffline(true);
   await page.reload();

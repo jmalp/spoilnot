@@ -202,9 +202,9 @@ test('"This week" above the title, and the row of days names each day in full an
   await buttons.nth(2).click();
   await expect(page.getByTestId(`plan_day_${third}`)).toBeVisible();
 
-  // Another week: no "This week" in eyebrow, no today, and Go to this week.
+  // Another week: no line above the title, no today, and Go to this week.
   await page.getByTestId('plan_next_week').click();
-  await expect(eyebrow).not.toContainText('This week');
+  await expect(eyebrow).toHaveCount(0);
   await expect(page.getByTestId('plan_this_week')).toBeVisible();
   await expect(page.getByTestId('plan_day_row').getByRole('button', { name: /, today$/ })).toHaveCount(0);
 });

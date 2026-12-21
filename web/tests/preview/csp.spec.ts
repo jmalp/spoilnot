@@ -112,7 +112,7 @@ test('sign-up, household, sync, sign-out, sign-in, a wrong password and the rese
   await signUp(page, 'Csp', email);
   await createHousehold(page, `CSP home ${Date.now()}`);
   // A write and the listener that shows it.
-  await page.getByRole('navigation').getByRole('button', { name: 'Groceries' }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Shop' }).click();
   await page.getByTestId('grocery_quick_add').fill('Eggs');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByTestId('grocery_quick_add')).toHaveValue('');
