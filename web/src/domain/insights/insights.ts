@@ -79,7 +79,8 @@ export type InsightsSummary = {
   reasons: [DiscardReason, number][];
   /**
    * Days since the last batch was thrown away (0 when it was today); null when nothing was finished in the period.
-   * When nothing was thrown away at all, it counts the days since the first month with counts began, today included.
+   * When nothing was thrown away at all, it counts the days since counting began, today included: the first month
+   * with counts, or the household's first day when that is later (review UI-03).
    */
   daysWithoutWaste: number | null;
   /** True when [daysWithoutWaste] counts from the start of the tracked period (nothing thrown away yet). */
@@ -116,7 +117,8 @@ export const Insights = {
     return 'low';
   },
 
-  summary(stored: MonthStats[], today: LocalDate): InsightsSummary {
+  /** [stored] months as of [today]; [countingSince] is the household's first day, when it is known. */
+  summary(stored: MonthStats[], today: LocalDate, countingSince: LocalDate | null = null): InsightsSummary {
     const thisMonth = yearMonthOf(today);
     const byMonth = new Map(stored.map((m) => [m.month, m]));
     const months = Array.from({ length: Insights.MONTHS }, (_, i) => {
@@ -137,7 +139,7 @@ export const Insights = {
       .filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1]);
     const allSorted = [...stored].sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
-    const [days, never, bestStreak] = streakStats(allSorted, today);
+    const [days, never, bestStreak] = streakStats(allSorted, today, countingSince);
     const qualifying = months.filter((m) => MonthTotals.total(m) >= Insights.BEST_MONTH_MIN);
     const best =
       qualifying.length >= 2
@@ -192,23 +194,27 @@ function throwDatesOf(months: MonthStats[], today: LocalDate): LocalDate[] {
   return [...dates].sort();
 }
 
-function streakStats(months: MonthStats[], today: LocalDate): [number | null, boolean, number | null] {
+// Counting starts with the first month with counts, and never before countingSince, the household's first day: the
+// days before it existed weren't waste-free, they weren't counted (DESIGN 5.7, review UI-03).
+function streakStats(
+  months: MonthStats[],
+  today: LocalDate,
+  countingSince: LocalDate | null,
+): [number | null, boolean, number | null] {
   const throws = throwDatesOf(months, today);
   const first = months.find((m) => MonthTotals.total(m) > 0);
+  const firstDay = first ? dayOf(first.month, 1) : null;
+  const start = firstDay && countingSince && countingSince > firstDay ? countingSince : firstDay;
   if (throws.length === 0) {
-    if (!first) return [null, false, null];
-    const start = dayOf(first.month, 1);
+    if (!start) return [null, false, null];
     const run = start <= today ? daysBetween(start, today) + 1 : 0;
     return [run, true, run];
   }
   const lastThrown = throws[throws.length - 1]!;
   const current = daysBetween(lastThrown, today);
   let best = current;
-  // Gap before the first recorded throw (from the first active month's start).
-  if (first) {
-    const start = dayOf(first.month, 1);
-    if (start < throws[0]!) best = Math.max(best, daysBetween(start, throws[0]!));
-  }
+  // Gap before the first recorded throw (from when counting began).
+  if (start && start < throws[0]!) best = Math.max(best, daysBetween(start, throws[0]!));
   // Gaps between consecutive throw dates (strictly between them: throw on day 1 and day 10 -> 8 waste-free days).
   for (let i = 1; i < throws.length; i++) {
     best = Math.max(best, Math.max(0, daysBetween(throws[i - 1]!, throws[i]!) - 1));

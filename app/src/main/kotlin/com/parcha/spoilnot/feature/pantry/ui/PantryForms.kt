@@ -942,11 +942,12 @@ internal fun ExpiryField(
         ) {
             Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(
-                // Far-off dates read as the date itself; show it once ("Nov 2", not "Nov 2 · Nov 2").
+                // The date in full; far-off dates' status is the date itself, so it shows once ("Jan 4, 2027", not
+                // "Jan 4, 2027 · Jan 4"), and the day stays readable for a date next year (review UI-01).
                 value?.let {
-                    val date = formatDate(it, today)
                     val status = statusText(it, DateType.UseBy, today)
-                    if (status == date) date else "$date · $status"
+                    val full = formatFullDate(it)
+                    if (status == formatDate(it, today)) full else "$full · $status"
                 }
                     ?: stringResource(R.string.status_no_date),
                 style = SpoilNotText.FieldText,

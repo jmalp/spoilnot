@@ -759,7 +759,6 @@ export const STRINGS = {
   "grocery_in_store_on": "In-Store: ON",
   "grocery_in_store_arrived": "Arrived at %1$s · Auto In-Store Mode",
   "grocery_in_store_leave": "Leave",
-  "grocery_in_store_exit_prompt": "Finished at %1$s? Unpack %2$d items to Pantry",
   "grocery_in_store_unpack": "Unpack",
   "grocery_in_store_progress": "%1$d of %2$d in cart",
   "grocery_store_location": "Store location & geofence",
@@ -1143,6 +1142,10 @@ export const PLURALS = {
   "insights_waste_more_pct": {
     "one": "%1$d more item wasted than %2$s (+%3$d%%)",
     "other": "%1$d more items wasted than %2$s (+%3$d%%)"
+  },
+  "grocery_in_store_exit_prompt": {
+    "one": "Finished at %1$s? Unpack %2$d item to Pantry",
+    "other": "Finished at %1$s? Unpack %2$d items to Pantry"
   },
   "plan_rescue_filled": {
     "one": "Auto-filled %1$d open night from expiring stock",

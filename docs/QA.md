@@ -709,6 +709,12 @@ its Home Screen, and three accounts are ready.
       Add to pantry, confirm: snackbar shows `"Added 1 · 1 skipped"` with both *View in Pantry* and *Undo*. Open
       *Your kitchen*: verify the month-over-month waste comparison line and the *Top rescued items* card after using up
       an expiring item.
+    - **Review 15 fixes (2026-12-21):** with the phone's date in late December, add an item expiring in early January:
+      the row says the day ("Jan 4"), and Edit's date field says "Jan 4, 2027". Make a new household and throw an item
+      away the same day: *Your kitchen* says "Best streak" 0 days, not the days since the 1st. With the Wallpaper
+      theme in the dark (Android 17), start In-Store Mode, check one item and leave: the prompt says "Unpack 1 item",
+      and Unpack and Cancel read clearly on the card. In Pantry's default view, use up the last *Use first* row: the
+      rows below slide up once, with no row shown twice.
 
 ## 3. Conditions
 

@@ -675,7 +675,7 @@ export function GroceriesScreen({
         <div className="sn-exit-unpack-banner" data-testid="grocery_exit_unpack_banner">
           <Icon name="round/inventory_2" size={20} />
           <span className="sn-exit-unpack-banner__text t-body-medium">
-            {str('grocery_in_store_exit_prompt', exitPromptStore, checkedCount)}
+            {plural('grocery_in_store_exit_prompt', checkedCount, exitPromptStore, checkedCount)}
           </span>
           <Button
             variant="tonal"

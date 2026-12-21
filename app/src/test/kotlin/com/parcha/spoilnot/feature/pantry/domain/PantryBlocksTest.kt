@@ -126,6 +126,25 @@ class PantryBlocksTest {
         assertTrue(byCategory.any { it.heading == PantryHeading.Kind(Category.Cooked) && it.keys() == listOf("s1") })
     }
 
+    /** A row's key is its identity in the whole list, so it moves between blocks instead of being replaced (UI-04). */
+    @Test
+    fun `no two rows share a key in any view`() {
+        val old = (2..4).map { batch("x$it", "milk", inDays = -it.toLong()) }
+        val queries = listOf(
+            PantryQuery(),
+            PantryQuery(grouping = PantryGrouping.Location),
+            PantryQuery(grouping = PantryGrouping.Category),
+            PantryQuery(sort = PantrySort.Name),
+            PantryQuery(filter = PantryFilter.Fridge),
+        )
+        for (query in queries) {
+            for (showExpired in listOf(false, true)) {
+                val keys = blocks(batches + old, query, showExpired).flatMap { it.keys() }
+                assertEquals("$query, expired shown: $showExpired", keys.distinct(), keys)
+            }
+        }
+    }
+
     @Test
     fun `an empty list has no blocks`() {
         assertEquals(emptyList<PantryBlock>(), PantryBlocks.of(emptyList(), PantryQuery(), showExpired = false))

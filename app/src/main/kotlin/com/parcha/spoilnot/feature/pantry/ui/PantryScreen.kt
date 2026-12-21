@@ -700,10 +700,12 @@ private fun PantryList(
                         )
                     }
                 }
-                // A scrolled-off slot is reused only for the same kind of row (review PERF-08).
+                // A scrolled-off slot is reused only for the same kind of row (review PERF-08). The key is the row's
+                // alone, not its block's: a row that changes block (Use first to Everything else, or the sections to
+                // one list) slides there instead of fading out while a copy fades in (review UI-04).
                 itemsIndexed(
                     block.lines,
-                    key = { _, line -> "${block.key}-${line.key}" },
+                    key = { _, line -> line.key },
                     contentType = { _, line -> line.contentType() },
                 ) { index, line ->
                     val position = segmentPosition(index, block.lines.size)

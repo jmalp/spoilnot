@@ -109,11 +109,29 @@ fun chipText(expiry: LocalDate?, dateType: DateType, today: LocalDate): String {
     }
 }
 
-/** Localized short date: "Oct 20" (or "20 Oct" in en-GB), or "Mar 2027" for a date in another year. */
+/**
+ * Localized short date: "Oct 20" (or "20 Oct" in en-GB) for a date this year or within [DAY_SHOWN_MONTHS] months, so
+ * what was bought in late December still shows its day (review UI-01); "Mar 2027" for a date in another year further
+ * off (DESIGN 5.2).
+ */
 fun formatDate(date: LocalDate, today: LocalDate): String {
+    val near = !date.isBefore(today.minusMonths(DAY_SHOWN_MONTHS)) &&
+        !date.isAfter(today.plusMonths(DAY_SHOWN_MONTHS))
+    return if (date.year == today.year || near) {
+        localized(date, "MMMd", "MMM d")
+    } else {
+        localized(date, "MMMyyyy", "MMM yyyy")
+    }
+}
+
+/** The date field's date, always in full: "Jan 4, 2027" (or "4 Jan 2027" in en-GB). */
+fun formatFullDate(date: LocalDate): String = localized(date, "yMMMd", "MMM d, yyyy")
+
+/** Dates this close to today show their day even in another year. */
+private const val DAY_SHOWN_MONTHS = 6L
+
+private fun localized(date: LocalDate, skeleton: String, fallback: String): String {
     val locale = Locale.getDefault()
-    val skeleton = if (date.year == today.year) "MMMd" else "MMMyyyy"
-    val fallback = if (date.year == today.year) "MMM d" else "MMM yyyy"
     val pattern = runCatching { DateFormat.getBestDateTimePattern(locale, skeleton) }
         .getOrNull()
         ?.takeIf { it.isNotBlank() }

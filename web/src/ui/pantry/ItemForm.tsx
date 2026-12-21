@@ -40,6 +40,7 @@ import { FieldMessage } from '../kit/TextField';
 import {
   categoryLabel,
   formatDate,
+  formatFullDate,
   formatQuantity,
   locationIcon,
   locationLabel,
@@ -788,12 +789,13 @@ export function ExpiryField({
 }) {
   const [picking, setPicking] = useState(false);
   const labelId = useId();
-  // Far-off dates read as the date itself; show it once ("Nov 2", not "Nov 2 · Nov 2").
+  // The date in full; far-off dates' status is the date itself, so it shows once ("Jan 4, 2027", not
+  // "Jan 4, 2027 · Jan 4"), and the day stays readable for a date next year (review UI-01).
+  const status = value ? statusText(value, 'use_by', today) : null;
   const text = value
-    ? ((date, status) => (status === date ? date : `${date} · ${status}`))(
-        formatDate(value, today),
-        statusText(value, 'use_by', today),
-      )
+    ? status === formatDate(value, today)
+      ? formatFullDate(value)
+      : `${formatFullDate(value)} · ${status}`
     : str('status_no_date');
   const suggestedDate = suggestedDays !== null ? addDays(today, suggestedDays) : null;
   return (

@@ -11,7 +11,7 @@ import {
 } from '../../domain/pantry/models';
 import { Amounts } from '../../domain/pantry/amounts';
 import { Expiry, type ExpiryStatus } from '../../domain/pantry/rules';
-import type { LocalDate } from '../../domain/time';
+import { addMonths, type LocalDate } from '../../domain/time';
 import type { IconName } from '../kit';
 
 /** Fixed status tones (DESIGN 6.4): a week counts as fresh. */
@@ -53,12 +53,24 @@ export function statusIcon(status: ExpiryStatus): IconName {
 
 const shortMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
 
-/** "Oct 20", or "Mar 2027" for a date in another year. */
+/** Dates this close to today show their day even in another year. */
+const DAY_SHOWN_MONTHS = 6;
+
+/**
+ * "Oct 20" for a date this year or within DAY_SHOWN_MONTHS months, so what was bought in late December still shows
+ * its day (review UI-01); "Mar 2027" for a date in another year further off (DESIGN 5.2).
+ */
 export function formatDate(date: LocalDate, today: LocalDate): string {
   const month = shortMonth.format(new Date(`${date}T00:00:00Z`));
-  return date.slice(0, 4) === today.slice(0, 4)
+  const near = date >= addMonths(today, -DAY_SHOWN_MONTHS) && date <= addMonths(today, DAY_SHOWN_MONTHS);
+  return date.slice(0, 4) === today.slice(0, 4) || near
     ? `${month} ${Number(date.slice(8, 10))}`
     : `${month} ${date.slice(0, 4)}`;
+}
+
+/** The date field's date, always in full: "Jan 4, 2027". */
+export function formatFullDate(date: LocalDate): string {
+  return `${formatDate(date, date)}, ${date.slice(0, 4)}`;
 }
 
 /** The full wording from the status table (DESIGN 5.2), for rows and screen readers. */

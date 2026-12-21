@@ -15,7 +15,7 @@ sealed interface PantryHeading {
 
 /** One row of a block: the line that folds the expired backlog, or an item. */
 sealed interface PantryLine {
-    /** Unique within its block. */
+    /** Unique in the whole list, so the screen can key the row by it as it moves between blocks. */
     val key: String
 
     /** "65 expired items" with Show or Hide (after v1, DESIGN 5.2). */

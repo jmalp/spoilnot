@@ -82,12 +82,14 @@ export function toHousehold(s: DocumentSnapshot): Household {
   const customLocations = Array.isArray(rawLocs)
     ? HouseholdRules.sanitizeCustomLocations(rawLocs.filter((v): v is string => typeof v === 'string'))
     : [];
+  const createdAt = dateOf(s.get('createdAt', { serverTimestamps: 'estimate' }));
   return {
     id: s.id,
     name: capTo(text(s, 'name'), ReadCaps.LIST_NAME),
     ownerUid: text(s, 'ownerUid'),
     inviteCode: text(s, 'inviteCode'),
     ...(customLocations.length > 0 ? { customLocations } : {}),
+    ...(createdAt ? { createdAt } : {}),
   };
 }
 

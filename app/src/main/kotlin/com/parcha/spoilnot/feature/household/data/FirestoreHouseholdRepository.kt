@@ -464,6 +464,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             ownerUid = string("ownerUid").orEmpty(),
             inviteCode = string("inviteCode").orEmpty(),
             customLocations = HouseholdRules.sanitizeCustomLocations(strings("customLocations")),
+            createdAt = instant("createdAt"),
         )
 
         fun DocumentSnapshot.toInviteCode() = InviteCode(

@@ -55,6 +55,21 @@ describe('Insights', () => {
     expect(Insights.summary([], today).daysWithoutWaste).toBeNull();
   });
 
+  // Days before the household existed were never counted, so no streak includes them (DESIGN 5.7, review UI-03).
+  it('the streak starts no earlier than the day counting began', () => {
+    const thrownToday = monthStats(october, 1, { spoiled: 1 }, { 18: 1 });
+    expect(Insights.summary([thrownToday], today, today).bestStreak).toBe(0); // not 17, October 1 to 17
+    expect(Insights.summary([thrownToday], today, '2026-10-12').bestStreak).toBe(6); // October 12 to 17
+
+    const nothingThrown = Insights.summary([monthStats(october, 2)], today, '2026-10-12');
+    expect(nothingThrown.daysWithoutWaste).toBe(7); // October 12 to 18, both included
+    expect(nothingThrown.bestStreak).toBe(7);
+    expect(nothingThrown.neverThrown).toBe(true);
+
+    // A household older than its counts still counts from the first month with counts.
+    expect(Insights.summary([monthStats('2026-09', 2)], today, '2025-03-01').daysWithoutWaste).toBe(48);
+  });
+
   it('a throw away dated after today (another time zone) does not end the streak early', () => {
     const tomorrow = monthStats(october, 0, { other: 1 }, { 19: 1, 10: 1 });
     expect(Insights.summary([tomorrow], today).daysWithoutWaste).toBe(8);

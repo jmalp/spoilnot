@@ -75,6 +75,25 @@ class InsightsTest {
         assertNull(Insights.summary(emptyList(), today).daysWithoutWaste)
     }
 
+    /** Days before the household existed were never counted, so no streak includes them (DESIGN 5.7, review UI-03). */
+    @Test
+    fun `the streak starts no earlier than the day counting began`() {
+        val thrownToday = month(october, used = 1, thrown = mapOf(DiscardReason.Spoiled to 1), byDay = mapOf(18 to 1))
+        val createdToday = Insights.summary(listOf(thrownToday), today, countingSince = today)
+        assertEquals(0, createdToday.bestStreak) // not 17, October 1 to 17
+        val createdOctober12 = Insights.summary(listOf(thrownToday), today, countingSince = LocalDate.of(2026, 10, 12))
+        assertEquals(6, createdOctober12.bestStreak) // October 12 to 17
+
+        val nothingThrown = Insights.summary(listOf(month(october, used = 2)), today, LocalDate.of(2026, 10, 12))
+        assertEquals(7, nothingThrown.daysWithoutWaste) // October 12 to 18, both included
+        assertEquals(7, nothingThrown.bestStreak)
+        assertTrue(nothingThrown.neverThrown)
+
+        // A household older than its counts still counts from the first month with counts.
+        val older = Insights.summary(listOf(month(YearMonth.of(2026, 9), used = 2)), today, LocalDate.of(2025, 3, 1))
+        assertEquals(48, older.daysWithoutWaste)
+    }
+
     @Test
     fun `a throw away dated after today (another time zone) does not end the streak early`() {
         val tomorrow = month(october, thrown = mapOf(DiscardReason.Other to 1), byDay = mapOf(19 to 1, 10 to 1))

@@ -109,8 +109,8 @@ data class InsightsSummary(
     val reasons: List<Pair<DiscardReason, Int>>,
     /**
      * Days since the last batch was thrown away (0 when it was today); null when nothing was finished in the period.
-     * When nothing was thrown away at all, it counts the days since the first month with counts began, today
-     * included.
+     * When nothing was thrown away at all, it counts the days since counting began, today included: the first month
+     * with counts, or the household's first day when that is later (review UI-03).
      */
     val daysWithoutWaste: Int?,
     /** True when [daysWithoutWaste] counts from the start of the tracked period (nothing thrown away yet). */
@@ -149,7 +149,8 @@ object Insights {
         }
     }
 
-    fun summary(stored: List<MonthStats>, today: LocalDate): InsightsSummary {
+    /** [stored] months as of [today]; [countingSince] is the household's first day, when it is known. */
+    fun summary(stored: List<MonthStats>, today: LocalDate, countingSince: LocalDate? = null): InsightsSummary {
         val thisMonth = YearMonth.from(today)
         val byMonth = stored.associateBy { it.month }
         val months = (MONTHS - 1 downTo 0).map { back ->
@@ -166,7 +167,7 @@ object Insights {
             .filter { it.second > 0 }
             .sortedByDescending { it.second }
         val allSorted = stored.sortedBy { it.month }
-        val (days, never, bestStreak) = streakStats(allSorted, today)
+        val (days, never, bestStreak) = streakStats(allSorted, today, countingSince)
         val qualifying = months.filter { it.total >= BEST_MONTH_MIN }
         val best = if (qualifying.size >= 2) qualifying.maxBy { it.usedShare ?: 0f } else null
         val previous = months.getOrNull(months.size - 2)
@@ -209,23 +210,28 @@ object Insights {
         return dates.toList()
     }
 
-    private fun streakStats(months: List<MonthStats>, today: LocalDate): Triple<Int?, Boolean, Int?> {
+    /**
+     * Counting starts with the first month with counts, and never before [countingSince], the household's first day:
+     * the days before it existed weren't waste-free, they weren't counted (DESIGN 5.7, review UI-03).
+     */
+    private fun streakStats(
+        months: List<MonthStats>,
+        today: LocalDate,
+        countingSince: LocalDate?,
+    ): Triple<Int?, Boolean, Int?> {
         val throws = throwDatesOf(months, today)
-        val first = months.firstOrNull { it.total > 0 }
+        val start = months.firstOrNull { it.total > 0 }?.month?.atDay(1)
+            ?.let { firstDay -> countingSince?.takeIf { it.isAfter(firstDay) } ?: firstDay }
         if (throws.isEmpty()) {
-            if (first == null) return Triple(null, false, null)
-            val start = first.month.atDay(1)
+            if (start == null) return Triple(null, false, null)
             val run = if (!start.isAfter(today)) ChronoUnit.DAYS.between(start, today).toInt() + 1 else 0
             return Triple(run, true, run)
         }
         val lastThrown = throws.last()
         val current = ChronoUnit.DAYS.between(lastThrown, today).toInt()
         var best = current
-        if (first != null) {
-            val start = first.month.atDay(1)
-            if (start.isBefore(throws.first())) {
-                best = maxOf(best, ChronoUnit.DAYS.between(start, throws.first()).toInt())
-            }
+        if (start != null && start.isBefore(throws.first())) {
+            best = maxOf(best, ChronoUnit.DAYS.between(start, throws.first()).toInt())
         }
         for (i in 1 until throws.size) {
             best = maxOf(best, (ChronoUnit.DAYS.between(throws[i - 1], throws[i]).toInt() - 1).coerceAtLeast(0))

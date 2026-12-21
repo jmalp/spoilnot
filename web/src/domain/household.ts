@@ -12,6 +12,8 @@ export type Household = {
   inviteCode: string;
   /** Up to 6 household-defined custom storage locations beyond Fridge/Freezer/Pantry/Other. */
   customLocations?: string[];
+  /** When the household was made; Insights counts no streak from before it (DESIGN 5.7). */
+  createdAt?: Date;
 };
 
 export type Member = { uid: string; displayName: string; role: Role; joinedAt: Date | null };

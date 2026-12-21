@@ -38,8 +38,12 @@ export const daysBetween = (from: LocalDate, to: LocalDate): number => epochDay(
 
 /** Today in the phone's calendar (LocalDate.now(clock)). */
 export function today(clock: Clock): LocalDate {
-  const now = new Date(clock.now());
-  return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return localDateOf(new Date(clock.now()));
+}
+
+/** The day [at] falls on in the phone's calendar (Instant.atZone(zone).toLocalDate()). */
+export function localDateOf(at: Date): LocalDate {
+  return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
 export const yearMonthOf = (date: LocalDate): YearMonth => date.slice(0, 7);

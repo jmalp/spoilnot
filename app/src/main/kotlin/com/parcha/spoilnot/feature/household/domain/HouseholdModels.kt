@@ -11,6 +11,8 @@ data class Household(
     val inviteCode: String,
     /** Up to [HouseholdRules.MAX_CUSTOM_LOCATIONS] household-defined storage places beyond Fridge/Freezer/Pantry/Other. */
     val customLocations: List<String> = emptyList(),
+    /** When the household was made; Insights counts no streak from before it (DESIGN 5.7). */
+    val createdAt: Instant? = null,
 )
 
 data class Member(val uid: String, val displayName: String, val role: Role, val joinedAt: Instant?)

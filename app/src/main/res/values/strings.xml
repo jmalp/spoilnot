@@ -1023,7 +1023,10 @@
     <string name="grocery_in_store_on">In-Store: ON</string>
     <string name="grocery_in_store_arrived">Arrived at %1$s · Auto In-Store Mode</string>
     <string name="grocery_in_store_leave">Leave</string>
-    <string name="grocery_in_store_exit_prompt">Finished at %1$s? Unpack %2$d items to Pantry</string>
+    <plurals name="grocery_in_store_exit_prompt">
+        <item quantity="one">Finished at %1$s? Unpack %2$d item to Pantry</item>
+        <item quantity="other">Finished at %1$s? Unpack %2$d items to Pantry</item>
+    </plurals>
     <string name="grocery_in_store_unpack">Unpack</string>
     <string name="grocery_in_store_progress">%1$d of %2$d in cart</string>
     <string name="grocery_store_location">Store location &amp; geofence</string>

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.parcha.spoilnot.core.ui.REMOTE_HIGHLIGHT_MS
@@ -141,7 +142,40 @@ class PantryListMotionTest {
         compose.onNodeWithTag("pantry_item_m2").assertExists()
     }
 
+    /**
+     * When the last Use first row goes, the sections become one list (DESIGN 19.5). The rows left keep their identity,
+     * so each slides up to its new place. Before, a row's key named its block, so the list dropped it and added a new
+     * one: the old row faded out where it was while a copy appeared in the new spot, two of each for a moment (review
+     * UI-04). A row fading out has no semantics, so the test watches the row slide.
+     */
+    @Test
+    fun aRowThatChangesBlockSlidesToItsNewPlace() {
+        val before = listOf(
+            batch("y1", "yogurt", quantity = 6.0, inDays = 2, name = "Greek yogurt"),
+            batch("e1", "eggs", quantity = 12.0, inDays = 6),
+            batch("m2", "milk", inDays = 20),
+        )
+        state = state(before)
+        show()
+        val eggs = compose.onNodeWithTag("pantry_item_e1", useUnmergedTree = true)
+        val from = eggs.getBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+        state = state(before.filterNot { it.id == "y1" })
+        val tops = (1..FRAMES_TO_WATCH).map {
+            compose.mainClock.advanceTimeByFrame()
+            eggs.getBoundsInRoot().top
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val to = eggs.getBoundsInRoot().top
+        assertTrue("Eggs should end higher up ($from to $to)", to < from)
+        assertTrue("Eggs jumped from $from to $to: ${tops.distinct()}", tops.any { it < from && it > to })
+    }
+
     private companion object {
+        /** Long enough for a row's move (about 400 ms) to finish. */
+        const val FRAMES_TO_WATCH = 60
+
         /** A few frames: the hold while scrolling hands the rows over one frame after the state changes. */
         const val AT_ONCE_MS = 100L
     }

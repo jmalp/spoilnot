@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -58,6 +59,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -1056,7 +1058,7 @@ private fun InStoreModeHeader(
 }
 
 @Composable
-private fun ExitStoreUnpackBanner(storeName: String, checkedCount: Int, onUnpack: () -> Unit, onDismiss: () -> Unit) {
+internal fun ExitStoreUnpackBanner(storeName: String, checkedCount: Int, onUnpack: () -> Unit, onDismiss: () -> Unit) {
     AccentCard(
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -1067,14 +1069,21 @@ private fun ExitStoreUnpackBanner(storeName: String, checkedCount: Int, onUnpack
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                stringResource(R.string.grocery_in_store_exit_prompt, storeName, checkedCount),
+                pluralStringResource(R.plurals.grocery_in_store_exit_prompt, checkedCount, storeName, checkedCount),
                 style = SpoilNotText.RowTitle,
             )
+            // In the card's own text color: the theme's primary only has to stand out on the page, and with the
+            // wallpaper's colors in the dark it is as light as this card (review UI-02).
+            val onCard = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onUnpack, modifier = Modifier.testTag("grocery_exit_unpack_action")) {
+                TextButton(
+                    onClick = onUnpack,
+                    colors = onCard,
+                    modifier = Modifier.testTag("grocery_exit_unpack_action"),
+                ) {
                     Text(stringResource(R.string.grocery_in_store_unpack), style = SpoilNotText.ButtonMedium)
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, colors = onCard) {
                     Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
                 }
             }

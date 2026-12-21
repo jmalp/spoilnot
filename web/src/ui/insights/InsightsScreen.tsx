@@ -1,11 +1,12 @@
 import { useId, useMemo, useState } from 'react';
-import { catchError, map, of } from 'rxjs';
+import { catchError, distinctUntilChanged, map, of } from 'rxjs';
 import { useObservable, useToday } from '../../core/hooks';
 import { plural, str } from '../../core/i18n';
 import { useHouseholdSession, useServices } from '../../core/services';
 import { Insights, MonthTotals, type InsightsSummary, type MonthStats } from '../../domain/insights/insights';
+import { retryLoading } from '../../domain/load';
 import { DISCARD_REASONS, type Product } from '../../domain/pantry/models';
-import type { YearMonth } from '../../domain/time';
+import { localDateOf, type LocalDate, type YearMonth } from '../../domain/time';
 import { AccentCard, Icon, LeafBadge, PlainCard, Progress, WavyProgress } from '../kit';
 import { categoryLabel, reasonLabel } from '../pantry/labels';
 import { DetailScaffold } from '../Scaffold';
@@ -20,11 +21,19 @@ import './insights.css';
  */
 export function InsightsScreen({ onBack }: { onBack: () => void }) {
   const me = useHouseholdSession();
-  const { stats, pantry, clock } = useServices();
+  const { stats, pantry, households, clock } = useServices();
   const today = useToday(clock);
-  // Read all stored months (1 tiny doc per month) so streaks are never capped at 6 months.
+  // Read all stored months (1 tiny doc per month) so streaks are never capped at 6 months, and the household, which
+  // the shell already listens to, for its first day. If it can't be read, streaks count from the first month.
   const summary = useObservable(
-    useMemo(() => insights$(stats, me.householdId, of(today), () => Insights.ALL_TIME), [stats, me.householdId, today]),
+    useMemo(() => {
+      const countingSince$ = households.observeHousehold(me.householdId).pipe(
+        map((h) => (h?.createdAt ? localDateOf(h.createdAt) : null)),
+        distinctUntilChanged(),
+        retryLoading(undefined, null as LocalDate | null),
+      );
+      return insights$(stats, me.householdId, of(today), () => Insights.ALL_TIME, countingSince$);
+    }, [stats, households, me.householdId, today]),
     null,
   );
   // Cached products only (zero extra server reads) for top repeat-wasted items.

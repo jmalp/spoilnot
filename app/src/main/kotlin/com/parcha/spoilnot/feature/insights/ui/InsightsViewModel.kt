@@ -3,6 +3,7 @@ package com.parcha.spoilnot.feature.insights.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.core.coroutines.retryLoading
+import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.insights.domain.Insights
@@ -28,13 +29,15 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * The household's [InsightsSummary] from [from] on, recomputed every day. Home asks for the current month only (one
- * document per open); the Insights screen for the last six months.
+ * document per open); the Insights screen for every stored month, with [countingSince] the household's first day, so
+ * no streak starts before the household existed (review UI-03).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun insightsFlow(
     session: SessionManager,
     stats: StatsRepository,
     clock: Clock,
+    countingSince: (householdId: String) -> Flow<LocalDate?> = { flowOf(null) },
     from: (LocalDate) -> YearMonth,
 ): Flow<InsightsSummary?> = session.session
     .map { (it as? Session.InHousehold)?.householdId }
@@ -44,9 +47,10 @@ fun insightsFlow(
             flowOf(null)
         } else {
             val today = todayFlow(clock)
-            today.map(from).distinctUntilChanged()
-                .flatMapLatest { first -> stats.observeMonths(hid, first) }
-                .combine(today) { months, day -> Insights.summary(months, day) }
+            val months = today.map(from).distinctUntilChanged().flatMapLatest { first ->
+                stats.observeMonths(hid, first)
+            }
+            combine(months, today, countingSince(hid)) { stored, day, since -> Insights.summary(stored, day, since) }
                 .retryLoading(fallback = Insights.summary(emptyList(), LocalDate.now(clock)))
         }
     }
@@ -58,10 +62,24 @@ class InsightsViewModel @Inject constructor(
     session: SessionManager,
     stats: StatsRepository,
     pantry: PantryRepository,
+    households: HouseholdRepository,
     clock: Clock,
 ) : ViewModel() {
-    /** Null while loading. Reads all stored months so streaks are never capped at 6 months. */
-    val summary: StateFlow<InsightsSummary?> = insightsFlow(session, stats, clock) { Insights.ALL_TIME }
+    /**
+     * Null while loading. Reads all stored months so streaks are never capped at 6 months, and the household, already
+     * listened to by Pantry and Groceries, for its first day. If it can't be read, streaks count from the first month.
+     */
+    val summary: StateFlow<InsightsSummary?> = insightsFlow(
+        session,
+        stats,
+        clock,
+        countingSince = { hid ->
+            households.observeHousehold(hid)
+                .map { it?.createdAt?.atZone(clock.zone)?.toLocalDate() }
+                .distinctUntilChanged()
+                .retryLoading(fallback = null)
+        },
+    ) { Insights.ALL_TIME }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val cachedProducts = session.session
