@@ -41,7 +41,7 @@ async function groceriesOfNewHousehold(page: Page) {
   await openApp(page);
   await signUp(page, 'Sam', email);
   await createHousehold(page, household);
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   // The list has loaded (the switcher says Groceries even before).
   await expect(page.getByText('Your list is empty.', { exact: false })).toBeVisible();
   return { email, household };
@@ -115,7 +115,7 @@ test('quick add sorts into aisles, check-offs learn the store order, and the car
   await expect(page.getByTestId('cart_header')).toContainText('In cart (3)');
   await tab(page, 'Pantry');
   await expect(page.getByTestId('pantry_list')).toHaveCount(0);
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(page.getByTestId('cart_header')).toContainText('In cart (3)');
   await page.getByTestId('fab_add_to_pantry').click();
   // Non-food items skipped previously are remembered on this device and pre-skipped on next unpack.
@@ -136,10 +136,10 @@ test('quick add sorts into aisles, check-offs learn the store order, and the car
 
   // Home counts what is left to buy.
   await tab(page, 'Home');
-  await expect(page.getByTestId('card_home_groceries')).toContainText('2 items to buy');
+  await expect(page.getByTestId('card_home_groceries')).toContainText('Groceries · 2 to buy');
 
   // Increase quantity only adds in the same unit (after v1, LOGIC-08).
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   // Quick add needs the list loaded.
   await expect(row(page, 'Milk')).toBeVisible();
   await add(page, '500g rice');
@@ -241,7 +241,7 @@ test('lists, edit, swipe and clear with Undo, low-stock restock, and another pho
   await other.getByLabel('Email').fill(email);
   await other.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await other.getByRole('button', { name: 'Sign in' }).click();
-  await tab(other, 'Groceries');
+  await tab(other, 'Shop');
   await expect(other.getByTestId('cart_header')).toContainText('In cart (1)');
   await add(other, 'eggs');
   await expect(row(page, 'Eggs')).toHaveAttribute('data-remote', 'true');
@@ -335,7 +335,7 @@ test('an item added before the list has loaded is added once it has (after v1, 2
   // No answer from the server yet, as right after a household is created, when its listeners wait for the creation to
   // reach the server (the CSP preview test's flake): Groceries is still loading.
   await page.route(LISTEN, (route) => route.abort('internetdisconnected'));
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(page.getByTestId('screen_groceries').getByRole('progressbar')).toBeVisible();
   await page.getByTestId('grocery_quick_add').fill('Eggs');
   await page.getByTestId('grocery_quick_add').press('Enter');

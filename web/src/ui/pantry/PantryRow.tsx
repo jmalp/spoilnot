@@ -18,7 +18,6 @@ import {
   Dialog,
   Icon,
   IconButton,
-  LabelChip,
   Menu,
   MenuItem,
   Radio,
@@ -241,19 +240,15 @@ function PurchaseRow({
             <StatusTile tone={displayTone} icon={displayIcon} />
           )}
           <span className="sn-pantry-row__text">
-            <NameLine
-              name={item.name}
-              low={item.isLow}
-              pending={batch.pendingSync}
-              autoRestock={isAutoRestock}
-              quiet={isQuiet}
-            />
+            <NameLine name={item.name} low={item.isLow} pending={batch.pendingSync} />
             <SecondLine
               status={chipText(batch.expiryDate, batch.dateType, today)}
               tone={displayTone}
               rest={[location, ...(batch.openedOn ? [str('pantry_opened')] : [])]}
               // From 1.5x text the amount joins the second line, so the name keeps the row's width (review A11Y-04).
               amount={amount}
+              autoRestock={isAutoRestock}
+              quiet={isQuiet}
             />
             {batch.note && <span className="sn-pantry-row__note t-body-small c-on-surface-variant">{batch.note}</span>}
           </span>
@@ -387,11 +382,15 @@ function SecondLine({
   tone,
   rest,
   amount = null,
+  autoRestock = false,
+  quiet = false,
 }: {
   status: string;
   tone: StatusTone;
   rest: string[];
   amount?: string | null;
+  autoRestock?: boolean;
+  quiet?: boolean;
 }) {
   const part = (text: string) => `${NBSP}· ${text.replaceAll(' ', NBSP)}`;
   return (
@@ -399,29 +398,22 @@ function SecondLine({
       <span className={tone === 'no-date' ? undefined : `t-row-status sn-tone--${tone}`}>{status}</span>
       {rest.map(part).join('')}
       {amount && <span className="sn-pantry-row__amount-inline">{part(amount)}</span>}
+      {autoRestock && (
+        <span className="sn-pantry-inline-chip sn-pantry-inline-chip--auto">
+          <Icon name="round/autorenew" size={11} />
+          {str('pantry_badge_auto_restock')}
+        </span>
+      )}
+      {quiet && <span className="sn-pantry-inline-chip sn-pantry-inline-chip--quiet">{str('pantry_badge_quiet')}</span>}
     </span>
   );
 }
 
-function NameLine({
-  name,
-  low,
-  pending,
-  autoRestock = false,
-  quiet = false,
-}: {
-  name: string;
-  low: boolean;
-  pending: boolean;
-  autoRestock?: boolean;
-  quiet?: boolean;
-}) {
+function NameLine({ name, low, pending }: { name: string; low: boolean; pending: boolean }) {
   return (
     <span className="sn-pantry-row__name">
       <span className="t-row-title sn-pantry-row__name-text">{name}</span>
       {low && <Badge text={str('badge_low')} />}
-      {autoRestock && <LabelChip text={str('pantry_badge_auto_restock')} icon="round/autorenew" kind="person" />}
-      {quiet && <LabelChip text={str('pantry_badge_quiet_staple')} />}
       {pending && (
         <span className="c-on-surface-variant">
           <Icon name="round/cloud_off" size={16} label={str('pending_sync')} />

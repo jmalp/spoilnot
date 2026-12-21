@@ -114,12 +114,11 @@
   background: var(--md-sys-color-surface-container);
   box-shadow: 0 -1px 3px rgb(0 0 0 / 0.12);
 }
-/* Docked action bar at the foot of a tab screen (e.g. mobile Groceries "Add N to pantry") so it never overlaps rows. */
+/* Docked action bar at the foot of a tab screen (e.g. mobile Groceries soft-mint unpack pill). */
 .sn-tab-bottom-bar {
   flex: none;
-  padding: 10px calc(16px + var(--sn-safe-right)) 10px calc(16px + var(--sn-safe-left));
+  padding: 6px calc(16px + var(--sn-safe-right)) 8px calc(16px + var(--sn-safe-left));
   background: var(--sn-surface-page);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 .sn-screen--has-bottom-bar .sn-pantry-list {
   padding-bottom: 24px;
@@ -234,37 +233,38 @@
   font-weight: 700;
 }
 
-/* A pushed screen in the 2026-11 look (DESIGN 19.7; PushedScaffold in the app): the round Back on its own line with
-   the screen's actions at its end, the title under it; pinned, on the page's color. */
+/* Compact mobile inline pushed header (spoilnot-tactile-mobile): Back button inline beside eyebrow + title. */
 .sn-pushed-header {
   position: sticky;
   top: 0;
   z-index: 2;
   flex: none;
-  padding: calc(8px + var(--sn-screen-top)) calc(12px + var(--sn-safe-right)) 4px calc(12px + var(--sn-safe-left));
+  padding: calc(10px + var(--sn-screen-top)) calc(16px + var(--sn-safe-right)) 8px calc(16px + var(--sn-safe-left));
   background: var(--sn-surface-page);
   color: var(--md-sys-color-on-surface);
 }
 .sn-pushed-header__row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+}
+.sn-pushed-header__titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .sn-pushed-header__spacer {
   flex: 1;
 }
 .sn-pushed-header__title {
   margin: 0;
-  padding: 8px 8px 0;
   overflow-wrap: break-word;
 }
-/* The line above a pushed screen's title (Your kitchen's month), and the title right under it. */
 .sn-pushed-header__eyebrow {
   margin: 0;
-  padding: 8px 8px 0;
-}
-.sn-pushed-header__title--under {
-  padding-top: 0;
+  color: var(--md-sys-color-primary);
+  font-weight: 800;
 }
 /* The round buttons over a recipe's hero: pinned with no height, so the hero starts at the very top. */
 .sn-overlay-header {
@@ -280,7 +280,9 @@
   left: calc(12px + var(--sn-safe-left));
   right: calc(12px + var(--sn-safe-right));
 }
-/* The look's bar for a screen's main button (BottomActionBar in the app): the bar color, no shadow. */
+/* The look's bar for a screen's main button: transparent floating dock over page surface. */
 .sn-bottom-bar--look {
+  background: var(--sn-surface-page);
+  padding: 10px calc(16px + var(--sn-safe-right)) calc(14px + var(--sn-safe-bottom)) calc(16px + var(--sn-safe-left));
   box-shadow: none;
 }

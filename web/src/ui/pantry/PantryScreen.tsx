@@ -53,7 +53,11 @@ import {
 } from './PantryRow';
 import './pantry.css';
 
-const PRIORITY_FILTERS: [PantryFilter, StringId][] = [['needsAttention', 'filter_needs_attention']];
+const PRIORITY_FILTERS: [PantryFilter, StringId][] = [
+  ['needsAttention', 'filter_needs_attention'],
+  ['all', 'pantry_filter_all'],
+  ['autoRestock', 'pantry_filter_auto_restock'],
+];
 const LOCATION_FILTERS: [PantryFilter, StringId][] = [
   ['fridge', 'location_fridge'],
   ['freezer', 'location_freezer'],
@@ -63,7 +67,6 @@ const LOCATION_FILTERS: [PantryFilter, StringId][] = [
 const SECONDARY_FILTERS: [PantryFilter, StringId][] = [
   ['expired', 'filter_expired'],
   ['lowStock', 'filter_low_stock'],
-  ['autoRestock', 'pantry_filter_auto_restock'],
 ];
 
 /** The place a location filter shows, for its chip's icon; the others have none (DECISIONS 2026-11-16). */
@@ -417,7 +420,7 @@ export function PantryScreen({
             );
           }}
         >
-          {str('action_move_to_freezer')}
+          {str(prefs.autoFreezeThawExpiry ? 'pantry_bulk_freeze_short' : 'action_move_to_freezer')}
         </button>
         <button
           type="button"
@@ -668,7 +671,13 @@ export function PantryScreen({
                     selected={isSelected}
                     icon={filter === 'autoRestock' ? 'round/autorenew' : undefined}
                     data-testid={`pantry_filter_${filter}`}
-                    onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
+                    onClick={() =>
+                      setQuery({
+                        ...query,
+                        filter: filter === 'all' ? 'all' : isSelected ? 'all' : filter,
+                        customLocation: null,
+                      })
+                    }
                   />
                 );
               })}

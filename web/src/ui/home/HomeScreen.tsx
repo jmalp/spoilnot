@@ -16,8 +16,10 @@ import type { Member } from '../../domain/household';
 import type { PlannedMeal } from '../../domain/plan/models';
 import { ThawHints, type ThawHint } from '../../domain/plan/thaw';
 import { MealWeek, PlanDays } from '../../domain/plan/week';
+import { RecipeBox } from '../../domain/recipes/box';
 import { UseItUp, type UseItUpSuggestion } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
+import { durationText } from '../recipes/components';
 import { CookedLabel, cookNames, dayTitle, slotLabel, useFirstDay } from '../plan/components';
 import { PlanRecipeDialog } from '../plan/PlanSheets';
 import { addDays, plusMonths, yearMonthOf, type LocalDate } from '../../domain/time';
@@ -38,7 +40,7 @@ import {
 import { ON_PRIMARY_RING, OnPrimaryLegend, UsageRing, WasteComparisonLine } from '../insights/Charts';
 import { insights$ } from '../insights/insightsStream';
 import { moodText, percent } from '../insights/labels';
-import { chipText, statusIcon, statusText, tone } from '../pantry/labels';
+import { chipText, formatQuantity, locationLabel, statusIcon, statusText, tone } from '../pantry/labels';
 import { Badge, ThrowAwayDialog } from '../pantry/PantryRow';
 import { InstallCard } from '../install/InstallHelp';
 import { LoadError, OfflineBanner, TabScaffold, userInitials } from '../Scaffold';
@@ -111,10 +113,11 @@ export function HomeScreen({
   const [planningRecipe, setPlanningRecipe] = useState<Recipe | null>(null);
   const [throwing, setThrowing] = useState<StockBatch | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [bellPreviewOpen, setBellPreviewOpen] = useState(false);
   useBottomCard('home', {
     query: searchQuery,
     onQueryChange: setSearchQuery,
-    placeholder: str('home_search_placeholder'),
+    placeholder: str('home_search_compact'),
     clearLabel: str('action_clear_search'),
     actionLabel: str('action_add_item'),
     onActionClick: () => (navigation.openPantryAdd ? navigation.openPantryAdd() : navigation.openPantry('all')),
@@ -131,39 +134,48 @@ export function HomeScreen({
     useMemo(() => activity.observeRecent(hid, RECENT).pipe(retryLoading(load), startWith([])), [activity, hid, load]),
     [],
   );
-  // The default list and its items, plus any store with an armed geofence for the Home Auto-Store badge.
+  // The default list and its items, plus list names and any store with an armed geofence for Auto-Store.
   const defaultGrocery = useObservable<{
     list: { id: string; name: string } | null;
     items: GroceryItem[];
-    armedStoreName: string | null;
+    armedStoreNames: string[];
+    listNames: Record<string, string>;
   }>(
     useMemo(
       () =>
         grocery.observeLists(hid).pipe(
           map((lists) => {
             const def = lists.find((l) => l.isDefault) ?? lists[0] ?? null;
-            const armed = lists.find((l) => l.storeLocation?.autoInStore)?.name ?? null;
-            return { list: def ? { id: def.id, name: def.name } : null, armedStoreName: armed };
+            const armed = lists.filter((l) => l.storeLocation?.autoInStore).map((l) => l.name);
+            const listNames: Record<string, string> = {};
+            for (const l of lists) listNames[l.id] = l.name;
+            return { list: def ? { id: def.id, name: def.name } : null, armedStoreNames: armed, listNames };
           }),
           distinctUntilChanged(
             (a, b) =>
-              a.list?.id === b.list?.id && a.list?.name === b.list?.name && a.armedStoreName === b.armedStoreName,
+              a.list?.id === b.list?.id &&
+              a.list?.name === b.list?.name &&
+              a.armedStoreNames.join(',') === b.armedStoreNames.join(',') &&
+              Object.keys(a.listNames).length === Object.keys(b.listNames).length,
           ),
-          switchMap(({ list: def, armedStoreName }) =>
+          switchMap(({ list: def, armedStoreNames, listNames }) =>
             def === null
-              ? of({ list: null, items: [] as GroceryItem[], armedStoreName })
-              : grocery.observeItems(hid, def.id).pipe(map((items) => ({ list: def, items, armedStoreName }))),
+              ? of({ list: null, items: [] as GroceryItem[], armedStoreNames, listNames })
+              : grocery
+                  .observeItems(hid, def.id)
+                  .pipe(map((items) => ({ list: def, items, armedStoreNames, listNames }))),
           ),
           retryLoading(load),
-          startWith({ list: null, items: [] as GroceryItem[], armedStoreName: null }),
+          startWith({ list: null, items: [] as GroceryItem[], armedStoreNames: [], listNames: {} }),
         ),
       [grocery, hid, load],
     ),
-    { list: null, items: [], armedStoreName: null },
+    { list: null, items: [], armedStoreNames: [], listNames: {} },
   );
   const groceryItems = defaultGrocery.items;
   const defaultList = defaultGrocery.list;
-  const armedStoreName = defaultGrocery.armedStoreName;
+  const armedStoreName = defaultGrocery.armedStoreNames.length > 0 ? defaultGrocery.armedStoreNames.join(' & ') : null;
+  const groceryListNames = defaultGrocery.listNames;
   // Current + previous month (at most 2 tiny docs) so the Home hero card shows month-over-month waste delta.
   const insights = useObservable<InsightsSummary | null>(
     useMemo(() => insights$(stats, hid, of(today), (d) => plusMonths(yearMonthOf(d), -1)), [stats, hid, today]),
@@ -321,10 +333,42 @@ export function HomeScreen({
               </button>
             )}
           </div>
-        ) : undefined
+        ) : (
+          <button
+            type="button"
+            className="sn-home-bell-btn m3-state"
+            aria-label={str('home_bell_preview')}
+            title={str('home_bell_preview')}
+            aria-expanded={bellPreviewOpen}
+            data-testid="home_bell_preview"
+            onClick={() => setBellPreviewOpen((open) => !open)}
+          >
+            <Icon name="round/notifications" size={18} />
+          </button>
+        )
       }
     >
       {loadFailed ? <LoadError onRetry={() => load.retry()} /> : <OfflineBanner offline={!!data?.fromCache} />}
+      {!wide && bellPreviewOpen && (
+        <MorningDigestPreviewCard
+          urgentItem={summary?.attention.usable[0] ?? null}
+          thawHint={thawHints[0] ?? null}
+          today={today}
+          onUsedUp={(batch) => {
+            setBellPreviewOpen(false);
+            usedUpBatch(batch);
+          }}
+          onSnooze={(batch) => {
+            setBellPreviewOpen(false);
+            snoozeBatch(batch);
+          }}
+          onMoveToFridge={(batch) => {
+            setBellPreviewOpen(false);
+            moveToFridge(batch);
+          }}
+          onClose={() => setBellPreviewOpen(false)}
+        />
+      )}
       <div className={`sn-home ${wide ? 'sn-home--wide' : ''}`}>
         <InstallCard />
         {joinRequests > 0 && <JoinRequestsCard count={joinRequests} onReview={navigation.reviewJoinRequests} />}
@@ -363,6 +407,8 @@ export function HomeScreen({
           <HomeCards
             wide={wide}
             summary={summary}
+            pantryData={data}
+            recipes={box?.recipes ?? []}
             recipesEmpty={box !== null && box.recipes.length === 0}
             today={today}
             myUid={me.user.uid}
@@ -379,6 +425,8 @@ export function HomeScreen({
             onStillGood={snoozeBatch}
             onThrowAway={setThrowing}
             groceryItems={groceryItems}
+            groceryListNames={groceryListNames}
+            defaultListName={defaultList?.name ?? str('tab_groceries')}
             armedStoreName={armedStoreName}
             canQuickAddGrocery={defaultList !== null && data !== null}
             onToggleGrocery={toggleGroceryItem}
@@ -459,6 +507,8 @@ function HomeColumns({ left, right }: { left: ReactNode; right: ReactNode }) {
 function HomeCards({
   wide,
   summary,
+  pantryData,
+  recipes,
   recipesEmpty,
   today,
   myUid,
@@ -475,6 +525,8 @@ function HomeCards({
   onStillGood,
   onThrowAway,
   groceryItems,
+  groceryListNames,
+  defaultListName,
   armedStoreName,
   canQuickAddGrocery,
   onToggleGrocery,
@@ -482,6 +534,8 @@ function HomeCards({
 }: {
   wide: boolean;
   summary: HomeSummary;
+  pantryData: PantryData | null;
+  recipes: Recipe[];
   recipesEmpty: boolean;
   today: LocalDate;
   myUid: string;
@@ -498,6 +552,8 @@ function HomeCards({
   onStillGood: (batch: StockBatch) => void;
   onThrowAway: (batch: StockBatch) => void;
   groceryItems: GroceryItem[];
+  groceryListNames: Record<string, string>;
+  defaultListName: string;
   armedStoreName: string | null;
   canQuickAddGrocery: boolean;
   onToggleGrocery: (item: GroceryItem) => void;
@@ -513,6 +569,8 @@ function HomeCards({
     <NeedsAttentionCard
       wide={wide}
       summary={summary}
+      groceryListNames={groceryListNames}
+      defaultListName={defaultListName}
       today={today}
       navigation={navigation}
       remindersOff={remindersOff}
@@ -528,6 +586,9 @@ function HomeCards({
     <TodaySection
       wide={wide}
       meals={todayMeals}
+      recipes={recipes}
+      pantryData={pantryData}
+      today={today}
       thawHints={thawHints}
       members={members}
       myUid={myUid}
@@ -737,6 +798,8 @@ function StartHereCard({ navigation }: { navigation: HomeNavigation }) {
 function NeedsAttentionCard({
   wide,
   summary,
+  groceryListNames,
+  defaultListName,
   today,
   navigation,
   remindersOff,
@@ -746,6 +809,8 @@ function NeedsAttentionCard({
 }: {
   wide: boolean;
   summary: HomeSummary;
+  groceryListNames: Record<string, string>;
+  defaultListName: string;
   today: LocalDate;
   navigation: HomeNavigation;
   remindersOff: boolean;
@@ -783,36 +848,45 @@ function NeedsAttentionCard({
         <Button
           variant="text"
           className="t-button-medium sn-attention-section__see-all"
+          aria-label={allShown ? str('home_open_pantry') : plural('home_see_all', size, size)}
           onClick={() => navigation.openPantry('needsAttention')}
         >
-          {allShown ? str('home_open_pantry') : plural('home_see_all', size, size)}
+          {wide ? (allShown ? str('home_open_pantry') : plural('home_see_all', size, size)) : str('home_see_all_short')}
         </Button>
       </div>
       <ListGroup>
         {/* What can still be used comes first; the expired are one row, as in Pantry (after v1, UX-01). */}
-        {attention.usable.slice(0, CARD_ROWS).map((item) => (
-          <AttentionRow
-            key={item.key}
-            wide={wide}
-            expanded={!wide && expandedId === item.batch.id}
-            item={item}
-            today={today}
-            onToggleExpand={() => setExpandedId((prev) => (prev === item.batch.id ? null : item.batch.id))}
-            onClick={() => navigation.openPantry('needsAttention', item.batch.id)}
-            onUsedUp={() => {
-              setExpandedId(null);
-              onUsedUp(item.batch);
-            }}
-            onStillGood={() => {
-              setExpandedId(null);
-              onStillGood(item.batch);
-            }}
-            onThrowAway={() => {
-              setExpandedId(null);
-              onThrowAway(item.batch);
-            }}
-          />
-        ))}
+        {attention.usable.slice(0, CARD_ROWS).map((item) => {
+          const restockStore =
+            item.product?.autoAddToGrocery === true
+              ? ((item.product.preferredListId ? groceryListNames[item.product.preferredListId] : null) ??
+                defaultListName)
+              : null;
+          return (
+            <AttentionRow
+              key={item.key}
+              wide={wide}
+              expanded={!wide && expandedId === item.batch.id}
+              item={item}
+              restockStore={restockStore}
+              today={today}
+              onToggleExpand={() => setExpandedId((prev) => (prev === item.batch.id ? null : item.batch.id))}
+              onClick={() => navigation.openPantry('needsAttention', item.batch.id)}
+              onUsedUp={() => {
+                setExpandedId(null);
+                onUsedUp(item.batch);
+              }}
+              onStillGood={() => {
+                setExpandedId(null);
+                onStillGood(item.batch);
+              }}
+              onThrowAway={() => {
+                setExpandedId(null);
+                onThrowAway(item.batch);
+              }}
+            />
+          );
+        })}
         {attention.expired.length > 0 && (
           <ExpiredRow count={attention.expired.length} onClick={() => navigation.openPantry('expired')} />
         )}
@@ -824,13 +898,14 @@ function NeedsAttentionCard({
 
 /**
  * One purchase that can still be used (Tactile Expressive, DESIGN 19.6): crisp outlined segmented row with circular
- * status badge, right-aligned status pill, tap-to-expand inline action tray on mobile, and always-visible inline
- * Used up / +3d / Throw controls on desktop.
+ * status badge, 2nd line metadata (location · qty · Auto → Store), right-aligned status pill, tap-to-expand inline
+ * action tray on mobile, and always-visible inline Used up / +3d / Throw controls on desktop.
  */
 function AttentionRow({
   wide,
   expanded,
   item,
+  restockStore,
   today,
   onToggleExpand,
   onClick,
@@ -841,6 +916,7 @@ function AttentionRow({
   wide: boolean;
   expanded: boolean;
   item: PurchaseItem;
+  restockStore: string | null;
   today: LocalDate;
   onToggleExpand: () => void;
   onClick: () => void;
@@ -852,6 +928,37 @@ function AttentionRow({
   const status = Expiry.of(expiryDate, today);
   const statusTone = tone(status);
   const statusChip = chipText(expiryDate, dateType, today);
+  const metaParts = [
+    locationLabel(item.batch.location),
+    `× ${formatQuantity(item.batch.quantity)}`,
+    ...(restockStore ? [str('home_auto_restock_store', restockStore)] : []),
+  ];
+  const metaLine = metaParts.join(' · ');
+  const rowContent = (
+    <>
+      <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
+      <StatusTile tone={statusTone} icon={statusIcon(status)} nested />
+      <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
+        <span className="sn-home-row__name-col">
+          <span className="sn-home-row__title-line">
+            <span className="t-row-title sn-home-row__name">{item.name}</span>
+            {restockStore && (
+              <span className="c-primary sn-home-row__auto-icon">
+                <Icon name="round/autorenew" size={14} />
+              </span>
+            )}
+          </span>
+          <span className="t-body-small c-on-surface-variant sn-home-row__meta">{metaLine}</span>
+        </span>
+        <span
+          className={`sn-status-pill sn-status-pill--${statusTone} sn-home-status`}
+          data-testid="home_attention_status"
+        >
+          {statusChip}
+        </span>
+      </span>
+    </>
+  );
   if (!wide) {
     if (!expanded) {
       return (
@@ -861,19 +968,7 @@ function AttentionRow({
           data-testid="home_attention_row"
           onClick={onToggleExpand}
         >
-          <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
-          <StatusTile tone={statusTone} icon={statusIcon(status)} nested />
-          <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
-            <span className="sn-home-row__name-col">
-              <span className="t-row-title sn-home-row__name">{item.name}</span>
-            </span>
-            <span
-              className={`sn-status-pill sn-status-pill--${statusTone} sn-home-status`}
-              data-testid="home_attention_status"
-            >
-              {statusChip}
-            </span>
-          </span>
+          {rowContent}
         </button>
       );
     }
@@ -884,19 +979,7 @@ function AttentionRow({
           className="sn-home-row sn-home-row--nested sn-home-row--button sn-home-attention-wrap__main m3-state"
           onClick={onToggleExpand}
         >
-          <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
-          <StatusTile tone={statusTone} icon={statusIcon(status)} nested />
-          <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
-            <span className="sn-home-row__name-col">
-              <span className="t-row-title sn-home-row__name">{item.name}</span>
-            </span>
-            <span
-              className={`sn-status-pill sn-status-pill--${statusTone} sn-home-status`}
-              data-testid="home_attention_status"
-            >
-              {statusChip}
-            </span>
-          </span>
+          {rowContent}
         </button>
         <div className="sn-home-attention-tray">
           <button
@@ -905,7 +988,7 @@ function AttentionRow({
             data-testid={`home_used_up_${item.batch.id}`}
             onClick={onUsedUp}
           >
-            {str('action_used_up')}
+            {str(restockStore ? 'home_used_up_restock' : 'action_used_up')}
           </button>
           <button
             type="button"
@@ -935,19 +1018,7 @@ function AttentionRow({
         className="sn-home-row sn-home-row--nested sn-home-row--button sn-home-attention-wrap__main m3-state"
         onClick={onClick}
       >
-        <span className="visually-hidden">{`${item.name}, ${statusText(expiryDate, dateType, today)}`}</span>
-        <StatusTile tone={statusTone} icon={statusIcon(status)} nested />
-        <span className="sn-home-row__text sn-home-row--trailing" aria-hidden>
-          <span className="sn-home-row__name-col">
-            <span className="t-row-title sn-home-row__name">{item.name}</span>
-          </span>
-          <span
-            className={`sn-status-pill sn-status-pill--${statusTone} sn-home-status`}
-            data-testid="home_attention_status"
-          >
-            {statusChip}
-          </span>
-        </span>
+        {rowContent}
       </button>
       <div className="sn-home-inline-actions">
         <button
@@ -1003,6 +1074,9 @@ function ExpiredRow({ count, onClick }: { count: number; onClick: () => void }) 
 function TodaySection({
   wide,
   meals,
+  recipes,
+  pantryData,
+  today,
   thawHints,
   members,
   myUid,
@@ -1013,6 +1087,9 @@ function TodaySection({
 }: {
   wide: boolean;
   meals: PlannedMeal[];
+  recipes: Recipe[];
+  pantryData: PantryData | null;
+  today: LocalDate;
   thawHints: ThawHint[];
   members: Member[];
   myUid: string;
@@ -1025,23 +1102,110 @@ function TodaySection({
   const firstThaw = thawHints[0] ?? null;
   const featuredLabel =
     featured.slot === 'dinner' ? str('home_tonight_dinner') : str('home_today_featured', slotLabel(featured.slot));
+  const linkedRecipe = featured.recipeId ? (recipes.find((r) => r.id === featured.recipeId) ?? null) : null;
+  const featuredMeta = useMemo(() => {
+    const parts: string[] = [];
+    const time = durationText(linkedRecipe?.content.totalMinutes ?? null);
+    if (time) parts.push(time);
+    if (linkedRecipe && pantryData) {
+      const useHit = UseItUp.suggestions([linkedRecipe], pantryData, today, new Set())[0];
+      if (useHit && useHit.uses.length > 0) {
+        parts.push(str('home_tonight_uses', useHit.uses[0]!.product.name));
+      }
+      const match = RecipeBox.stockMatches([linkedRecipe], pantryData, today).get(linkedRecipe.id);
+      if (match && match.total > 0) {
+        parts.push(str('home_tonight_stocked', match.matched, match.total));
+      }
+    }
+    if (parts.length === 0) {
+      const cooks = cookNames(featured.cooks, members, myUid);
+      if (cooks.length > 0) parts.push(str('home_today_cooking', cooks.join(', ')));
+    }
+    return parts.join(' · ');
+  }, [linkedRecipe, pantryData, today, featured.cooks, members, myUid]);
+
+  if (!wide) {
+    const cooks = cookNames(featured.cooks, members, myUid);
+    const description = [
+      str('home_today_meal_description', slotLabel(featured.slot), featured.title),
+      cooks.length > 0 ? str('home_today_cooking', cooks.join(', ')) : null,
+      featured.cookedAt !== null ? str('plan_cooked') : null,
+    ]
+      .filter((part) => part !== null)
+      .join(', ');
+    return (
+      <HighlightCard className="sn-today-hero sn-today-hero--compact" data-testid="card_home_today">
+        <div className="sn-today-hero__top">
+          <span className="t-chip-label sn-today-hero__eyebrow">{featuredLabel}</span>
+          {firstThaw ? (
+            <span className="sn-today-hero__thaw-pill">
+              <Icon name="round/ac_unit" size={14} />
+              <span>{str('home_tonight_thaw_pill', firstThaw.product.name)}</span>
+            </span>
+          ) : (
+            <Button variant="text" className="t-button-medium sn-today-hero__open-plan" onClick={onOpenPlan}>
+              {str('home_today_open')}
+            </Button>
+          )}
+        </div>
+        <button
+          type="button"
+          className="sn-today-meal sn-today-meal--button sn-today-meal--featured m3-state"
+          data-testid="home_today_meal"
+          onClick={() => (featured.recipeId ? onOpenRecipe(featured.recipeId) : onOpenPlan())}
+        >
+          <span className="visually-hidden">{description}</span>
+          <span className="t-card-title sn-home-row__name" aria-hidden>
+            {featured.title}
+          </span>
+          {featuredMeta && (
+            <span className="t-body-small sn-today-hero__meta" aria-hidden>
+              {featuredMeta}
+            </span>
+          )}
+        </button>
+        <div className="sn-today-hero__actions">
+          {firstThaw && (
+            <button
+              type="button"
+              className="sn-today-hero__surface-btn m3-state t-button-medium"
+              data-testid={`home_thaw_move_${firstThaw.product.id}`}
+              onClick={() => onMoveToFridge(firstThaw.batch)}
+            >
+              {str('home_thaw_move_fridge')}
+            </button>
+          )}
+          {featured.recipeId && (
+            <Button
+              icon="round/play_arrow"
+              className="t-button-medium"
+              onClick={() => onCookRecipe(featured.recipeId!)}
+            >
+              {str('home_cook_now')}
+            </Button>
+          )}
+          {!firstThaw && featured.recipeId && (
+            <button
+              type="button"
+              className="sn-today-hero__surface-btn m3-state t-button-medium"
+              onClick={() => onOpenRecipe(featured.recipeId!)}
+            >
+              {str('home_view_recipe')}
+            </button>
+          )}
+        </div>
+      </HighlightCard>
+    );
+  }
   return (
     <HighlightCard className="sn-today-hero" data-testid="card_home_today">
       <div className="sn-today-hero__top">
         <div className="sn-today-hero__lead">
-          {wide && (
-            <span className="sn-today-hero__flame" aria-hidden>
-              <Icon name="round/local_fire_department" size={22} />
-            </span>
-          )}
+          <span className="sn-today-hero__flame" aria-hidden>
+            <Icon name="round/local_fire_department" size={22} />
+          </span>
           <div className="sn-today-hero__eyebrow-row">
             <span className="t-chip-label sn-today-hero__eyebrow">{featuredLabel}</span>
-            {!wide && firstThaw && (
-              <span className="sn-today-hero__thaw-pill">
-                <Icon name="round/ac_unit" size={14} />
-                <span>{firstThaw.product.name}</span>
-              </span>
-            )}
           </div>
         </div>
         <Button variant="text" className="t-button-medium sn-today-hero__open-plan" onClick={onOpenPlan}>
@@ -1106,19 +1270,9 @@ function TodaySection({
             {str('home_view_recipe')}
           </button>
         )}
-        {!wide && firstThaw && (
-          <button
-            type="button"
-            className="sn-today-hero__surface-btn m3-state t-button-medium"
-            data-testid={`home_thaw_move_${firstThaw.product.id}`}
-            onClick={() => onMoveToFridge(firstThaw.batch)}
-          >
-            {str('home_thaw_move_fridge')}
-          </button>
-        )}
       </div>
 
-      {wide && thawHints.length > 0 && (
+      {thawHints.length > 0 && (
         <div className="sn-today-hero__thaw-strips" data-testid="card_home_thaw">
           {thawHints.map((hint) => (
             <div
@@ -1306,6 +1460,72 @@ function GroceryCard({
       if (added) setQuickText('');
     });
   };
+  if (!wide) {
+    const title =
+      summary.groceryCount === 0
+        ? str('home_groceries_compact_empty')
+        : str('home_groceries_compact_title', summary.groceryCount);
+    const subtitle = armedStoreName
+      ? str('home_auto_store_armed', armedStoreName)
+      : summary.groceryCount === 0
+        ? str('home_grocery_empty')
+        : unchecked.length > 0
+          ? unchecked.map((i) => i.name).join(', ')
+          : str('home_groceries_tap_hint');
+    return (
+      <PlainCard className="sn-home-grocery-compact" data-testid="card_home_groceries">
+        <button
+          type="button"
+          className="sn-home-grocery-compact__row m3-state"
+          aria-label={str('home_open_list')}
+          onClick={onOpen}
+        >
+          <span className="sn-home-grocery-compact__pin" aria-hidden>
+            <Icon name="round/location_on" size={18} />
+          </span>
+          <span className="sn-home-grocery-compact__text">
+            <span className="sn-home-grocery-compact__head">
+              <span className="t-row-title">{title}</span>
+              {armedStoreName && (
+                <span className="sn-status-pill sn-status-pill--fresh">{str('home_auto_store_badge')}</span>
+              )}
+            </span>
+            <span className="t-body-small c-on-surface-variant sn-home-grocery-compact__sub">{subtitle}</span>
+          </span>
+          <Icon name="round/chevron_right" size={18} />
+        </button>
+        {summary.lowStock.length > 0 ? (
+          <div className="sn-home-low sn-home-low--compact" data-testid="home_running_low">
+            <h3 className="t-row-supporting c-on-surface-variant">{str('home_running_low')}</h3>
+            {summary.lowStock.slice(0, CARD_ROWS).map((row) => {
+              const badge = str(row.isOut ? 'badge_out' : 'badge_low');
+              return (
+                <div key={row.productId} className="sn-home-row sn-home-row--trailing" data-testid="home_low_row">
+                  <span className="visually-hidden">{`${row.name}, ${badge}`}</span>
+                  <span className="t-body-large sn-home-row__name" aria-hidden>
+                    {row.name}
+                  </span>
+                  <Badge text={badge} hidden />
+                </div>
+              );
+            })}
+            {more > 0 && (
+              <span className="t-body-medium c-on-surface-variant">{plural('home_running_low_more', more, more)}</span>
+            )}
+          </div>
+        ) : (
+          summary.noStaples && (
+            <span
+              className="t-body-medium c-on-surface-variant sn-home-grocery-compact__start"
+              data-testid="home_grocery_start"
+            >
+              {str('home_grocery_start')}
+            </span>
+          )
+        )}
+      </PlainCard>
+    );
+  }
   return (
     <HomePlainCard
       title={str('home_grocery_list')}
@@ -1503,6 +1723,85 @@ function JoinRequestsCard({ count, onReview }: { count: number; onReview: () => 
         </Button>
       </div>
     </section>
+  );
+}
+
+/** Floating Morning Digest Quick-Actions preview card opened from Home's Bell icon (spoilnot-tactile-mobile). */
+function MorningDigestPreviewCard({
+  urgentItem,
+  thawHint,
+  today,
+  onUsedUp,
+  onSnooze,
+  onMoveToFridge,
+  onClose,
+}: {
+  urgentItem: PurchaseItem | null;
+  thawHint: ThawHint | null;
+  today: LocalDate;
+  onUsedUp: (batch: StockBatch) => void;
+  onSnooze: (batch: StockBatch) => void;
+  onMoveToFridge: (batch: StockBatch) => void;
+  onClose: () => void;
+}) {
+  const parts: string[] = [];
+  if (urgentItem) {
+    parts.push(`${urgentItem.name} (${chipText(urgentItem.batch.expiryDate, urgentItem.batch.dateType, today)})`);
+  }
+  if (thawHint) {
+    parts.push(str('home_tonight_thaw_pill', thawHint.product.name));
+  }
+  return (
+    <div
+      className="sn-digest-preview"
+      role="region"
+      aria-label={str('home_bell_digest_title')}
+      data-testid="home_digest_preview"
+    >
+      <div className="sn-digest-preview__top">
+        <span className="sn-digest-preview__badge" aria-hidden>
+          S
+        </span>
+        <div className="sn-digest-preview__text">
+          <div className="t-row-title">{str('home_bell_digest_title')}</div>
+          <div className="t-body-small c-on-surface-variant">
+            {parts.length > 0 ? parts.join(' · ') : str('home_bell_digest_empty')}
+          </div>
+        </div>
+        <IconButton icon="round/close" label={str('web_close')} onClick={onClose} />
+      </div>
+      {(urgentItem || thawHint) && (
+        <div className="sn-digest-preview__actions">
+          {urgentItem && (
+            <>
+              <button
+                type="button"
+                className="sn-home-tray-btn sn-home-tray-btn--primary m3-state"
+                onClick={() => onUsedUp(urgentItem.batch)}
+              >
+                {`${str('action_used_up')} ${urgentItem.name}`}
+              </button>
+              <button
+                type="button"
+                className="sn-home-tray-btn sn-home-tray-btn--tonal m3-state"
+                onClick={() => onSnooze(urgentItem.batch)}
+              >
+                {str('home_attention_snooze_short')}
+              </button>
+            </>
+          )}
+          {thawHint && (
+            <button
+              type="button"
+              className="sn-home-tray-btn sn-digest-preview__thaw m3-state"
+              onClick={() => onMoveToFridge(thawHint.batch)}
+            >
+              {str('home_thaw_move_fridge')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

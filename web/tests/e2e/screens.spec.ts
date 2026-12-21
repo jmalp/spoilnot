@@ -168,6 +168,7 @@ for (const dark of [false, true]) {
       await expect(page.getByTestId('notifications_banner')).toBeVisible();
       await shot(page, `notifications_${suffix}`);
       await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: 'Back' }).click();
 
       // Groceries: the kinds of rows the app's GroceryRowTest draws, and the Add to pantry sheet.
       await seedMember(hid, 'u-jordan', 'Jordan');
@@ -185,7 +186,7 @@ for (const dark of [false, true]) {
         { id: 'tortillas', name: 'Tortillas', quantity: 2, category: 'bakery', source: 'meal_plan' },
         { id: 'bread', name: 'Bread', quantity: 2, category: 'bakery', checked: true },
       ]);
-      await page.getByRole('navigation').getByRole('button', { name: 'Groceries' }).click();
+      await page.getByRole('navigation').getByRole('button', { name: 'Shop' }).click();
       await expect(page.getByTestId('grocery_item_bread')).toBeVisible();
       await expect(page.getByTestId('grocery_item_low_p-rice')).toContainText('Back in stock');
       // The restock engine adds the out-of-stock olive oil (seeded as another phone would, so after its 5 s wait,
@@ -230,6 +231,7 @@ for (const dark of [false, true]) {
       await page.waitForTimeout(400); // the sheet's slide-in
       await shot(page, `recipe_add_to_list_${suffix}`);
       await page.keyboard.press('Escape');
+      await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
 
       // Plan, as the app's PlanScreenshotTest draws it: a cooked meal, Leftovers, two cooks and a deleted recipe.
       // Next week, so the layout does not change with the weekday; the dates are masked.
@@ -250,10 +252,10 @@ for (const dark of [false, true]) {
         page.locator('.sn-plan-day__title'),
       ];
       await shot(page, `plan_empty_week_${suffix}`, planDates);
-      // The days in the list, not the row of day buttons above it.
-      const listed = page.getByTestId('plan_days').locator('[data-testid^="plan_day_"]');
-      const first = (await listed.first().getAttribute('data-testid'))!.slice(9);
-      const second = (await listed.nth(1).getAttribute('data-testid'))!.slice(9);
+      // The days in the 7-day picker row above the focused day card.
+      const dayButtons = page.getByTestId('plan_day_row').locator('[data-testid^="plan_day_button_"]');
+      const first = (await dayButtons.first().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
+      const second = (await dayButtons.nth(1).getAttribute('data-testid'))!.slice('plan_day_button_'.length);
       const meals = [
         {
           id: 'm2',
@@ -278,10 +280,12 @@ for (const dark of [false, true]) {
         { id: 'm5', date: second, slot: 'dinner', title: 'Old soup', recipeId: 'gone', servings: 3 },
       ] as const;
       for (const m of meals) await seedMeal(hid, uid, { ...m, cooks: 'cooks' in m ? [...m.cooks] : [] });
-      await expect(page.getByTestId('plan_days')).toContainText('Old soup');
+      await expect(page.getByTestId('plan_days')).toContainText('Weeknight chicken curry with rice');
       await expect(page.getByTestId('plan_week_empty')).toHaveCount(0);
       await expect(page.locator('[data-remote]')).toHaveCount(0);
       await shot(page, `plan_${suffix}`, planDates);
+      await page.getByTestId(`plan_day_button_${second}`).click();
+      await expect(page.getByTestId('plan_days')).toContainText('Old soup');
       await page.getByTestId(`plan_add_${second}_lunch`).click();
       await expect(page.getByTestId('plan_pick_pancakes')).toBeVisible();
       await page.waitForTimeout(400); // the sheet's slide-in

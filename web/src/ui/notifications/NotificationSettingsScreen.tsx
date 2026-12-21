@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { str, type StringId } from '../../core/i18n';
 import { isIos } from '../../core/install';
 import { pushStatus, showTestNotification, type PushStatus } from '../../core/push';
@@ -25,10 +25,29 @@ export function NotificationSettingsScreen({ onBack }: { onBack: () => void }) {
   const me = useHouseholdSession();
   const { notificationPrefs } = useServices();
   const snackbars = useSnackbars();
-  const prefs = useNotificationPrefs();
+  const remotePrefs = useNotificationPrefs();
+  const [pendingPrefs, setPendingPrefs] = useState<NotificationPrefs | null>(null);
+  const latestRef = useRef<NotificationPrefs | null>(null);
+  const inFlight = useRef(0);
+  useEffect(() => {
+    if (inFlight.current === 0) latestRef.current = remotePrefs;
+  }, [remotePrefs]);
+  const prefs = pendingPrefs ?? remotePrefs;
   const status = usePushStatus();
   const update = (change: (p: NotificationPrefs) => NotificationPrefs) => {
-    if (prefs) void notificationPrefs.save(me.user.uid, change(prefs)).catch(() => undefined);
+    const base = latestRef.current ?? remotePrefs;
+    if (!base) return;
+    const next = change(base);
+    latestRef.current = next;
+    setPendingPrefs(next);
+    inFlight.current += 1;
+    void notificationPrefs
+      .save(me.user.uid, next)
+      .catch(() => undefined)
+      .finally(() => {
+        inFlight.current = Math.max(0, inFlight.current - 1);
+        if (inFlight.current === 0) setPendingPrefs(null);
+      });
   };
   // A Turn on that works says "You're set" here too (DESIGN 5.4).
   const turnOn = useTurnOnReminders();

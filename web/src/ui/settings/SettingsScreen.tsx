@@ -7,19 +7,9 @@ import { useHouseholdSession, usePreferences, useServices } from '../../core/ser
 import { NotificationPrompt, NotificationRules } from '../../domain/notifications';
 import { ExportFormat } from '../../domain/settings/export';
 import { today } from '../../domain/time';
-import {
-  ActionRow,
-  Button,
-  Dialog,
-  ErrorText,
-  HighlightCard,
-  LeafBadge,
-  ListGroup,
-  SwitchRow,
-  useSnackbars,
-} from '../kit';
+import { ActionRow, Button, Dialog, ErrorText, Icon, ListGroup, PlainCard, SwitchRow, useSnackbars } from '../kit';
 import { PasswordField } from '../forms';
-import { DetailScaffold } from '../Scaffold';
+import { DetailScaffold, userInitials } from '../Scaffold';
 import { useWide } from '../wide';
 import { formatHour, useNotificationPrefs, usePushStatus } from '../notifications/reminders';
 import { AboutGroup, AppearanceCard, DataSection, SmartAutomationsSection } from './SettingsSections';
@@ -90,7 +80,9 @@ export function SettingsScreen({
     useMemo(
       () =>
         combineLatest([households.observeHousehold(me.householdId), households.observeMembers(me.householdId)]).pipe(
-          map(([h, members]) => (h ? { name: h.name, memberCount: members.length } : null)),
+          map(([h, members]) =>
+            h ? { name: h.name, memberCount: members.length, customLocations: h.customLocations ?? [] } : null,
+          ),
         ),
       [households, me.householdId],
     ),
@@ -98,10 +90,25 @@ export function SettingsScreen({
   );
 
   return (
-    <DetailScaffold title={str('settings')} onBack={onBack} header="pushed" testId="screen_settings">
+    <DetailScaffold
+      title={str('settings')}
+      eyebrow={str('settings_eyebrow')}
+      onBack={onBack}
+      header="pushed"
+      testId="screen_settings"
+    >
       <div className="sn-settings">
         <ErrorText text={clearStep === 'none' && action.error ? str(action.error) : null} />
-        <AccountCard name={me.displayName} email={me.user.email ?? ''} />
+        <AccountCard
+          name={me.displayName}
+          email={me.user.email ?? ''}
+          householdSubtitle={
+            household
+              ? `${household.name} · ${str(me.role === 'owner' ? 'settings_role_owner' : 'settings_role_member')}`
+              : null
+          }
+          onInvite={onOpenHousehold}
+        />
         <ListGroup>
           <ActionRow
             icon="round/group"
@@ -132,6 +139,30 @@ export function SettingsScreen({
             opensPage
             testId="row_notifications"
           />
+          {household && (
+            <div className="sn-segment sn-custom-places-row" data-testid="row_custom_places">
+              <div className="sn-custom-places-row__head">
+                <span className="t-row-title">{str('household_locations_title')}</span>
+                <span className="t-body-small c-on-surface-variant">
+                  {str('settings_custom_places_count', household.customLocations.length, 6)}
+                </span>
+              </div>
+              <div className="sn-custom-places-row__chips">
+                {household.customLocations.map((loc) => (
+                  <span key={loc} className="sn-custom-place-chip">
+                    {loc}
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  className="sn-custom-place-chip sn-custom-place-chip--add m3-state"
+                  onClick={onOpenHousehold}
+                >
+                  {str('settings_add_place_chip')}
+                </button>
+              </div>
+            </div>
+          )}
         </ListGroup>
         <SmartAutomationsSection
           autoGeofence={autoGeofence}
@@ -274,22 +305,44 @@ export function SettingsScreen({
 }
 
 /**
- * The account as Settings' highlight card (DESIGN 19.8, 19.12): the name's initial in a leaf, the name and the email.
+ * The account profile card (spoilnot-tactile-mobile): crisp white outlined 24px card with deep-green circular
+ * initials avatar, name, household role + email, and circular invite QR pill button.
  */
-function AccountCard({ name, email }: { name: string; email: string }) {
-  const initial = name.trim().charAt(0).toUpperCase();
+function AccountCard({
+  name,
+  email,
+  householdSubtitle,
+  onInvite,
+}: {
+  name: string;
+  email: string;
+  householdSubtitle: string | null;
+  onInvite: () => void;
+}) {
+  const initials = userInitials(name) ?? name.trim().charAt(0).toUpperCase();
   return (
-    <HighlightCard className="sn-account-card" data-testid="card_account">
+    <PlainCard className="sn-account-card" data-testid="card_account">
       <div className="sn-account-card__who">
-        <LeafBadge highlight size={56} letter={initial || undefined} icon="round/person" />
+        <span className="sn-account-card__avatar" aria-hidden>
+          {initials || <Icon name="round/person" size={22} />}
+        </span>
         <div className="sn-account-card__names">
           <span className="t-card-title">{name}</span>
-          <span className="t-body-medium sn-account-card__email" data-testid="account_email">
+          {householdSubtitle && <span className="t-body-small c-on-surface-variant">{householdSubtitle}</span>}
+          <span className="t-body-small c-on-surface-variant sn-account-card__email" data-testid="account_email">
             {email}
           </span>
         </div>
+        <button
+          type="button"
+          className="sn-account-card__qr m3-state"
+          aria-label={str('settings_household')}
+          onClick={onInvite}
+        >
+          <Icon name="round/qr_code_2" size={18} />
+        </button>
       </div>
-    </HighlightCard>
+    </PlainCard>
   );
 }
 

@@ -44,7 +44,7 @@ test('offline, deletes and Add to pantry leave the screen at once, and sync once
   await expect(page.getByTestId('pantry_item_cheese')).toBeVisible();
 
   // Online: three items on the list, all on the server.
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(page.getByText('Your list is empty.', { exact: false })).toBeVisible();
   for (const name of ['onions', 'bananas', 'coffee']) await add(page, name); // saved as "Onions", "Bananas", "Coffee" (DESIGN 8.1)
   await expect(list(page).locator('[data-testid^="grocery_item_"]')).toHaveCount(3);
@@ -85,7 +85,7 @@ test('offline, deletes and Add to pantry leave the screen at once, and sync once
   await expect(waiting(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(pantryRows(page).filter({ hasText: 'Bananas' })).toHaveCount(1);
   await expect(pantryRows(page).filter({ hasText: 'Bananas' })).not.toContainText('× 2');
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(list(page).locator('[data-testid^="grocery_item_"]')).toHaveCount(1);
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useObservable, useToday } from '../../core/hooks';
@@ -12,7 +12,7 @@ import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
 import { StepTimers } from '../../domain/recipes/timers';
 import { addDays } from '../../domain/time';
-import { BottomSheet, Button, Icon, IconButton, Progress, RoundIconButton, WavyProgress, useSnackbars } from '../kit';
+import { BottomSheet, Icon, IconButton, Progress, RoundIconButton, WavyProgress, useSnackbars } from '../kit';
 import { useFirstDay } from '../plan/components';
 import { EmptyState } from '../Scaffold';
 import { isTyping } from '../shortcuts';
@@ -86,8 +86,26 @@ export function CookModeScreen({
   );
 }
 
-/** More steps than this draw their bars closer together. */
-const MANY_STEPS = 12;
+/** Highlights inline ingredient quantities & durations inside a Cook Mode step using mint tactile pills. */
+function highlightStepText(text: string): ReactNode {
+  const pattern =
+    /(\b\d+(?:[./]\d+)?(?:\s*(?:[-–]|to)\s*\d+(?:[./]\d+)?)?\s*(?:tbsp|tablespoons?|tsp|teaspoons?|cups?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|liters?|l|cans?|cloves?|pinch(?:es)?|slices?|pieces?|bunches?|sprigs?|stalks?)(?:\s+[a-zA-Z]+){0,2})/gi;
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    const idx = match.index ?? 0;
+    if (idx > last) parts.push(text.slice(last, idx));
+    parts.push(
+      <mark key={`${idx}_${match[0]}`} className="sn-cook__hl">
+        {match[0]}
+      </mark>,
+    );
+    last = idx + match[0].length;
+  }
+  if (last === 0) return text;
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
 
 /**
  * Cook mode's page (DESIGN 19.12): Back and the recipe's name with "Step 1 of 2" as a chip, a bar per step, the step
@@ -233,141 +251,154 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
             </span>
             <h1 className="t-row-title sn-cook__title">{recipe.content.title}</h1>
           </div>
-          {/* Said again as the page turns (it was a line above the step). */}
-          <span className="sn-cook__chip t-button-medium" aria-live="polite">
-            {progress}
+          {/* Said again as the page turns. */}
+          <span
+            className="sn-cook__chip t-button-medium"
+            role="progressbar"
+            aria-valuenow={current + 1}
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            aria-live="polite"
+            aria-label={progress}
+          >
+            {str('cook_step_ratio', current + 1, steps.length)}
           </span>
         </div>
-        {/* A bar per step, named so VoiceOver says "Step 1 of 3" rather than a bare percentage (after v1, A11Y-12). */}
-        <div
-          className={`sn-cook__bars ${steps.length > MANY_STEPS ? 'sn-cook__bars--many' : ''}`}
-          role="progressbar"
-          aria-label={progress}
-          aria-valuetext={progress}
-          aria-valuemin={1}
-          aria-valuemax={steps.length}
-          aria-valuenow={current + 1}
-        >
-          {steps.map((_, index) => (
-            <span key={index} className={index <= current ? 'sn-cook__bar--done' : undefined} />
-          ))}
-        </div>
       </header>
-      <div className="sn-cook__step" data-testid="cook_pager" onPointerDown={down} onPointerUp={up}>
-        {/* The chip says the step; the leaf is a picture of it. */}
-        <span aria-hidden>
-          <StepLeaf number={current + 1} large />
-        </span>
-        {step.group && <h2 className="t-group-heading c-primary">{step.group}</h2>}
-        <p className="sn-cook__text" data-testid="cook_step">
-          {step.text}
-        </p>
-        {(detectedTimers[current]?.length ?? 0) > 0 && (
-          <div className="sn-cook__timer-pills">
-            {detectedTimers[current]!.map((t) => (
-              <button
-                key={`${t.seconds}_${t.label}`}
-                type="button"
-                className="sn-cook__timer-pill m3-state t-button-medium"
-                aria-label={str('cook_timer_start', t.label)}
-                data-testid={`cook_timer_pill_${t.seconds}`}
-                onClick={() => startCookTimer(recipe.id, recipe.content.title, current + 1, t)}
-              >
-                <Icon name="round/timer" size={18} />
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      {timers.length > 0 && (
-        <div className="sn-cook__active-timers" data-testid="cook_active_timers">
-          {timers.map((t) => {
-            const finished = t.remainingSeconds <= 0;
-            const stepLabel = str('cook_timer_step_label', t.stepNumber, t.label);
-            return (
-              <div
-                key={t.id}
-                className={`sn-cook__timer-bar ${finished ? 'sn-cook__timer-bar--done' : ''}`}
-                role={finished ? 'alert' : undefined}
-                aria-live={finished ? 'assertive' : undefined}
-              >
-                <Icon name={finished ? 'round/notifications_active' : 'round/timer'} size={20} />
-                <div className="sn-cook__timer-info">
-                  <span className="t-row-supporting">{stepLabel}</span>
-                  <span className="t-section-title sn-cook__timer-time">
-                    {finished ? str('cook_timer_done') : StepTimers.formatCountdown(t.remainingSeconds)}
-                  </span>
+      <div className="sn-cook__canvas" data-testid="cook_pager" onPointerDown={down} onPointerUp={up}>
+        <div className="sn-cook__step-body">
+          <span aria-hidden>
+            <StepLeaf number={current + 1} large />
+          </span>
+          {step.group && <h2 className="t-group-heading c-primary">{step.group}</h2>}
+          <p className="sn-cook__text" data-testid="cook_step">
+            {highlightStepText(step.text)}
+          </p>
+          {(detectedTimers[current]?.length ?? 0) > 0 && (
+            <div className="sn-cook__timer-pills">
+              {detectedTimers[current]!.map((t) => (
+                <button
+                  key={`${t.seconds}_${t.label}`}
+                  type="button"
+                  className="sn-cook__timer-pill m3-state t-button-medium"
+                  aria-label={str('cook_timer_start', t.label)}
+                  data-testid={`cook_timer_pill_${t.seconds}`}
+                  onClick={() => startCookTimer(recipe.id, recipe.content.title, current + 1, t)}
+                >
+                  <Icon name="round/timer" size={18} />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {timers.length > 0 && (
+          <div className="sn-cook__active-timers" data-testid="cook_active_timers">
+            {timers.map((t) => {
+              const finished = t.remainingSeconds <= 0;
+              const stepLabel = str('cook_timer_step_label', t.stepNumber, t.label);
+              return (
+                <div
+                  key={t.id}
+                  className={`sn-cook__timer-card ${finished ? 'sn-cook__timer-card--done' : ''}`}
+                  role={finished ? 'alert' : undefined}
+                  aria-live={finished ? 'assertive' : undefined}
+                >
+                  <div className="sn-cook__timer-top">
+                    <div className="sn-cook__timer-info">
+                      <span className="t-row-supporting c-on-surface-variant">{stepLabel}</span>
+                      <span className="sn-cook__timer-big">
+                        {finished ? str('cook_timer_done') : StepTimers.formatCountdown(t.remainingSeconds)}
+                      </span>
+                    </div>
+                    <div className="sn-cook__timer-actions">
+                      {!finished && (
+                        <button
+                          type="button"
+                          className="sn-cook__timer-primary m3-state t-button-medium"
+                          aria-label={str(t.running ? 'cook_timer_pause' : 'cook_timer_resume')}
+                          onClick={() => toggleTimer(t.id)}
+                        >
+                          <Icon name={t.running ? 'round/pause' : 'round/play_arrow'} size={15} />
+                          {str(t.running ? 'cook_timer_pause' : 'cook_timer_resume')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="sn-cook__timer-snooze-pill m3-state t-button-medium"
+                        data-testid={`cook_timer_snooze_${t.id}`}
+                        onClick={() => snoozeTimer(t.id, 60)}
+                      >
+                        {str('cook_timer_plus_1m')}
+                      </button>
+                      <IconButton
+                        icon="round/replay"
+                        label={str('cook_timer_reset')}
+                        onClick={() => resetTimer(t.id)}
+                      />
+                      <IconButton
+                        icon="round/close"
+                        label={str('cook_timer_dismiss')}
+                        onClick={() => dismissTimer(t.id)}
+                      />
+                    </div>
+                  </div>
                   <WavyProgress
                     progress={t.totalSeconds > 0 ? 1 - t.remainingSeconds / t.totalSeconds : 1}
                     animate={t.running && !finished}
+                    color={finished ? 'var(--md-sys-color-on-primary-container)' : 'var(--md-sys-color-primary)'}
+                    trackColor="var(--md-sys-color-surface-container-highest)"
                     label={stepLabel}
                     className="sn-cook__timer-wave"
                   />
                 </div>
-                {finished ? (
-                  <Button
-                    variant="tonal"
-                    className="sn-cook__timer-snooze"
-                    data-testid={`cook_timer_snooze_${t.id}`}
-                    onClick={() => snoozeTimer(t.id, 60)}
-                  >
-                    {str('web_cook_timer_snooze')}
-                  </Button>
-                ) : (
-                  <IconButton
-                    icon={t.running ? 'round/pause' : 'round/play_arrow'}
-                    label={str(t.running ? 'cook_timer_pause' : 'cook_timer_resume')}
-                    onClick={() => toggleTimer(t.id)}
-                  />
-                )}
-                <IconButton icon="round/replay" label={str('cook_timer_reset')} onClick={() => resetTimer(t.id)} />
-                <IconButton icon="round/close" label={str('cook_timer_dismiss')} onClick={() => dismissTimer(t.id)} />
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <div className="sn-cook__controls">
-        <button
-          type="button"
-          className="sn-cook-button sn-cook-button--back m3-state t-button-medium"
-          disabled={current === 0}
-          aria-label={str('recipe_step_previous_description')}
-          onClick={() => go(current - 1)}
-        >
-          <Icon name="round/arrow_back" size={20} />
-          {str('recipe_step_previous')}
-        </button>
-        <button
-          type="button"
-          className="sn-cook-button sn-cook-button--ingredients m3-state t-button-medium"
-          onClick={() => setShowIngredients(true)}
-        >
-          <Icon name="round/list" size={20} />
-          {str('recipe_ingredients')}
-        </button>
-        {isLast ? (
-          <button
-            type="button"
-            className="sn-cook-button sn-cook-button--next m3-state t-button-large"
-            onClick={() => setShowCooked(true)}
-            data-testid="cook_done"
-          >
-            {str('cook_done_cooked')}
-            <Icon name="round/done" size={22} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="sn-cook-button sn-cook-button--next m3-state t-button-large"
-            onClick={() => go(current + 1)}
-            data-testid="cook_next"
-          >
-            {str('recipe_step_next')}
-            <Icon name="round/arrow_forward" size={22} />
-          </button>
+              );
+            })}
+          </div>
         )}
+      </div>
+      <div className="sn-cook__controls-wrap sn-cook__controls">
+        <div className="sn-cook__dock-pill">
+          <button
+            type="button"
+            className="sn-cook-pill-btn sn-cook-pill-btn--back m3-state t-button-medium"
+            disabled={current === 0}
+            aria-label={str('recipe_step_previous_description')}
+            onClick={() => go(current - 1)}
+          >
+            <Icon name="round/arrow_back" size={16} />
+            {str('recipe_step_previous')}
+          </button>
+          <button
+            type="button"
+            className="sn-cook-pill-btn sn-cook-pill-btn--ingredients m3-state t-button-medium"
+            onClick={() => setShowIngredients(true)}
+          >
+            {str('recipe_ingredients')}
+          </button>
+          {isLast ? (
+            <button
+              type="button"
+              className="sn-cook-pill-btn sn-cook-pill-btn--next m3-state t-button-medium"
+              aria-label={str('cook_done_cooked')}
+              onClick={() => setShowCooked(true)}
+              data-testid="cook_done"
+            >
+              {str('cook_finish_short')}
+              <Icon name="round/done" size={16} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="sn-cook-pill-btn sn-cook-pill-btn--next m3-state t-button-medium"
+              onClick={() => go(current + 1)}
+              data-testid="cook_next"
+            >
+              {str('recipe_step_next')}
+              <Icon name="round/arrow_forward" size={16} />
+            </button>
+          )}
+        </div>
       </div>
       {showCooked && pantryData && (
         <CookedSheet

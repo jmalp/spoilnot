@@ -235,6 +235,50 @@
   gap: 12px;
   padding: 18px;
 }
+.sn-goal-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sn-goal-card__ratio {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sn-goal-card__delta {
+  color: var(--md-sys-color-primary);
+}
+.sn-rescued-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sn-rescued-trophy {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sn-status-fresh) 14%, var(--sn-surface-row));
+  color: var(--sn-status-fresh);
+  flex: none;
+}
+.sn-rescued-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sn-rescued-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sn-rescued-row__count {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .sn-insights-card--months {
   padding: 18px 12px;
 }

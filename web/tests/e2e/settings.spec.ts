@@ -120,9 +120,10 @@ test('export downloads the household as JSON, then the owner clears its data wit
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Everything is gone for every member; the household stays, and Recent activity starts from the reset.
+  await page.getByRole('button', { name: 'Back' }).click();
   await tab(page, 'Pantry');
   await expect(page.getByTestId('button_add_first_item')).toBeVisible();
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(page.getByTestId('screen_groceries')).not.toContainText('Bread');
   await tab(page, 'Home');
   await expect(page.getByTestId('card_home_activity')).toContainText("You cleared the household's data");
@@ -142,8 +143,8 @@ test('About shows the build, the privacy summary and the open source licenses', 
   await expect(page.getByRole('dialog')).toContainText('Permission is hereby granted');
   await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // Leaving the tab closes Settings and About, as in the app.
-  await tab(page, 'Pantry');
-  await tab(page, 'Home');
+  // Going back from About and Settings returns cleanly to Home.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByTestId('screen_home')).toBeVisible();
 });

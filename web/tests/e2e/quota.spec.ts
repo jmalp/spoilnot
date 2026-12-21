@@ -55,7 +55,7 @@ for (const dark of [false, true]) {
     await expect(page.getByTestId('pantry_item_cheese')).toBeVisible();
 
     // Groceries works from the phone too, and says it is offline.
-    await tab(page, 'Groceries');
+    await tab(page, 'Shop');
     await expect(page.getByText('Your list is empty.', { exact: false })).toBeVisible();
     await expect(page.getByTestId('offline_banner')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('screen_loading')).toHaveCount(0);

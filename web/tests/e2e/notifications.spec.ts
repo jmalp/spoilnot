@@ -146,6 +146,7 @@ test('reminder settings are saved on the profile and summed up in Settings; Safa
     { id: 'milk', name: 'Milk', expiry: inDays(2) },
     { id: 'cheese', name: 'Cheese', expiry: inDays(9) },
   ]);
+  await page.getByRole('button', { name: 'Back' }).click();
   await tab(page, 'Pantry');
   await expect(page.getByTestId('pantry_list')).toContainText('Cheese', { timeout: 15_000 });
   await addDated(page, 'Yogurt');

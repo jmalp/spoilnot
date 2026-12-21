@@ -4,7 +4,7 @@ import type { RecipeStockMatch } from '../../domain/recipes/box';
 import type { Recipe } from '../../domain/recipes/models';
 import { NameKey } from '../../domain/pantry/rules';
 import { SourceUrl } from '../../domain/recipes/text';
-import { Checkbox, Icon, IconButton, LabelChip, ListGroup, RoundIconButton, type IconName } from '../kit';
+import { Checkbox, Icon, LabelChip, ListGroup, RoundIconButton, type IconName } from '../kit';
 import './recipes.css';
 
 /** "1 hr 15 min", or null when the time is unknown. */
@@ -133,9 +133,8 @@ export function RecipeCard({
           </span>
           {stockMatch && stockMatch.total > 0 && (
             <span
-              className={`sn-status-pill sn-recipe-card__stock ${stockMatch.ready ? 'sn-status-pill--fresh' : 'sn-status-pill--soon'}`}
+              className={`sn-recipe-card__readiness t-chip-label ${stockMatch.ready ? 'c-primary' : 'c-on-surface-variant'}`}
             >
-              {stockMatch.ready && <Icon name="round/check_circle" size={14} />}
               {stockMatch.ready
                 ? str('recipe_ready_to_cook')
                 : plural('recipe_missing_items', stockMatch.missing, stockMatch.missing)}
@@ -224,7 +223,7 @@ export function IngredientChecklist({
   onToggle,
   field = false,
   missingIndices,
-  addedIndices,
+  addedStores,
   onAddSingle,
 }: {
   lines: [string | null, string][];
@@ -232,7 +231,7 @@ export function IngredientChecklist({
   onToggle: (index: number) => void;
   field?: boolean;
   missingIndices?: ReadonlySet<number>;
-  addedIndices?: ReadonlySet<number>;
+  addedStores?: ReadonlyMap<number, string>;
   onAddSingle?: (index: number) => void;
 }) {
   return (
@@ -241,7 +240,8 @@ export function IngredientChecklist({
       field={field}
       row={(index, line) => {
         const isMissing = !!onAddSingle && !!missingIndices?.has(index);
-        const isAdded = !!addedIndices?.has(index);
+        const addedStore = addedStores?.get(index) ?? null;
+        const isAdded = addedStore !== null;
         if (!isMissing) {
           return (
             <label
@@ -262,14 +262,23 @@ export function IngredientChecklist({
               <Checkbox checked={checked.has(index)} onCheckedChange={() => onToggle(index)} />
               <span className="t-body-large sn-checklist__text">{line}</span>
             </label>
-            <IconButton
-              icon={isAdded ? 'round/check' : 'round/add_shopping_cart'}
-              label={isAdded ? str('recipe_ingredient_on_list') : str('recipe_add_ingredient_to_list', line)}
+            <button
+              type="button"
+              className={`sn-status-pill sn-auto-list-pill m3-state ${isAdded ? 'sn-status-pill--fresh' : 'sn-status-pill--urgent'}`}
+              aria-label={isAdded ? str('recipe_ingredient_on_list') : str('recipe_add_ingredient_to_list', line)}
               disabled={isAdded}
               data-testid={`recipe_add_single_${index}`}
-              className={isAdded ? 'c-primary' : undefined}
               onClick={() => !isAdded && onAddSingle(index)}
-            />
+            >
+              {isAdded ? (
+                <>
+                  <Icon name="round/check" size={14} />
+                  {str('recipe_added_store_pill', addedStore)}
+                </>
+              ) : (
+                str('recipe_auto_list_pill')
+              )}
+            </button>
           </div>
         );
       }}

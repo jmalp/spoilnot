@@ -6,18 +6,10 @@ import { useHouseholdSession, useServices } from '../../core/services';
 import { Insights, MonthTotals, type InsightsSummary, type MonthStats } from '../../domain/insights/insights';
 import { DISCARD_REASONS, type Product } from '../../domain/pantry/models';
 import type { YearMonth } from '../../domain/time';
-import { AccentCard, Icon, LeafBadge, PlainCard, Progress } from '../kit';
+import { AccentCard, Icon, LeafBadge, PlainCard, Progress, WavyProgress } from '../kit';
 import { categoryLabel, reasonLabel } from '../pantry/labels';
 import { DetailScaffold } from '../Scaffold';
-import {
-  LegendItem,
-  MonthBars,
-  ON_PRIMARY_RING,
-  OnPrimaryLegend,
-  ReasonBars,
-  UsageRing,
-  WasteComparisonLine,
-} from './Charts';
+import { LegendItem, MonthBars, ReasonBars, WasteComparisonLine } from './Charts';
 import { insights$ } from './insightsStream';
 import { monthName, moodText, percent, streakParts } from './labels';
 import './insights.css';
@@ -166,9 +158,22 @@ export function InsightsContent({
       </PlainCard>
       {rescuedProducts.length > 0 && (
         <PlainCard className="sn-insights-card" data-testid="card_insights_top_rescued">
-          <h2 className="t-section-title">{str('insights_section_top_rescued')}</h2>
-          <p className="t-row-supporting c-on-surface-variant">{str('insights_top_rescued_help')}</p>
-          <ReasonBars reasons={rescuedProducts} />
+          <div className="sn-rescued-heading">
+            <span className="sn-rescued-trophy" aria-hidden>
+              <Icon name="round/emoji_events" size={16} />
+            </span>
+            <h2 className="t-section-title">{str('insights_section_top_rescued')}</h2>
+          </div>
+          <div className="sn-rescued-rows">
+            {rescuedProducts.map(([name, count]) => (
+              <div key={name} className="sn-rescued-row">
+                <span className="t-row-title">{name}</span>
+                <span className="t-row-supporting c-primary sn-rescued-row__count">
+                  {str('insights_rescued_times', count)}
+                </span>
+              </div>
+            ))}
+          </div>
         </PlainCard>
       )}
       {(summary.thrownByCategory.length > 0 || repeatProducts.length > 0) && (
@@ -193,49 +198,52 @@ export function InsightsContent({
   );
 }
 
+const MONTHLY_GOAL_PCT = 85;
+
 /**
- * This month on primary (DESIGN 19.8), like Home's card: the percentage used large, the counts as a legend, the ring
- * at the end and the friendly sentence under them. VoiceOver reads the title, the ring's sentence and the friendly
- * one; the numbers written out aren't read again (review A11Y-07). From 1.5× text the ring goes under the numbers.
+ * Monthly goal progress card (spoilnot-tactile-mobile): replaces duplicating Home's deep-green % card with a crisp
+ * white outlined card featuring an M3E wavy progress bar, goal ratio (XX% / 85%), and waste delta comparison.
  */
 function MonthCard({ summary }: { summary: InsightsSummary }) {
   const month = summary.current;
   const thrown = MonthTotals.thrown(month);
   const share = MonthTotals.usedShare(month);
+  const pct = share !== null ? percent(share) : 0;
   const description =
-    share === null ? str('insights_ring_empty') : str('insights_ring_description', month.used, thrown, percent(share));
+    share === null ? str('insights_ring_empty') : str('insights_ring_description', month.used, thrown, pct);
   return (
-    <section className="sn-month-card" data-testid="card_insights_month">
-      <div className={`sn-month-card__row ${share === null ? 'sn-month-card__row--empty' : ''}`}>
-        <div className="sn-month-card__numbers">
-          {/* onPrimary, not primaryContainer: that is under 4.5:1 on four light themes' primary (19.8). */}
-          <h2 className="t-row-supporting">{str('insights_card_title')}</h2>
-          {share !== null && (
-            <div aria-hidden>
-              <p className="t-hero-number">{str('insights_percent', percent(share))}</p>
-              <OnPrimaryLegend used={month.used} thrown={thrown} />
-            </div>
-          )}
-        </div>
-        <UsageRing
-          used={month.used}
-          thrown={thrown}
-          centerText=""
-          description={description}
-          size={112}
-          colors={ON_PRIMARY_RING}
+    <PlainCard className="sn-insights-card sn-goal-card" data-testid="card_insights_month">
+      <div className="sn-goal-card__head">
+        <h2 className="t-section-title">{str('insights_goal_title')}</h2>
+        {share !== null && (
+          <span className="t-row-title c-primary sn-goal-card__ratio">
+            {str('insights_goal_ratio', pct, MONTHLY_GOAL_PCT)}
+          </span>
+        )}
+      </div>
+      <div role="img" aria-label={description}>
+        <WavyProgress
+          progress={share ?? 0}
+          label={description}
+          color="var(--md-sys-color-primary)"
+          trackColor="var(--md-sys-color-surface-container-highest)"
+          animate={false}
         />
       </div>
-      <p className="t-body-large sn-month-card__mood">{moodText(summary.mood)}</p>
+      <p className="t-body-small c-on-surface-variant">
+        {share === null ? moodText(summary.mood) : str('insights_goal_home_hint')}
+      </p>
       {summary.wasteComparison && (
-        <WasteComparisonLine cmp={summary.wasteComparison} currentMonth={summary.current.month} />
+        <div className="sn-goal-card__delta">
+          <WasteComparisonLine cmp={summary.wasteComparison} currentMonth={summary.current.month} />
+        </div>
       )}
       {(month.usedRescued ?? 0) > 0 && (
-        <p className="t-row-supporting sn-month-card__rescued" data-testid="insights_rescued">
+        <p className="t-row-supporting c-primary" data-testid="insights_rescued">
           {plural('insights_rescued_in_time', month.usedRescued!, month.usedRescued!)}
         </p>
       )}
-    </section>
+    </PlainCard>
   );
 }
 

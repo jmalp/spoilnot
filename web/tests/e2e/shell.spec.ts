@@ -5,7 +5,7 @@ import { closeOtherPhones, memberWithHousehold } from './support';
 
 test.afterEach(closeOtherPhones);
 
-const tabs = ['Home', 'Pantry', 'Plan', 'Recipes', 'Groceries'];
+const tabs = ['Home', 'Pantry', 'Plan', 'Recipes', 'Shop'];
 
 test('five tabs in the Android order; each tab opens its screen and Back returns to Home', async ({ browser }) => {
   const page = await memberWithHousehold(browser, 'Sam');

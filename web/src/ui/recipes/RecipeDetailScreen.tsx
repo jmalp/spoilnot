@@ -67,7 +67,7 @@ export function RecipeDetailScreen({
     useMemo(() => pantry.observe(hid).pipe(retryLoading<PantryData | null>(undefined, null)), [pantry, hid]),
     null,
   );
-  const [addedIndices, setAddedIndices] = useState<ReadonlySet<number>>(new Set());
+  const [addedStores, setAddedStores] = useState<ReadonlyMap<number, string>>(new Map());
   const missingIndices = useMemo(() => {
     if (!recipe || !pantryData) return new Set<number>();
     const missing = new Set<number>();
@@ -76,6 +76,10 @@ export function RecipeDetailScreen({
     });
     return missing;
   }, [recipe, pantryData, today]);
+  const inPantryCount =
+    recipe && pantryData && recipe.content.ingredients.length > 0
+      ? recipe.content.ingredients.length - missingIndices.size
+      : null;
   const [addingToList, setAddingToList] = useState(false);
   const [cookFactor, setCookFactor] = useState<number | null>(null);
   const [planning, setPlanning] = useState(false);
@@ -124,12 +128,12 @@ export function RecipeDetailScreen({
         const added = await recipeService.addSingleIngredient(hid, actor, list.id, r, candidate, pData, list.name);
         if (!added) return;
         const [itemName, undo] = added;
-        setAddedIndices((prev) => new Set(prev).add(index));
+        setAddedStores((prev) => new Map(prev).set(index, list.name));
         snackbars.showUndo(
           str('recipe_added_ingredient_to_list', itemName, list.name),
           () => {
-            setAddedIndices((prev) => {
-              const next = new Set(prev);
+            setAddedStores((prev) => {
+              const next = new Map(prev);
               next.delete(index);
               return next;
             });
@@ -160,12 +164,34 @@ export function RecipeDetailScreen({
       testId="screen_recipe_detail"
       // The hero runs under the status bar, with Back, the star, Edit and ⋮ as round buttons over it (DESIGN 19.12).
       header="overlay"
-      // In a bar under the content, not floating (after v1, UX-12): the floating Cook button covered I cooked this.
+      // Floating split pill pair at bottom (spoilnot-tactile-mobile): ▶ Start cooking + Cooked ✓.
       bottomBar={
-        recipe && recipe.content.steps.length > 0 ? (
-          <Button primary icon="round/play_arrow" data-testid="recipe_cook" onClick={() => onCook(servings)}>
-            {str('recipe_cook')}
-          </Button>
+        recipe && (recipe.content.steps.length > 0 || recipe.content.ingredients.length > 0) ? (
+          <div className="sn-recipe-split-dock">
+            {recipe.content.steps.length > 0 && (
+              <Button
+                primary
+                icon="round/play_arrow"
+                className="sn-recipe-split-dock__cook"
+                data-testid="recipe_cook"
+                onClick={() => onCook(servings)}
+              >
+                {str('recipe_cook')}
+              </Button>
+            )}
+            {recipe.content.ingredients.length > 0 && (
+              <button
+                type="button"
+                className="sn-recipe-split-dock__cooked m3-state t-button-medium"
+                aria-label={str('recipe_cooked_this')}
+                data-testid="recipe_cooked"
+                onClick={() => setCookFactor(Scaling.factor(recipe.content.servings, servings))}
+              >
+                {str('recipe_cooked_short')}
+                <Icon name="round/check" size={16} />
+              </button>
+            )}
+          </div>
         ) : undefined
       }
       actions={
@@ -198,11 +224,11 @@ export function RecipeDetailScreen({
           recipe={recipe}
           servings={servings}
           inPane={inPane}
+          inPantryCount={inPantryCount}
           onServings={(value) => setServings({ base: recipe.content.servings, value })}
           onAddToList={() => setAddingToList(true)}
-          onCooked={setCookFactor}
           missingIndices={missingIndices}
-          addedIndices={addedIndices}
+          addedStores={addedStores}
           onAddSingleIngredient={(index) => addSingleIngredient(recipe, index)}
         />
       )}
@@ -323,21 +349,21 @@ function RecipeBody({
   recipe,
   servings,
   inPane,
+  inPantryCount,
   onServings,
   onAddToList,
-  onCooked,
   missingIndices,
-  addedIndices,
+  addedStores,
   onAddSingleIngredient,
 }: {
   recipe: Recipe;
   servings: number | null;
   inPane: boolean;
+  inPantryCount: number | null;
   onServings: (servings: number) => void;
   onAddToList: () => void;
-  onCooked: (factor: number) => void;
   missingIndices: ReadonlySet<number>;
-  addedIndices: ReadonlySet<number>;
+  addedStores: ReadonlyMap<number, string>;
   onAddSingleIngredient: (index: number) => void;
 }) {
   const c = recipe.content;
@@ -362,6 +388,14 @@ function RecipeBody({
           </TitleHeading>
           <div className="sn-info-pills">
             {time && <InfoPill label={str('recipe_total_time', time)} icon="round/schedule" />}
+            {inPantryCount !== null && c.ingredients.length > 0 && (
+              <span
+                className="sn-status-pill sn-status-pill--fresh sn-info-pill--match"
+                data-testid="recipe_pantry_match"
+              >
+                {str('recipe_in_pantry_pill', inPantryCount, c.ingredients.length)}
+              </span>
+            )}
             {people && <InfoPill label={people} icon="round/people" />}
             {site && link && (
               <a
@@ -405,7 +439,7 @@ function RecipeBody({
               lines={c.ingredients.map((i) => [i.group, Scaling.line(i.raw, factor, str('recipe_scaled_pinch'))])}
               checked={checked}
               missingIndices={missingIndices}
-              addedIndices={addedIndices}
+              addedStores={addedStores}
               onAddSingle={onAddSingleIngredient}
               onToggle={(index) => {
                 const next = new Set(checked);
@@ -414,8 +448,7 @@ function RecipeBody({
                 setChecked(next);
               }}
             />
-            {/* Tonal buttons side by side, one under the other from 1.5x text (DESIGN 19.9). */}
-            <div className="sn-recipe-actions">
+            <div className="sn-recipe-actions sn-recipe-actions--single">
               <Button
                 variant="tonal"
                 large
@@ -425,16 +458,6 @@ function RecipeBody({
                 data-testid="recipe_add_to_list"
               >
                 {str('recipe_add_to_list')}
-              </Button>
-              <Button
-                variant="tonal"
-                large
-                icon="round/soup_kitchen"
-                className="t-button-medium"
-                onClick={() => onCooked(factor)}
-                data-testid="recipe_cooked"
-              >
-                {str('recipe_cooked_this')}
               </Button>
             </div>
           </section>

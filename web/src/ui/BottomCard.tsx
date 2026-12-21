@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { str } from '../core/i18n';
 import type { Tab } from '../core/navigation';
 import { Icon, IconButton, PillField } from './kit';
 import './shell.css';
@@ -130,7 +131,52 @@ export function BottomCardDock({
   tabs: ReactNode;
 }) {
   const ctx = useContext(BottomCardContext);
+  const [listening, setListening] = useState(false);
+  const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const config = onTabRoot ? ctx?.configs[activeTab] : undefined;
+  useEffect(() => {
+    if (!voiceHint) return;
+    const t = window.setTimeout(() => setVoiceHint(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [voiceHint]);
+  const startVoice = () => {
+    if (!config) return;
+    type SpeechRec = {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+    };
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRec;
+      webkitSpeechRecognition?: new () => SpeechRec;
+    };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) {
+      setVoiceHint(str('voice_not_supported'));
+      return;
+    }
+    try {
+      const rec = new Ctor();
+      rec.lang = navigator.language || 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setListening(true);
+      rec.onresult = (event) => {
+        const text = event.results?.[0]?.[0]?.transcript?.trim();
+        if (text) config.onQueryChange(text);
+      };
+      rec.onerror = () => setListening(false);
+      rec.onend = () => setListening(false);
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceHint(str('voice_not_supported'));
+    }
+  };
   if (config?.replaceDock) {
     return (
       <div className="sn-floating-dock" data-testid="bottom_card_floating">
@@ -141,6 +187,11 @@ export function BottomCardDock({
   const showSearch = Boolean(config && !config.hidden);
   return (
     <div className="sn-bottom-card" data-testid="bottom_card">
+      {voiceHint && (
+        <div className="sn-bottom-card__voice-hint t-body-small" role="status">
+          {voiceHint}
+        </div>
+      )}
       {showSearch && config && (
         <div className="sn-bottom-card__search-wrap">
           {config.suggestions && config.suggestions.length > 0 && config.query.trim() !== '' && (
@@ -161,7 +212,7 @@ export function BottomCardDock({
             <PillField
               value={config.query}
               onValueChange={config.onQueryChange}
-              placeholder={config.placeholder}
+              placeholder={listening ? str('voice_listening') : config.placeholder}
               leadingIcon={config.isQuickAdd ? 'round/bolt' : 'round/search'}
               type={config.isQuickAdd ? 'text' : 'search'}
               autoComplete="off"
@@ -179,7 +230,13 @@ export function BottomCardDock({
                 config.query ? (
                   <IconButton icon="round/clear" label={config.clearLabel} onClick={() => config.onQueryChange('')} />
                 ) : (
-                  <span className="sn-search__spacer" aria-hidden />
+                  <IconButton
+                    icon="round/mic"
+                    label={str('voice_quick_add')}
+                    className={listening ? 'c-primary' : undefined}
+                    data-testid="bottom_card_mic"
+                    onClick={startVoice}
+                  />
                 )
               }
             />

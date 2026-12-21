@@ -72,6 +72,11 @@ export const TAB_ITEMS: NavigationItem<Tab>[] = (
   selectedIcon: `round/${icon}` as IconName,
 }));
 
+/** Compact mobile bottom-card tabs (spoilnot-tactile-mobile): short "Shop" label on tab 5. */
+export const MOBILE_TAB_ITEMS: NavigationItem<Tab>[] = TAB_ITEMS.map((item) =>
+  item.id === 'groceries' ? { ...item, label: str('tab_shop') } : item,
+);
+
 const RAIL_EXPANDED_KEY = 'spoilnot.railExpanded';
 const readRailExpanded = (): boolean => {
   try {
@@ -192,7 +197,7 @@ export function AppShell() {
   ) : undefined;
   const tabs = (
     <NavigationBar
-      items={TAB_ITEMS}
+      items={wide ? TAB_ITEMS : MOBILE_TAB_ITEMS}
       selected={wide && (settingsOpen || insightsOpen) ? null : nav.state.tab}
       onSelect={nav.selectTab}
       expanded={wide && railExpanded}
@@ -234,7 +239,7 @@ export function AppShell() {
             </CookTimersProvider>
           </SnackbarProvider>
         </div>
-        {!wide && <BottomCardDock activeTab={nav.state.tab} onTabRoot={route.name === 'root'} tabs={tabs} />}
+        {!wide && route.name === 'root' && <BottomCardDock activeTab={nav.state.tab} onTabRoot tabs={tabs} />}
       </div>
     </BottomCardProvider>
   );

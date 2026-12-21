@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { map, of } from 'rxjs';
+import { map } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useObservable, useToday } from '../../core/hooks';
 import { plural, str } from '../../core/i18n';
@@ -74,14 +74,10 @@ export function RecipesScreen({
   const weekStart = MealWeek.start(today, useFirstDay());
   const box = useObservable(recipes.box$, null);
   const loadFailed = useObservable(recipes.load.failed$, false);
-  const stockFilterActive = query.filter.kind === 'ready' || query.filter.kind === 'expiring';
   const pantryData = useObservable<PantryData | null>(
     useMemo(
-      () =>
-        stockFilterActive
-          ? pantry.observe(me.householdId).pipe(retryLoading<PantryData | null>(undefined, null))
-          : of(null),
-      [stockFilterActive, pantry, me.householdId],
+      () => pantry.observe(me.householdId).pipe(retryLoading<PantryData | null>(undefined, null)),
+      [pantry, me.householdId],
     ),
     null,
   );
@@ -128,7 +124,7 @@ export function RecipesScreen({
   const usingBottomCard = useBottomCard('recipes', {
     query: query.search,
     onQueryChange: (search) => onQueryChange({ ...query, search }),
-    placeholder: str('recipe_search'),
+    placeholder: str('recipe_search_compact'),
     clearLabel: str('action_clear_search'),
     actionLabel: str('recipe_add'),
     onActionClick: () => setAddSheet('choose'),
@@ -143,7 +139,9 @@ export function RecipesScreen({
       // How many recipes the box holds (DESIGN 19.7).
       eyebrow={
         box && box.recipes.length > 0
-          ? plural('recipe_eyebrow_count', box.recipes.length, box.recipes.length)
+          ? wideWindow
+            ? plural('recipe_eyebrow_count', box.recipes.length, box.recipes.length)
+            : str('recipe_eyebrow_saved_import', plural('recipe_eyebrow_count', box.recipes.length, box.recipes.length))
           : undefined
       }
       onOpenSettings={onOpenSettings}
@@ -153,12 +151,14 @@ export function RecipesScreen({
       actions={
         box && box.recipes.length > 0 ? (
           <>
-            <IconButton
-              icon={viewMode === 'grid' ? 'round/view_list' : 'round/grid_view'}
-              label={str(viewMode === 'grid' ? 'web_recipes_view_list' : 'web_recipes_view_grid')}
-              data-testid="recipe_view_toggle"
-              onClick={toggleViewMode}
-            />
+            {wideWindow && (
+              <IconButton
+                icon={viewMode === 'grid' ? 'round/view_list' : 'round/grid_view'}
+                label={str(viewMode === 'grid' ? 'web_recipes_view_list' : 'web_recipes_view_grid')}
+                data-testid="recipe_view_toggle"
+                onClick={toggleViewMode}
+              />
+            )}
             <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
             {wideWindow && (
               <Button
@@ -248,7 +248,7 @@ export function RecipesScreen({
                 onToggleFavorite={() => toggleFavorite(recipe)}
                 selected={recipe.id === selectedId}
                 planned={planned.has(recipe.id)}
-                stockMatch={stockFilterActive ? (stockMatches?.get(recipe.id) ?? null) : null}
+                stockMatch={stockMatches?.get(recipe.id) ?? null}
                 showExpiring={shownQuery.filter.kind === 'expiring'}
               />
             ))}
@@ -299,6 +299,7 @@ function FilterRow({
     string,
     'round/check_circle' | 'round/warning_amber' | 'round/star_border' | undefined,
   ][] = [
+    [{ kind: 'all' }, str('recipe_filter_all'), undefined],
     [{ kind: 'ready' }, str('recipe_filter_ready'), 'round/check_circle'],
     [{ kind: 'expiring' }, str('recipe_filter_expiring'), 'round/warning_amber'],
     [{ kind: 'favorites' }, str('recipe_filter_favorites'), 'round/star_border'],
@@ -312,7 +313,9 @@ function FilterRow({
           label={label}
           selected={sameFilter(filter, selected)}
           icon={icon}
-          onClick={() => onSelect(sameFilter(filter, selected) ? { kind: 'all' } : filter)}
+          onClick={() =>
+            onSelect(filter.kind === 'all' ? { kind: 'all' } : sameFilter(filter, selected) ? { kind: 'all' } : filter)
+          }
         />
       ))}
     </div>

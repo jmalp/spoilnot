@@ -46,7 +46,7 @@ test('a write made while the list is not showing does not skip the other members
   await seedGroceries(hid, 'u-blake', listId, [{ id: 'early', name: 'early item', createdBy: 'u-blake' }]);
 
   // Alex opens Groceries once, so the list has been read and its cursor recorded next to the full-read record.
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(row(page, 'early item')).toBeVisible();
   await expect.poll(() => stored(page, `spoilnot.sync.seen:${items}`)).not.toBeNull();
   expect(await stored(page, `spoilnot.sync.${items}`)).not.toBeNull();
@@ -68,7 +68,7 @@ test('a write made while the list is not showing does not skip the other members
   expect(await stored(page, `spoilnot.sync.seen:${items}`), 'Alex’s own write does not move the cursor').toBe(seen);
 
   // Alex opens Groceries: Blake's changes are there, not only Alex's own write.
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(row(page, 'Milk')).toContainText('Added automatically');
   await expect(row(page, 'P01 eggs')).toBeVisible();
   await expect(page.getByTestId('cart_header')).toContainText('In cart (1)');

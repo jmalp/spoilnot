@@ -119,7 +119,7 @@ test("review 05's bad-data documents leave every list showing, on this phone and
     await expect(p.getByTestId('pantry_item_cheese')).toBeVisible();
     await expect(p.getByTestId('pantry_item_butter')).toBeVisible();
     await expect(p.getByTestId('load_error')).toHaveCount(0);
-    await tab(p, 'Groceries');
+    await tab(p, 'Shop');
     await expect(p.getByText('Bad checked', { exact: true })).toBeVisible();
     await tab(p, 'Recipes');
     await expect(p.getByText('Bad servings', { exact: true })).toBeVisible();

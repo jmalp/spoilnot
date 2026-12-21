@@ -70,6 +70,18 @@
   gap: 6px;
   padding: 12px 16px max(96px, var(--sn-fab-space, 0px));
 }
+/* At large text sizes (AX5), let the whole Recipes screen scroll so the tall header + chips never squeeze cards out. */
+:root[data-large-text] [data-testid='screen_recipes'].sn-screen--inner-scroll {
+  overflow-y: auto;
+}
+:root[data-large-text] [data-testid='screen_recipes'] .sn-screen-header {
+  position: static;
+}
+:root[data-large-text] .sn-recipe-grid,
+:root[data-large-text] .sn-recipe-list {
+  flex: none;
+  overflow-y: visible;
+}
 .sn-recipe-card {
   position: relative;
   overflow: hidden;
@@ -290,6 +302,80 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.sn-recipe-actions--single {
+  grid-template-columns: 1fr;
+}
+/* Floating split pill CTA on Recipe Detail (spoilnot-tactile-mobile): ▶ Start cooking + Cooked ✓. */
+.sn-recipe-split-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: var(--sn-content-width);
+  margin: 0 auto;
+}
+.sn-recipe-split-dock__cook {
+  flex: 1;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.16);
+}
+.sn-recipe-split-dock__cooked {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 999px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+}
+.sn-info-pill--match {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: var(--sp-13);
+}
+.sn-recipe-card__readiness {
+  font-weight: 800;
+  margin-top: 2px;
+}
+.sn-auto-list-pill {
+  flex: none;
+  min-height: 32px;
+  margin-right: 8px;
+  padding: 4px 12px;
+  border: none;
+  cursor: pointer;
+}
+.sn-auto-list-pill:disabled {
+  cursor: default;
+}
+.sn-recipe-card__stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.sn-recipe-card__expiring {
+  color: var(--md-sys-color-tertiary);
+}
+.sn-checklist__line--done .sn-checklist__text {
+  text-decoration: line-through;
+}
+.sn-checklist__row {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+.sn-checklist__toggle {
+  flex: 1;
+  min-width: 0;
+  padding-right: 4px;
+}
 :root[data-large-text] .sn-recipe-actions {
   grid-template-columns: 1fr;
 }
@@ -325,7 +411,7 @@
   align-self: flex-start;
 }
 
-/* Cook mode: Back, the name and the step's chip, a bar per step, the step on a card, the joined buttons. */
+/* Cook mode (spoilnot-tactile-mobile): centered header, open canvas with inline mint highlights, floating pill dock. */
 .sn-cook {
   display: flex;
   flex-direction: column;
@@ -335,21 +421,29 @@
 .sn-cook__top {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: calc(8px + var(--sn-screen-top)) calc(16px + var(--sn-safe-right)) 0 calc(16px + var(--sn-safe-left));
+  padding: calc(10px + var(--sn-screen-top)) calc(16px + var(--sn-safe-right)) 12px calc(16px + var(--sn-safe-left));
+  border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
 }
 .sn-cook__title-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
 }
-.sn-cook__title {
+.sn-cook__title-col {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1px;
+}
+.sn-cook__title {
   margin: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   overflow: hidden;
 }
 .sn-cook__chip {
@@ -359,38 +453,24 @@
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.sn-cook__bars {
-  display: flex;
-  gap: 4px;
-}
-.sn-cook__bars--many {
-  gap: 2px;
-}
-.sn-cook__bars span {
-  flex: 1;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--md-sys-color-secondary-container);
-}
-.sn-cook__bars span.sn-cook__bar--done {
-  background: var(--md-sys-color-primary);
-}
-.sn-cook__step {
+.sn-cook__canvas {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 20px;
-  margin: 16px calc(16px + var(--sn-safe-right)) 0 calc(16px + var(--sn-safe-left));
-  padding: 24px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
-  border-radius: 28px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
+  padding: 24px calc(20px + var(--sn-safe-right)) 16px calc(20px + var(--sn-safe-left));
   touch-action: pan-y;
+}
+.sn-cook__step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .sn-cook__awake {
   font-size: var(--sp-11);
@@ -399,21 +479,21 @@
   letter-spacing: 0.06em;
   color: var(--md-sys-color-primary);
 }
-.sn-cook__title-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.sn-cook__step p,
-.sn-cook__step h2 {
+.sn-cook__step-body p,
+.sn-cook__step-body h2 {
   margin: 0;
 }
 .sn-cook__text {
-  font-size: var(--sp-32);
-  line-height: var(--sp-40);
-  font-weight: 700;
+  font-size: clamp(20px, 5.5vw, 28px);
+  line-height: 1.5;
+  font-weight: 800;
+  color: var(--md-sys-color-on-surface);
+}
+.sn-cook__hl {
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
 }
 .sn-cook__timer-pills {
   display: flex;
@@ -436,23 +516,28 @@
 .sn-cook__active-timers {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px calc(16px + var(--sn-safe-right)) 0 calc(16px + var(--sn-safe-left));
+  gap: 10px;
 }
-.sn-cook__timer-bar {
+.sn-cook__timer-card {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 10px 10px 16px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
-  border-radius: 24px;
+  border-radius: 26px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
 }
-.sn-cook__timer-bar--done {
+.sn-cook__timer-card--done {
   border-color: var(--md-sys-color-primary);
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
+}
+.sn-cook__timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 .sn-cook__timer-info {
   flex: 1;
@@ -460,84 +545,97 @@
   display: flex;
   flex-direction: column;
 }
-.sn-cook__timer-time {
-  font-weight: 800;
+.sn-cook__timer-big {
+  font-size: var(--sp-32);
+  line-height: 1.1;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
-.sn-recipe-card__stock {
+.sn-cook__timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sn-cook__timer-primary {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-top: 2px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-weight: 800;
+  cursor: pointer;
 }
-.sn-recipe-card__expiring {
-  color: var(--md-sys-color-tertiary);
+.sn-cook__timer-snooze-pill {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-weight: 800;
+  cursor: pointer;
 }
-.sn-checklist__line--done .sn-checklist__text {
-  text-decoration: line-through;
-}
-.sn-checklist__row {
+.sn-cook__controls-wrap {
   display: flex;
-  align-items: center;
-  padding-right: 4px;
-}
-.sn-checklist__toggle {
-  flex: 1;
-  min-width: 0;
-  padding-right: 4px;
-}
-.sn-cook__controls {
-  display: flex;
-  gap: 2px;
-  padding: 16px calc(16px + var(--sn-safe-right)) calc(16px + var(--sn-safe-bottom, 0px))
+  justify-content: center;
+  padding: 8px calc(16px + var(--sn-safe-right)) calc(16px + var(--sn-safe-bottom, 0px))
     calc(16px + var(--sn-safe-left));
 }
-.sn-cook-button {
+.sn-cook__dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 999px;
+  background: var(--sn-surface-row);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.14);
+}
+.sn-cook-pill-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 60px;
-  padding: 0 16px;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 15px;
   border: none;
-  border-radius: 8px;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  /* The family only: the button's type class sets its size and weight. */
+  border-radius: 999px;
   font-family: inherit;
+  font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
 }
-.sn-cook-button--next {
-  min-width: 116px;
-  border-radius: 8px 999px 999px 8px;
+.sn-cook-pill-btn--back {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+.sn-cook-pill-btn--ingredients {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.sn-cook-pill-btn--next {
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
+  padding: 0 18px;
 }
-.sn-cook-button--back {
-  min-width: 92px;
-  border-radius: 999px 8px 8px 999px;
-}
-.sn-cook-button--ingredients {
-  flex: 1;
-}
-.sn-cook-button:disabled {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
-  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+.sn-cook-pill-btn:disabled {
+  opacity: 0.4;
   cursor: default;
 }
-/* From 1.5x text Ingredients takes its own line above Back and Next, or it broke mid-word (A11Y-04). */
-:root[data-large-text] .sn-cook__controls {
+:root[data-large-text] .sn-cook__dock-pill {
   flex-wrap: wrap;
-  row-gap: 8px;
+  border-radius: 28px;
+  justify-content: center;
 }
-:root[data-large-text] .sn-cook-button--ingredients {
+:root[data-large-text] .sn-cook-pill-btn--ingredients {
   order: -1;
   flex: 1 0 100%;
-  border-radius: 999px;
-}
-:root[data-large-text] .sn-cook-button--back,
-:root[data-large-text] .sn-cook-button--next {
-  flex: 1;
 }
 
 /* Sheets (DESIGN 19.11). */

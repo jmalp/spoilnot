@@ -450,7 +450,7 @@ export function GroceriesScreen({
   const usingBottomCard = useBottomCard('groceries', {
     query: text,
     onQueryChange: setText,
-    placeholder: str('grocery_quick_add'),
+    placeholder: list ? str('grocery_quick_add_store', list.name) : str('grocery_quick_add'),
     clearLabel: str('action_clear_search'),
     actionLabel: str('grocery_add_to_list'),
     onActionClick: () => quickAdd(text),
@@ -579,11 +579,18 @@ export function GroceriesScreen({
           }
         />
       }
-      // What is left to buy (DESIGN 19.7).
+      // What is left to buy (spoilnot-tactile-mobile): pin + "N left · StoreName" on mobile.
       eyebrow={
-        items !== null
-          ? plural('grocery_eyebrow_to_buy', shown.length - checkedCount, shown.length - checkedCount)
-          : undefined
+        items !== null ? (
+          !wide && list ? (
+            <span className="sn-grocery-eyebrow">
+              <Icon name="round/location_on" size={13} />
+              <span>{str('grocery_eyebrow_left_store', shown.length - checkedCount, list.name)}</span>
+            </span>
+          ) : (
+            plural('grocery_eyebrow_to_buy', shown.length - checkedCount, shown.length - checkedCount)
+          )
+        ) : undefined
       }
       actions={
         list && (
@@ -619,14 +626,14 @@ export function GroceriesScreen({
       bottomBar={
         !wide && !inStoreMode && checkedCount > 0 ? (
           <div className="sn-grocery-cart-bar">
-            <Button
-              primary
-              icon="round/inventory_2"
+            <button
+              type="button"
+              className="sn-grocery-unpack-pill m3-state t-button-medium"
               data-testid="fab_add_to_pantry"
               onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
             >
-              {plural('grocery_add_to_pantry', checkedCount, checkedCount)}
-            </Button>
+              {str('grocery_unpack_smart', checkedCount)}
+            </button>
           </div>
         ) : undefined
       }
@@ -702,14 +709,30 @@ export function GroceriesScreen({
         )}
       </div>
       {!inStoreMode && list?.storeLocation && (
-        <div className="sn-geo-status-line" data-testid="grocery_geofence_status">
-          <Icon name="round/location_on" size={14} />
-          <span>
-            {str(
-              list.storeLocation.autoInStore ? 'grocery_geofence_armed' : 'grocery_geofence_off',
-              list.storeLocation.address || list.name,
-            )}
-          </span>
+        <div className="sn-geo-status-row" data-testid="grocery_geofence_status">
+          <div className="sn-geo-status-line">
+            <Icon name="round/location_on" size={14} />
+            <span>
+              {str(
+                list.storeLocation.autoInStore ? 'grocery_geofence_armed' : 'grocery_geofence_off',
+                list.storeLocation.address || list.name,
+              )}
+            </span>
+          </div>
+          {!wide && (
+            <button
+              type="button"
+              className="sn-test-arrival-pill m3-state"
+              data-testid="grocery_test_arrival"
+              onClick={() => {
+                setAutoTriggeredStore(list.name);
+                setExitPromptStore(null);
+                setInStoreMode(true);
+              }}
+            >
+              {str('grocery_test_arrival')}
+            </button>
+          )}
         </div>
       )}
       {items === null ? (

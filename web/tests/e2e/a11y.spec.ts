@@ -112,7 +112,7 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   await setUp(page, AX5);
 
   // Tab labels: one line each, whole, at 1.2x at most (UX-14; at AX5 they read "Ho…").
-  for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Groceries']) {
+  for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Shop']) {
     const label = tab(page, name).locator('.m3-navigation-bar__label');
     const fits = await label.evaluate(
       (el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height <= 20,
@@ -154,7 +154,7 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   expect(last.y + last.height).toBeLessThanOrEqual(fab.y);
 
   // Groceries at the largest size.
-  await tab(page, 'Groceries').click();
+  await tab(page, 'Shop').click();
   await expect(page.getByTestId('grocery_item_eggs')).toBeVisible();
   // The restock engine adds the out-of-stock olive oil after its 5 s wait (DESIGN 9.6).
   await expect(page.getByTestId('grocery_item_low_p-oil')).toBeVisible({ timeout: 15_000 });
@@ -221,7 +221,7 @@ test('VoiceOver reads rows as one sentence, with the right roles, states and hea
   await page.keyboard.press('Escape');
 
   // Groceries: the row's checkbox reads the whole row; the cart header is a heading that says expanded or collapsed.
-  await tab(page, 'Groceries').click();
+  await tab(page, 'Shop').click();
   await expect(page.getByRole('checkbox', { name: 'Eggs, 6 pieces, added by Jordan', exact: true })).not.toBeChecked();
   const cart = page.getByRole('heading', { name: /In cart/ });
   await expect(cart.getByRole('button')).toHaveAttribute('aria-expanded', /true|false/);

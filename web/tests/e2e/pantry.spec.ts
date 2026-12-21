@@ -288,7 +288,7 @@ test('freeze split with undo, use some, used up & add to list, and optional note
   await page.getByRole('menuitem', { name: 'Used up & add to list' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Milk used up and added to list' })).toBeVisible();
   await expect(page.getByTestId('pantry_item_milk')).toHaveCount(0);
-  await page.getByRole('navigation').getByRole('button', { name: 'Groceries' }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Shop' }).click();
   await expect(page.getByTestId('grocery_list').getByText('Milk')).toBeVisible();
 
   // Add item with collapsed optional note and verify it appears on the row.

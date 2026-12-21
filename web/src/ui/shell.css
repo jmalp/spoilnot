@@ -213,11 +213,24 @@
 .sn-bottom-card__field {
   flex: 1;
   min-width: 0;
-  min-height: 46px;
-  background: var(--sn-surface-page);
+  min-height: 44px;
+  padding-left: 14px;
+  background: var(--sn-surface-row);
 }
 .sn-bottom-card__field .sn-search__input {
-  padding: 10px 8px;
+  padding: 10px 6px;
+  font-size: var(--sp-14);
+  line-height: var(--sp-20);
+}
+.sn-bottom-card__field .m3-icon-button {
+  width: 40px;
+  height: 40px;
+}
+.sn-bottom-card__voice-hint {
+  padding: 6px 16px 0;
+  color: var(--md-sys-color-primary);
+  font-weight: 700;
+  text-align: center;
 }
 .sn-bottom-card__add {
   flex: none;

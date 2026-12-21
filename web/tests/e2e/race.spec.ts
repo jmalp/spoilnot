@@ -50,7 +50,7 @@ test('Add to pantry offline loses to a phone that added the same items first, an
     { id: 'milk', name: 'Droid milk', checked: true },
     { id: 'rice', name: 'web rice', checked: true },
   ]);
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(page.getByTestId('cart_header')).toContainText('In cart (2)');
 
   // In the store with no signal: the cart goes into the pantry on this phone.
@@ -131,7 +131,7 @@ test('an item added offline to a list another member deletes is refused, and say
   await signUp(page, 'Alex', email);
   await createHousehold(page, name);
   const hid = await householdId(name);
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await page.getByTestId('grocery_list_switcher').click();
   await page.getByRole('menuitem', { name: 'New list' }).click();
   await page.getByTestId('field_list_name').fill('Party');

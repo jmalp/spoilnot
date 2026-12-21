@@ -125,7 +125,7 @@ test('Needs attention, the Grocery list card, Insights and Recent activity, from
   const month = page.getByTestId('card_insights_month');
   await expect(month).toContainText('75%');
   await expect(month.getByRole('img')).toHaveAccessibleName('This month: 3 used, 1 thrown away, 75% used.');
-  await expect(month.getByRole('heading', { name: 'Your kitchen this month' })).toBeVisible();
+  await expect(month.getByRole('heading', { name: 'Monthly goal progress' })).toBeVisible();
   await expect(page.getByTestId('card_insights_streak').getByRole('heading', { name: 'Streak' })).toBeVisible();
   const details = page.getByTestId('insights_month_details');
   await expect(details).toContainText('3 used · 1 thrown away · 75% used');
@@ -170,7 +170,7 @@ test("Use it up leaves out recipes planned this week, on Home and in Plan's pick
   await page.getByTestId('week_start').click();
   await page.getByRole('menuitem', { name: 'Monday' }).click();
   await expect(page.getByTestId('week_start')).toHaveText('Monday');
-  await goHome(page);
+  await page.getByRole('button', { name: 'Back' }).click();
 
   await seedPantry(hid, uid, [{ id: 'milk', name: 'Milk', expiry: inDays(1) }]);
   await seedRecipe(hid, uid, { id: 'pancakes', title: 'Pancakes', ingredients: ['2 cups milk', '1 egg'] });
@@ -180,16 +180,18 @@ test("Use it up leaves out recipes planned this week, on Home and in Plan's pick
 
   // Pancakes on the last day of Plan's week: on a Monday-first week, a Sunday (or today, on a Sunday).
   await tab(page, 'Plan');
-  const days = page.getByTestId('plan_days').locator('[data-testid^="plan_day_"]');
-  await expect(days).toHaveCount(7);
-  const first = (await days.first().getAttribute('data-testid'))!.slice(9);
-  const last = (await days.last().getAttribute('data-testid'))!.slice(9);
+  const dayButtons = page.getByTestId('plan_day_row').locator('[data-testid^="plan_day_button_"]');
+  await expect(dayButtons).toHaveCount(7);
+  const first = (await dayButtons.first().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
+  const last = (await dayButtons.last().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
   expect(new Date(`${first}T12:00:00Z`).getUTCDay()).toBe(1);
   await seedMeal(hid, uid, { id: 'm1', date: last, slot: 'dinner', title: 'Pancakes', recipeId: 'pancakes' });
+  await page.getByTestId(`plan_day_button_${last}`).click();
   await expect(page.getByTestId('plan_days')).toContainText('Pancakes');
 
   // The picker leaves it out for this week…
   const today = inDays(0);
+  await page.getByTestId(`plan_day_button_${today}`).click();
   await page.getByTestId(`plan_add_${today}_lunch`).click();
   const picker = page.getByTestId('plan_use_it_up');
   await expect(picker.getByRole('button')).toHaveText([/Milkshake/]);
@@ -199,7 +201,7 @@ test("Use it up leaves out recipes planned this week, on Home and in Plan's pick
   // …and suggests it for next week, which doesn't plan it.
   await page.getByTestId('plan_next_week').click();
   await expect(page.getByTestId('plan_week_empty')).toBeVisible();
-  const nextFirst = (await days.first().getAttribute('data-testid'))!.slice(9);
+  const nextFirst = (await dayButtons.first().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
   await page.getByTestId(`plan_add_${nextFirst}_lunch`).click();
   await expect(picker.getByRole('button')).toHaveText([/Milkshake/, /Pancakes/]);
   await page.keyboard.press('Escape');

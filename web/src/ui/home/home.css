@@ -85,6 +85,139 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 1px;
+}
+.sn-home-row__title-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.sn-home-row__auto-icon {
+  display: inline-flex;
+  flex: none;
+}
+.sn-home-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Mobile Home header circular Bell button & Morning Digest quick-actions card. */
+.sn-home-bell-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 50%;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-primary);
+  cursor: pointer;
+}
+.sn-digest-preview {
+  margin: 4px 16px 6px;
+  padding: 12px 14px;
+  border-radius: 24px;
+  border: 2px solid var(--md-sys-color-primary);
+  background: var(--sn-surface-row);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sn-digest-preview__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sn-digest-preview__badge {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-weight: 900;
+  font-size: var(--sp-13);
+  flex: none;
+}
+.sn-digest-preview__text {
+  flex: 1;
+  min-width: 0;
+}
+.sn-digest-preview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sn-digest-preview__thaw {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+.sn-today-hero--compact {
+  padding: 16px;
+  gap: 10px;
+}
+.sn-today-hero__meta {
+  opacity: 0.88;
+  font-weight: 600;
+  margin-top: 2px;
+}
+/* Compact 1-row Home Grocery preview card on mobile (spoilnot-tactile-mobile). */
+.sn-home-grocery-compact {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sn-home-grocery-compact__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border: none;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  text-align: start;
+  cursor: pointer;
+}
+.sn-home-grocery-compact__pin {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-primary);
+  flex: none;
+}
+.sn-home-grocery-compact__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sn-home-grocery-compact__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sn-home-grocery-compact__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sn-home-low--compact {
+  padding: 0 14px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+  padding-top: 10px;
+}
+.sn-home-grocery-compact__start {
+  padding: 0 14px 14px;
 }
 /* Mobile Needs attention tap-to-expand inline action tray. */
 .sn-home-attention-expanded {

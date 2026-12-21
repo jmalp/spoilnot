@@ -90,20 +90,19 @@
   gap: 6px;
   padding-top: 4px;
 }
-/* Header Select / Done pill (mobile & desktop Pantry). */
+/* Header Select / Done pill (spoilnot-tactile-mobile): soft tinted pill off, primary active. */
 .sn-header-select-pill {
   min-height: 36px;
   padding: 6px 14px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border: none;
   border-radius: 999px;
-  background: var(--sn-surface-row);
+  background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--sp-13);
   font-weight: 800;
   cursor: pointer;
 }
 .sn-header-select-pill--on {
-  border-color: transparent;
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
 }
@@ -255,6 +254,29 @@
   overflow: hidden;
 }
 .sn-pantry-row__second {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.sn-pantry-inline-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--sp-11);
+  line-height: 1.3;
+  font-weight: 800;
+  margin-left: 2px;
+}
+.sn-pantry-inline-chip--auto {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.sn-pantry-inline-chip--quiet {
+  background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
 }
 .sn-pantry-row__note {

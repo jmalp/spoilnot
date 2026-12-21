@@ -265,13 +265,29 @@
 .sn-entry__date-value {
   font-weight: 700;
 }
-/* Mobile docked "Add N to pantry" action bar: sits cleanly above the tab bar without overlapping grocery rows. */
+/* Mobile soft-mint "Unpack N in cart → Pantry (Smart Memory)" pill above bottom card (spoilnot-tactile-mobile). */
 .sn-grocery-cart-bar {
   max-width: var(--sn-content-width);
   margin: 0 auto;
 }
-.sn-grocery-cart-bar > .m3-button {
+.sn-grocery-unpack-pill {
   width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 800;
+  cursor: pointer;
+}
+:root[data-large-text] .sn-grocery-unpack-pill {
+  border-radius: 22px;
+}
+.sn-grocery-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 3px;
 }
 
 .sn-entry__name-row {
@@ -340,14 +356,33 @@
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.16);
   cursor: pointer;
 }
+.sn-geo-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px 0 20px;
+}
 .sn-geo-status-line {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 20px 0;
+  gap: 5px;
+  min-width: 0;
   font-size: var(--sp-12);
   font-weight: 700;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.sn-test-arrival-pill {
+  flex: none;
+  min-height: 30px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-primary);
+  font-size: var(--sp-12);
+  font-weight: 800;
+  cursor: pointer;
 }
 .sn-cart-pane__top {
   display: flex;

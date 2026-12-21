@@ -39,7 +39,7 @@ async function groceries(page: Page, items: { id: string; name: string; checked?
   const hid = await householdId(household);
   const uid = await uidOf(email);
   await seedGroceries(hid, uid, await defaultListId(hid), items);
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(row(page, items[0]!.name)).toBeVisible();
   return { email, hid, uid };
 }
@@ -66,7 +66,7 @@ test("Add to pantry keeps typed amounts through another phone's check-off and a 
   await other.getByLabel('Email').fill(email);
   await other.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await other.getByRole('button', { name: 'Sign in' }).click();
-  await tab(other, 'Groceries');
+  await tab(other, 'Shop');
   await row(other, 'Sugar').getByRole('checkbox').click();
   await expect(entry(page, 'Sugar')).toContainText('1 · Pantry');
   await expect(entry(page, 'Butter')).toContainText('3 · Freezer');
@@ -138,11 +138,11 @@ test('Week starts on: Plan follows the choice in Settings, kept on the phone', a
   await createHousehold(page, `Weeks ${Date.now()}`);
   const firstDay = async () => {
     const id = await page
-      .getByTestId('plan_days')
-      .locator('[data-testid^="plan_day_"]')
+      .getByTestId('plan_day_row')
+      .locator('[data-testid^="plan_day_button_"]')
       .first()
       .getAttribute('data-testid');
-    return new Date(`${id!.replace('plan_day_', '')}T12:00:00Z`).getUTCDay();
+    return new Date(`${id!.replace('plan_day_button_', '')}T12:00:00Z`).getUTCDay();
   };
 
   // The iPhone 15 profile is en-US: Sunday weeks.
@@ -160,7 +160,7 @@ test('Week starts on: Plan follows the choice in Settings, kept on the phone', a
   await page.getByRole('menuitem', { name: 'Monday' }).click();
   await expect(weekStart).toHaveText('Monday');
 
-  await tab(page, 'Plan');
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByTestId('plan_days')).toBeVisible();
   expect(await firstDay()).toBe(1);
   await page.reload();
@@ -173,7 +173,7 @@ test('Week starts on: Plan follows the choice in Settings, kept on the phone', a
     .click();
   await weekStart.click();
   await page.getByRole('menuitem', { name: 'Saturday' }).click();
-  await tab(page, 'Plan');
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByTestId('plan_days')).toBeVisible();
   expect(await firstDay()).toBe(6);
 });

@@ -56,10 +56,10 @@ test('plan meals, change and cook one, move with Undo, copy and clear weeks, sho
   const leftovers = todayCard.getByRole('button', { name: /Leftovers/ });
   await expect(leftovers).toBeVisible();
 
-  // Home lists today's meals, breakfast first, and opens the plan.
+  // Home highlights tonight's dinner and opens the plan.
   await tab(page, 'Home');
   const todayHome = page.getByTestId('card_home_today');
-  await expect(todayHome.locator('.sn-today-meal')).toHaveText([/Lunch.*Leftovers/, /Dinner.*Tacos.*You/]);
+  await expect(todayHome.locator('.sn-today-meal')).toContainText('Tacos');
   await todayHome.getByRole('button', { name: 'Open plan' }).click();
   await expect(page.getByTestId('screen_plan')).toBeVisible();
 
@@ -79,17 +79,21 @@ test('plan meals, change and cook one, move with Undo, copy and clear weeks, sho
   await expect(tacos).toContainText('Cooked');
 
   // Move Leftovers to another day of the week, then Undo.
-  // The days in the list, not the row of day buttons above it.
-  const days = page.getByTestId('plan_days').locator('[data-testid^="plan_day_"]');
-  const firstDay = (await days.first().getAttribute('data-testid'))!.slice(9);
-  const target = firstDay !== today ? firstDay : (await days.nth(1).getAttribute('data-testid'))!.slice(9);
+  const dayButtons = page.getByTestId('plan_day_row').locator('[data-testid^="plan_day_button_"]');
+  const firstDay = (await dayButtons.first().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
+  const target =
+    firstDay !== today
+      ? firstDay
+      : (await dayButtons.nth(1).getAttribute('data-testid'))!.slice('plan_day_button_'.length);
   await leftovers.click();
   await page.getByTestId('plan_move_meal').click();
   await page.getByTestId(`plan_move_day_${target}`).click();
   await page.getByTestId('plan_move_confirm').click();
+  await page.getByTestId(`plan_day_button_${target}`).click();
   await expect(page.getByTestId(`plan_day_${target}`)).toContainText('Leftovers');
   // Snackbars come one at a time: the Undo of this one.
   await status(page, 'Moved Leftovers').getByRole('button', { name: 'Undo' }).click();
+  await page.getByTestId(`plan_day_button_${today}`).click();
   await expect(todayCard).toContainText('Leftovers');
 
   // Next week: copy last week (Cooked is not copied), shop for it, clear it with Undo.
@@ -98,6 +102,8 @@ test('plan meals, change and cook one, move with Undo, copy and clear weeks, sho
   await page.getByTestId('plan_menu').click();
   await page.getByTestId('plan_copy_last_week').click();
   await expect(status(page, 'Copied 2 meals from last week')).toBeVisible();
+  const nextWeekToday = inDays(7);
+  await page.getByTestId(`plan_day_button_${nextWeekToday}`).click();
   const nextWeek = page.getByTestId('plan_days');
   await expect(nextWeek).toContainText('Tacos');
   await expect(nextWeek).not.toContainText('Cooked');
@@ -122,7 +128,7 @@ test('plan meals, change and cook one, move with Undo, copy and clear weeks, sho
   await expect(page.getByTestId('plan_this_week')).toHaveCount(0);
 
   // What the plan did shows on the other tabs.
-  await tab(page, 'Groceries');
+  await tab(page, 'Shop');
   await expect(page.getByTestId('grocery_list')).toContainText('Tortillas');
   await expect(page.getByTestId('grocery_list')).toContainText('Meal plan');
   await tab(page, 'Pantry');
@@ -158,6 +164,7 @@ test("an empty week says how to fill it, and its Copy last week copies or says t
   await expect(empty).toBeVisible();
   await page.getByTestId('plan_empty_copy').click();
   await expect(status(page, 'Copied 1 meal from last week')).toBeVisible();
+  await page.getByTestId(`plan_day_button_${inDays(7)}`).click();
   await expect(page.getByTestId('plan_days')).toContainText('Soup');
   await expect(empty).toHaveCount(0);
   await status(page, 'Copied 1 meal from last week').getByRole('button', { name: 'Undo' }).click();
@@ -177,7 +184,7 @@ test('"This week" above the title, and the row of days names each day in full an
   await createHousehold(page, `Day row ${Date.now()}`);
   await tab(page, 'Plan');
   const eyebrow = page.getByTestId('screen_eyebrow');
-  await expect(eyebrow).toHaveText('This week');
+  await expect(eyebrow).toContainText('This week');
 
   // Seven buttons in the week's order; today's says so, and each says what a tap does (DESIGN 19.12).
   const today = inDays(0);
@@ -190,21 +197,14 @@ test('"This week" above the title, and the row of days names each day in full an
   const name = (await todayButton.getAttribute('aria-label'))!.replace(/, today$/, '');
   await expect(page.getByTestId(`plan_day_${today}`).getByRole('heading')).toHaveText(name);
 
-  // A tap brings that day's heading to the top of the list.
-  const list = page.getByTestId('plan_days');
+  // A tap switches the focused day card cleanly.
   const third = (await buttons.nth(2).getAttribute('data-testid'))!.slice('plan_day_button_'.length);
   await buttons.nth(2).click();
-  await expect
-    .poll(async () => {
-      const day = await page.getByTestId(`plan_day_${third}`).boundingBox();
-      const box = await list.boundingBox();
-      return day && box ? Math.round(day.y - box.y) : null;
-    })
-    .toBe(12);
+  await expect(page.getByTestId(`plan_day_${third}`)).toBeVisible();
 
-  // Another week: no line above the title, no today, and Go to this week.
+  // Another week: no "This week" in eyebrow, no today, and Go to this week.
   await page.getByTestId('plan_next_week').click();
-  await expect(eyebrow).toHaveCount(0);
+  await expect(eyebrow).not.toContainText('This week');
   await expect(page.getByTestId('plan_this_week')).toBeVisible();
   await expect(page.getByTestId('plan_day_row').getByRole('button', { name: /, today$/ })).toHaveCount(0);
 });

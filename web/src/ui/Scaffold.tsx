@@ -44,7 +44,7 @@ export function TabScaffold({
   /** The title, or a control such as the grocery list switcher. */
   title: ReactNode;
   /** The line above the title: the date, or how many items (DESIGN 19.7). */
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   onOpenSettings: () => void;
   actions?: ReactNode;
   fab?: ReactNode;
@@ -288,22 +288,17 @@ export function DetailScaffold({
       <header className="sn-pushed-header">
         <div className="sn-pushed-header__row">
           {back}
-          <span className="sn-pushed-header__spacer" />
+          <div className="sn-pushed-header__titles">
+            {eyebrow && (
+              <p className="t-screen-eyebrow sn-pushed-header__eyebrow" data-testid="screen_eyebrow">
+                {eyebrow}
+              </p>
+            )}
+            {title && <TitleHeading className="t-screen-title sn-pushed-header__title">{title}</TitleHeading>}
+          </div>
           {actions}
           {close}
         </div>
-        {eyebrow && (
-          <p className="t-screen-eyebrow c-on-surface-variant sn-pushed-header__eyebrow" data-testid="screen_eyebrow">
-            {eyebrow}
-          </p>
-        )}
-        {title && (
-          <TitleHeading
-            className={`t-screen-title sn-pushed-header__title ${eyebrow ? 'sn-pushed-header__title--under' : ''}`}
-          >
-            {title}
-          </TitleHeading>
-        )}
       </header>
     ) : header === 'overlay' ? (
       // Pinned with no height of its own, so the content starts at the very top and scrolls under the buttons.
