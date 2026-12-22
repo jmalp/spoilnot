@@ -32,8 +32,8 @@ Then R01, and so on. A batch's web half is its own session: `… then do the web
 8. **Test tags** stay when the piece stays. When a piece goes away, delete its tests and its strings with it.
 9. **Docs in the same pull request**, as CLAUDE.md says: the DESIGN parts it affects, a row in DESIGN 17, DECISIONS,
    and QA, RUNBOOK, PRIVACY and SECURITY_REVIEW where named.
-10. **Finish** with CLAUDE.md's "Before finishing a task" list. Say what you ran and what it printed. Never say a
-    check passed that you couldn't run.
+10. **Finish** with the list in "Checks" below. Say what you ran and what it printed. Never say a check passed that
+    you couldn't run.
 11. **Show the owner** each changed Roborazzi image next to its picture, and list every difference you left in.
 
 **Never without the owner's yes in that session:** deploy Firestore rules, release or distribute a build, deploy the
@@ -42,6 +42,43 @@ builds go only to the address in CLAUDE.md.
 
 **Releases wait.** R01 changes the shared pieces, so between R01 and R11 `main` mixes old and new screens. Don't
 release from it. An urgent fix goes on a branch from tag `v1.6.2`.
+
+## Checks
+
+A batch runs this list instead of all of CLAUDE.md's "Before finishing a task" (DECISIONS 2026-12-22). The commands are
+there; this says which ones, and when.
+
+| When | Run |
+| --- | --- |
+| Every Android half | The `./gradlew` line (format, lint, unit tests, builds) and `verifyRoborazziDevDebug`. Then the batch's device tests from the table below, once, at the end |
+| An Android half that changes strings or the theme | Also `npm run gen:check` and `npm run check` in `web/`. CI runs the browser tests; the web half compares the web screenshots |
+| Every web half | While working, only the browser tests of its screens (`npx playwright test e2e/pantry`). At the end, once: `gen:check`, `check`, all of `e2e`, then `e2e:preview` |
+| Checkpoints: the Android half of R02, R05, R11, R12, R13 and R14, and R16 | All device tests (`connectedDevDebugAndroidTest` with no filter), once, at the end, in place of the batch's own |
+| `firebase/` changed | The rules tests |
+| The reminder job, recipe import, listeners or fonts changed | What CLAUDE.md lists for them |
+
+Device tests of the batches that aren't checkpoints:
+
+| Batch | Packages, after `com.parcha.spoilnot.` |
+| --- | --- |
+| R03 | `a11y`, `core.navigation` |
+| R04 | `a11y`, `feature.pantry` |
+| R06 | `a11y`, `feature.plan` |
+| R07, R08 | `a11y`, `feature.recipes` |
+| R09 | `a11y`, `feature.grocery` |
+| R10 | `a11y`, `feature.settings`, `feature.household`, `feature.notifications`, `feature.insights` |
+
+Pass them in one run, with full names and commas:
+
+```bash
+./gradlew connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.parcha.spoilnot.a11y,com.parcha.spoilnot.feature.pantry
+```
+
+- A batch that also changes another feature's screen adds that feature's package. One that changes a `data/` folder,
+  `core/firebase` or `core/navigation` runs all device tests, checkpoint or not.
+- A failing test is fixed in the batch that broke it, never left for the next checkpoint.
+- The owner merges only when CI is green, because CI has the only browser run of an Android half.
+- One session at a time uses the emulators (ports 8080, 9099 and 5173, and the Android emulator).
 
 ## Decisions
 
@@ -699,8 +736,8 @@ until its next full sync, up to 6 days; nothing shows them.
    names a button that is gone. README's screenshots, if it has any.
 6. Mark this plan done in its first line, with the releases and their dates, and take R00's line out of CLAUDE.md.
 
-**Done when.** All checks pass, the budgets hold, and a search for "In-Store: ON", "bottom card" and "Add note" finds
-only history.
+**Done when.** All of CLAUDE.md's checks pass, the budgets hold, and a search for "In-Store: ON", "bottom card" and
+"Add note" finds only history.
 
 ---
 
