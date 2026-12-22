@@ -3,7 +3,6 @@ package com.parcha.spoilnot.feature.recipes.ui
 import android.content.Context
 import android.content.Intent
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,10 +50,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SoupKitchen
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -103,6 +99,8 @@ import com.parcha.spoilnot.core.designsystem.component.NameWithTrailing
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.RoundIconButton
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
@@ -114,10 +112,6 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
-import com.parcha.spoilnot.feature.pantry.domain.Category
-import com.parcha.spoilnot.feature.pantry.domain.Location
-import com.parcha.spoilnot.feature.pantry.ui.AddItemSheet
-import com.parcha.spoilnot.feature.pantry.ui.InitialItem
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.plan.ui.PlanRecipeDialog
 import com.parcha.spoilnot.feature.plan.ui.dayTitle
@@ -558,7 +552,6 @@ fun IngredientChecklist(
             shape = segmentShape(position),
             color = color,
             contentColor = colors.onSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
         ) {
             Row(
                 Modifier
@@ -645,7 +638,6 @@ internal fun StepList(steps: List<Pair<String?, String>>, color: Color = SpoilNo
             shape = segmentShape(position),
             color = color,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
         ) {
             Row(
                 Modifier
@@ -734,7 +726,6 @@ internal fun StartCookingBar(onClick: (() -> Unit)?, onCooked: (() -> Unit)? = n
                     shape = CircleShape,
                     color = SpoilNotSurfaces.current.row,
                     contentColor = colors.onSurface,
-                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
                     shadowElevation = 4.dp,
                     modifier = Modifier
                         .heightIn(min = 56.dp)
@@ -779,8 +770,8 @@ private fun OverflowMenu(onPlan: () -> Unit, onShare: () -> Unit, onDelete: () -
             { open = true },
             Modifier.testTag("recipe_more"),
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
+        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
+            SpoilNotMenuItem(
                 text = { Text(stringResource(R.string.action_plan_recipe)) },
                 leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
                 onClick = {
@@ -789,7 +780,7 @@ private fun OverflowMenu(onPlan: () -> Unit, onShare: () -> Unit, onDelete: () -
                 },
                 modifier = Modifier.testTag("recipe_plan"),
             )
-            DropdownMenuItem(
+            SpoilNotMenuItem(
                 text = { Text(stringResource(R.string.recipe_share)) },
                 leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
                 onClick = {
@@ -797,7 +788,7 @@ private fun OverflowMenu(onPlan: () -> Unit, onShare: () -> Unit, onDelete: () -
                     onShare()
                 },
             )
-            DropdownMenuItem(
+            SpoilNotMenuItem(
                 text = { Text(stringResource(R.string.action_delete)) },
                 leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
                 onClick = {

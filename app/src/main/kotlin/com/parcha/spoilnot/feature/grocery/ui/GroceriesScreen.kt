@@ -1,9 +1,7 @@
 package com.parcha.spoilnot.feature.grocery.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -49,8 +47,6 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -61,8 +57,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
@@ -117,11 +111,15 @@ import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.LoadError
 import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
+import com.parcha.spoilnot.core.designsystem.component.MenuShape
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.PillField
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SnackbarAction
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.WavyProgressBar
@@ -144,7 +142,6 @@ import com.parcha.spoilnot.core.ui.remoteHighlight
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRules
-import com.parcha.spoilnot.feature.grocery.domain.GroceryView
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
@@ -502,13 +499,6 @@ internal fun GroceriesTab(
                             .background(
                                 if (armed) colors.primaryContainer else SpoilNotSurfaces.current.row,
                                 CircleShape,
-                            )
-                            .then(
-                                if (armed) {
-                                    Modifier
-                                } else {
-                                    Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.85f), CircleShape)
-                                },
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -540,11 +530,6 @@ internal fun GroceriesTab(
                     shape = CircleShape,
                     color = if (state.inStoreMode) colors.primary else SpoilNotSurfaces.current.row,
                     contentColor = if (state.inStoreMode) colors.onPrimary else colors.onSurfaceVariant,
-                    border = if (state.inStoreMode) {
-                        null
-                    } else {
-                        BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f))
-                    },
                     modifier = Modifier.padding(end = 4.dp).testTag("grocery_in_store_toggle"),
                 ) {
                     Text(
@@ -559,35 +544,20 @@ internal fun GroceriesTab(
             }
         },
         snackbarHost = {
-            if (showViewInPantry && onViewInPantry != null) {
-                SnackbarHost(snackbar) { data ->
-                    Snackbar(
-                        modifier = Modifier.padding(12.dp),
-                        action = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(
-                                    onClick = onViewInPantry,
-                                    modifier = Modifier.testTag("snackbar_view_in_pantry"),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.grocery_view_in_pantry),
-                                        color = MaterialTheme.colorScheme.inversePrimary,
-                                    )
-                                }
-                                data.visuals.actionLabel?.let { actionLabel ->
-                                    TextButton(onClick = { data.performAction() }) {
-                                        Text(actionLabel, color = MaterialTheme.colorScheme.inversePrimary)
-                                    }
-                                }
-                            }
-                        },
-                    ) {
-                        Text(data.visuals.message)
+            SpoilNotSnackbarHost(
+                snackbar,
+                extraAction = if (showViewInPantry && onViewInPantry != null) {
+                    {
+                        SnackbarAction(
+                            stringResource(R.string.grocery_view_in_pantry),
+                            onViewInPantry,
+                            Modifier.testTag("snackbar_view_in_pantry"),
+                        )
                     }
-                }
-            } else {
-                SpoilNotSnackbarHost(snackbar)
-            }
+                } else {
+                    null
+                },
+            )
         },
         floatingActionButton = {
             if (checkedCount > 0 && !showCompactUnpackBar && !(state.inStoreMode && usingBottomCard)) {
@@ -612,7 +582,6 @@ internal fun GroceriesTab(
                         shape = CircleShape,
                         color = colors.primaryContainer,
                         contentColor = colors.onPrimaryContainer,
-                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.25f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -655,7 +624,6 @@ internal fun GroceriesTab(
                             text = list.name,
                             selected = list.id == state.list?.id,
                             onClick = { handlers.onSelectList(list) },
-                            icon = if (list.storeLocation?.autoInStore == true) Icons.Rounded.LocationOn else null,
                             modifier = Modifier.testTag("grocery_list_chip_${list.id}"),
                         )
                     }
@@ -681,7 +649,6 @@ internal fun GroceriesTab(
                             SpoilNotSurfaces.current.row
                         },
                         contentColor = if (loc.autoInStore) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .testTag("grocery_geofence_status"),
@@ -940,7 +907,6 @@ private fun InStoreFloatingDock(
             shape = CircleShape,
             color = SpoilNotSurfaces.current.row,
             contentColor = colors.onSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
             shadowElevation = 8.dp,
         ) {
             Row(
@@ -1385,18 +1351,18 @@ private fun ItemMenu(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.action_edit)) }, onClick = {
+        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
+            SpoilNotMenuItem(text = { Text(stringResource(R.string.action_edit)) }, onClick = {
                 open = false
                 onEdit(item)
             })
             if (onMove != null) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.grocery_move_to_list)) }, onClick = {
+                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_move_to_list)) }, onClick = {
                     open = false
                     onMove(item)
                 })
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = {
+            SpoilNotMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = {
                 open = false
                 onDelete(item)
             })
@@ -1497,9 +1463,13 @@ private fun QuickAddField(
                 Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.grocery_add_to_list))
             }
         }
-        ExposedDropdownMenu(expanded = open && suggestions.isNotEmpty(), onDismissRequest = { open = false }) {
+        ExposedDropdownMenu(
+            expanded = open && suggestions.isNotEmpty(),
+            onDismissRequest = { open = false },
+            shape = MenuShape,
+        ) {
             suggestions.forEach { name ->
-                DropdownMenuItem(text = { Text(name) }, onClick = {
+                SpoilNotMenuItem(text = { Text(name) }, onClick = {
                     open = false
                     onAdd(name)
                 })
@@ -1559,14 +1529,14 @@ private fun ListMenu(
             )
             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(ArrowSize))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
             state.lists.forEach { list ->
                 val label = if (list.id == state.list?.id && !state.loading) {
                     "${list.name} (${state.toBuy})"
                 } else {
                     list.name
                 }
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(label) },
                     leadingIcon = {
                         if (list.id == state.list?.id) Icon(Icons.Rounded.Check, null) else Box(Modifier.size(24.dp))
@@ -1578,15 +1548,15 @@ private fun ListMenu(
                 )
             }
             HorizontalDivider()
-            DropdownMenuItem(text = { Text(stringResource(R.string.grocery_new_list)) }, onClick = {
+            SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_new_list)) }, onClick = {
                 open = false
                 onDialog(ListDialog.Create)
             })
-            DropdownMenuItem(text = { Text(stringResource(R.string.grocery_rename_list)) }, onClick = {
+            SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_rename_list)) }, onClick = {
                 open = false
                 onDialog(ListDialog.Rename)
             })
-            DropdownMenuItem(
+            SpoilNotMenuItem(
                 text = { Text(stringResource(R.string.grocery_store_location)) },
                 leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
                 onClick = {
@@ -1595,13 +1565,13 @@ private fun ListMenu(
                 },
             )
             if (state.list?.aisleOrder.orEmpty().isNotEmpty()) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.grocery_reset_aisles)) }, onClick = {
+                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_reset_aisles)) }, onClick = {
                     open = false
                     onResetAisles()
                 })
             }
             if (state.list?.isDefault == false) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.grocery_delete_list)) }, onClick = {
+                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_delete_list)) }, onClick = {
                     open = false
                     onDialog(ListDialog.Delete)
                 })

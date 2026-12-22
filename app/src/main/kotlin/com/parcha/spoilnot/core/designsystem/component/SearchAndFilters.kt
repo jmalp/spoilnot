@@ -1,7 +1,5 @@
 package com.parcha.spoilnot.core.designsystem.component
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,9 +53,9 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 
 /**
- * A search field on a page (DESIGN 19.10): 56 dp, fully round, on the `row` color without an outline, a search icon
+ * A search field on a page (DESIGN 20.6): 56 dp, fully round, on the `row` color without an outline, a search icon
  * at the start and a clear button ([clearLabel]) once something is typed. [placeholder] names it for screen readers
- * too, as Material's placeholder does.
+ * too, as Material's placeholder does. On a sheet pass the `field` color as [containerColor].
  */
 @Composable
 fun SearchField(
@@ -66,6 +64,7 @@ fun SearchField(
     placeholder: String,
     clearLabel: String,
     modifier: Modifier = Modifier,
+    containerColor: Color = SpoilNotSurfaces.current.row,
 ) {
     PillField(
         value = value,
@@ -74,6 +73,7 @@ fun SearchField(
         leadingIcon = Icons.Rounded.Search,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = modifier,
+        containerColor = containerColor,
     ) {
         if (value.isNotEmpty()) {
             IconButton(onClick = { onValueChange("") }) {
@@ -116,7 +116,7 @@ fun Modifier.hardwareShortcuts(
 }
 
 /**
- * The round field of a page (DESIGN 19.10), under the search field and the quick-add field: 56 dp, fully round, on the
+ * The round field of a page (DESIGN 20.6), under the search field and the quick-add field: 56 dp, fully round, on the
  * `row` color without an outline, a 2 dp `primary` border while it has the keyboard, an optional [leadingIcon], and
  * [trailing] at the end. [placeholder] names it for screen readers too, as Material's placeholder does.
  */
@@ -153,8 +153,8 @@ fun PillField(
                     .heightIn(min = FieldMinHeight)
                     .background(containerColor, CircleShape)
                     .border(
-                        width = if (focused) FieldBorderWidth else 1.dp,
-                        color = if (focused) colors.primary else colors.outlineVariant.copy(alpha = 0.85f),
+                        width = FieldBorderWidth,
+                        color = if (focused) colors.primary else Color.Transparent,
                         shape = CircleShape,
                     )
                     .padding(start = 20.dp, end = 4.dp),
@@ -184,9 +184,10 @@ fun PillField(
 }
 
 /**
- * A filter chip of the 2026-11 look (DESIGN 19.10): 44 dp, on the `row` color with 12 dp corners and an optional
- * [icon]; chosen, it is fully round, `primary` with a check. Material's chip underneath, so screen readers hear it as
- * a checkbox that is selected or not. In a dialog pass the `dialogRow` [color], as its choices use.
+ * A filter of a list (DESIGN 20.6): 32 dp in a 48 dp touch target, on the `row` color with 12 dp corners; chosen, it is
+ * `primary` and fully round, without a check mark **(owner)**. Material's chip underneath, so screen readers hear
+ * "selected" or "not selected". On a sheet pass the `field` [color]. For choices on a sheet or a dialog use
+ * [SpoilNotChoiceChip].
  */
 @Composable
 fun SpoilNotFilterChip(
@@ -194,43 +195,54 @@ fun SpoilNotFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
     color: Color = SpoilNotSurfaces.current.row,
 ) {
+    BaseChip(text, selected, onClick, modifier, color, checkMark = false)
+}
+
+/**
+ * A choice on a sheet or a dialog (DESIGN 20.6), such as who is cooking: a filter chip that keeps its check mark,
+ * because several can be chosen. It is on the sheet's `field` color; in a dialog pass `dialogRow` as [color].
+ */
+@Composable
+fun SpoilNotChoiceChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = SpoilNotSurfaces.current.field,
+) {
+    BaseChip(text, selected, onClick, modifier, color, checkMark = true)
+}
+
+@Composable
+private fun BaseChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    color: Color,
+    checkMark: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
-    val leading = if (selected) Icons.Rounded.Check else icon
-    val corner by animateDpAsState(
-        targetValue = if (selected) 24.dp else SpoilNotCorners.FilterChip,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
-        label = "chip_corner",
-    )
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = {
-            Text(
-                text,
-                style = SpoilNotText.ButtonMedium,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                maxLines = 1,
-            )
+        label = { Text(text, style = SpoilNotText.ButtonMedium, maxLines = 1) },
+        leadingIcon = if (checkMark && selected) {
+            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        } else {
+            null
         },
-        leadingIcon = leading?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
-        modifier = modifier.heightIn(min = 44.dp),
-        shape = RoundedCornerShape(corner),
+        modifier = modifier,
+        shape = RoundedCornerShape(roundingCorner(selected, SpoilNotCorners.FilterChip)),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = color,
             labelColor = colors.onSurfaceVariant,
-            iconColor = colors.onSurfaceVariant,
             selectedContainerColor = colors.primary,
             selectedLabelColor = colors.onPrimary,
             selectedLeadingIconColor = colors.onPrimary,
         ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = colors.outlineVariant,
-            selectedBorderColor = Color.Transparent,
-        ),
+        border = null,
     )
 }

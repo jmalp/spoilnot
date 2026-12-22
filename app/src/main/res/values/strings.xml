@@ -494,6 +494,7 @@
     <string name="action_paste">Paste</string>
     <string name="action_try_again">Try again</string>
     <string name="action_clear_search">Clear search</string>
+    <string name="action_dismiss">Dismiss</string>
     <string name="optional">Optional</string>
     <string name="recipe_sort_selected">Selected</string>
     <string name="share_target_label">Save recipe</string>

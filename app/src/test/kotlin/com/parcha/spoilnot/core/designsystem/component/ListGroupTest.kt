@@ -2,16 +2,17 @@ package com.parcha.spoilnot.core.designsystem.component
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** A group's rows take their corners from where they sit in it (DESIGN 19.5). */
+/** A group's rows take their corners from where they sit in it (DESIGN 20.3). */
 class ListGroupTest {
     @Test
     fun `a single row is rounded all round`() {
         assertEquals(SegmentPosition.Only, segmentPosition(index = 0, count = 1))
-        assertEquals(RoundedCornerShape(20.dp), segmentShape(SegmentPosition.Only))
+        assertEquals(RoundedCornerShape(16.dp), segmentShape(SegmentPosition.Only))
     }
 
     @Test
@@ -38,22 +39,29 @@ class ListGroupTest {
     @Test
     fun `the group's outside corners are large and the joins small`() {
         assertEquals(
-            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
+            RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 4.dp),
             segmentShape(SegmentPosition.First),
         )
-        assertEquals(RoundedCornerShape(6.dp), segmentShape(SegmentPosition.Middle))
+        assertEquals(RoundedCornerShape(4.dp), segmentShape(SegmentPosition.Middle))
         assertEquals(
-            RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp),
+            RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomEnd = 16.dp, bottomStart = 16.dp),
             segmentShape(SegmentPosition.Last),
         )
     }
 
     @Test
-    fun `rows inside a highlight card take its smaller outside corner`() {
+    fun `rows inside a highlight card have the same corners as rows on the page`() {
         assertEquals(
-            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
-            segmentShape(SegmentPosition.First, outer = 18.dp),
+            segmentShape(SegmentPosition.First),
+            segmentShape(SegmentPosition.First, outer = SpoilNotCorners.NestedOuter),
         )
+    }
+
+    @Test
+    fun `rows are 56 dp with one line and 72 dp with two`() {
+        assertEquals(56.dp, ListSegmentMinHeightOneLine)
+        assertEquals(72.dp, ListSegmentMinHeight)
+        assertEquals(2.dp, ListGroupGap)
     }
 
     @Test

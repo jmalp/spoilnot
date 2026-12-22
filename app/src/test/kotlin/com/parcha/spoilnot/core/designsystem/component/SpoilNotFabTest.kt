@@ -17,6 +17,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -72,6 +73,12 @@ class SpoilNotFabTest(private val dark: Boolean, private val fontScale: Float) {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Text, listOf(AnnotatedString("Add item"))))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
         compose.onRoot().captureRoboImage("spoilnot_fab_$suffix.png")
+    }
+
+    @Test
+    fun theButtonIs56DpTall() {
+        show { SpoilNotFab("Add item", Icons.Rounded.Add, onClick = {}) }
+        compose.onNodeWithText("Add item").assertHeightIsEqualTo(56.dp)
     }
 
     /** What the four buttons were before (A11Y-01): Material hides the text, so nothing names the button. */

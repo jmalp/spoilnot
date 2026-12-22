@@ -5,6 +5,9 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +46,18 @@ object Motion {
 
     /** Material's standard easing, for everything that moves or grows. */
     val Standard: Easing = FastOutSlowInEasing
+
+    /** Material's expressive spring for small things that move (DESIGN 20.5): the corners of chips and buttons. */
+    fun <T> fastSpatial(reduceMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 0.6f, stiffness = 800f)
+
+    /** Material's expressive spring for larger things that move, such as the FAB menu and the tour's highlight. */
+    fun <T> defaultSpatial(reduceMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 0.8f, stiffness = 380f)
+
+    /** Material's expressive spring for colors and fades; it never overshoots. */
+    fun <T> fastEffects(reduceMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reduceMotion) snap() else spring(dampingRatio = 1f, stiffness = 3800f)
 
     /**
      * Material's shared axis X for a pushed or popped screen: a short slide with a fade, [SCREEN_MS]; only a cross-fade

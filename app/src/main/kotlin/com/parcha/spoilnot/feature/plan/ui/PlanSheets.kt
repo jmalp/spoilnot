@@ -50,8 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.CountStepper
-import com.parcha.spoilnot.core.designsystem.component.FieldLabel
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.GroupHeading
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
@@ -61,6 +61,9 @@ import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLi
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SearchField
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
@@ -92,7 +95,7 @@ private const val PICKER_LIMIT = 60
 private val SheetGap = 18.dp
 
 /** A plan sheet's content: scrolling, 20 dp from the sheet's sides, its parts [SheetGap] apart (DESIGN 19.11). */
-private val SheetPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)
+private val SheetPadding = PaddingValues(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 16.dp)
 
 /**
  * Adding to a slot (DESIGN 5.9): who cooks, then something else typed in ("Leftovers") and added with its +, or a
@@ -142,10 +145,7 @@ fun AddMealSheet(
                 .padding(SheetPadding),
             verticalArrangement = Arrangement.spacedBy(SheetGap),
         ) {
-            Text(
-                stringResource(R.string.plan_add_title, slotLabel(slot), dayTitle(date)),
-                style = SpoilNotText.SheetTitle,
-            )
+            SheetTitle(stringResource(R.string.plan_add_title, slotLabel(slot), dayTitle(date)))
             CookPicker(members, myUid, cooks)
             // Something else, with its own + at the end of the field (DESIGN 19.10).
             SpoilNotTextField(
@@ -206,11 +206,11 @@ fun AddMealSheet(
                     placeholder = stringResource(R.string.plan_search_recipes),
                     clearLabel = stringResource(R.string.action_clear_search),
                     modifier = Modifier.testTag("plan_recipe_search"),
+                    containerColor = SpoilNotSurfaces.current.field,
                 )
                 if (recipes.isNotEmpty()) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.testTag("plan_recipe_filters"),
                     ) {
                         SpoilNotFilterChip(
@@ -221,6 +221,7 @@ fun AddMealSheet(
                                 if (favoritesOnly) selectedTag = null
                             },
                             modifier = Modifier.testTag("plan_filter_favorites"),
+                            color = SpoilNotSurfaces.current.field,
                         )
                         tags.take(8).forEach { tag ->
                             val active = !favoritesOnly && selectedTag == tag
@@ -231,6 +232,7 @@ fun AddMealSheet(
                                     favoritesOnly = false
                                     selectedTag = if (active) null else tag
                                 },
+                                color = SpoilNotSurfaces.current.field,
                             )
                         }
                     }
@@ -339,16 +341,12 @@ fun MealSheet(
                 .padding(SheetPadding),
             verticalArrangement = Arrangement.spacedBy(SheetGap),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(meal.title, style = SpoilNotText.SheetTitle)
-                Text(
-                    stringResource(R.string.plan_add_title, slotLabel(meal.slot), dayTitle(meal.date)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SheetTitle(
+                meal.title,
+                supporting = stringResource(R.string.plan_add_title, slotLabel(meal.slot), dayTitle(meal.date)),
+            )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FieldLabel(stringResource(R.string.plan_servings_label))
+                ControlLabel(stringResource(R.string.plan_servings_label))
                 // A stepper (DESIGN 19.9): − below the least servings leaves them unset.
                 CountStepper(
                     value = servings?.toString() ?: stringResource(R.string.plan_servings_unset),
@@ -468,7 +466,7 @@ internal fun MoveDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        FieldLabel(stringResource(R.string.plan_move_day), Modifier.weight(1f))
+                        ControlLabel(stringResource(R.string.plan_move_day), Modifier.weight(1f))
                         IconButton(
                             onClick = { weekShift-- },
                             modifier = Modifier.testTag("plan_move_prev_week"),
@@ -490,12 +488,11 @@ internal fun MoveDialog(
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         // "Fri 30" keeps the week to two rows; TalkBack reads the whole date.
                         shownDays.forEach { date ->
                             val full = dayTitle(date)
-                            SpoilNotFilterChip(
+                            SpoilNotChoiceChip(
                                 text = shortDay(date),
                                 selected = date == day,
                                 onClick = { day = date },
@@ -508,13 +505,12 @@ internal fun MoveDialog(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FieldLabel(stringResource(R.string.plan_move_slot))
+                    ControlLabel(stringResource(R.string.plan_move_slot))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         MealSlot.entries.forEach { s ->
-                            SpoilNotFilterChip(
+                            SpoilNotChoiceChip(
                                 text = slotLabel(s),
                                 selected = s == slot,
                                 onClick = { slot = s },
@@ -571,7 +567,7 @@ fun PlanRecipeDialog(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        FieldLabel(stringResource(R.string.plan_move_day), Modifier.weight(1f))
+                        ControlLabel(stringResource(R.string.plan_move_day), Modifier.weight(1f))
                         IconButton(onClick = { weekShift-- }) {
                             Icon(
                                 Icons.Rounded.ChevronLeft,
@@ -587,11 +583,10 @@ fun PlanRecipeDialog(
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         shownDays.forEach { date ->
                             val full = dayTitle(date)
-                            SpoilNotFilterChip(
+                            SpoilNotChoiceChip(
                                 text = shortDay(date),
                                 selected = date == day,
                                 onClick = { day = date },
@@ -604,13 +599,12 @@ fun PlanRecipeDialog(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FieldLabel(stringResource(R.string.plan_move_slot))
+                    ControlLabel(stringResource(R.string.plan_move_slot))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         MealSlot.entries.forEach { s ->
-                            SpoilNotFilterChip(
+                            SpoilNotChoiceChip(
                                 text = slotLabel(s),
                                 selected = s == slot,
                                 onClick = { slot = s },
@@ -642,14 +636,13 @@ fun PlanRecipeDialog(
 private fun CookPicker(members: List<Member>, myUid: String, cooks: MutableList<String>) {
     val you = stringResource(R.string.plan_you)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(stringResource(R.string.plan_whos_cooking))
+        ControlLabel(stringResource(R.string.plan_whos_cooking))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             members.forEach { member ->
                 val selected = member.uid in cooks
-                SpoilNotFilterChip(
+                SpoilNotChoiceChip(
                     text = if (member.uid == myUid) you else member.displayName,
                     selected = selected,
                     onClick = { if (selected) cooks.remove(member.uid) else cooks.add(member.uid) },

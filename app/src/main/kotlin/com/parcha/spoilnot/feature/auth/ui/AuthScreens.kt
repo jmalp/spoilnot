@@ -126,7 +126,7 @@ fun WelcomeScreen(onCreateAccount: () -> Unit, onSignIn: () -> Unit, modifier: M
                 Column(
                     Modifier
                         .widthIn(max = MaxContentWidth)
-                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     PrimaryButton(
@@ -402,7 +402,7 @@ private fun AuthForm(
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             content = content,
         )

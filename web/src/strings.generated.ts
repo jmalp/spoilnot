@@ -372,6 +372,7 @@ export const STRINGS = {
   "action_paste": "Paste",
   "action_try_again": "Try again",
   "action_clear_search": "Clear search",
+  "action_dismiss": "Dismiss",
   "optional": "Optional",
   "recipe_sort_selected": "Selected",
   "share_target_label": "Save recipe",

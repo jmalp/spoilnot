@@ -2,7 +2,6 @@ package com.parcha.spoilnot.core.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -455,9 +454,8 @@ internal fun TabBar(
         StretchOverscrollWarmUp(Modifier.matchParentSize())
         Surface(
             modifier = Modifier.fillMaxWidth().testTag("bottom_card"),
-            shape = RoundedCornerShape(topStart = SpoilNotCorners.Highlight, topEnd = SpoilNotCorners.Highlight),
+            shape = RoundedCornerShape(topStart = SpoilNotCorners.Card, topEnd = SpoilNotCorners.Card),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
             tonalElevation = 3.dp,
             shadowElevation = 6.dp,
         ) {

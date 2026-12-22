@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -75,6 +76,9 @@ fun SpoilNotTheme(
         MaterialTheme(
             colorScheme = scheme,
             typography = SpoilNotTypography,
+            // Material's own sheets and switches move with the same springs as Motion's (DESIGN 20.5). The system's
+            // Remove animations stops them, as it does every Compose animation.
+            motionScheme = MotionScheme.expressive(),
             shapes = SpoilNotShapes,
             content = content,
         )

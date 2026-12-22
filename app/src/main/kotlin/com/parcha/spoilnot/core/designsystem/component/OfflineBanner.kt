@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import kotlinx.coroutines.delay
 
 /**
@@ -64,7 +65,7 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 8.dp)
             .heightIn(min = 48.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(SpoilNotCorners.Banner))
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("offline_banner"),
         verticalAlignment = Alignment.CenterVertically,

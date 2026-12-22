@@ -10,11 +10,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +19,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,12 +59,10 @@ import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -85,7 +78,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -117,7 +109,6 @@ import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.StatusPill
 import com.parcha.spoilnot.core.designsystem.component.StatusTile
-import com.parcha.spoilnot.core.designsystem.component.StatusTileSizeNested
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.coachMark
@@ -489,12 +480,7 @@ private fun BellButton(active: Boolean, onClick: () -> Unit) {
             Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(if (active) colors.primaryContainer else SpoilNotSurfaces.current.row)
-                .border(
-                    1.dp,
-                    if (active) colors.primary else colors.outlineVariant.copy(alpha = 0.85f),
-                    CircleShape,
-                ),
+                .background(if (active) colors.primaryContainer else SpoilNotSurfaces.current.row),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -526,7 +512,6 @@ private fun MorningDigestPreviewCard(
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
         contentColor = colors.onSurface,
-        border = BorderStroke(1.5.dp, colors.primary.copy(alpha = 0.45f)),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -806,14 +791,7 @@ private fun NeedsAttentionCard(
     }
     val compact = !LocalIsExpanded.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(title, style = SpoilNotText.SectionTitle, modifier = Modifier.semantics { heading() })
-            CountBadge(attention.size)
-            Spacer(Modifier.weight(1f))
+        SectionHeading(title, badge = { CountBadge(attention.size) }) {
             TextButton(
                 onClick = { navigation.openPantry(PantryFilter.NeedsAttention) },
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = fullSeeAll },
@@ -883,6 +861,27 @@ private fun NeedsAttentionCard(
     }
 }
 
+/** A section's heading with its [action] at the end, which goes under it when both don't fit, as at large text. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SectionHeading(title: String, badge: @Composable () -> Unit = {}, action: @Composable () -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(start = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                title,
+                style = SpoilNotText.SectionTitle,
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+            )
+            badge()
+        }
+        action()
+    }
+}
+
 /**
  * The number of purchases needing attention, beside the section heading. Not read: the rows and "See all N" say it.
  */
@@ -933,7 +932,7 @@ private fun AttentionRow(
     val outer = SpoilNotCorners.GroupOuter
     val inner by animateDpAsState(
         targetValue = if (expanded) outer else SpoilNotCorners.GroupInner,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 400f),
+        animationSpec = Motion.fastSpatial(rememberReduceMotion()),
         label = "attention_corner",
     )
     val shape = segmentShape(position, outer = outer, inner = inner)
@@ -943,10 +942,6 @@ private fun AttentionRow(
         shape = shape,
         color = SpoilNotSurfaces.current.row,
         contentColor = colors.onSurface,
-        border = BorderStroke(
-            width = if (expanded) 1.5.dp else 1.dp,
-            color = if (expanded) colors.primary else colors.outlineVariant.copy(alpha = 0.85f),
-        ),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Row(
@@ -961,7 +956,7 @@ private fun AttentionRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                StatusTile(status.tone(), status.icon(), size = StatusTileSizeNested)
+                StatusTile(status.tone(), status.icon())
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     NameWithTrailing(
                         name = {
@@ -1098,7 +1093,6 @@ private fun AttentionRow(
                         shape = CircleShape,
                         color = colors.surfaceContainerLow,
                         contentColor = colors.onSurfaceVariant,
-                        border = BorderStroke(1.dp, colors.outlineVariant),
                     ) {
                         Row(
                             Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1128,7 +1122,7 @@ private fun ExpiredRow(count: Int, position: SegmentPosition, onClick: () -> Uni
         contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         modifier = Modifier.semantics(mergeDescendants = true) {}.testTag("home_attention_expired"),
     ) {
-        StatusTile(StatusTone.Expired, Icons.Rounded.DeleteOutline, size = StatusTileSizeNested)
+        StatusTile(StatusTone.Expired, Icons.Rounded.DeleteOutline)
         Text(
             pluralStringResource(R.plurals.home_attention_expired, count, count),
             style = SpoilNotText.RowTitle,
@@ -1307,7 +1301,6 @@ private fun TodaySection(
                         shape = CircleShape,
                         color = SpoilNotSurfaces.current.nestedRow,
                         contentColor = colors.onSurface,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
                     ) {
                         Text(
                             stringResource(R.string.home_view_recipe),
@@ -1322,7 +1315,6 @@ private fun TodaySection(
                         shape = CircleShape,
                         color = SpoilNotSurfaces.current.nestedRow,
                         contentColor = colors.onSurface,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
                         modifier = Modifier.testTag("home_thaw_move_${firstThaw.product.id}"),
                     ) {
                         Text(
@@ -1406,7 +1398,6 @@ private fun MealTile(
         shape = RoundedCornerShape(if (featured) 16.dp else 18.dp),
         color = if (featured) Color.Transparent else SpoilNotSurfaces.current.nestedRow.copy(alpha = 0.85f),
         contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface,
-        border = if (featured) null else BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f)),
     ) {
         Column(
             Modifier.padding(
@@ -1456,7 +1447,7 @@ private fun KitchenCard(insights: InsightsSummary, onOpen: () -> Unit) {
         stringResource(R.string.insights_ring_description, month.used, month.thrownTotal, percent(share))
     }
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(SpoilNotCorners.Highlight)
+    val shape = RoundedCornerShape(SpoilNotCorners.Card)
     Surface(
         Modifier
             .fillMaxWidth()
@@ -1499,7 +1490,7 @@ private fun KitchenCard(insights: InsightsSummary, onOpen: () -> Unit) {
                         } else {
                             Text(
                                 stringResource(R.string.insights_percent, percent(share)),
-                                style = SpoilNotText.BigNumber,
+                                style = SpoilNotText.AccentNumber,
                             )
                             OnPrimaryLegend(month.used, month.thrownTotal)
                         }
@@ -1567,15 +1558,7 @@ private fun UseItUpCard(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().testTag("card_home_use_it_up"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.home_rescue_recipes_title),
-                style = SpoilNotText.SectionTitle,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
+        SectionHeading(stringResource(R.string.home_rescue_recipes_title)) {
             TextButton(onClick = onBrowseAll, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.home_browse_recipes), style = SpoilNotText.ButtonMedium)
             }
@@ -1589,7 +1572,6 @@ private fun UseItUpCard(
                     shape = RoundedCornerShape(SpoilNotCorners.Card),
                     color = SpoilNotSurfaces.current.row,
                     contentColor = colors.onSurface,
-                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1693,7 +1675,6 @@ private fun GroceryCard(
             shape = RoundedCornerShape(SpoilNotCorners.Card),
             color = SpoilNotSurfaces.current.row,
             contentColor = colors.onSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -1853,7 +1834,6 @@ private fun PlainCard(
         Modifier.fillMaxWidth().testTag(tag),
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1879,7 +1859,6 @@ private fun CalmCard(
         modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

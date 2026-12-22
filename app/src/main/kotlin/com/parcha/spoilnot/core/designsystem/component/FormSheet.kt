@@ -1,19 +1,23 @@
 package com.parcha.spoilnot.core.designsystem.component
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 
 /**
  * A form's bottom sheet state, the modifier that measures the sheet for it, and the sheet's content insets. Pass all
@@ -105,6 +111,33 @@ fun SpoilNotSheet(
     ) {
         DropFocusWhenClosing(sheetState)
         content()
+    }
+}
+
+/** The space between a sheet's sides and what is in it (DESIGN 20.6). */
+val SheetMargin = 16.dp
+
+/**
+ * A sheet's title (DESIGN 20.6) with an optional [supporting] line right under it, 4 dp further in than the fields and
+ * rows below. [supportingTag] is the line's test tag.
+ */
+@Composable
+fun SheetTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    supportingTag: String = "sheet_supporting",
+) {
+    Column(modifier.padding(horizontal = 4.dp)) {
+        Text(text, style = SpoilNotText.SheetTitle)
+        if (supporting != null) {
+            Text(
+                supporting,
+                style = SpoilNotText.RowSupporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag(supportingTag),
+            )
+        }
     }
 }
 

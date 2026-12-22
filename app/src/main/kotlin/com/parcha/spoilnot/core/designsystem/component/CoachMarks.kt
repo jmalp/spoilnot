@@ -25,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -254,7 +253,7 @@ fun CoachMarkOverlay(
                     liveRegion = LiveRegionMode.Polite
                 }
                 .testTag("coach_mark_card"),
-            shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+            shape = RoundedCornerShape(SpoilNotCorners.Card),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 6.dp,
         ) {

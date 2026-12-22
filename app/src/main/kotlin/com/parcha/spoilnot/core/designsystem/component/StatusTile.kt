@@ -16,11 +16,8 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.StatusTone
 
-/** The tile's size in a list row; inside a highlight card it is [StatusTileSizeNested]. */
-val StatusTileSize = 44.dp
-
-/** The tile's size in the rows of a highlight card. */
-val StatusTileSizeNested = 40.dp
+/** The tile's size in a row. */
+val StatusTileSize = 40.dp
 
 /**
  * The leading circular status badge of a row (DESIGN 19.6, Tactile Expressive): the status [icon] in the fixed status
@@ -46,5 +43,5 @@ fun StatusTile(tone: StatusTone, icon: ImageVector, modifier: Modifier = Modifie
     }
 }
 
-/** A 24 dp icon in the 44 dp circle. */
-private const val ICON_SHARE = 24f / 44f
+/** A 24 dp icon in the 40 dp circle. */
+private const val ICON_SHARE = 24f / 40f

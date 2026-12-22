@@ -86,7 +86,7 @@ its Home Screen, and three accounts are ready.
     on one line (two lines at 200% text). "Bag 2" sorts before "Bag 10". The tour highlight has no light corners.
 22. Polish 2: recipes without photos show a colored initial and line up; an empty recipe box offers Paste a link,
     Browse the web and Create manually. On Groceries, tap the list's name to switch lists. A low-stock item that is
-    back in stock shows "Back in stock · Remove" on one line. Settings cards are outlined. In Add to grocery list,
+    back in stock shows "Back in stock · Remove" on one line. In Add to grocery list,
     each checkbox lines up with its ingredient. Settings > Colors: the check is visible on every swatch.
 23. After beta 7: no Throw away all button on Home or in Pantry. Sign out in dark mode: "Spoil Not" is in the theme
     color, in the rounded Fredoka font. Add item: four equal date chips, no No expiry; tap +3 days twice and the date
@@ -715,6 +715,24 @@ its Home Screen, and three accounts are ready.
       theme in the dark (Android 17), start In-Store Mode, check one item and leave: the prompt says "Unpack 1 item",
       and Unpack and Cancel read clearly on the card. In Pantry's default view, use up the last *Use first* row: the
       rows below slide up once, with no row shown twice.
+91. The redesign, R01: shared pieces (Android, after v1, 2026-12-22, DESIGN 20.2 to 20.6). Screens keep their layout for
+    now; where a flow above says a different size, corner, outline or check mark, this one counts on Android.
+    - **Rows and cards:** no outlines on rows, cards, chips or dialogs, in light and dark, also in Fiery Palette. In
+      Pantry, long-press a row: it turns green with round corners all around, and "Tomorrow" in it is as dark as the
+      rest of the line.
+    - **Filters and choices:** a chosen Pantry or Recipes filter is filled and fully round, without a check mark or an
+      icon; TalkBack says "selected". *Mark opened* and *Who's cooking?* keep the check mark on what is chosen.
+    - **Fields:** in Add item the labels are inside the fields. Tap Name: a 2 dp green border, and TalkBack reads
+      "Name" with what is typed. Clear the amount and save: a red border, with the message and an icon under it.
+      TalkBack reads the amount as "Quantity" though no label shows.
+    - **Undo:** use something up: the bar at the bottom has small corners, Undo and an ×. × closes it at once and the
+      item stays used up; Undo still brings it back. At 2× text both buttons are under the message.
+    - **Pushed screens:** open Settings and scroll: the large title goes away and "Settings" shows in the bar beside
+      Back; scroll to the top and it comes back. TalkBack finds one heading "Settings" either way. A long household
+      name wraps on its own page at 2× text.
+    - **Motion:** a chip's corners spring when it is chosen, and sheets open with a slight spring. Open Add to pantry
+      with two items open, drag the sheet down a little and let go: it settles without shaking. With Remove animations on
+      (Android Settings > Accessibility > Color and motion), all of these change at once.
 
 ## 3. Conditions
 

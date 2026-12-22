@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -20,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -43,6 +46,7 @@ import com.parcha.spoilnot.feature.recipes.domain.UseItUp
 import com.parcha.spoilnot.feature.recipes.domain.recipe
 import java.time.Instant
 import java.time.YearMonth
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,6 +135,13 @@ class HomeScreenshotTest(private val dark: Boolean, private val fontScale: Float
         compose.onNodeWithTag("card_home_insights").assertHasClickAction()
         compose.onAllNodes(hasText("%", substring = true)).assertCountEquals(0)
         compose.onNode(hasContentDescription("11 used", substring = true)).assertExists()
+        // A heading's action goes under the heading at large text, never one letter to a line.
+        listOf("See all →", "Browse all →").forEach { action ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(action, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals("lines of $action", 1, layouts.single().lineCount)
+        }
         val suffix = "${if (dark) "dark" else "light"}_font${fontScale.toInt()}"
         compose.onRoot().captureRoboImage("home_cards_$suffix.png")
     }

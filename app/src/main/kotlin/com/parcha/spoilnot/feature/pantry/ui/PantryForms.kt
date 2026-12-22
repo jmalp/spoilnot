@@ -2,10 +2,7 @@ package com.parcha.spoilnot.feature.pantry.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,21 +20,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -63,42 +55,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.ConnectedButtonGroup
-import com.parcha.spoilnot.core.designsystem.component.FieldBorderWidth
+import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.FieldBox
-import com.parcha.spoilnot.core.designsystem.component.FieldLabel
-import com.parcha.spoilnot.core.designsystem.component.FieldMessage
-import com.parcha.spoilnot.core.designsystem.component.FieldMinHeight
+import com.parcha.spoilnot.core.designsystem.component.FieldShape
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
-import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
+import com.parcha.spoilnot.core.designsystem.component.MenuShape
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.QuantityStepper
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
-import com.parcha.spoilnot.core.designsystem.component.StepButton
-import com.parcha.spoilnot.core.designsystem.component.errorSemantics
-import com.parcha.spoilnot.core.designsystem.component.fieldLabelColor
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
-import com.parcha.spoilnot.core.designsystem.component.rememberSyncedTextFieldState
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -605,11 +588,11 @@ private fun ItemFields(
         }
     }
     if (isLargeText()) {
-        QuantityStepper(form.quantity, { form.quantity = it }, qtyError, fill = true, step = effectiveUnit.stepDelta())
+        AmountStepper(form.quantity, { form.quantity = it }, qtyError, fill = true, step = effectiveUnit.stepDelta())
         unitField(Modifier.fillMaxWidth())
     } else {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuantityStepper(form.quantity, { form.quantity = it }, qtyError, step = effectiveUnit.stepDelta())
+            AmountStepper(form.quantity, { form.quantity = it }, qtyError, step = effectiveUnit.stepDelta())
             unitField(Modifier.weight(1f))
         }
     }
@@ -749,7 +732,7 @@ private val FormFieldGap = 18.dp
 
 /**
  * Scrollable fields with the save button pinned below them, so saving never needs a scroll. The title in
- * [SpoilNotText.SheetTitle], 20 dp from the sheet's sides (DESIGN 19.11).
+ * [SpoilNotText.SheetTitle], [SheetMargin] from the sheet's sides (DESIGN 20.6).
  */
 @Composable
 private fun FormSheetColumn(title: String, button: @Composable () -> Unit, content: @Composable () -> Unit) {
@@ -758,13 +741,13 @@ private fun FormSheetColumn(title: String, button: @Composable () -> Unit, conte
             Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
+                .padding(horizontal = SheetMargin, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(FormFieldGap),
         ) {
-            Text(title, style = SpoilNotText.SheetTitle)
+            SheetTitle(title)
             content()
         }
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp)) { button() }
+        Column(Modifier.padding(start = SheetMargin, end = SheetMargin, top = 12.dp, bottom = 16.dp)) { button() }
     }
 }
 
@@ -816,9 +799,13 @@ private fun NameField(
                 .focusRequester(focusRequester)
                 .testTag("field_name"),
         )
-        ExposedDropdownMenu(expanded = open && suggestions.isNotEmpty(), onDismissRequest = { open = false }) {
+        ExposedDropdownMenu(
+            expanded = open && suggestions.isNotEmpty(),
+            onDismissRequest = { open = false },
+            shape = MenuShape,
+        ) {
             suggestions.forEach { product ->
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(product.name) },
                     onClick = {
                         onChoose(product)
@@ -831,12 +818,11 @@ private fun NameField(
 }
 
 /**
- * Quantity as a stepper (DESIGN 19.9): − and + joined to the typed amount, its label above; decimals allowed (5.2).
- * One text field for screen readers, named by its label, with − and + as their own buttons. [fill] stretches the
- * amount across the row, at large text sizes; Add to pantry gives each line's stepper its own [tag].
+ * A quantity as a stepper (DESIGN 20.6), one [step] at a time and never below 0; it can also be typed. [fill] stretches
+ * the amount across the row, at large text sizes; Add to pantry gives each line's stepper its own [tag].
  */
 @Composable
-internal fun QuantityStepper(
+internal fun AmountStepper(
     value: String,
     onChange: (String) -> Unit,
     error: String?,
@@ -844,71 +830,18 @@ internal fun QuantityStepper(
     step: Double = 1.0,
     tag: String = "field_quantity",
 ) {
-    val (state, syncInput) = rememberSyncedTextFieldState(value, onChange)
-    val interactions = remember { MutableInteractionSource() }
-    val focused by interactions.collectIsFocusedAsState()
-    val colors = MaterialTheme.colorScheme
-    val boxShape = RoundedCornerShape(SpoilNotCorners.Connected)
     fun roundStep(n: Double) = kotlin.math.round(n * 1000.0) / 1000.0
-    BasicTextField(
-        state = state,
-        modifier = Modifier
-            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .semantics(mergeDescendants = true) {}
-            .errorSemantics(error)
-            .testTag(tag),
-        inputTransformation = syncInput,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        textStyle = StepperValue.merge(TextStyle(color = colors.onSurface, textAlign = TextAlign.Center)),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-        interactionSource = interactions,
-        cursorBrush = SolidColor(if (error != null) colors.error else colors.primary),
-        decorator = { inner ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FieldLabel(stringResource(R.string.field_quantity), color = fieldLabelColor(focused, error != null))
-                Row(
-                    if (fill) Modifier.fillMaxWidth() else Modifier,
-                    horizontalArrangement = Arrangement.spacedBy(ListGroupGap),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StepButton(Icons.Rounded.Remove, stringResource(R.string.action_minus_one), start = true) {
-                        parseQuantity(value)?.let { onChange(formatQuantity(roundStep(it - step).coerceAtLeast(0.0))) }
-                    }
-                    Box(
-                        (if (fill) Modifier.weight(1f) else Modifier.width(StepperValueWidth))
-                            .heightIn(min = FieldMinHeight)
-                            .background(SpoilNotSurfaces.current.field, boxShape)
-                            .border(
-                                FieldBorderWidth,
-                                when {
-                                    error != null -> colors.error
-                                    focused -> colors.primary
-                                    else -> Color.Transparent
-                                },
-                                boxShape,
-                            )
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { inner() }
-                    StepButton(Icons.Rounded.Add, stringResource(R.string.action_plus_one), start = false) {
-                        onChange(formatQuantity(roundStep((parseQuantity(value) ?: 0.0) + step)))
-                    }
-                }
-                FieldMessage(error = error, helper = null)
-            }
-        },
+    QuantityStepper(
+        value = value,
+        onValueChange = onChange,
+        name = stringResource(R.string.field_quantity),
+        onMinus = { parseQuantity(value)?.let { onChange(formatQuantity(roundStep(it - step).coerceAtLeast(0.0))) } },
+        onPlus = { onChange(formatQuantity(roundStep((parseQuantity(value) ?: 0.0) + step))) },
+        error = error,
+        fill = fill,
+        modifier = Modifier.testTag(tag),
     )
 }
-
-/** The typed amount of a stepper: larger and heavier than a field's text. */
-private val StepperValue = SpoilNotText.FieldText.copy(
-    fontSize = 20.sp,
-    lineHeight = 28.sp,
-    fontWeight = FontWeight.ExtraBold,
-)
-
-/** The amount's width between − and +: room for a few digits. */
-private val StepperValueWidth = 72.dp
 
 /**
  * The expiration date (DESIGN 5.2, 19.10): a picker that looks like a field, with the date and its status, then the
@@ -924,23 +857,28 @@ internal fun ExpiryField(
     category: Category = Category.Other,
     suggestedDays: Int? = null,
     tag: String = "field_expiry",
-    containerColor: Color = SpoilNotSurfaces.current.field,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
-    val shape = RoundedCornerShape(SpoilNotCorners.Field)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(stringResource(R.string.field_expiry))
         FieldBox(
+            label = stringResource(R.string.field_expiry),
             focused = false,
             isError = false,
-            endPadding = 12.dp,
-            containerColor = containerColor,
             modifier = Modifier
-                .clip(shape)
+                .clip(FieldShape)
                 .clickable(role = Role.Button) { picking = true }
                 .testTag(tag),
+            leadingIcon = {
+                Icon(
+                    Icons.Rounded.CalendarMonth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            trailingIcon = {
+                Box(Modifier.padding(end = 12.dp)) { Icon(Icons.Rounded.ExpandMore, contentDescription = null) }
+            },
         ) {
-            Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(
                 // The date in full; far-off dates' status is the date itself, so it shows once ("Jan 4, 2027", not
                 // "Jan 4, 2027 · Jan 4"), and the day stays readable for a date next year (review UI-01).
@@ -951,20 +889,13 @@ internal fun ExpiryField(
                 }
                     ?: stringResource(R.string.status_no_date),
                 style = SpoilNotText.FieldText,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f).padding(vertical = 14.dp),
-            )
-            Icon(
-                Icons.Rounded.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         DateChips(value, today, location = location, category = category, onChange = onChange)
         if (value == null && suggestedDays != null) {
             val suggested = today.plusDays(suggestedDays.toLong())
-            SpoilNotFilterChip(
+            SpoilNotChoiceChip(
                 text = stringResource(R.string.shelf_life_typical, suggestedDays, formatDate(suggested, today)),
                 selected = false,
                 onClick = { onChange(suggested) },
@@ -1062,7 +993,7 @@ internal fun LocationChoice(
     onPick: (Location) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(stringResource(R.string.field_location))
+        ControlLabel(stringResource(R.string.field_location))
         val rows = if (isLargeText()) 2 else 1
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Location.entries.chunked(Location.entries.size / rows).forEach { line ->
@@ -1079,14 +1010,12 @@ internal fun LocationChoice(
             if (extras.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     extras.forEach { location ->
-                        SpoilNotFilterChip(
+                        SpoilNotChoiceChip(
                             text = location.displayName(),
                             selected = location == selected,
                             onClick = { onPick(location) },
-                            icon = location.icon(),
                             modifier = Modifier.testTag("location_${location.name}"),
                         )
                     }
@@ -1098,16 +1027,13 @@ internal fun LocationChoice(
 
 @Composable
 private fun LocationTile(location: Location, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(if (selected) SpoilNotCorners.Highlight else SpoilNotCorners.Field)
+    val shape = RoundedCornerShape(if (selected) SpoilNotCorners.Card else SpoilNotCorners.GroupOuter)
     val colors = MaterialTheme.colorScheme
     val content = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
     Column(
         modifier
             .clip(shape)
             .background(if (selected) colors.primaryContainer else SpoilNotSurfaces.current.field)
-            .then(
-                if (selected) Modifier else Modifier.border(1.dp, colors.outlineVariant, shape),
-            )
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = LocationTileHeight)
             .padding(vertical = 8.dp, horizontal = 4.dp)
@@ -1130,7 +1056,7 @@ private fun LocationTile(location: Location, selected: Boolean, onClick: () -> U
 /** A location tile's height: icon over label. */
 private val LocationTileHeight = 76.dp
 
-/** A choice from a list, as a field that opens a menu (DESIGN 19.10): its label above, the choice in the box. */
+/** A choice from a list, as a field that opens a menu (DESIGN 20.6). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> EnumDropdown(
@@ -1156,9 +1082,9 @@ fun <T> EnumDropdown(
             },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
         )
-        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MenuShape) {
             options.forEach { option ->
-                DropdownMenuItem(text = { Text(optionLabel(option)) }, onClick = {
+                SpoilNotMenuItem(text = { Text(optionLabel(option)) }, onClick = {
                     onPick(option)
                     open = false
                 })

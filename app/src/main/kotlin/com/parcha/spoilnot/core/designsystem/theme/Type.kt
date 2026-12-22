@@ -34,70 +34,73 @@ private fun text(weight: FontWeight, size: Int, lineHeight: Int, letterSpacing: 
 )
 
 /**
- * Text styles of the 2026-11 look (DESIGN 19.4), beside Material's scale: heavier titles and tighter numbers than
- * the scale has. Sizes are sp, so they follow the phone's text size like every other style.
+ * The app's text styles (DESIGN 20.2), beside Material's scale: its sizes, in heavier weights. Sizes are sp, so they
+ * follow the phone's text size like every other style.
  */
 object SpoilNotText {
-    /** A tab's or pushed screen's title. */
-    val ScreenTitle = text(FontWeight.ExtraBold, size = 30, lineHeight = 40, letterSpacing = -0.5)
+    /** A tab's title, and a pushed screen's title once it has scrolled into the bar. */
+    val ScreenTitle = text(FontWeight.ExtraBold, size = 22, lineHeight = 28, letterSpacing = -0.2)
 
-    /** The line above a screen's title: the date, or how many items. */
-    val ScreenEyebrow = text(FontWeight.SemiBold, size = 14, lineHeight = 20)
+    /** A pushed screen's large title, a recipe's name and the invite code. */
+    val PushedTitle = text(FontWeight.ExtraBold, size = 28, lineHeight = 36, letterSpacing = -0.3)
+
+    /** The line under a screen's title, such as Plan's "This week". */
+    val ScreenEyebrow = text(FontWeight.Medium, size = 14, lineHeight = 20)
 
     /** The heading of a group of rows. */
-    val GroupHeading = text(FontWeight.ExtraBold, size = 14, lineHeight = 20)
+    val GroupHeading = text(FontWeight.Bold, size = 16, lineHeight = 24)
 
     /** A row's name. */
-    val RowTitle = text(FontWeight.Bold, size = 16, lineHeight = 22)
+    val RowTitle = text(FontWeight.Bold, size = 16, lineHeight = 24)
 
     /** A row's second line. */
-    val RowSupporting = text(FontWeight.SemiBold, size = 13, lineHeight = 18)
+    val RowSupporting = text(FontWeight.Medium, size = 14, lineHeight = 20)
 
     /** The status words in a row's second line. */
-    val RowStatus = text(FontWeight.ExtraBold, size = 13, lineHeight = 18)
+    val RowStatus = text(FontWeight.ExtraBold, size = 14, lineHeight = 20)
 
-    /** The heading of a section on the page or of a plain card, such as Home's Today. */
-    val SectionTitle = text(FontWeight.ExtraBold, size = 18, lineHeight = 24)
+    /** The heading of a section on the page or of a plain card, such as a recipe's Ingredients. */
+    val SectionTitle = text(FontWeight.ExtraBold, size = 22, lineHeight = 28, letterSpacing = -0.2)
 
     /** The title of a highlight card. */
-    val CardTitle = text(FontWeight.ExtraBold, size = 22, lineHeight = 28, letterSpacing = -0.2)
+    val CardTitle = text(FontWeight.ExtraBold, size = 24, lineHeight = 32, letterSpacing = -0.2)
 
-    /** The one large number of a card, such as the month's percentage. */
-    val BigNumber = text(FontWeight.ExtraBold, size = 48, lineHeight = 54, letterSpacing = -1.5)
+    /** The one large number of a screen: Your kitchen's percentage and cook mode's timer. */
+    val BigNumber = text(FontWeight.ExtraBold, size = 57, lineHeight = 64, letterSpacing = -1.5)
 
-    /** The month's percentage on Your kitchen, the screen it is the point of. */
-    val HeroNumber = text(FontWeight.ExtraBold, size = 64, lineHeight = 70, letterSpacing = -2.0)
+    /** The number of a card, such as Home's percentage. */
+    val AccentNumber = text(FontWeight.ExtraBold, size = 36, lineHeight = 44, letterSpacing = -0.5)
 
-    /** The number of an accent card, such as the streak's days. */
-    val AccentNumber = text(FontWeight.ExtraBold, size = 26, lineHeight = 32, letterSpacing = -0.3)
+    /** Cook mode's step, read from across the kitchen. */
+    val StepText = text(FontWeight.ExtraBold, size = 32, lineHeight = 40, letterSpacing = -0.3)
 
     /**
      * The app's name on Welcome, in Fredoka (after v1, step 8). A getter: [Fredoka] is declared further down this
      * file, so it may not be set yet while this object is first made.
      */
     val Wordmark: TextStyle
-        get() = TextStyle(fontFamily = Fredoka, fontWeight = FontWeight.SemiBold, fontSize = 52.sp, lineHeight = 60.sp)
+        get() = TextStyle(fontFamily = Fredoka, fontWeight = FontWeight.SemiBold, fontSize = 57.sp, lineHeight = 64.sp)
 
-    /** The label of a large filled button and of the floating button. */
-    val ButtonLarge = text(FontWeight.ExtraBold, size = 16, lineHeight = 24)
+    /** The label of a 56 dp button and of the floating button. */
+    val ButtonLarge = text(FontWeight.Bold, size = 16, lineHeight = 24)
 
-    /** The label of a tonal button and of a connected button. */
+    /** The label of a smaller button, a filter chip, a connected button and a menu item, and a control's label. */
     val ButtonMedium = text(FontWeight.Bold, size = 14, lineHeight = 20)
 
-    /** The text of a label chip. */
+    /** The text of a label chip, a navigation item and a badge. */
     val ChipLabel = text(FontWeight.Bold, size = 12, lineHeight = 16)
 
     /** A sheet's title, such as Add item. */
-    val SheetTitle = text(FontWeight.ExtraBold, size = 26, lineHeight = 34, letterSpacing = -0.3)
+    val SheetTitle = text(FontWeight.ExtraBold, size = 24, lineHeight = 32, letterSpacing = -0.2)
 
     /** A dialog's title. */
-    val DialogTitle = text(FontWeight.ExtraBold, size = 24, lineHeight = 32, letterSpacing = -0.3)
+    val DialogTitle = text(FontWeight.ExtraBold, size = 24, lineHeight = 32, letterSpacing = -0.2)
 
-    /** The label above a text field or a picker on a form. */
-    val FieldLabel = text(FontWeight.Bold, size = 13, lineHeight = 18)
+    /** The label inside a text field or a picker, over its value. */
+    val FieldLabel = text(FontWeight.Bold, size = 12, lineHeight = 16)
 
-    /** What is typed in a text field, and a picker's value. */
-    val FieldText = text(FontWeight.SemiBold, size = 17, lineHeight = 24)
+    /** What is typed in a text field, a picker's value and a stepper's amount. */
+    val FieldText = text(FontWeight.SemiBold, size = 16, lineHeight = 24)
 }
 
 /**

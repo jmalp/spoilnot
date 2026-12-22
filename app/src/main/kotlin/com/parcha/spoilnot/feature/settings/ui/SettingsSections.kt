@@ -25,24 +25,18 @@ import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.ActionRow
 import com.parcha.spoilnot.core.designsystem.component.ConnectedButtonGroup
+import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.GroupHeading
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PlainCard
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SwitchRow
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.prefs.ThemeMode
 import com.parcha.spoilnot.core.prefs.WeekStart
 import com.parcha.spoilnot.feature.auth.domain.Units
 import java.time.DayOfWeek
 import java.time.format.TextStyle
-
-/** A choice's label on the Appearance card: the field label's style, in `onSurfaceVariant`. */
-@Composable
-internal fun ChoiceLabel(text: String) {
-    Text(text, style = SpoilNotText.FieldLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
 
 /**
  * Appearance (DESIGN 6.4, 5.6, 19.9) under its group heading, on a plain card: System, Light or Dark and metric or
@@ -61,7 +55,7 @@ fun AppearanceCard(
         GroupHeading(stringResource(R.string.settings_appearance))
         PlainCard(Modifier.testTag("card_appearance"), contentPadding = PaddingValues(16.dp), spacing = 18.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceLabel(stringResource(R.string.settings_theme))
+                ControlLabel(stringResource(R.string.settings_theme))
                 ConnectedButtonGroup(
                     options = ThemeMode.entries,
                     selected = device.themeMode,
@@ -80,7 +74,7 @@ fun AppearanceCard(
             }
             ColorThemePicker(device.colorTheme, onColorTheme)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceLabel(stringResource(R.string.settings_units))
+                ControlLabel(stringResource(R.string.settings_units))
                 ConnectedButtonGroup(
                     options = listOf(Units.Metric, Units.Imperial),
                     selected = units,
@@ -92,7 +86,7 @@ fun AppearanceCard(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoiceLabel(stringResource(R.string.settings_week_start))
+                ControlLabel(stringResource(R.string.settings_week_start))
                 val locale = LocalLocale.current.platformLocale
                 val autoDay = WeekStart.Auto.firstDayOfWeek(locale).getDisplayName(TextStyle.FULL, locale)
                 ConnectedButtonGroup(

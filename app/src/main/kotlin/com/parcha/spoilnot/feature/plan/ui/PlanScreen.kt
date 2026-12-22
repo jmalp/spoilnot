@@ -1,8 +1,6 @@
 package com.parcha.spoilnot.feature.plan.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +37,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,6 +88,10 @@ import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.NameWithTrailing
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
@@ -411,8 +411,8 @@ internal fun PlanTab(
             IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("plan_menu")) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.plan_more_actions))
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
+            SpoilNotMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                SpoilNotMenuItem(
                     text = { Text(stringResource(R.string.plan_copy_last_week)) },
                     onClick = {
                         menuOpen = false
@@ -420,7 +420,7 @@ internal fun PlanTab(
                     },
                     modifier = Modifier.testTag("plan_copy_last_week"),
                 )
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(stringResource(R.string.plan_copy_other_week)) },
                     onClick = {
                         menuOpen = false
@@ -428,7 +428,7 @@ internal fun PlanTab(
                     },
                     modifier = Modifier.testTag("plan_copy_other_week"),
                 )
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(stringResource(R.string.plan_templates)) },
                     onClick = {
                         menuOpen = false
@@ -436,7 +436,7 @@ internal fun PlanTab(
                     },
                     modifier = Modifier.testTag("plan_templates"),
                 )
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(stringResource(R.string.plan_save_template)) },
                     onClick = {
                         menuOpen = false
@@ -445,7 +445,7 @@ internal fun PlanTab(
                     enabled = weekMeals > 0,
                     modifier = Modifier.testTag("plan_save_template"),
                 )
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(stringResource(R.string.plan_clear_week)) },
                     // Undo, no dialog (after v1, R13 and DESIGN 6.1).
                     onClick = {
@@ -631,7 +631,6 @@ private fun OpenNightsBanner(openNights: Int, onFill: () -> Unit) {
         shape = RoundedCornerShape(SpoilNotCorners.GroupOuter),
         color = SpoilNotSurfaces.current.row,
         contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
         modifier = Modifier.fillMaxWidth().testTag("plan_open_nights_banner"),
     ) {
         Row(
@@ -673,7 +672,6 @@ private fun TemplatesCard(onBrowse: () -> Unit) {
         shape = RoundedCornerShape(SpoilNotCorners.GroupOuter),
         color = SpoilNotSurfaces.current.row,
         contentColor = colors.onSurface,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
         modifier = Modifier.fillMaxWidth().testTag("plan_templates_card"),
     ) {
         Row(
@@ -713,7 +711,6 @@ private fun EmptyWeek(onCopyLastWeek: () -> Unit, onRescueWeek: (() -> Unit)? = 
         Modifier.fillMaxWidth().testTag("plan_week_empty"),
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.plan_week_empty), style = MaterialTheme.typography.bodyLarge)
@@ -806,7 +803,6 @@ private fun WeekSwitcher(start: LocalDate, onPrevious: () -> Unit, onNext: () ->
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .background(SpoilNotSurfaces.current.row, CircleShape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f), CircleShape)
             .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -885,13 +881,6 @@ private fun DayButton(day: PlanDay, selected: Boolean, hasMeals: Boolean, onClic
             .heightIn(min = 64.dp)
             .clip(shape)
             .background(bg)
-            .then(
-                if (active || todayTint) {
-                    Modifier
-                } else {
-                    Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.85f), shape)
-                },
-            )
             .clickable(onClickLabel = stringResource(R.string.plan_show_day), role = Role.Button, onClick = onClick)
             .semantics { contentDescription = name }
             .testTag("plan_day_button_${day.date}"),
@@ -957,10 +946,9 @@ internal fun DayCard(
         val colors = MaterialTheme.colorScheme
         Surface(
             modifier = Modifier.fillMaxWidth().testTag("plan_day_${day.date}"),
-            shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+            shape = RoundedCornerShape(SpoilNotCorners.Card),
             color = colors.surfaceContainerLow,
             contentColor = colors.onSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
         ) {
             Column(
                 Modifier.padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 10.dp),
@@ -1278,10 +1266,10 @@ internal fun shortDate(date: LocalDate): String = date.format(DateTimeFormatter.
 private fun CopyPreviousWeekSheet(weekStart: LocalDate, onChoose: (Long) -> Unit, onDismiss: () -> Unit) {
     SpoilNotSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_copy_previous_week")) {
         Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.padding(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.plan_copy_other_title), style = SpoilNotText.SheetTitle)
+            SheetTitle(stringResource(R.string.plan_copy_other_title))
             Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
                 val options = listOf(1L, 2L, 3L, 4L)
                 options.forEachIndexed { idx, weeksAgo ->
@@ -1358,10 +1346,10 @@ private fun WeekTemplatesSheet(
 ) {
     SpoilNotSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_week_templates")) {
         Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.padding(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.plan_templates), style = SpoilNotText.SheetTitle)
+            SheetTitle(stringResource(R.string.plan_templates))
             if (templates.isEmpty()) {
                 Text(
                     stringResource(R.string.plan_template_empty),

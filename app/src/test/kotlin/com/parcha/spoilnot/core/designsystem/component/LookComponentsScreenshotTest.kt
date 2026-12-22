@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -11,8 +12,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Restaurant
@@ -22,10 +26,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +63,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The shared pieces of the 2026-11 look (DESIGN 19) on one page: the header, a group of rows with status tiles, a
- * highlight card with a nested row, an accent card, a connected button group, label chips and the buttons; light and
- * dark, text at 1.0 and 2.0. The window is tall so the whole page is in the picture at 2.0 too.
+ * The shared pieces (DESIGN 20.6) on two pages: the header, rows with status tiles, one of them selected, cards, a
+ * connected button group, label chips and buttons; and the controls: fields, chips, steppers, the floating button, the
+ * snackbar, the offline notice and the wavy bar. Light and dark, text at 1.0 and 2.0. The window is tall so a whole
+ * page is in the picture at 2.0 too.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -105,6 +114,54 @@ class LookComponentsScreenshotTest(private val dark: Boolean, private val fontSc
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("look_components", dark, fontScale))
     }
 
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun theControlsLookAsSpecified() {
+        compose.setThemed(dark, fontScale) { Controls() }
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("look_controls", dark, fontScale))
+    }
+
+    @Composable
+    private fun Controls() {
+        Column(
+            Modifier.fillMaxSize().background(SpoilNotSurfaces.current.page).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SearchField("", {}, placeholder = "Search pantry", clearLabel = "Clear search")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SpoilNotFilterChip("Fridge", selected = true, onClick = {})
+                SpoilNotFilterChip("Freezer", selected = false, onClick = {})
+            }
+            SpoilNotTextField("", {}, label = "Name", placeholder = "Milk", helper = "Shown to your household")
+            SpoilNotTextField("0", {}, label = "Amount", error = "Enter an amount.")
+            SpoilNotTextField("2 eggs\n1 cup milk", {}, label = "Ingredients", singleLine = false, minLines = 3)
+            FieldBox(
+                label = "Expiration date",
+                focused = true,
+                isError = false,
+                leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
+                trailingIcon = { Icon(Icons.Rounded.ExpandMore, null, Modifier.padding(end = 12.dp)) },
+            ) { Text("No expiry date", style = SpoilNotText.FieldText, color = MaterialTheme.colorScheme.onSurface) }
+            QuantityStepper("1", {}, name = "Keep at least", onMinus = {}, onPlus = {}, showName = true)
+            ControlLabel("How many did you open?")
+            CountStepper("1 of 2", "Fewer", "More", onMinus = {}, onPlus = {}, minusEnabled = false)
+            ControlLabel("Who's cooking?")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SpoilNotChoiceChip("You", selected = true, onClick = {})
+                SpoilNotChoiceChip("Jordan", selected = false, onClick = {})
+            }
+            WavyProgressBar(0.6f, animate = false)
+            OfflineBanner()
+            PrimaryButton("Add item", onClick = {})
+            SpoilNotFab("Add item", Icons.Rounded.Add, onClick = {}, Modifier.align(Alignment.End))
+            val snackbar = remember { SnackbarHostState() }
+            LaunchedEffect(Unit) {
+                snackbar.showSnackbar("Used up Milk", "Undo", duration = SnackbarDuration.Indefinite)
+            }
+            SpoilNotSnackbarHost(snackbar)
+        }
+    }
+
     @Composable
     private fun Page(picked: String?, onPick: (String) -> Unit, onOpen: (String) -> Unit) {
         Column(
@@ -122,6 +179,7 @@ class LookComponentsScreenshotTest(private val dark: Boolean, private val fontSc
                             ListSegment(
                                 position = segmentPosition(index, samples.size),
                                 onClick = { onOpen(sample.name) },
+                                selected = sample.name == "Eggs",
                                 contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                             ) {
                                 StatusTile(sample.tone, sample.icon)
@@ -130,7 +188,11 @@ class LookComponentsScreenshotTest(private val dark: Boolean, private val fontSc
                                     Text(
                                         sample.status,
                                         style = SpoilNotText.RowStatus,
-                                        color = SpoilNotStatus.colors.forTone(sample.tone),
+                                        color = if (sample.name == "Eggs") {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            SpoilNotStatus.colors.forTone(sample.tone)
+                                        },
                                     )
                                 }
                             }
@@ -150,7 +212,7 @@ class LookComponentsScreenshotTest(private val dark: Boolean, private val fontSc
                         minHeight = ListSegmentMinHeightOneLine,
                         contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
                     ) {
-                        StatusTile(StatusTone.Urgent, Icons.Rounded.WarningAmber, size = StatusTileSizeNested)
+                        StatusTile(StatusTone.Urgent, Icons.Rounded.WarningAmber)
                         NameWithTrailing(
                             modifier = Modifier.weight(1f),
                             name = { Text("Milk", style = SpoilNotText.RowTitle, modifier = it) },

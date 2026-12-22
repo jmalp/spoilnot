@@ -9,34 +9,49 @@ import androidx.compose.ui.unit.dp
 /** M3 defaults, except cards (medium) at 16 dp per DESIGN 6.4. Bottom sheets use extraLarge (28 dp). */
 internal val SpoilNotShapes = Shapes(medium = RoundedCornerShape(16.dp))
 
-/** Corner sizes of the Tactile Expressive look (DESIGN 19.3). */
+/** Corner sizes (DESIGN 20.3). */
 object SpoilNotCorners {
-    /** The outside corners of a group of rows, and a single row on its own. */
-    val GroupOuter = 20.dp
+    /** The outside corners of a group of rows, a single row on its own, and all corners of a selected row. */
+    val GroupOuter = 16.dp
 
     /** The corners where two rows of a group meet. */
-    val GroupInner = 6.dp
+    val GroupInner = 4.dp
 
     /** The outside corners of rows inside a highlight card. */
-    val NestedOuter = 18.dp
+    val NestedOuter = 16.dp
 
-    /** Plain and accent cards. */
-    val Card = 24.dp
+    /** Cards, sheets and dialogs. */
+    val Card = 28.dp
 
-    /** Highlight cards, sheets, dialogs, and the unified bottom search card. */
-    val Highlight = 28.dp
-
-    /** Text fields and pickers. */
-    val Field = 16.dp
+    /** Text fields and pickers: fully round at their 56 dp, and the same on a taller text area. */
+    val Field = 28.dp
 
     /** Label chips. */
     val Chip = 8.dp
 
-    /** The joined corners of a connected button group. */
+    /** The joined corners of a connected button group and of a stepper. */
     val Connected = 8.dp
 
     /** A filter chip that isn't chosen; a chosen one is fully round. */
     val FilterChip = 12.dp
+
+    /** A recipe's card in the two-column list. */
+    val RecipeCard = 12.dp
+
+    /** A notice in the page, such as Offline. */
+    val Banner = 16.dp
+
+    /** The floating button. */
+    val Fab = 16.dp
+
+    /** A menu. */
+    val Menu = 16.dp
+
+    /** The items of a menu. */
+    val MenuItem = 12.dp
+
+    /** The snackbar. */
+    val Snackbar = 4.dp
 }
 
 /**
