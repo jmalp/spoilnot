@@ -7,12 +7,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -26,12 +31,11 @@ import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
@@ -69,6 +74,7 @@ import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.GroupHeading
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.LoadError
+import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SearchField
@@ -80,7 +86,6 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
-import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
@@ -92,7 +97,9 @@ import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
 import com.parcha.spoilnot.core.ui.remoteHighlight
+import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
 import com.parcha.spoilnot.feature.pantry.domain.Location
+import com.parcha.spoilnot.feature.pantry.domain.NeedsAttention
 import com.parcha.spoilnot.feature.pantry.domain.PantryBlocks
 import com.parcha.spoilnot.feature.pantry.domain.PantryFilter
 import com.parcha.spoilnot.feature.pantry.domain.PantryGrouping
@@ -174,14 +181,7 @@ fun PantryScreen(
                     }
                 }
             },
-            onToggleSelectMode = {
-                if (selecting || activeSelected.isNotEmpty()) {
-                    selecting = false
-                    selectedIds = emptyList()
-                } else {
-                    selecting = true
-                }
-            },
+            onStartSelecting = { selecting = true },
             onToggleSelect = { batch ->
                 selecting = true
                 selectedIds = if (batch.id in activeSelected) {
@@ -191,6 +191,11 @@ fun PantryScreen(
                 }
             },
             onClearSelection = {
+                selecting = false
+                selectedIds = emptyList()
+            },
+            onBulkStillGood = {
+                viewModel.bulkStillGood(selectedBatches)
                 selecting = false
                 selectedIds = emptyList()
             },
@@ -335,9 +340,10 @@ internal data class PantryHandlers(
     val onOpen: (PantryItem) -> Unit,
     val actions: BatchActions,
     val onCustomLocationFilter: (String?) -> Unit = {},
-    val onToggleSelectMode: () -> Unit = {},
+    val onStartSelecting: () -> Unit = {},
     val onToggleSelect: (StockBatch) -> Unit = {},
     val onClearSelection: () -> Unit = {},
+    val onBulkStillGood: () -> Unit = {},
     val onBulkUsedUp: () -> Unit = {},
     val onBulkThrowAway: () -> Unit = {},
     val onBulkMoveToFreezer: () -> Unit = {},
@@ -345,7 +351,8 @@ internal data class PantryHandlers(
 
 /**
  * The Pantry tab (DESIGN 5.2, 20.9): the search field, the filter chips and the list, in two groups in the default
- * view, with Add item floating over it. Selecting items hides the tab bar and shows the selection toolbar.
+ * view, with Add item floating over it. Selecting items counts them in the header, hides the tab bar and shows the
+ * selection toolbar.
  */
 @Composable
 internal fun PantryTab(
@@ -367,39 +374,42 @@ internal fun PantryTab(
     HideTabBar(selectionMode)
     val baseEyebrow = pluralStringResource(R.plurals.pantry_eyebrow_items, state.itemCount, state.itemCount)
     val eyebrow = when {
-        state.loading -> null
+        state.loading || selectionMode -> null
         autoRestockCount > 0 -> stringResource(R.string.pantry_eyebrow_auto, baseEyebrow, autoRestockCount)
         else -> baseEyebrow
     }
     TabScaffold(
-        title = stringResource(R.string.tab_pantry),
+        title = if (selectionMode) {
+            pluralStringResource(R.plurals.pantry_selected_count, selectedIds.size, selectedIds.size)
+        } else {
+            stringResource(R.string.tab_pantry)
+        },
         eyebrow = eyebrow,
         onOpenSettings = onOpenSettings,
         modifier = modifier
             .hardwareShortcuts(
-                searchFocus = searchFocus.takeIf { !state.pantryEmpty && !selectionMode },
+                searchFocus = searchFocus.takeIf { !state.pantryEmpty },
                 onNew = handlers.onAdd,
                 typingInField = { searchFocused },
             )
             .testTag("screen_pantry"),
+        onClearSelection = handlers.onClearSelection.takeIf { selectionMode },
         actions = {
-            if (!state.loading && !state.pantryEmpty && !isLargeText()) {
-                val colors = MaterialTheme.colorScheme
+            // A phone starts a selection with a long press or the row's menu (DESIGN 20.19).
+            if (LocalIsExpanded.current && !state.loading && !state.pantryEmpty && !selectionMode) {
                 Surface(
-                    onClick = handlers.onToggleSelectMode,
+                    onClick = handlers.onStartSelecting,
                     shape = CircleShape,
-                    color = if (selectionMode) colors.primary else colors.surfaceContainerHigh,
-                    contentColor = if (selectionMode) colors.onPrimary else colors.onSurface,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.testTag("button_select_items"),
                 ) {
                     Text(
-                        stringResource(if (selectionMode) R.string.pantry_done else R.string.pantry_select),
+                        stringResource(R.string.pantry_select),
                         style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
             }
-            SortGroupMenu(state.query.sort, state.query.grouping, handlers.onSort, handlers.onGroup)
         },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
@@ -415,40 +425,41 @@ internal fun PantryTab(
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                if (state.loadFailed) {
-                    LoadError(onRetry = handlers.onRetry)
-                } else {
-                    OfflineBanner(offline = state.offline && !state.loading)
+                val offlineBanner = @Composable {
+                    if (!state.loadFailed) OfflineBanner(offline = state.offline && !state.loading)
                 }
+                if (state.loadFailed) LoadError(onRetry = handlers.onRetry)
                 when {
                     state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (!state.loadFailed) CircularProgressIndicator()
                     }
 
-                    state.pantryEmpty -> EmptyPantry(handlers.onAdd)
+                    state.pantryEmpty -> {
+                        offlineBanner()
+                        EmptyPantry(handlers.onAdd)
+                    }
 
                     else -> {
-                        if (!selectionMode) {
-                            SearchField(
-                                value = searchText,
-                                onValueChange = handlers.onSearch,
-                                placeholder = stringResource(R.string.pantry_search),
-                                clearLabel = stringResource(R.string.action_cancel),
-                                voice = true,
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .focusRequester(searchFocus)
-                                    .onFocusChanged { searchFocused = it.hasFocus }
-                                    .testTag("pantry_search"),
-                            )
-                            FilterRow(
-                                selected = state.query.filter,
-                                selectedCustom = state.query.customLocation,
-                                customLocations = state.customLocations,
-                                onSelect = handlers.onFilter,
-                                onSelectCustom = handlers.onCustomLocationFilter,
-                            )
-                        }
+                        SearchField(
+                            value = searchText,
+                            onValueChange = handlers.onSearch,
+                            placeholder = stringResource(R.string.pantry_search),
+                            clearLabel = stringResource(R.string.action_cancel),
+                            voice = true,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .focusRequester(searchFocus)
+                                .onFocusChanged { searchFocused = it.hasFocus }
+                                .testTag("pantry_search"),
+                        )
+                        offlineBanner()
+                        FilterRow(
+                            selected = state.query.filter,
+                            selectedCustom = state.query.customLocation,
+                            customLocations = state.customLocations,
+                            onSelect = handlers.onFilter,
+                            onSelectCustom = handlers.onCustomLocationFilter,
+                        )
                         PantryList(
                             groups = state.groups,
                             query = state.query,
@@ -461,137 +472,103 @@ internal fun PantryTab(
                             selectionMode = selectionMode,
                             onToggleSelect = handlers.onToggleSelect,
                             quietBestBefore = state.quietBestBefore,
+                            onSort = handlers.onSort,
+                            onGroup = handlers.onGroup,
                         )
                     }
                 }
             }
             if (selectionMode) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    SelectionPillBar(
-                        count = selectedIds.size,
-                        autoFreezeThawExpiry = state.autoFreezeThawExpiry,
-                        onClear = handlers.onClearSelection,
-                        onUsedUp = handlers.onBulkUsedUp,
-                        onThrowAway = handlers.onBulkThrowAway,
-                        onMoveToFreezer = handlers.onBulkMoveToFreezer,
-                    )
+                val stillGood = remember(selectedIds, state.data.batches, state.today) {
+                    state.data.batches.any {
+                        it.id in selectedIds && NeedsAttention.includes(ExpiryStatus.of(it.expiryDate, state.today))
+                    }
                 }
-            }
-        }
-    }
-}
-
-/** Floating primary-pill bulk action toolbar (Tactile Expressive M3E). */
-@Composable
-private fun SelectionPillBar(
-    count: Int,
-    autoFreezeThawExpiry: Boolean,
-    onClear: () -> Unit,
-    onUsedUp: () -> Unit,
-    onThrowAway: () -> Unit,
-    onMoveToFreezer: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val enabled = count > 0
-    Surface(
-        shape = CircleShape,
-        color = colors.primary,
-        contentColor = colors.onPrimary,
-        shadowElevation = 8.dp,
-        modifier = Modifier.testTag("pantry_selection_bar"),
-    ) {
-        Row(
-            Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                pluralStringResource(R.plurals.pantry_selected_count, count, count),
-                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                maxLines = 1,
-                modifier = Modifier.padding(end = 2.dp),
-            )
-            Surface(
-                onClick = onUsedUp,
-                enabled = enabled,
-                shape = CircleShape,
-                color = SpoilNotSurfaces.current.row,
-                contentColor = colors.primary,
-                modifier = Modifier.testTag("bulk_used_up"),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(Icons.Rounded.Done, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(stringResource(R.string.action_used_up), style = SpoilNotText.ChipLabel, maxLines = 1)
-                }
-            }
-            Surface(
-                onClick = onMoveToFreezer,
-                enabled = enabled,
-                shape = CircleShape,
-                color = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-                modifier = Modifier.testTag("bulk_move_freezer"),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(Icons.Outlined.AcUnit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(
-                        stringResource(
-                            if (autoFreezeThawExpiry) R.string.pantry_bulk_freeze_short else R.string.location_freezer,
-                        ),
-                        style = SpoilNotText.ChipLabel,
-                        maxLines = 1,
-                    )
-                }
-            }
-            Surface(
-                onClick = onThrowAway,
-                enabled = enabled,
-                shape = CircleShape,
-                color = colors.onPrimary.copy(alpha = 0.16f),
-                contentColor = colors.onPrimary,
-                modifier = Modifier.testTag("bulk_throw_away"),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(
-                        stringResource(R.string.home_attention_throw_short),
-                        style = SpoilNotText.ChipLabel,
-                        maxLines = 1,
-                    )
-                }
-            }
-            IconButton(
-                onClick = onClear,
-                modifier = Modifier.size(36.dp).testTag("selection_clear"),
-            ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.action_clear_selection),
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(18.dp),
+                SelectionToolbar(
+                    enabled = selectedIds.isNotEmpty(),
+                    stillGoodEnabled = stillGood,
+                    autoFreezeThawExpiry = state.autoFreezeThawExpiry,
+                    handlers = handlers,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         }
     }
 }
+
+/** What to do with the selected items (DESIGN 20.9): floating, fully round, with Used up as its main button. */
+@Composable
+private fun SelectionToolbar(
+    enabled: Boolean,
+    stillGoodEnabled: Boolean,
+    autoFreezeThawExpiry: Boolean,
+    handlers: PantryHandlers,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+        shadowElevation = 6.dp,
+        modifier = modifier.widthIn(max = SelectionToolbarMaxWidth).fillMaxWidth().testTag("pantry_selection_bar"),
+    ) {
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            ToolbarIcon(
+                Icons.Rounded.Schedule,
+                stringResource(R.string.action_still_good),
+                handlers.onBulkStillGood,
+                enabled && stillGoodEnabled,
+                Modifier.testTag("bulk_still_good"),
+            )
+            ToolbarIcon(
+                Icons.Outlined.AcUnit,
+                stringResource(
+                    if (autoFreezeThawExpiry) R.string.pantry_bulk_freeze_short else R.string.action_move_to_freezer,
+                ),
+                handlers.onBulkMoveToFreezer,
+                enabled,
+                Modifier.testTag("bulk_move_freezer"),
+            )
+            ToolbarIcon(
+                Icons.Rounded.DeleteOutline,
+                stringResource(R.string.action_throw_away),
+                handlers.onBulkThrowAway,
+                enabled,
+                Modifier.testTag("bulk_throw_away"),
+            )
+            Button(
+                onClick = handlers.onBulkUsedUp,
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("bulk_used_up"),
+            ) {
+                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.action_used_up), style = SpoilNotText.ButtonMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolbarIcon(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+        Icon(icon, contentDescription = label)
+    }
+}
+
+/** A phone's width; a wide window centers the toolbar under the list. */
+private val SelectionToolbarMaxWidth = 480.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -607,6 +584,8 @@ private fun PantryList(
     selectionMode: Boolean = selectedIds.isNotEmpty(),
     onToggleSelect: (StockBatch) -> Unit = {},
     quietBestBefore: Boolean = false,
+    onSort: (PantrySort) -> Unit,
+    onGroup: (PantryGrouping) -> Unit,
 ) {
     // A remote change must not move the list under the user's finger (DESIGN 6.4): hold updates while scrolling. The
     // rows are held with the query that picked them and every batch, so all of them change in the same frame.
@@ -631,7 +610,16 @@ private fun PantryList(
         }
     }
 
+    // The first heading has the sort button (DESIGN 20.9). Where the first rows have no heading of their own, the order
+    // they are in is the heading.
+    val sortHeading = @Composable { heading: PantryHeading?, modifier: Modifier ->
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GroupHeading(heading?.text() ?: stringResource(shownQuery.sort.label()), Modifier.weight(1f))
+            SortGroupMenu(shownQuery.sort, shownQuery.grouping, onSort, onGroup)
+        }
+    }
     if (shown.isEmpty()) {
+        sortHeading(null, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
         EmptyState(icon = Icons.Rounded.Search, message = stringResource(R.string.pantry_no_matches))
         return
     }
@@ -655,14 +643,16 @@ private fun PantryList(
             blocks.forEachIndexed { blockIndex, block ->
                 // Groups sit 12 dp apart; a heading carries the gap above its group.
                 val gap = if (blockIndex == 0) 0.dp else BlockGap
-                block.heading?.let { heading ->
+                if (blockIndex == 0 || block.heading != null) {
                     stickyHeader(key = "heading-${block.key}", contentType = "heading") {
                         // On the page's color, so rows scrolling under it don't show through. TalkBack's headings
                         // navigation jumps from group to group (review A11Y-09).
-                        GroupHeading(
-                            heading.text(),
-                            Modifier.fillMaxWidth().background(page).padding(top = gap, bottom = 6.dp),
-                        )
+                        val onPage = Modifier.fillMaxWidth().background(page)
+                        if (blockIndex == 0) {
+                            sortHeading(block.heading, onPage)
+                        } else {
+                            block.heading?.let { GroupHeading(it.text(), onPage.padding(top = gap, bottom = 6.dp)) }
+                        }
                     }
                 }
                 // A scrolled-off slot is reused only for the same kind of row (review PERF-08). The key is the row's
@@ -676,7 +666,7 @@ private fun PantryList(
                     val position = segmentPosition(index, block.lines.size)
                     val top = when {
                         index > 0 -> ListGroupGap
-                        block.heading == null -> gap
+                        block.heading == null && blockIndex > 0 -> gap
                         else -> 0.dp
                     }
                     val rowModifier = Modifier.animateItem().padding(top = top)
@@ -736,6 +726,7 @@ private fun PantryHeading.text(): String = when (this) {
     is PantryHeading.Kind -> stringResource(category.label())
 }
 
+/** One row of filters (DESIGN 20.9). None chosen means everything; a tap on the chosen one clears it. */
 @Composable
 private fun FilterRow(
     selected: PantryFilter,
@@ -755,31 +746,7 @@ private fun FilterRow(
         Modifier.horizontalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val leadFilters = listOf(
-            PantryFilter.NeedsAttention,
-            PantryFilter.All,
-            PantryFilter.AutoRestock,
-        )
-        val locationFilters = listOf(PantryFilter.Fridge, PantryFilter.Freezer, PantryFilter.Pantry, PantryFilter.Other)
-        val tailFilters = listOf(PantryFilter.Expired, PantryFilter.LowStock)
-        leadFilters.forEach { filter ->
-            val isSelected = selectedCustom == null && filter == selected
-            SpoilNotFilterChip(
-                text = stringResource(filter.label()),
-                selected = isSelected,
-                onClick = {
-                    if (filter == PantryFilter.All) {
-                        onSelect(PantryFilter.All)
-                    } else {
-                        onSelect(if (isSelected) PantryFilter.All else filter)
-                    }
-                },
-                modifier = Modifier
-                    .onPlaced { starts[filter.name] = it.positionInParent().x.toInt() }
-                    .testTag("pantry_filter_${filter.name}"),
-            )
-        }
-        locationFilters.forEach { filter ->
+        val chip = @Composable { filter: PantryFilter ->
             val isSelected = selectedCustom == null && filter == selected
             SpoilNotFilterChip(
                 text = stringResource(filter.label()),
@@ -790,6 +757,14 @@ private fun FilterRow(
                     .testTag("pantry_filter_${filter.name}"),
             )
         }
+        listOf(
+            PantryFilter.NeedsAttention,
+            PantryFilter.AutoRestock,
+            PantryFilter.Fridge,
+            PantryFilter.Freezer,
+            PantryFilter.Pantry,
+            PantryFilter.Other,
+        ).forEach { chip(it) }
         customLocations.forEach { loc ->
             val isSelected = selectedCustom == loc
             SpoilNotFilterChip(
@@ -801,22 +776,13 @@ private fun FilterRow(
                     .testTag("pantry_filter_custom_$loc"),
             )
         }
-        tailFilters.forEach { filter ->
-            val isSelected = selectedCustom == null && filter == selected
-            SpoilNotFilterChip(
-                text = stringResource(filter.label()),
-                selected = isSelected,
-                onClick = { onSelect(if (isSelected) PantryFilter.All else filter) },
-                modifier = Modifier
-                    .onPlaced { starts[filter.name] = it.positionInParent().x.toInt() }
-                    .testTag("pantry_filter_${filter.name}"),
-            )
-        }
+        // Home's expired line opens the first of these, so its chip has to be here to clear it.
+        listOf(PantryFilter.Expired, PantryFilter.LowStock).forEach { chip(it) }
     }
 }
 
 private fun PantryFilter.label(): Int = when (this) {
-    PantryFilter.All -> R.string.pantry_filter_all
+    PantryFilter.All -> error("No chip: nothing chosen means everything")
     PantryFilter.Fridge -> R.string.location_fridge
     PantryFilter.Freezer -> R.string.location_freezer
     PantryFilter.Pantry -> R.string.location_pantry
@@ -827,13 +793,10 @@ private fun PantryFilter.label(): Int = when (this) {
     PantryFilter.AutoRestock -> R.string.pantry_filter_auto_restock
 }
 
-/** The place a location filter shows, for its chip's icon. */
-private fun PantryFilter.location() = when (this) {
-    PantryFilter.Fridge -> Location.Fridge
-    PantryFilter.Freezer -> Location.Freezer
-    PantryFilter.Pantry -> Location.Pantry
-    PantryFilter.Other -> Location.Other
-    else -> null
+private fun PantrySort.label(): Int = when (this) {
+    PantrySort.SoonestExpiry -> R.string.sort_soonest
+    PantrySort.Name -> R.string.sort_name
+    PantrySort.RecentlyAdded -> R.string.sort_recent
 }
 
 @Composable
@@ -850,13 +813,7 @@ private fun SortGroupMenu(
         }
         SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
             MenuHeader(R.string.sort_title)
-            listOf(
-                PantrySort.SoonestExpiry to R.string.sort_soonest,
-                PantrySort.Name to R.string.sort_name,
-                PantrySort.RecentlyAdded to R.string.sort_recent,
-            )
-                .forEach { (value, label) -> CheckItem(label, value == sort) { onSort(value) } }
-            HorizontalDivider()
+            PantrySort.entries.forEach { value -> CheckItem(value.label(), value == sort) { onSort(value) } }
             MenuHeader(R.string.group_title)
             listOf(
                 PantryGrouping.None to R.string.group_none,
@@ -917,7 +874,9 @@ private fun EmptyPantry(onAdd: () -> Unit) {
         PrimaryButton(
             stringResource(R.string.action_add_first_item),
             onClick = onAdd,
-            modifier = Modifier.testTag("button_add_first_item").coachMark(TourTarget.AddItem.key),
+            modifier = Modifier.width(
+                IntrinsicSize.Max,
+            ).testTag("button_add_first_item").coachMark(TourTarget.AddItem.key),
         )
     }
 }

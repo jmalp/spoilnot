@@ -3,12 +3,8 @@ package com.parcha.spoilnot.feature.insights.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,37 +31,30 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.motion.Motion
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import kotlin.math.max
 
 /**
- * Chart colors. Thrown away is never told apart by color alone (DESIGN 6.4): it is dashed in the ring and striped
- * and outlined in bars, and every chart has a text legend and a spoken summary.
+ * Chart colors. Thrown away is never told apart by color alone (DESIGN 6.4): its bars are striped and outlined, and
+ * every chart has a text legend and a spoken summary.
  */
 private object ChartColors {
     val used: Color @Composable get() = MaterialTheme.colorScheme.primary
     val thrown: Color @Composable get() = MaterialTheme.colorScheme.tertiary
     val thrownFill: Color @Composable get() = MaterialTheme.colorScheme.tertiaryContainer
-    val track: Color @Composable get() = MaterialTheme.colorScheme.surfaceVariant
 }
 
 /**
@@ -79,87 +67,6 @@ private fun rememberGrow(key: Any): () -> Float {
     val progress = remember(key) { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(key) { progress.animateTo(1f, tween(Motion.CHART_GROW_MS, easing = Motion.Standard)) }
     return remember(progress) { { progress.value } }
-}
-
-/** The colors of a [UsageRing]: the used arc, the dashed thrown-away arc and the track under them. */
-data class UsageRingColors(val used: Color, val thrown: Color, val track: Color) {
-    companion object {
-        /** The chart colors on a surface. */
-        @Composable
-        fun onSurface() = UsageRingColors(ChartColors.used, ChartColors.thrown, ChartColors.track)
-
-        /**
-         * On the `primary` month card of Home and Your kitchen (DESIGN 19.8): used in `primaryContainer`, thrown
-         * away in `onPrimary` dashes, the track `onPrimary` at 24% over `primary`.
-         */
-        @Composable
-        fun onPrimary(): UsageRingColors {
-            val colors = MaterialTheme.colorScheme
-            return UsageRingColors(
-                used = colors.primaryContainer,
-                thrown = colors.onPrimary,
-                track = colors.onPrimary.copy(alpha = 0.24f).compositeOver(colors.primary),
-            )
-        }
-    }
-}
-
-/**
- * The share used this month as a ring: a solid arc for used, a dashed one for thrown away, and [centerText] in the
- * middle. Empty months show only the track. The arcs grow in the draw phase, and the dash pattern is made once per
- * size (review PERF-03).
- */
-@Composable
-fun UsageRing(
-    used: Int,
-    thrown: Int,
-    centerText: String,
-    description: String,
-    modifier: Modifier = Modifier,
-    size: Dp = 160.dp,
-    centerStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineMedium,
-    colors: UsageRingColors = UsageRingColors.onSurface(),
-) {
-    val grow = rememberGrow(used to thrown)
-    Box(
-        modifier
-            .size(size)
-            .clearAndSetSemantics { contentDescription = description }
-            .drawWithCache {
-                val stroke = this.size.minDimension * 0.12f
-                val inset = stroke / 2
-                val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
-                val topLeft = Offset(inset, inset)
-                val track = Stroke(stroke)
-                val solid = Stroke(stroke, cap = StrokeCap.Butt)
-                val dash = stroke * 0.6f
-                val dashed = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash / 2)))
-                val total = used + thrown
-                onDrawBehind {
-                    drawArc(colors.track, 0f, 360f, false, topLeft, arcSize, style = track)
-                    if (total > 0) {
-                        val g = grow()
-                        val usedSweep = 360f * used / total * g
-                        drawArc(colors.used, -90f, usedSweep, false, topLeft, arcSize, style = solid)
-                        if (thrown > 0) {
-                            val thrownSweep = 360f * thrown / total * g
-                            drawArc(
-                                colors.thrown,
-                                -90f + usedSweep,
-                                thrownSweep,
-                                false,
-                                topLeft,
-                                arcSize,
-                                style = dashed,
-                            )
-                        }
-                    }
-                }
-            },
-        Alignment.Center,
-    ) {
-        if (centerText.isNotEmpty()) Text(centerText, style = centerStyle, textAlign = TextAlign.Center)
-    }
 }
 
 /** One month in [MonthBars]; [description] is what TalkBack reads for it. */
@@ -317,35 +224,6 @@ fun LegendItem(text: String, thrown: Boolean, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Swatch(thrown)
         Text(text, style = SpoilNotText.RowSupporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/**
- * The month card's legend on `primary` (Home and Your kitchen, DESIGN 19.8): "Used 3" with a solid `primaryContainer`
- * swatch and "Thrown away 1" with an outlined one, so the two differ by more than color.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun OnPrimaryLegend(used: Int, thrown: Int, modifier: Modifier = Modifier) {
-    FlowRow(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        OnPrimaryLegendEntry(stringResource(R.string.insights_legend_used) + " " + used) {
-            Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(4.dp)))
-        }
-        OnPrimaryLegendEntry(stringResource(R.string.insights_legend_thrown) + " " + thrown) {
-            Box(Modifier.size(12.dp).border(2.dp, LocalContentColor.current, RoundedCornerShape(4.dp)))
-        }
-    }
-}
-
-@Composable
-private fun OnPrimaryLegendEntry(text: String, swatch: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        swatch()
-        Text(text, style = SpoilNotText.RowSupporting)
     }
 }
 

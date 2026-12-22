@@ -33,7 +33,8 @@ import {
 import { EmptyBatchCleanups } from './cleanups';
 import { NameCase } from './nameCase';
 import { autoExpiryForMove } from './autoExpiry';
-import { NameKey, ShelfLife } from './rules';
+import { Expiry, NameKey, ShelfLife } from './rules';
+import { NeedsAttention } from './items';
 
 /** What a person enters in the Add item sheet. */
 export type StockDraft = {
@@ -331,13 +332,40 @@ export class PantryService {
    * today (when already expired) or from its current expiry date (when still in the future). Returns Undo.
    */
   async snooze(householdId: string, actor: Actor, batch: StockBatch, days = 3): Promise<Undo> {
+    return this.snoozeEach(householdId, actor, [batch], days);
+  }
+
+  /**
+   * Still good for several batches in one write: those that need attention, as on a row; the others keep their dates.
+   * Null when none does. The Undo has one change for each batch extended.
+   */
+  async snoozeAll(householdId: string, actor: Actor, batches: StockBatch[], days = 3): Promise<Undo | null> {
     const today = this.today();
-    const base = batch.expiryDate && batch.expiryDate >= today ? batch.expiryDate : today;
-    const next = addDays(base, days);
-    const before = batchEditOf(batch);
-    const after: BatchEdit = { ...before, expiryDate: next };
-    await this.write(householdId, actor, [{ type: 'pantry.updateBatch', batchId: batch.id, before, after }]);
-    return undoOf({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
+    const due = batches.filter((b) => NeedsAttention.includes(Expiry.of(b.expiryDate, today)));
+    return due.length === 0 ? null : this.snoozeEach(householdId, actor, due, days);
+  }
+
+  private async snoozeEach(householdId: string, actor: Actor, batches: StockBatch[], days: number): Promise<Undo> {
+    const today = this.today();
+    const edits = batches.map((batch) => {
+      const base = batch.expiryDate && batch.expiryDate >= today ? batch.expiryDate : today;
+      const before = batchEditOf(batch);
+      const after: BatchEdit = { ...before, expiryDate: addDays(base, days) };
+      return { batchId: batch.id, before, after };
+    });
+    await this.write(
+      householdId,
+      actor,
+      edits.map((e) => ({ type: 'pantry.updateBatch', ...e })),
+    );
+    return undoOf(
+      ...edits.map((e) => ({
+        type: 'pantry.updateBatch' as const,
+        batchId: e.batchId,
+        before: e.after,
+        after: e.before,
+      })),
+    );
   }
 
   /**

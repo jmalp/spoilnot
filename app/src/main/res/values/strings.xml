@@ -283,6 +283,10 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
+    <plurals name="undo_still_good_bulk">
+        <item quantity="one">Extended %1$d item by 3 days</item>
+        <item quantity="other">Extended %1$d items by 3 days</item>
+    </plurals>
     <plurals name="undo_used_up_bulk">
         <item quantity="one">Used up %1$d item</item>
         <item quantity="other">Used up %1$d items</item>
@@ -618,20 +622,18 @@
 
     <!-- Home and activity (DESIGN 5.6) -->
     <string name="home_attention">Needs attention</string>
+    <!-- Needs attention's button; screen readers hear home_see_all. -->
+    <string name="home_see_all_count">See all %1$d</string>
+    <string name="home_used_up_item">Used up: %1$s</string>
+    <string name="home_tonight_cooked">Tonight\'s dinner is cooked</string>
+    <string name="home_tonight_none">Nothing planned tonight</string>
+    <string name="home_tonight_none_body">Plan dinner around what\'s expiring.</string>
+    <string name="home_used_title">Used before expiring</string>
+    <string name="home_used_counts" tools:ignore="PluralsCandidate">Used %1$d · Thrown away %2$d</string>
+    <string name="home_running_low_names">Running low: %1$s</string>
     <string name="home_attention_none">Nothing expires in the next 3 days.</string>
     <string name="home_attention_start">Add food with its date, and what to use first shows here.</string>
-    <plurals name="home_attention_expired">
-        <item quantity="one">%d expired item to throw away or check</item>
-        <item quantity="other">%d expired items to throw away or check</item>
-    </plurals>
-    <string name="home_grocery_list">Grocery list</string>
-    <string name="home_grocery_empty">Nothing to buy right now.</string>
-    <plurals name="home_grocery_count">
-        <item quantity="one">%d item to buy</item>
-        <item quantity="other">%d items to buy</item>
-    </plurals>
     <string name="home_open_list">Open list</string>
-    <string name="home_running_low">Running low</string>
     <plurals name="home_running_low_more">
         <item quantity="one">and %d more</item>
         <item quantity="other">and %d more</item>
@@ -642,7 +644,6 @@
         <item quantity="other">See all %d in Pantry</item>
     </plurals>
     <string name="home_open_pantry">Open in Pantry</string>
-    <string name="home_use_it_up">Use it up</string>
     <plurals name="pantry_expired_count">
         <item quantity="one">%d expired item</item>
         <item quantity="other">%d expired items</item>
@@ -861,8 +862,6 @@
     <string name="plan_move_day">Day</string>
     <string name="plan_move_slot">Meal</string>
     <string name="plan_moved">Moved %1$s</string>
-    <string name="home_today">Today</string>
-    <string name="home_today_open">Open plan</string>
     <!-- Screen readers and large text (after v1, review A11Y-04 to A11Y-11). -->
     <string name="home_today_meal_description">%1$s: %2$s</string>
     <string name="home_today_cooking">cooking: %1$s</string>
@@ -936,7 +935,6 @@
 
     <string name="plan_shop_days_label">Days to shop for</string>
     <string name="plan_shop_no_days">Select at least one day above.</string>
-    <string name="home_thaw_title">Thaw for tomorrow</string>
     <string name="home_thaw_hint">Thaw %1$s for tomorrow\'s %2$s</string>
     <string name="home_thaw_move_fridge">Move to Fridge</string>
     <string name="home_thaw_moved">Moved %1$s to Fridge</string>
@@ -1006,9 +1004,6 @@
     <string name="insights_top_rescued_help">Used up within 3 days of expiring</string>
 
     <!-- Tactile Expressive redesign, Store Geofence In-Store Mode & Smart Automations -->
-    <string name="home_kitchen_used_before_expiring">Your kitchen · Used before expiring</string>
-    <string name="home_auto_store_badge">Auto-Store</string>
-    <string name="home_auto_store_armed">Geofence armed for %1$s</string>
     <string name="home_thaw_moved_auto">Moved %1$s to Fridge · Expiry set to +3 days</string>
 
     <string name="pantry_filter_auto_restock">Auto-restock</string>
@@ -1091,18 +1086,13 @@
     <string name="notif_action_move_fridge">Move to Fridge</string>
 
     <!-- Tactile Expressive full UI visual overhaul -->
-    <string name="home_kitchen_insights_link">Insights →</string>
     <string name="home_tonight_dinner">Tonight · Dinner</string>
     <string name="home_today_featured">Today · %1$s</string>
     <string name="home_cook_now">Cook now</string>
     <string name="home_view_recipe">View recipe</string>
     <string name="home_quick_jump_placeholder">Jump to item, recipe, or action…</string>
     <string name="home_rescued_badge">%1$d%% rescued</string>
-    <string name="home_see_all_short">See all →</string>
-    <string name="home_attention_snooze_short">+3d</string>
-    <string name="home_attention_throw_short">Throw</string>
     <string name="home_rescue_recipes_title">Rescue recipes</string>
-    <string name="home_browse_recipes">Browse all →</string>
     <string name="rail_expand">Expand navigation</string>
     <string name="rail_collapse">Compact navigation</string>
     <string name="rail_your_kitchen">Your Kitchen</string>
@@ -1117,7 +1107,6 @@
     <string name="plan_templates_card_sub">Apply a saved week or copy a previous week</string>
     <string name="plan_browse_short">Browse</string>
     <string name="pantry_select">Select</string>
-    <string name="pantry_done">Done</string>
     <string name="pantry_eyebrow_auto">%1$s · %2$d auto-restock</string>
     <string name="grocery_geofence_armed">Geofence armed · %1$s</string>
     <string name="grocery_geofence_off">Geofence off · %1$s</string>
@@ -1136,19 +1125,10 @@
     <string name="voice_quick_add">Voice quick-add</string>
     <string name="voice_not_supported">Voice input is not available on this device</string>
     <string name="voice_listening">Listening…</string>
-    <string name="home_bell_preview">Quick actions</string>
-    <string name="home_bell_digest_title">Spoil Not · Morning Digest</string>
-    <string name="home_bell_digest_empty">All caught up — nothing urgent in your kitchen today.</string>
-    <string name="home_used_up_restock">Used up + Restock</string>
-    <string name="home_auto_restock_store">Auto → %1$s</string>
-    <string name="home_tonight_thaw_pill">Thaw %1$s</string>
-    <string name="home_tonight_thawing">Thawing (+3d auto)</string>
     <string name="home_tonight_stocked">%1$d/%2$d stocked</string>
     <string name="home_tonight_uses">Uses %1$s</string>
     <string name="home_groceries_compact_title">Groceries · %1$d to buy</string>
     <string name="home_groceries_compact_empty">Groceries · All caught up</string>
-    <string name="home_groceries_tap_hint">Tap to open shopping list</string>
-    <string name="pantry_filter_all">All</string>
     <string name="pantry_badge_quiet">Quiet</string>
     <string name="pantry_bulk_freeze_short">Freeze (+90d)</string>
     <string name="plan_nothing_planned">Nothing planned</string>

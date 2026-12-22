@@ -110,6 +110,9 @@ fun listBottomPadding(): Dp = LocalListBottomPadding.current
  * while content is [scrolled] under it. The main action is a [floatingActionButton] or a [fabMenu] (a [FabMenu]). Only
  * a wide window, where the rail has Settings, shows the [eyebrow] line above the title and [titleContent] in its
  * place (DESIGN 20.19).
+ *
+ * While items are selected pass [onClearSelection]: the header then starts with an X that calls it, the [title] says
+ * how many, and the button that opens Settings makes room (DESIGN 20.9).
  */
 @Composable
 fun TabScaffold(
@@ -125,6 +128,7 @@ fun TabScaffold(
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
+    onClearSelection: (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // The floating button grows with the text; lists leave room for what it measures (review UX-14).
@@ -163,6 +167,7 @@ fun TabScaffold(
                             subtitle = subtitle,
                             eyebrow = eyebrow,
                             titleContent = titleContent,
+                            onClearSelection = onClearSelection,
                             modifier = Modifier.widthIn(max = MaxExpandedContentWidth),
                         ) {
                             actions()
@@ -172,6 +177,7 @@ fun TabScaffold(
                     ScreenHeader(
                         title = title,
                         subtitle = subtitle,
+                        onClearSelection = onClearSelection,
                         modifier = Modifier
                             .background(headerColor)
                             .windowInsetsPadding(
@@ -179,7 +185,7 @@ fun TabScaffold(
                             ),
                     ) {
                         actions()
-                        SettingsButton(onOpenSettings)
+                        if (onClearSelection == null) SettingsButton(onOpenSettings)
                     }
                 }
             },

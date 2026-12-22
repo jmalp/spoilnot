@@ -29,6 +29,7 @@ export function TabScaffold({
   innerScroll = false,
   wide = false,
   aside,
+  onClearSelection,
   testId,
   children,
 }: {
@@ -49,6 +50,11 @@ export function TabScaffold({
   wide?: boolean;
   /** In a wide window, a pane beside the content under the same header (Pantry's Edit item; DESIGN 18.9). */
   aside?: ReactNode;
+  /**
+   * While items are selected: the header starts with an X that calls it, the title says how many, and the Settings
+   * button makes room (DESIGN 20.9).
+   */
+  onClearSelection?: () => void;
   testId?: string;
   children: ReactNode;
 }) {
@@ -71,6 +77,16 @@ export function TabScaffold({
       onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
     >
       <header className={`sn-screen-header ${scrolled ? 'sn-screen-header--scrolled' : ''}`}>
+        {onClearSelection && (
+          <span className="sn-screen-header__clear">
+            <IconButton
+              icon="round/close"
+              label={str('action_clear_selection')}
+              data-testid="selection_clear"
+              onClick={onClearSelection}
+            />
+          </span>
+        )}
         <div className="sn-screen-header__titles">
           {wideWindow && eyebrow && (
             <p className="t-screen-eyebrow c-on-surface-variant sn-screen-header__eyebrow" data-testid="screen_eyebrow">
@@ -89,7 +105,7 @@ export function TabScaffold({
         </div>
         <div className="sn-screen-header__actions">
           {actions}
-          {!wideWindow && <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />}
+          {!wideWindow && !onClearSelection && <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />}
         </div>
       </header>
       {/* Keep one stable wrapper div around <main> so toggling [aside] across 840 px never remounts screen children. */}

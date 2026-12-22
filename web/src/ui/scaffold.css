@@ -40,6 +40,14 @@
   background: var(--sn-surface-page);
   color: var(--md-sys-color-on-surface);
 }
+/* The X while items are selected, 14 px from the edge, 8 px before the count. */
+.sn-screen-header:has(> .sn-screen-header__clear) {
+  align-items: center;
+}
+.sn-screen-header__clear {
+  flex: none;
+  margin: 0 8px 0 -6px;
+}
 .sn-screen-header__titles {
   flex: 1;
   min-width: 0;

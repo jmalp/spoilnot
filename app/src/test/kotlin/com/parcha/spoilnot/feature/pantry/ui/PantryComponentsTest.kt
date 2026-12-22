@@ -2,9 +2,11 @@ package com.parcha.spoilnot.feature.pantry.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
 import com.parcha.spoilnot.feature.pantry.domain.Category
@@ -179,6 +182,29 @@ class PantryComponentsTest {
             compose.onNodeWithText(entry).performClick()
         }
         assertEquals(listOf("minus", "plus", "used", "throw", "move"), calls)
+    }
+
+    /** Item notes aren't shown anywhere (DESIGN 20.9). */
+    @Test
+    fun aRowDoesNotShowItsNote() {
+        val item = items(listOf(product("milk")), listOf(batch("m1", "milk").copy(note = "Top shelf"))).single()
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) { PantryItemRow(item, TODAY, noActions, {}) }
+        }
+        compose.onNodeWithText("Top shelf", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theAmountIsPlainTextWithAFullTargetAndOpensTheStepper() {
+        val item = items(listOf(product("milk")), listOf(batch("m1", "milk", quantity = 2.0))).single()
+        var asked: String? = null
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                PantryItemRow(item, TODAY, noActions, {}, onToggleQty = { asked = it })
+            }
+        }
+        compose.onNodeWithTag("qty_pill_m1").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals("m1", asked)
     }
 
     @Test

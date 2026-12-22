@@ -461,7 +461,7 @@ test('the main actions sit in headers: Add item beside Sort, Add to pantry besid
         (b) => b.getAttribute('data-testid') ?? b.getAttribute('aria-label'),
       ),
     ),
-  ).toEqual(['button_select_items', 'Sort and group', 'button_add_item']);
+  ).toEqual(['button_select_items', 'button_add_item']);
   await page.getByTestId('button_add_item').click();
   await expect(page.getByTestId('sheet_add_item')).toBeVisible();
   await page.keyboard.press('Escape');

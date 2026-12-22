@@ -82,12 +82,19 @@ test('the list, filters and search, as on Android', async ({ page }) => {
   // without the two groups.
   await page.getByTestId('pantry_filter_needsAttention').click();
   await expect(rows(page)).toHaveText([/Soup/, /Milk/]);
-  await expect(groups.getByRole('heading')).toHaveCount(0);
-  await page.getByTestId('pantry_filter_needsAttention').click(); // the chosen filter again: everything
+  await expect(groups.getByRole('heading')).toHaveText(['Soonest expiry']);
+  // Nothing chosen means everything (DESIGN 20.9): no All, and the chosen filter again clears it.
+  await expect(page.getByTestId('pantry_filter_all')).toHaveCount(0);
+  await expect(page.getByTestId('pantry_filter_needsAttention')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('pantry_filter_needsAttention').click();
+  await expect(page.getByTestId('pantry_filter_needsAttention')).toHaveAttribute('aria-pressed', 'false');
   await expect(rows(page)).toHaveCount(5);
 
   await page.getByRole('searchbox').fill('YOG');
   await expect(rows(page)).toHaveText([/Yogurt/]);
+  await page.getByRole('searchbox').fill('nothing like it');
+  await expect(page.getByText('Nothing matches.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sort and group' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Sort and group' }).click();
@@ -195,6 +202,59 @@ test('swipe to use up and Undo; throw away with a reason; mark some opened; anot
   await expect(page.getByTestId('pantry_item_rice')).not.toHaveAttribute('data-remote', 'true', { timeout: 4000 });
 });
 
+test('selecting items: the count, the floating toolbar, and one Undo for each action', async ({ page }) => {
+  await pantryWithItems(page);
+  const row = (id: string) => page.getByTestId(`pantry_item_${id}`);
+  const start = async (id: string) => {
+    await page.getByTestId(`menu_${id}`).click();
+    await page.getByRole('menuitem', { name: 'Select' }).click();
+  };
+  const said = (text: string) => page.getByRole('status').filter({ hasText: text });
+  // A phone has no Select button: a long press or the row's menu starts it (DESIGN 20.19).
+  await expect(page.getByTestId('button_select_items')).toHaveCount(0);
+  await start('yogurt');
+  await expect(page.getByRole('heading', { name: '1 selected' })).toBeVisible();
+  await expect(page.getByRole('navigation')).toBeHidden();
+  await expect(page.getByTestId('fab_add_item')).toHaveCount(0);
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  // Still good is for food that needs attention, as on a row.
+  await expect(page.getByTestId('bulk_still_good')).toBeDisabled();
+  await row('milk').getByRole('button').click();
+  await expect(row('milk').getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('rice').getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('heading', { name: '2 selected' })).toBeVisible();
+
+  // Only Milk needs attention, so only its date moves.
+  const yogurtLine = (await row('yogurt').locator('.sn-pantry-row__second').textContent())!;
+  await page.getByTestId('bulk_still_good').click();
+  await expect(said('Extended 1 item by 3 days')).toBeVisible();
+  await expect(row('milk')).toContainText('4 days');
+  await expect(row('yogurt').locator('.sn-pantry-row__second')).toHaveText(yogurtLine);
+  await expect(page.getByRole('heading', { name: 'Pantry', exact: true, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(row('milk')).toContainText('Tomorrow');
+
+  await start('milk');
+  await row('yogurt').getByRole('button').click();
+  await page.getByTestId('bulk_used_up').click();
+  await expect(said('Used up 2 items')).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows(page)).toHaveCount(5);
+
+  // The last row scrolls clear of the toolbar, above an iPhone's home indicator too.
+  await page.addStyleTag({ content: ':root { --sn-safe-bottom: 34px !important; }' });
+  await page.setViewportSize({ width: 393, height: 500 });
+  await start('milk');
+  await page.getByTestId('pantry_list').evaluate((list) => list.scrollTo(0, list.scrollHeight));
+  const last = (await rows(page).last().boundingBox())!;
+  const toolbar = (await page.getByTestId('pantry_selection_bar').boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(toolbar.y);
+  await page.getByTestId('selection_clear').click();
+  await expect(page.getByTestId('pantry_selection_bar')).toHaveCount(0);
+  await expect(page.getByRole('navigation')).toBeVisible();
+});
+
 test('three expired purchases fold into a header', async ({ page }) => {
   const email = uniqueEmail('Sam');
   const household = uniqueHouseholdName('Expired');
@@ -249,7 +309,9 @@ test('a new filter starts the list at the top, also when the default view has no
   await expect(rows(page).first()).toBeInViewport();
 });
 
-test('freeze split with undo, use some, used up & add to list, and optional note', async ({ page }) => {
+test('freeze split with undo, use some, used up & add to list, and an optional note that stays off the row', async ({
+  page,
+}) => {
   const email = uniqueEmail('Sam');
   const household = uniqueHouseholdName('Batch5');
   await openApp(page);
@@ -290,12 +352,13 @@ test('freeze split with undo, use some, used up & add to list, and optional note
   await page.getByRole('navigation').getByRole('button', { name: 'Shop' }).click();
   await expect(page.getByTestId('grocery_list').getByText('Milk')).toBeVisible();
 
-  // Add item with collapsed optional note and verify it appears on the row.
+  // Add item with its optional note, which rows no longer show (DESIGN 20.9).
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
   await page.getByTestId('fab_add_item').click();
   await page.getByTestId('field_name').fill('Pasta');
   await page.getByTestId('button_add_note').click();
   await page.getByTestId('field_note').fill('Top shelf');
   await page.getByTestId('button_save_item').click();
-  await expect(rows(page).filter({ hasText: 'Pasta' })).toContainText('Top shelf');
+  await expect(rows(page).filter({ hasText: 'Pasta' })).toBeVisible();
+  await expect(page.getByText('Top shelf')).toHaveCount(0);
 });

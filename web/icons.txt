@@ -37,6 +37,7 @@ round/cloud_off
 round/error_outline
 round/person
 round/warning_amber
+round/restaurant
 round/restaurant_menu
 
 # Pantry (W2): status chips, locations, row actions
@@ -47,6 +48,8 @@ round/schedule
 round/remove
 round/remove_circle_outline
 round/done
+round/donut_large
+round/checklist
 outlined/ac_unit
 outlined/inventory_2
 outlined/place

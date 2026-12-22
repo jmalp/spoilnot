@@ -120,19 +120,18 @@ test('at the largest text size what sits beside a name goes under it, and nothin
     expect(fits, `${name} on one line, whole`).toBe(true);
   }
 
-  // Home: the status words under the name, inside the card (DESIGN 19.6); Running low's badge under the name; Review
-  // under its sentence.
+  // Home: See all and the expired row's Review under their names, inside the card (DESIGN 20.8); a join request's
+  // Review under its sentence.
   const attention = page.getByTestId('card_home_attention');
   const chips = page.getByTestId('home_attention_row').filter({ hasText: 'Tortilla chips' });
-  await expectBelow(chips.getByTestId('home_attention_status'), chips.locator('.sn-home-row__name'));
-  await expectInside(chips.getByTestId('home_attention_status'), attention);
-  const low = page.getByTestId('home_low_row').first();
-  await expectBelow(low.locator('.sn-badge'), low.locator('.sn-home-row__name'));
+  await expectBelow(chips.locator('.sn-pantry-row__second'), chips.locator('.sn-home-row__name'));
+  await expectInside(chips.locator('.sn-pantry-row__second'), attention);
+  await expectInside(chips.getByRole('button', { name: 'Used up: Tortilla chips' }), attention);
   const join = page.getByTestId('card_home_join_requests');
   await expectBelow(join.getByRole('button', { name: 'Review' }), join.locator('.sn-home-join__text'));
   await expectInside(join.getByRole('button', { name: 'Review' }), join);
-  // The section's link keeps its words whole beside the larger heading, going under it when it must (DESIGN 20.2).
-  const seeAll = page.locator('.sn-attention-section__see-all').first();
+  // The card's link keeps its words whole beside the larger heading, going under it when it must (DESIGN 20.2).
+  const seeAll = page.getByTestId('home_see_all');
   const oneLine = await seeAll.evaluate(
     (el) => el.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(el).lineHeight),
   );
@@ -195,14 +194,17 @@ test('VoiceOver reads rows as one sentence, with the right roles, states and hea
 
   // Home: one stop per row and per meal; the settings badge's number isn't read twice.
   await expect(page.getByTestId('home_attention_row').filter({ hasText: 'Milk' })).toMatchAriaSnapshot(
-    '- button "Milk, Expires in 2 days"',
+    `
+    - button "Milk, 2 pieces, Expires in 2 days, Fridge"
+    - 'button "Used up: Milk"'
+    `,
   );
-  await expect(page.getByTestId('home_low_row').filter({ hasText: 'Olive oil' })).toMatchAriaSnapshot(
-    '- text: Olive oil, Out',
-  );
-  await expect(page.getByTestId('home_today_meal')).toMatchAriaSnapshot(
-    '- \'button "Breakfast: Pancakes, cooking: You"\'',
-  );
+  await expect(page.getByTestId('card_home_groceries').getByRole('button')).toContainText('Running low: Olive oil');
+  await expect(page.getByTestId('card_home_today')).toMatchAriaSnapshot(`
+    - heading "Today · Breakfast" [level=2]
+    - text: "cooking: You"
+    - button "Pancakes"
+  `);
   await expect(page.getByRole('button', { name: 'Open settings, 1 join request waiting', exact: true })).toBeVisible();
 
   // Pantry's date tiles are one choice of four (its group headings are checked in pantry.spec.ts).

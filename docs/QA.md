@@ -36,10 +36,10 @@ its Home Screen, and three accounts are ready.
    change servings, start Cook mode (screen stays on), add ingredients to the grocery list ("Probably in pantry"
    items start unchecked).
 6. Home: Needs attention, Grocery list (with what is running low) and Recent activity match what you just did; each
-   card's button switches to the right tab with the right filter.
+   card opens the right tab with the right filter.
 7. Open Settings on one tab, switch to another tab and back: Settings is closed.
 8. Insights: use up one item and throw away another (Spoiled). On both phones, Home > Your kitchen this month shows
-   "1 used · 1 thrown away" and a 50% ring with a dashed part. Undo the throw-away: it shows "1 used · 0 thrown
+   "1 used · 1 thrown away" and 50%. Undo the throw-away: it shows "1 used · 0 thrown
    away". See insights: the bars, streak and reasons match, and TalkBack reads each chart's summary.
 9. Settings > Appearance > Colors: pick each preset in light and dark. The whole app changes at once, expiry chips keep
    their colors, text stays readable, and TalkBack reads each swatch as a selected or unselected radio button with its
@@ -83,7 +83,7 @@ its Home Screen, and three accounts are ready.
     200% text the card stays readable and its buttons wrap. Restart the app: no tour. Settings > Take the app tour:
     it starts again; Skip tour ends it at any step. Open Settings from Home and take the tour: Start the tour closes
     Settings and highlights Home's first card.
-21. Polish 1: each tab's title is one compact bar. Pantry rows show one status chip and "× 3" (nothing for one). With
+21. Polish 1: each tab's title is one compact bar. Pantry rows show one status chip and "× 3" ("× 1" for one). With
     three or more expired items, the list starts with "N expired items": Show lists them. Add item: the quantity stepper sits beside the unit, the date chips wrap, the four locations are tiles
     on one line (two lines at 200% text). "Bag 2" sorts before "Bag 10". The tour highlight has no light corners.
 22. Polish 2: recipes without photos show a colored initial and line up; an empty recipe box offers Paste a link,
@@ -776,6 +776,26 @@ its Home Screen, and three accounts are ready.
 94. The redesign, group 1 on the iPhone (web, after v1, 2026-12-22, DESIGN 20.6, 20.7): flow 93 in the Home Screen app
     on an iPhone, with VoiceOver instead of TalkBack, and × or a tap elsewhere to close a menu. Recipes' + has *Paste
     recipe text or JSON-LD* and *Create manually*. On a computer (flow 87) nothing has moved; the rail says *Shop*.
+95. The redesign, group 2: Home and the Pantry list (Android, after v1, 2026-12-22, DESIGN 20.8, 20.9): where a flow
+    above describes Home's cards or Pantry's rows, filters or selection another way, this one counts.
+    - **Home:** with two items expiring and two expired, Needs attention shows the two most urgent, each with one check
+      button (Used up, with Undo), then "2 expired items · Review", which opens Pantry on Expired. *See all 4* opens
+      Needs attention. A tap on a row edits it. With nothing expiring: "Nothing expires in the next 3 days."
+    - **Tonight:** plan a dinner for today: its cooks, its name, *Cook now* and *View recipe*. Mark it cooked:
+      "Tonight's dinner is cooked". With no dinner: "Nothing planned tonight" and *Plan*.
+    - **The rest of Home:** *Used before expiring* opens Your kitchen, up to two rescue recipes open their recipe, the
+      Groceries row says how many to buy and what runs low, and Recent activity has three lines.
+    - **Pantry:** one row of filters without *All*, ending in Expired and Low stock; tapping the chosen one clears it.
+      The sort button is in the first heading, and with a filter that heading is the sort's name. Tap an amount: − and
+      + open around it. An item's note doesn't show. ⋮: every action has an icon, and Throw away is red.
+    - **Selecting:** hold a row: its tile becomes a check, the title says "1 selected" and × ends it. Select two and try
+      each button of the toolbar: each has one Undo for both. Still good is off when none of them needs attention.
+      TalkBack says which rows are selected.
+    - **Reach:** at 1× and 2× text the last row of both screens scrolls clear of the floating button.
+96. The redesign, group 2 on the iPhone (web, after v1, 2026-12-22, DESIGN 18.9, 20.8, 20.9): flow 95 in the Home Screen
+    app on an iPhone, with VoiceOver instead of TalkBack. On a computer (flow 87): Home's cards are in two columns, and
+    the Groceries card still checks items off and adds one. *Select* in Pantry's header starts selecting; the toolbar
+    floats over the list and × beside "2 selected" ends it.
 
 ## 3. Conditions
 

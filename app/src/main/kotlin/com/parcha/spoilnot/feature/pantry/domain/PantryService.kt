@@ -225,14 +225,28 @@ class PantryService @Inject constructor(
      * Quick snooze ("Still good (+3 days)"): extends an expired or soon-expiring batch's expiry date by [days] from
      * today (when already expired) or from its current expiry date (when still in the future). Returns Undo.
      */
-    suspend fun snooze(householdId: String, actor: Actor, batch: StockBatch, days: Long = 3L): Undo {
+    suspend fun snooze(householdId: String, actor: Actor, batch: StockBatch, days: Long = 3L): Undo =
+        snoozeEach(householdId, actor, listOf(batch), days)
+
+    /**
+     * Still good for several batches in one write: those that need attention, as on a row; the others keep their
+     * dates. Null when none does. The Undo has one change for each batch extended.
+     */
+    suspend fun snoozeAll(householdId: String, actor: Actor, batches: List<StockBatch>, days: Long = 3L): Undo? {
         val today = today()
-        val base = batch.expiryDate?.takeIf { !it.isBefore(today) } ?: today
-        val next = base.plusDays(days)
-        val before = BatchEdit.of(batch)
-        val after = before.copy(expiryDate = next)
-        writer.apply(householdId, actor, listOf(PantryChange.UpdateBatch(batch.id, before, after)))
-        return Undo(listOf(PantryChange.UpdateBatch(batch.id, after, before)))
+        val due = batches.filter { NeedsAttention.includes(ExpiryStatus.of(it.expiryDate, today)) }
+        return if (due.isEmpty()) null else snoozeEach(householdId, actor, due, days)
+    }
+
+    private suspend fun snoozeEach(householdId: String, actor: Actor, batches: List<StockBatch>, days: Long): Undo {
+        val today = today()
+        val changes = batches.map { batch ->
+            val base = batch.expiryDate?.takeIf { !it.isBefore(today) } ?: today
+            val before = BatchEdit.of(batch)
+            PantryChange.UpdateBatch(batch.id, before, before.copy(expiryDate = base.plusDays(days)))
+        }
+        writer.apply(householdId, actor, changes)
+        return Undo(changes.map { it.copy(before = it.after, after = it.before) })
     }
 
     /**

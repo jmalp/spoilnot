@@ -1,12 +1,11 @@
-/* Home in Tactile Expressive M3E (spoilnot-tactile-mobile & spoilnot-tactile-web). */
+/* Home (DESIGN 20.8), measured like the app's feature/home/ui. */
 .sn-home {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 8px 16px max(20px, var(--sn-fab-space, 0px));
 }
-.sn-home h2,
-.sn-home h3 {
+.sn-home h2 {
   margin: 0;
 }
 /* Desktop Home header: Cmd+K Quick Jump search pill + % rescued trophy pill. */
@@ -56,483 +55,35 @@
   white-space: nowrap;
   cursor: pointer;
 }
-/* Clean section headers on the page (Needs attention, Rescue recipes). */
-.sn-attention-section,
-.sn-rescue-section {
+
+/* A card in one color of the theme (ColorCard in the app). */
+.sn-home-color {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-/* At large text sizes the link goes under its heading instead of shrinking to a letter a line beside it. */
-.sn-attention-section__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 8px;
-  padding: 0 4px;
-}
-.sn-attention-section__title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.sn-attention-section__see-all {
-  flex: none;
-  max-width: 100%;
-  margin-left: auto;
-  padding-inline: 8px;
-  min-height: 48px;
-}
-.sn-home-row__name-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.sn-home-row__title-line {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-.sn-home-row__auto-icon {
-  display: inline-flex;
-  flex: none;
-}
-.sn-home-row__meta {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Mobile Home header circular Bell button & Morning Digest quick-actions card. */
-.sn-home-bell-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-primary);
-  cursor: pointer;
-}
-.sn-digest-preview {
-  margin: 4px 16px 6px;
-  padding: 12px 14px;
+  padding: 12px 20px;
   border-radius: 28px;
-  background: var(--sn-surface-row);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.16);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
-.sn-digest-preview__top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.sn-digest-preview__badge {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  font-weight: 900;
-  font-size: var(--sp-13);
-  flex: none;
-}
-.sn-digest-preview__text {
-  flex: 1;
-  min-width: 0;
-}
-.sn-digest-preview__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.sn-digest-preview__thaw {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
-}
-.sn-today-hero--compact {
-  padding: 16px;
-  gap: 10px;
-}
-.sn-today-hero__meta {
-  opacity: 0.88;
-  font-weight: 600;
-  margin-top: 2px;
-}
-/* Compact 1-row Home Grocery preview card on mobile (spoilnot-tactile-mobile). */
-.sn-home-grocery-compact {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.sn-home-grocery-compact__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 14px;
-  border: none;
-  background: transparent;
-  color: var(--md-sys-color-on-surface);
-  text-align: start;
-  cursor: pointer;
-}
-.sn-home-grocery-compact__pin {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-primary);
-  flex: none;
-}
-.sn-home-grocery-compact__text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.sn-home-grocery-compact__head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.sn-home-grocery-compact__sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sn-home-low--compact {
-  padding: 0 14px 12px;
-  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
-  padding-top: 10px;
-}
-.sn-home-grocery-compact__start {
-  padding: 0 14px 14px;
-}
-/* Mobile Needs attention tap-to-expand inline action tray. */
-.sn-home-attention-expanded {
-  display: flex;
-  flex-direction: column;
-}
-.sn-home-attention-tray {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px 10px 12px;
-}
-.sn-home-tray-btn {
-  min-height: 36px;
-  padding: 6px 14px;
-  border: none;
-  border-radius: 999px;
-  font-size: var(--sp-13);
-  font-weight: 800;
-  cursor: pointer;
-}
-.sn-home-tray-btn--primary {
-  flex: 1;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
-.sn-home-tray-btn--tonal {
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-}
-.sn-home-tray-btn--danger {
-  background: color-mix(in srgb, var(--sn-status-expired) 14%, var(--sn-surface-row));
-  color: var(--sn-status-expired);
-}
-/* Desktop Needs attention always-visible inline action pills. */
-.sn-home-attention-wrap--inline {
-  padding-right: 6px;
-  gap: 6px;
-}
-.sn-home-inline-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.sn-home-inline-pill {
-  min-height: 34px;
-  padding: 4px 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--sp-12);
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sn-home-inline-pill--primary {
+.sn-home-color--primary {
+  padding-inline: 16px;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
 }
-/* Hero Tonight · Dinner card (mint primaryContainer). */
-.sn-today-hero {
-  padding: 18px 18px 16px;
-  gap: 12px;
-}
-.sn-today-hero__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.sn-today-hero__lead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.sn-today-hero__flame {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
-}
-.sn-today-hero__eyebrow-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.sn-today-hero__eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 800;
-  opacity: 0.85;
-}
-.sn-today-hero__thaw-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--sp-12);
-  font-weight: 700;
-}
-.sn-today-hero__open-plan {
-  color: var(--md-sys-color-on-primary-container);
-  min-height: 36px;
-  padding-inline: 8px;
-}
-.sn-today-hero__meals {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.sn-today-meal--featured {
-  background: transparent;
-  padding: 2px 0;
-  border-radius: 12px;
-  color: inherit;
-}
-.sn-today-meal--featured .sn-today-meal__slot {
-  display: none;
-}
-.sn-today-meal--secondary {
-  background: color-mix(in srgb, var(--sn-surface-row) 86%, transparent);
-  color: var(--md-sys-color-on-surface);
-  padding: 10px 14px;
-  border-radius: 18px;
-}
-.sn-today-meal--secondary .sn-today-meal__slot {
-  color: var(--md-sys-color-on-surface-variant);
-}
-.sn-today-hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.sn-today-hero__surface-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 999px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-  cursor: pointer;
-}
-.sn-today-hero__thaw-strips {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 4px;
-}
-.sn-today-hero__thaw-strip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--sn-surface-row) 88%, transparent);
-  color: var(--md-sys-color-on-surface);
-}
-.sn-today-hero__thaw-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+.sn-home-color--tertiary {
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
 }
-.sn-today-hero__thaw-text {
-  flex: 1;
-  min-width: 0;
-  font-weight: 700;
-}
-/* Rescue Recipes 2-column outlined cards. */
-.sn-rescue-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-.sn-rescue-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  border-radius: 28px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-  overflow: hidden;
-  transition: background-color var(--sn-spring-effects);
-}
-.sn-rescue-card:hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--sn-surface-row));
-}
-.sn-rescue-card__main {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  padding: 14px 16px 16px;
-  width: 100%;
-  text-align: start;
-}
-.sn-rescue-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-right: 36px;
-}
-.sn-rescue-card__icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-.sn-rescue-card__plan {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-/* Recent activity rows with circular member avatars. */
-.sn-activity-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.sn-activity__avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  font-size: var(--sp-11);
-  font-weight: 800;
-}
-.sn-activity__text {
-  flex: 1;
-  min-width: 0;
-}
-.sn-activity__time {
-  flex: none;
-  white-space: nowrap;
-}
-/* A card's filled button: primary, fully round, 48 px (DESIGN 19.9). */
-.sn-card-button {
-  align-self: flex-end;
-  font-size: var(--sp-14);
-  line-height: var(--sp-20);
-  font-weight: 700;
+.sn-home-color .sn-home-color__text-button {
+  color: inherit;
 }
 
-/* Needs attention, the highlight card. */
-.sn-attention__header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px;
-}
-.sn-attention__header h2 {
-  flex: 1;
-  min-width: 0;
-}
-.sn-attention__count {
-  display: grid;
-  place-items: center;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 20px;
-  background: var(--md-sys-color-on-primary-container);
-  color: var(--md-sys-color-primary-container);
-}
+/* Rows: a tile or an icon, a name over its line, and what the row does at its end. */
 .sn-home-row {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.sn-home-row--nested {
-  min-height: 56px;
-  padding: 8px 14px 8px 8px;
-}
-.sn-home-attention-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-}
-.sn-home-attention-wrap__main {
-  flex: 1;
-  min-width: 0;
   width: 100%;
+  min-height: 60px;
+  padding: 10px 16px;
   border: none;
   background: transparent;
   color: inherit;
@@ -540,81 +91,91 @@
   font: inherit;
   cursor: pointer;
 }
-.sn-home-grocery-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.sn-segment.sn-home-row {
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
 }
-.sn-home-grocery-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding-right: 8px;
-  border-radius: 12px;
-  cursor: pointer;
+.sn-group--nested > .sn-segment.sn-home-row {
+  background: var(--sn-surface-nested-row);
 }
-.sn-home-grocery-item__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sn-home-grocery-add {
-  padding-top: 4px;
-}
-.sn-home-grocery-add .sn-search {
-  background: var(--sn-surface-inset);
+.sn-home-row--expired {
+  min-height: 56px;
+  padding: 8px 20px 8px 16px;
 }
 .sn-home-row__text {
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
 }
 .sn-home-row__name {
-  flex: 1;
-  min-width: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.sn-home-row__sentence {
+.sn-home-row__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.sn-home-row__icon--accent {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+/* Two things side by side; from 1.5x text the second goes under the first (review A11Y-04; NameWithTrailing in the
+   app). */
+.sn-home-row__beside {
   flex: 1;
   min-width: 0;
-  overflow-wrap: break-word;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
-/* From 1.5x text the status or badge goes under the name (after v1, review A11Y-04; NameWithTrailing in the app):
-   beside it, names broke mid-word at 200% and at the largest sizes the chip ran past the card. */
-:root[data-large-text] .sn-home-row--trailing {
+.sn-home-row__beside > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-large-text] .sn-home-row__beside {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
 }
-:root[data-large-text] .sn-home-row--trailing .sn-home-row__name {
+:root[data-large-text] .sn-home-row__beside > :first-child {
   align-self: stretch;
 }
-/* The status in words, in its fixed color (DESIGN 19.6). */
-.sn-home-status--fresh {
-  color: var(--sn-status-fresh);
-}
-.sn-home-status--soon {
-  color: var(--sn-status-soon);
-}
-.sn-home-status--urgent {
-  color: var(--sn-status-urgent);
-}
-.sn-home-status--expired {
-  color: var(--sn-status-expired);
-}
-.sn-home-status--no-date {
-  color: var(--sn-status-no-date);
-}
 
+/* Needs attention. At large text See all goes under the title. */
+.sn-attention__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 4px 4px;
+}
+.sn-home-color--primary > .sn-group {
+  margin-bottom: 4px;
+}
+.sn-home-attention-row {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  overflow: hidden;
+}
+.sn-home-attention-row > .sn-home-row {
+  flex: 1;
+  min-width: 0;
+  padding-right: 4px;
+}
+.sn-home-attention-row > .m3-icon-button {
+  color: var(--md-sys-color-primary);
+}
 /* "Reminders are off on this phone · Turn on" (DESIGN 5.6): the last line of Needs attention. */
 .sn-home-reminders {
   display: flex;
@@ -627,146 +188,140 @@
   min-width: 0;
   overflow-wrap: break-word;
 }
-.sn-attention .sn-home-reminders__turn-on {
-  color: var(--md-sys-color-on-primary-container);
-}
 
-/* Today: a section on the page, one tile per meal, two side by side, one per line from 1.5x text. */
-.sn-today {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.sn-today__header {
-  display: flex;
-  align-items: center;
-  padding-left: 8px;
-}
-.sn-today__header h2 {
-  flex: 1;
-}
-.sn-today__tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-:root[data-large-text] .sn-today__tiles {
-  grid-template-columns: minmax(0, 1fr);
-}
-.sn-today-meal {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-  border-radius: 28px;
-  background: var(--sn-surface-row);
-}
-.sn-today-meal__details {
+/* Tonight. */
+.sn-tonight__eyebrow {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding-top: 4px;
-}
-
-/* Your kitchen this month (Tactile Expressive): primary hero card + translucent comparison/Insights pill strip. */
-.sn-kitchen-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  padding: 18px 20px;
-  border: none;
-  border-radius: 28px;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  text-align: start;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
-  cursor: pointer;
-}
-.sn-kitchen-card__top {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-}
-.sn-kitchen-card__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  opacity: 0.9;
-  font-weight: 700;
-}
-.sn-kitchen-card__strip {
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 14px;
-  border-radius: 16px;
-  background: rgb(255 255 255 / 0.16);
-  font-size: var(--sp-12);
-  font-weight: 800;
+  gap: 4px 8px;
+  padding-top: 4px;
 }
-.sn-kitchen-card__strip-left {
-  flex: 1;
-  min-width: 0;
-}
-.sn-kitchen-card__strip-left .sn-month-card__mom {
-  margin: 0;
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-}
-.sn-kitchen-card__strip-right {
-  flex: none;
-  white-space: nowrap;
-}
-.sn-home-autostore {
+.sn-tonight__slot {
   display: flex;
   align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.sn-tonight__cooks {
+  display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
-.sn-kitchen-card__text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-/* The card's legend (OnPrimaryLegend) is styled with the charts, in insights.css. */
-
-/* Use it up, the accent card: its recipes each open with a tap. */
-.sn-use-it-up__list {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.sn-use-it-up {
-  display: flex;
+.sn-tonight__cook {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
+  min-height: 24px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sn-surface-nested-row);
+  color: var(--md-sys-color-on-surface);
+}
+.sn-tonight__meal {
+  display: flex;
+  flex-direction: column;
   padding: 4px 0;
   border: none;
-  border-radius: 12px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   text-align: start;
   font: inherit;
+  cursor: pointer;
 }
-.sn-use-it-up__text {
-  flex: 1;
-  min-width: 0;
+.sn-tonight__cooked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sn-tonight__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+}
+.m3-button.sn-tonight__view {
+  background: var(--sn-surface-nested-row);
+  color: var(--md-sys-color-primary);
+}
+.sn-tonight__group {
+  margin: 8px 0 4px;
+}
+.sn-tonight__other {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 56px;
+  padding: 8px 16px;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.sn-thaw-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 4px 8px 4px 16px;
+}
+
+/* Used before expiring. */
+.sn-used-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 20px;
+  border: none;
+  border-radius: 28px;
+  background: var(--sn-surface-row);
+  color: var(--md-sys-color-on-surface);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.sn-used-card > * {
+  width: 100%;
+}
+.sn-used-card__text {
   display: flex;
   flex-direction: column;
 }
 
-/* Plain and calm cards. */
+/* Recent activity, lines on the page. */
+.sn-activity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px;
+}
+.sn-activity .sn-home-row__beside {
+  align-items: baseline;
+}
+:root[data-large-text] .sn-activity .sn-home-row__beside {
+  align-items: flex-start;
+}
+.sn-activity__none {
+  margin: 0;
+  padding: 0 8px;
+}
+
+/* Nothing to show, and the plain cards: Start here and Install. */
+.sn-home-calm {
+  padding: 14px 8px 14px 16px;
+}
+.sn-home-calm__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sn-home-calm__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-right: 8px;
+}
 .sn-home-card {
   display: flex;
   flex-direction: column;
@@ -778,42 +333,20 @@
   align-items: center;
   gap: 12px;
 }
-.sn-home-card__header h2 {
-  flex: 1;
+.sn-start-here__body {
+  margin: 0;
 }
-.sn-home-calm {
+.sn-start-here__actions {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-}
-.sn-home-calm__text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.sn-home-calm__footer {
-  padding: 0 8px 4px 8px;
-}
-.sn-activity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 2px 0;
-}
-/* Running low, inside the Grocery list card (after v1, R1). */
-.sn-home-low {
-  display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 8px;
-  padding-top: 4px;
 }
 
-/* Join requests (DESIGN 5.6): a banner, secondaryContainer with 16 px corners (DESIGN 20.3). */
+/* Join requests (DESIGN 5.6): primaryContainer (DESIGN 20.4). */
 .sn-home-join {
-  border-radius: 16px;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
+  border-radius: 28px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
 }
 .sn-home-join__row {
   display: flex;
@@ -862,46 +395,4 @@
     animation: none;
     opacity: 0.6;
   }
-}
-
-.sn-home-row--button,
-.sn-today-meal--button {
-  width: 100%;
-  border: none;
-  text-align: start;
-  cursor: pointer;
-}
-.sn-use-it-up__row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.sn-use-it-up__row > .sn-use-it-up {
-  flex: 1;
-  min-width: 0;
-}
-.sn-start-here__body {
-  margin: 0;
-}
-.sn-start-here__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sn-thaw-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px 6px 14px;
-}
-.sn-thaw-row__open {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 0;
-  border: none;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
 }

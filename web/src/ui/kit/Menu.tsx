@@ -190,6 +190,7 @@ export function MenuItem({
   onClick,
   disabled,
   leading,
+  destructive = false,
   testId,
 }: {
   label: string;
@@ -197,13 +198,15 @@ export function MenuItem({
   disabled?: boolean;
   /** A leading icon, such as the check on the chosen sort. */
   leading?: React.ReactNode;
+  /** Throw away: its icon and words in the error color (DESIGN 20.9). */
+  destructive?: boolean;
   testId?: string;
 }) {
   return (
     <button
       type="button"
       role="menuitem"
-      className="m3-menu__item m3-state"
+      className={`m3-menu__item m3-state ${destructive ? 'm3-menu__item--destructive' : ''}`}
       disabled={disabled}
       data-testid={testId}
       onClick={onClick}

@@ -340,6 +340,12 @@ class PantryViewModel @Inject constructor(
         _messages.send(UiMessage(R.string.undo_still_good, batch.productName, undo))
     }
 
+    fun bulkStillGood(batches: List<StockBatch>) = act { hid, actor ->
+        service.snoozeAll(hid, actor, batches)?.let { undo ->
+            _messages.send(UiMessage.plural(R.plurals.undo_still_good_bulk, undo.changes.size, undo))
+        }
+    }
+
     fun bulkUsedUp(batches: List<StockBatch>) = act { hid, actor ->
         service.usedUpAll(hid, actor, batches)?.let { undo ->
             _messages.send(UiMessage.plural(R.plurals.undo_used_up_bulk, batches.size, undo))
