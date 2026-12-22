@@ -146,6 +146,51 @@ class ColorThemesContrastTest {
     }
 
     @Test
+    fun `the redesign's containers are readable`() {
+        // DESIGN 20.4: the person button, a selected row, a chosen filter, store rows with a person on them, the
+        // offline notice and done rows. A text button on a container uses the container's text color.
+        val failures = cases.flatMap { (name, c, _, dark) ->
+            val s = appSurfaces(c, dark)
+            listOf(
+                "onSecondaryContainer/secondaryContainer (person button, selected row)" to
+                    (c.onSecondaryContainer to c.secondaryContainer),
+                "onPrimary/primary (chosen filter, you on a store row)" to (c.onPrimary to c.primary),
+                "onSurfaceVariant/row (a filter that isn't chosen)" to (c.onSurfaceVariant to s.row),
+                "onTertiaryContainer/tertiaryContainer (store row)" to (c.onTertiaryContainer to c.tertiaryContainer),
+                "onTertiary/tertiary (a person on a store row)" to (c.onTertiary to c.tertiary),
+                "onPrimaryContainer/primaryContainer (store mode's header)" to
+                    (c.onPrimaryContainer to c.primaryContainer),
+                "onSurface/surfaceContainerHighest (offline, location is off)" to
+                    (c.onSurface to c.surfaceContainerHighest),
+                "onSurfaceVariant/surfaceContainerHigh (done rows)" to (c.onSurfaceVariant to c.surfaceContainerHigh),
+                "onSurface/surfaceContainer (a menu, a bar with content under it)" to
+                    (c.onSurface to c.surfaceContainer),
+                "primary/surfaceContainer (a text button on a bar)" to (c.primary to c.surfaceContainer),
+            ).mapNotNull { (pair, colors) -> check(name, pair, colors.first, colors.second, TEXT) }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun `a selected row's words are readable`() {
+        // DESIGN 20.3: a selected row is secondaryContainer. The status colors are only 3.4:1 on some themes'
+        // secondaryContainer, so its status words take the row's second-line color; the words still say the status.
+        val failures = cases.flatMap { (name, c) ->
+            listOfNotNull(
+                check(name, "onSurface/secondaryContainer (name)", c.onSurface, c.secondaryContainer, TEXT),
+                check(
+                    name,
+                    "onSurfaceVariant/secondaryContainer (line)",
+                    c.onSurfaceVariant,
+                    c.secondaryContainer,
+                    TEXT,
+                ),
+            )
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
     fun `status words and tiles are readable on the 2026-11 look's rows`() {
         // DESIGN 19.6: a row says its status in words in the status color, beside a tile that tints the row with
         // that color at STATUS_TINT_ALPHA; the swipe backgrounds put their words on the same tint.

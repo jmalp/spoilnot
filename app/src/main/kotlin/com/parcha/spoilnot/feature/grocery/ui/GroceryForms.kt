@@ -2,7 +2,6 @@ package com.parcha.spoilnot.feature.grocery.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -22,13 +20,12 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,24 +40,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
-import com.parcha.spoilnot.core.designsystem.component.FieldLabel
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
+import com.parcha.spoilnot.core.designsystem.theme.LocalAppSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.grocery.domain.AddToPantryRules
@@ -70,13 +68,12 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryRules
 import com.parcha.spoilnot.feature.grocery.domain.PantryEntry
 import com.parcha.spoilnot.feature.grocery.domain.RestockReason
 import com.parcha.spoilnot.feature.pantry.domain.Category
-import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
+import com.parcha.spoilnot.feature.pantry.ui.AmountStepper
 import com.parcha.spoilnot.feature.pantry.ui.EnumDropdown
 import com.parcha.spoilnot.feature.pantry.ui.ExpiryField
 import com.parcha.spoilnot.feature.pantry.ui.LocationChoice
-import com.parcha.spoilnot.feature.pantry.ui.QuantityStepper
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
 import com.parcha.spoilnot.feature.pantry.ui.amountText
 import com.parcha.spoilnot.feature.pantry.ui.displayName
@@ -179,11 +176,7 @@ internal fun AddToPantryContent(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(R.string.grocery_add_to_pantry_title),
-                style = SpoilNotText.SheetTitle,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            SheetTitle(stringResource(R.string.grocery_add_to_pantry_title))
             // One group of rows on the field color (DESIGN 19.5, 19.11): each opens in place.
             Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
                 lines.forEachIndexed { index, line ->
@@ -198,7 +191,7 @@ internal fun AddToPantryContent(
                 }
             }
         }
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)) {
+        Column(Modifier.padding(start = SheetMargin, end = SheetMargin, top = 16.dp, bottom = 16.dp)) {
             PrimaryButton(
                 text = if (count == 0) {
                     stringResource(R.string.grocery_remove_skipped)
@@ -334,7 +327,13 @@ private fun EntryRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (line.expanded) EntryEditor(line, today, customLocations, onChange)
+        if (line.expanded) {
+            // The row already has the fields' color, so the fields in it take the sheet's.
+            val fields = SpoilNotSurfaces.current.copy(field = MaterialTheme.colorScheme.surfaceContainerLow)
+            CompositionLocalProvider(LocalAppSurfaces provides fields) {
+                EntryEditor(line, today, customLocations, onChange)
+            }
+        }
     }
 }
 
@@ -377,7 +376,7 @@ private fun EntryEditor(
             }
             val large = isLargeText()
             val stepper = @Composable {
-                QuantityStepper(
+                AmountStepper(
                     value.quantity,
                     { onChange(value.copy(quantity = it)) },
                     qtyError,
@@ -415,7 +414,6 @@ private fun EntryEditor(
                 location = value.location,
                 category = line.defaults.category,
                 tag = "entry_expiry_$id",
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             )
             LocationChoice(value.location, customLocations) { onChange(value.copy(location = it)) }
         }
@@ -458,19 +456,15 @@ fun EditItemSheet(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
+                .padding(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(stringResource(R.string.grocery_edit_item, item.name), style = SpoilNotText.SheetTitle)
-            // Why the app put it here (after v1, UX-08): the row's badge says only "Added automatically".
-            reason?.let {
-                Text(
-                    reasonText(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("grocery_auto_reason"),
-                )
-            }
+            SheetTitle(
+                stringResource(R.string.grocery_edit_item, item.name),
+                // Why the app put it here (after v1, UX-08): the row's badge says only "Added automatically".
+                supporting = reason?.let { reasonText(it) },
+                supportingTag = "grocery_auto_reason",
+            )
             FormTextField(
                 value = name,
                 onValueChange = { name = it.take(GroceryRules.MAX_NAME_LENGTH) },

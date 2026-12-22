@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.media.ToneGenerator
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,6 +91,8 @@ import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.MaxContentWidth
 import com.parcha.spoilnot.core.designsystem.component.MaxExpandedContentWidth
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.WavyProgressBar
@@ -101,10 +102,6 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberSaveableList
-import com.parcha.spoilnot.feature.pantry.domain.Category
-import com.parcha.spoilnot.feature.pantry.domain.Location
-import com.parcha.spoilnot.feature.pantry.ui.AddItemSheet
-import com.parcha.spoilnot.feature.pantry.ui.InitialItem
 import com.parcha.spoilnot.feature.recipes.domain.DetectedTimer
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.Scaling
@@ -355,10 +352,9 @@ internal fun CookSteps(
             ) {
                 Surface(
                     Modifier.weight(0.38f).fillMaxSize(),
-                    shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+                    shape = RoundedCornerShape(SpoilNotCorners.Card),
                     color = SpoilNotSurfaces.current.row,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
                 ) {
                     Column(
                         Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -456,10 +452,12 @@ internal fun CookSteps(
         val pinch = stringResource(R.string.recipe_scaled_pinch)
         SpoilNotSheet(onDismissRequest = { showIngredients = false }) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = SheetMargin, end = SheetMargin, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Text(stringResource(R.string.recipe_ingredients), style = SpoilNotText.SheetTitle)
+                SheetTitle(stringResource(R.string.recipe_ingredients))
                 IngredientChecklist(
                     recipe.content.ingredients.map { it.group to Scaling.line(it.raw, factor, pinch) },
                     checked,
@@ -554,7 +552,6 @@ private fun CookControls(
                 shape = CircleShape,
                 color = SpoilNotSurfaces.current.row,
                 contentColor = colors.onSurface,
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.85f)),
                 shadowElevation = 8.dp,
             ) {
                 Row(
@@ -724,13 +721,9 @@ private fun ActiveTimersBar(
             val stepLabel = stringResource(R.string.cook_timer_step_label, timer.stepNumber, timer.label)
             val doneAnnounce = stringResource(R.string.cook_timer_done_announce, stepLabel)
             Surface(
-                shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+                shape = RoundedCornerShape(SpoilNotCorners.Card),
                 color = if (finished) colors.tertiaryContainer else SpoilNotSurfaces.current.row,
                 contentColor = if (finished) colors.onTertiaryContainer else colors.onSurface,
-                border = BorderStroke(
-                    1.dp,
-                    if (finished) colors.tertiary.copy(alpha = 0.45f) else colors.outlineVariant.copy(alpha = 0.85f),
-                ),
                 shadowElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()

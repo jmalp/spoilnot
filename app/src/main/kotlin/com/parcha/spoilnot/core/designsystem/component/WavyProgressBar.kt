@@ -22,15 +22,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Material 3 Expressive wavy progress indicator used for live shopping progress (In-Store Mode) and Cook Mode timers
- * & step progress. Honors [rememberReduceMotion]: when motion is reduced, draws a calm static wave.
+ * Material 3 Expressive's wavy progress bar (DESIGN 20.6), for the month's percentage, live shopping progress (In-Store
+ * Mode) and Cook Mode's timers: a 4 dp stroke, a wave 40 dp long and 3 dp high, a 4 dp gap, and a dot at the end. Honors [rememberReduceMotion]: when motion is reduced, draws a calm static wave.
  */
 @Composable
 fun WavyProgressBar(
@@ -38,8 +37,6 @@ fun WavyProgressBar(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    height: Dp = 12.dp,
-    strokeWidth: Dp = 4.dp,
     animate: Boolean = true,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
@@ -67,32 +64,35 @@ fun WavyProgressBar(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(StrokeWidth + WaveAmplitude * 2)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f) },
     ) {
-        val strokePx = strokeWidth.toPx()
+        val strokePx = StrokeWidth.toPx()
         val cy = size.height / 2f
         val startX = strokePx / 2f
         val endX = (size.width - strokePx / 2f).coerceAtLeast(startX)
         val span = (endX - startX).coerceAtLeast(1f)
         val fillEndX = startX + span * animatedProgress
 
-        // Flat background track beyond the wave.
+        // The flat track after the wave: both have round ends, so the gap starts half a stroke later on each side.
         if (animatedProgress < 1f) {
-            val trackStart = (fillEndX + strokePx).coerceAtMost(endX)
-            drawLine(
-                color = trackColor,
-                start = Offset(trackStart, cy),
-                end = Offset(endX, cy),
-                strokeWidth = strokePx,
-                cap = StrokeCap.Round,
-            )
+            val trackStart = if (animatedProgress > 0.005f) fillEndX + strokePx + TrackGap.toPx() else startX
+            if (trackStart < endX) {
+                drawLine(
+                    color = trackColor,
+                    start = Offset(trackStart, cy),
+                    end = Offset(endX, cy),
+                    strokeWidth = strokePx,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawCircle(color = color, radius = strokePx / 2f, center = Offset(endX, cy))
         }
 
         // Expressive sine wave for the completed portion.
         if (animatedProgress > 0.005f) {
-            val amplitude = ((size.height - strokePx) / 2f).coerceIn(1.5f, 4.dp.toPx())
-            val wavelength = 24.dp.toPx()
+            val amplitude = WaveAmplitude.toPx()
+            val wavelength = Wavelength.toPx()
             val path = Path()
             val stepPx = 3f
             var x = startX
@@ -120,3 +120,10 @@ fun WavyProgressBar(
         }
     }
 }
+
+private val StrokeWidth = 4.dp
+private val Wavelength = 40.dp
+private val WaveAmplitude = 3.dp
+
+/** Between the wave's end and the track. */
+private val TrackGap = 4.dp

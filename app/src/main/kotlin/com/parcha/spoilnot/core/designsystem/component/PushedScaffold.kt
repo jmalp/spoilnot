@@ -1,13 +1,9 @@
 package com.parcha.spoilnot.core.designsystem.component
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,26 +12,30 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -54,12 +54,7 @@ fun RoundIconButton(
 ) {
     FilledIconButton(
         onClick = onClick,
-        modifier = modifier
-            .size(48.dp)
-            .border(
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
-                CircleShape,
-            ),
+        modifier = modifier.size(48.dp),
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = SpoilNotSurfaces.current.row,
@@ -68,16 +63,17 @@ fun RoundIconButton(
     ) { Icon(icon, contentDescription = contentDescription) }
 }
 
-/** The round Back of a pushed screen (DESIGN 19.7). */
+/** A round Back over a picture or a header, as a recipe and cook mode have it (DESIGN 19.7). */
 @Composable
 fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), onBack, modifier)
 }
 
 /**
- * Scaffold for a pushed screen in the 2026-11 look (DESIGN 19.7): the round Back on its own line with the screen's
- * [actions] at its end, then the [title] in [SpoilNotText.ScreenTitle], with an optional [eyebrow] line above it (Your
- * kitchen's month), all on the page's color and pinned. Screens keep [DetailScaffold] until their step.
+ * Scaffold for a pushed screen (DESIGN 20.6): a 64 dp bar with Back and the screen's [actions], then the [title] in
+ * [SpoilNotText.PushedTitle] with an optional [eyebrow] line under it (Your kitchen's month). When the title has
+ * scrolled away the bar shows the same words in [SpoilNotText.ScreenTitle], on `surfaceContainer`. Material's bar in
+ * two rows, which reads only one of the two titles to screen readers.
  */
 @Composable
 fun PushedScaffold(
@@ -91,41 +87,52 @@ fun PushedScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val page = SpoilNotSurfaces.current.page
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = page,
         snackbarHost = snackbarHost,
         bottomBar = bottomBar,
         topBar = {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(page)
-                    .windowInsetsPadding(
-                        WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                    )
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                BackButton(onBack)
-                Column(Modifier.weight(1f)) {
-                    if (eyebrow != null) {
-                        Text(
-                            eyebrow,
-                            style = SpoilNotText.ScreenEyebrow.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.testTag("screen_eyebrow"),
-                        )
-                    }
+            TwoRowsTopAppBar(
+                title = { large ->
                     Text(
                         title,
-                        style = SpoilNotText.ScreenTitle,
-                        modifier = Modifier.semantics { heading() },
+                        style = if (large) SpoilNotText.PushedTitle else SpoilNotText.ScreenTitle,
+                        // The page has just shown a long name whole, so in the bar it takes one line.
+                        maxLines = if (large) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp).semantics { heading() },
                     )
-                }
-                actions()
-            }
+                },
+                subtitle = { large ->
+                    if (large && eyebrow != null) {
+                        Text(
+                            eyebrow,
+                            style = SpoilNotText.ScreenEyebrow,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp).testTag("screen_eyebrow"),
+                        )
+                    }
+                },
+                // Material keeps 4 dp beside its buttons: with these 12 they stand on the page's 16 dp margins.
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    actions()
+                    Spacer(Modifier.width(12.dp))
+                },
+                collapsedHeight = 64.dp,
+                expandedHeight = if (eyebrow == null) 108.dp else 128.dp,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = page,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
         },
     ) { padding -> CenteredContent(padding, content) }
 }

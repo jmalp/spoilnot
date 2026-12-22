@@ -44,13 +44,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
-import com.parcha.spoilnot.core.designsystem.component.FieldLabel
+import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
@@ -111,8 +113,8 @@ fun AddToGrocerySheet(
         contentWindowInsets = sheet.contentWindowInsets,
         modifier = sheet.modifier,
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp)) {
-            Text(stringResource(R.string.recipe_add_to_list), style = SpoilNotText.SheetTitle)
+        Column(Modifier.padding(horizontal = SheetMargin).padding(top = 4.dp, bottom = 16.dp)) {
+            SheetTitle(stringResource(R.string.recipe_add_to_list))
             ListChips(state.lists, state.listId, onChooseList)
             SelectAllRow(
                 all = candidates.indices.all { selected(it, candidates[it]) },
@@ -187,11 +189,10 @@ internal fun ListChips(lists: List<GroceryList>, listId: String?, onChoose: (Str
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         lists.forEach { list ->
-            SpoilNotFilterChip(
+            SpoilNotChoiceChip(
                 text = list.name,
                 selected = list.id == listId,
                 onClick = { onChoose(list.id) },
-                color = SpoilNotSurfaces.current.field,
                 modifier = Modifier.semantics { role = Role.RadioButton },
             )
         }
@@ -302,13 +303,12 @@ internal fun RenameDialog(
                     modifier = Modifier.testTag("rename_field"),
                 )
                 if (suggestions.isNotEmpty()) {
-                    FieldLabel(stringResource(R.string.recipe_change_in_pantry))
+                    ControlLabel(stringResource(R.string.recipe_change_in_pantry))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         suggestions.forEach { product ->
-                            SpoilNotFilterChip(
+                            SpoilNotChoiceChip(
                                 text = product.name,
                                 selected = false,
                                 onClick = { text = product.name },

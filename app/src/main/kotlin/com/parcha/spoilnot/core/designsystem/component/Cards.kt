@@ -2,8 +2,6 @@ package com.parcha.spoilnot.core.designsystem.component
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.parcha.spoilnot.core.designsystem.motion.Motion
+import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.LocalAppSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.STATUS_TINT_ALPHA
@@ -59,7 +59,7 @@ import com.parcha.spoilnot.core.designsystem.theme.StatusTone
 fun HighlightCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(SpoilNotCorners.Highlight),
+        shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
@@ -72,7 +72,7 @@ fun HighlightCard(modifier: Modifier = Modifier, content: @Composable ColumnScop
 }
 
 /**
- * A card that suggests something (DESIGN 19.8), such as Use it up or the streak: `tertiaryContainer` with 24 dp
+ * A card that suggests something (DESIGN 19.8), such as Use it up or the streak: `tertiaryContainer` with 28 dp
  * corners, its [content] in a row that starts with a [LeafBadge]. With [onClick] the whole card is the control.
  */
 @Composable
@@ -101,7 +101,7 @@ fun AccentCard(
 
 /**
  * A card for content that isn't the screen's highlight (DESIGN 19.8), such as a chart or the appearance choices: the
- * `row` color with 24 dp corners, its [content] in a column with 12 dp between the parts. Text fields on it are on the
+ * `row` color with 28 dp corners, its [content] in a column with 12 dp between the parts. Text fields on it are on the
  * page's color, so they stand out from the card.
  */
 @Composable
@@ -109,7 +109,6 @@ fun PlainCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     spacing: Dp = 12.dp,
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val surfaces = SpoilNotSurfaces.current
@@ -118,7 +117,6 @@ fun PlainCard(
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = surfaces.row,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = border,
     ) {
         // A field on the card takes the page's color: the field color is the row's own in light (step 8, the gate).
         CompositionLocalProvider(LocalAppSurfaces provides surfaces.copy(field = surfaces.page)) {
@@ -195,7 +193,7 @@ fun CircularCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, mo
     )
     val scale by animateFloatAsState(
         targetValue = if (checked) 1f else 0.94f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+        animationSpec = Motion.fastSpatial(rememberReduceMotion()),
         label = "circle_check_scale",
     )
     val boxMod = if (onCheckedChange != null) {

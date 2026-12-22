@@ -1,15 +1,12 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,24 +19,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Kitchen
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,6 +74,8 @@ import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SearchField
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.coachMark
@@ -111,7 +104,6 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryItemGroup
 import com.parcha.spoilnot.feature.pantry.domain.PantryLine
 import com.parcha.spoilnot.feature.pantry.domain.PantryQuery
 import com.parcha.spoilnot.feature.pantry.domain.PantrySort
-import com.parcha.spoilnot.feature.pantry.domain.Product
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.tutorial.domain.TourTarget
 import java.time.LocalDate
@@ -809,7 +801,6 @@ private fun FilterRow(
                         onSelect(if (isSelected) PantryFilter.All else filter)
                     }
                 },
-                icon = if (filter == PantryFilter.AutoRestock) Icons.Rounded.Autorenew else null,
                 modifier = Modifier
                     .onPlaced { starts[filter.name] = it.positionInParent().x.toInt() }
                     .testTag("pantry_filter_${filter.name}"),
@@ -821,7 +812,6 @@ private fun FilterRow(
                 text = stringResource(filter.label()),
                 selected = isSelected,
                 onClick = { onSelect(if (isSelected) PantryFilter.All else filter) },
-                icon = filter.location()?.icon(),
                 modifier = Modifier
                     .onPlaced { starts[filter.name] = it.positionInParent().x.toInt() }
                     .testTag("pantry_filter_${filter.name}"),
@@ -833,7 +823,6 @@ private fun FilterRow(
                 text = loc,
                 selected = isSelected,
                 onClick = { onSelectCustom(if (isSelected) null else loc) },
-                icon = Icons.Outlined.Place,
                 modifier = Modifier
                     .onPlaced { starts["custom_$loc"] = it.positionInParent().x.toInt() }
                     .testTag("pantry_filter_custom_$loc"),
@@ -886,7 +875,7 @@ private fun SortGroupMenu(
         IconButton(onClick = { open = true }) {
             Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = stringResource(R.string.sort_and_group))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
             MenuHeader(R.string.sort_title)
             listOf(
                 PantrySort.SoonestExpiry to R.string.sort_soonest,
@@ -918,7 +907,7 @@ private fun MenuHeader(text: Int) {
 
 @Composable
 private fun CheckItem(label: Int, checked: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
+    SpoilNotMenuItem(
         text = { Text(stringResource(label)) },
         onClick = onClick,
         leadingIcon = {

@@ -39,10 +39,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.ErrorText
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
@@ -120,14 +123,12 @@ fun StoreLocationSheet(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+                .padding(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.grocery_store_location), style = SpoilNotText.SheetTitle)
-            Text(
-                stringResource(R.string.grocery_store_location_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SheetTitle(
+                stringResource(R.string.grocery_store_location),
+                supporting = stringResource(R.string.grocery_store_location_hint),
             )
 
             FormTextField(
@@ -173,14 +174,10 @@ fun StoreLocationSheet(
             ErrorText(errorMsg)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.grocery_store_radius),
-                    style = SpoilNotText.FieldLabel,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                ControlLabel(stringResource(R.string.grocery_store_radius))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(100, 150, 250).forEach { meters ->
-                        SpoilNotFilterChip(
+                        SpoilNotChoiceChip(
                             text = stringResource(R.string.grocery_store_radius_m, meters),
                             selected = radius == meters,
                             onClick = { radius = meters },

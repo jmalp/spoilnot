@@ -1,6 +1,5 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +32,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -85,7 +83,9 @@ import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.StatusTile
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
@@ -214,6 +214,7 @@ private fun PurchaseRow(
             stringResource(R.string.pantry_opened).takeIf { batch.openedOn != null },
             amount.takeIf { large },
         ),
+        selected = selected,
     )
 
     Box(modifier.fillMaxWidth().testTag("pantry_item_${batch.id}")) {
@@ -236,15 +237,9 @@ private fun PurchaseRow(
             val throwAwayLabel = stringResource(R.string.action_throw_away)
             val moveLabel = stringResource(R.string.action_move)
             val selectLabel = stringResource(R.string.action_select)
-            val rowColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-            } else {
-                SpoilNotSurfaces.current.row
-            }
             ListSegment(
                 position = position,
-                color = rowColor,
-                expanded = selected,
+                selected = selected,
                 onClick = {
                     if (selectionMode) {
                         onToggleSelect(batch)
@@ -394,9 +389,9 @@ private fun QuantityPill(
         Surface(
             onClick = onToggle,
             shape = pillShape,
-            color = SpoilNotSurfaces.current.field,
+            // Plain text on the row (DESIGN 20.3: no outlines); the tap target and its name stay.
+            color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
             modifier = Modifier
                 .heightIn(min = 36.dp)
                 .semantics { contentDescription = "$amount, $adjustDesc" }
@@ -436,14 +431,20 @@ private fun OutRow(item: PantryItem.Out, onOpen: (PantryItem) -> Unit, modifier:
 
 /**
  * "Tomorrow · Fridge · Opened": the status in its color and heavier, then the rest (DESIGN 19.6). At large text it
- * wraps only after a "·", never inside a part ("× 2", "500 g").
+ * wraps only after a "·", never inside a part ("× 2", "500 g"). On a [selected] row the status keeps the line's own
+ * color: the status colors are too close to `secondaryContainer` in most themes (DESIGN 20.3).
  */
 @Composable
-private fun secondLine(status: String, tone: StatusTone, rest: List<String>): AnnotatedString {
-    // No date isn't a status to notice: it reads like the rest of the line.
-    val color = if (tone == StatusTone.NoDate) null else SpoilNotStatus.colors.forTone(tone)
+private fun secondLine(
+    status: String,
+    tone: StatusTone,
+    rest: List<String>,
+    selected: Boolean = false,
+): AnnotatedString {
+    val color = if (selected) Color.Unspecified else SpoilNotStatus.colors.forTone(tone)
     return buildAnnotatedString {
-        if (color == null) {
+        // No date isn't a status to notice: it reads like the rest of the line.
+        if (tone == StatusTone.NoDate) {
             append(status)
         } else {
             withStyle(SpanStyle(color = color, fontWeight = FontWeight.ExtraBold)) { append(status) }
@@ -601,7 +602,7 @@ private fun PurchaseMenu(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        SpoilNotMenu(expanded = menu, onDismissRequest = { menu = false }) {
             listOfNotNull(
                 useLabel to actions.onMinus,
                 addLabel to actions.onPlus,
@@ -614,7 +615,7 @@ private fun PurchaseMenu(
                 stringResource(R.string.action_move) to actions.onMove,
                 stringResource(R.string.action_select) to { _: StockBatch -> onSelect() },
             ).forEach { (label, action) ->
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(label) },
                     onClick = {
                         menu = false
@@ -778,15 +779,14 @@ fun UseSomeDialog(batch: StockBatch, onUse: (Double) -> Unit, onDismiss: () -> U
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SpoilNotFilterChip(
+                    SpoilNotChoiceChip(
                         text = "¼ (${amountText(quarter, batch.unit)})",
                         selected = parsed == quarter,
                         onClick = { input = formatQuantity(quarter) },
                         modifier = Modifier.testTag("chip_use_quarter"),
                     )
-                    SpoilNotFilterChip(
+                    SpoilNotChoiceChip(
                         text = "½ (${amountText(half, batch.unit)})",
                         selected = parsed == half,
                         onClick = { input = formatQuantity(half) },

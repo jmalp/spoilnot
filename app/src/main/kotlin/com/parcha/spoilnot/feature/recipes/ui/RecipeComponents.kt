@@ -1,6 +1,5 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -181,7 +179,6 @@ fun RecipeCard(
         shape = RoundedCornerShape(SpoilNotCorners.Card),
         color = SpoilNotSurfaces.current.row,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
     ) {
         Column {
             Box {
@@ -343,7 +340,6 @@ fun InfoPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
     val color = SpoilNotSurfaces.current.row
     val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
     if (onClick != null) {
         // Material's clickable surface keeps a 48 dp touch target around the 32 dp pill.
         Surface(
@@ -351,9 +347,8 @@ fun InfoPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVecto
             shape = CircleShape,
             color = color,
             contentColor = contentColor,
-            border = border,
         ) { content() }
     } else {
-        Surface(shape = CircleShape, color = color, contentColor = contentColor, border = border) { content() }
+        Surface(shape = CircleShape, color = color, contentColor = contentColor) { content() }
     }
 }

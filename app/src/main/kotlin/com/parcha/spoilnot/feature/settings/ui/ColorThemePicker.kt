@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.designsystem.theme.colorSchemeFor
@@ -72,7 +73,7 @@ fun ColorThemePicker(selected: ColorTheme, onPick: (ColorTheme) -> Unit) {
         selected
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChoiceLabel(stringResource(R.string.settings_colors))
+        ControlLabel(stringResource(R.string.settings_colors))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // A cell grows with the text, so the longest word of a name still fits on its line.
             val cell = SwatchCell * LocalDensity.current.fontScale.coerceIn(1f, 2f)

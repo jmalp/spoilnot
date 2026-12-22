@@ -1,8 +1,6 @@
 package com.parcha.spoilnot.core.designsystem.component
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,6 +27,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.parcha.spoilnot.core.designsystem.motion.Motion
+import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -74,7 +75,7 @@ fun segmentShape(
 val ListGroupGap = 2.dp
 
 /** The least height of a row with two lines; one-line rows use [ListSegmentMinHeightOneLine]. */
-val ListSegmentMinHeight = 68.dp
+val ListSegmentMinHeight = 72.dp
 
 /** The least height of a row with one line. */
 val ListSegmentMinHeightOneLine = 56.dp
@@ -85,7 +86,8 @@ val ListSegmentMinHeightOneLine = 56.dp
  *
  * With [onClick] the whole row is the control and the ripple keeps to the row's shape; the caller gives it its
  * sentence for screen readers (DESIGN 6.8), and [onClickLabel] says what a tap does ("double tap to Edit"). Inside a
- * highlight card pass the nested row color and [SpoilNotCorners.NestedOuter].
+ * highlight card pass the nested row color and [SpoilNotCorners.NestedOuter]. A [selected] row is rounded on all its
+ * corners, on `secondaryContainer` (DESIGN 20.3).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -100,21 +102,15 @@ fun ListSegment(
     outerCorner: Dp = SpoilNotCorners.GroupOuter,
     minHeight: Dp = ListSegmentMinHeight,
     contentPadding: PaddingValues = PaddingValues(start = 12.dp),
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
-    expanded: Boolean = false,
+    selected: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val innerCorner by animateDpAsState(
-        targetValue = if (expanded) outerCorner else SpoilNotCorners.GroupInner,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 400f),
+        targetValue = if (selected) outerCorner else SpoilNotCorners.GroupInner,
+        animationSpec = Motion.fastSpatial(rememberReduceMotion()),
         label = "segment_inner_corner",
     )
     val shape = segmentShape(position, outer = outerCorner, inner = innerCorner)
-    val effectiveBorder = if (expanded) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        border
-    }
     // Clipped before the click, so the ripple keeps to the row's corners.
     val click = when {
         onClick != null && onLongClick != null -> Modifier.clip(shape).combinedClickable(
@@ -131,9 +127,8 @@ fun ListSegment(
     Surface(
         modifier.fillMaxWidth().then(click),
         shape = shape,
-        color = color,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else color,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = effectiveBorder,
     ) {
         Row(
             Modifier.heightIn(min = minHeight).padding(contentPadding),
@@ -144,13 +139,17 @@ fun ListSegment(
     }
 }
 
-/** The heading above a group of rows, a heading for screen readers too (DESIGN 6.8, 19.5). Sentence case. */
+/** The heading above a group of rows, 40 dp tall and a heading for screen readers too (DESIGN 6.8, 20.2). Sentence case. */
 @Composable
 fun GroupHeading(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
     Text(
         text,
         style = SpoilNotText.GroupHeading,
         color = color,
-        modifier = modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp).semantics { heading() },
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .wrapContentHeight(Alignment.CenterVertically)
+            .padding(horizontal = 8.dp)
+            .semantics { heading() },
     )
 }

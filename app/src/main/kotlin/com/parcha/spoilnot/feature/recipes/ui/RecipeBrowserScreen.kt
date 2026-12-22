@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,11 +35,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -323,7 +319,7 @@ internal fun NotFoundBar(onCreateManually: () -> Unit) {
 }
 
 /** The bars under the page: rounded on top, as a sheet is. */
-private val BarShape = RoundedCornerShape(topStart = SpoilNotCorners.Highlight, topEnd = SpoilNotCorners.Highlight)
+private val BarShape = RoundedCornerShape(topStart = SpoilNotCorners.Card, topEnd = SpoilNotCorners.Card)
 
 /**
  * The locked-down web view (DESIGN 11.6): http and https only, no file or content access, and no JavaScript

@@ -1,6 +1,5 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -25,28 +23,16 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -85,8 +71,12 @@ import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SearchField
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
@@ -341,10 +331,10 @@ internal fun RecipesTab(
 private fun AddRecipeSheet(onPaste: () -> Unit, onBrowse: () -> Unit, onManual: () -> Unit, onDismiss: () -> Unit) {
     SpoilNotSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.padding(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(stringResource(R.string.recipe_add), style = SpoilNotText.SheetTitle)
+            SheetTitle(stringResource(R.string.recipe_add))
             Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
                 val ways = listOf(
                     AddWay(
@@ -456,16 +446,12 @@ private fun FilterRow(selected: RecipeFilter, tags: List<String>, onSelect: (Rec
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val chips = listOf(
-            Triple(RecipeFilter.All, stringResource(R.string.recipe_filter_all), null),
-            Triple(RecipeFilter.ReadyToCook, stringResource(R.string.recipe_filter_ready), Icons.Rounded.CheckCircle),
-            Triple(
-                RecipeFilter.UsesExpiring,
-                stringResource(R.string.recipe_filter_expiring),
-                Icons.Rounded.WarningAmber,
-            ),
-            Triple(RecipeFilter.Favorites, stringResource(R.string.recipe_filter_favorites), Icons.Rounded.StarBorder),
-        ) + tags.map { Triple(RecipeFilter.Tag(it), it, null) }
-        chips.forEach { (filter, label, icon) ->
+            RecipeFilter.All to stringResource(R.string.recipe_filter_all),
+            RecipeFilter.ReadyToCook to stringResource(R.string.recipe_filter_ready),
+            RecipeFilter.UsesExpiring to stringResource(R.string.recipe_filter_expiring),
+            RecipeFilter.Favorites to stringResource(R.string.recipe_filter_favorites),
+        ) + tags.map { RecipeFilter.Tag(it) to it }
+        chips.forEach { (filter, label) ->
             val isSelected = filter == selected
             SpoilNotFilterChip(
                 text = label,
@@ -477,7 +463,6 @@ private fun FilterRow(selected: RecipeFilter, tags: List<String>, onSelect: (Rec
                         onSelect(if (isSelected) RecipeFilter.All else filter)
                     }
                 },
-                icon = icon,
             )
         }
     }
@@ -490,12 +475,12 @@ private fun SortMenu(sort: RecipeSort, onSort: (RecipeSort) -> Unit) {
         IconButton(onClick = { open = true }) {
             Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = stringResource(R.string.recipe_sort))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
             listOf(
                 RecipeSort.Recent to R.string.recipe_sort_recent,
                 RecipeSort.AToZ to R.string.recipe_sort_az,
             ).forEach { (option, label) ->
-                DropdownMenuItem(
+                SpoilNotMenuItem(
                     text = { Text(stringResource(label)) },
                     onClick = {
                         onSort(option)

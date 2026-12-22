@@ -14,14 +14,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
@@ -82,8 +81,11 @@ fun CookedSheet(
         contentWindowInsets = sheet.contentWindowInsets,
         modifier = sheet.modifier.testTag("sheet_cooked"),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp)) {
-            Text(stringResource(R.string.recipe_cooked_title), style = SpoilNotText.SheetTitle)
+        Column(Modifier.padding(horizontal = SheetMargin).padding(top = 4.dp, bottom = 16.dp)) {
+            SheetTitle(
+                stringResource(R.string.recipe_cooked_title),
+                supporting = if (lines.isEmpty()) null else stringResource(R.string.recipe_cooked_hint),
+            )
             if (lines.isEmpty()) {
                 Text(
                     stringResource(R.string.recipe_cooked_none),
@@ -91,13 +93,7 @@ fun CookedSheet(
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             } else {
-                Text(
-                    stringResource(R.string.recipe_cooked_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 480.dp)) {
+                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 480.dp).padding(top = 8.dp)) {
                     items(lines, key = { it.product.id }) { line ->
                         CookRow(
                             line = line,

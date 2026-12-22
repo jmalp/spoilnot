@@ -4,7 +4,6 @@ import android.content.Intent
 import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,8 +31,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,8 +72,9 @@ import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.PlainCard
 import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
-import com.parcha.spoilnot.core.designsystem.component.RoundIconButton
 import com.parcha.spoilnot.core.designsystem.component.RowLines
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
@@ -208,9 +206,9 @@ internal fun HouseholdPage(
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         actions = {
             if (c?.isOwner == true) {
-                RoundIconButton(Icons.Rounded.Edit, stringResource(R.string.action_rename), {
-                    onConfirm(Confirm.Rename)
-                })
+                IconButton(onClick = { onConfirm(Confirm.Rename) }) {
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.action_rename))
+                }
             }
         },
     ) { padding ->
@@ -331,7 +329,6 @@ private fun StorageLocationsCard(
                         Row(
                             Modifier
                                 .background(SpoilNotSurfaces.current.field, RoundedCornerShape(999.dp))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(999.dp))
                                 .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                                 .testTag("custom_location_chip_$loc"),
                             verticalAlignment = Alignment.CenterVertically,
@@ -530,7 +527,7 @@ private fun InviteCard(
         )
         Text(
             formatted,
-            style = SpoilNotText.AccentNumber,
+            style = SpoilNotText.PushedTitle,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.semantics { contentDescription = codeDescription }.testTag("invite_code"),
         )
@@ -598,7 +595,6 @@ private fun InviteCard(
                     modifier = Modifier
                         .size(184.dp)
                         .background(Color.White, RoundedCornerShape(12.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                         .padding(12.dp)
                         .semantics { contentDescription = qrDescription }
                         .testTag("invite_qr"),
@@ -695,15 +691,15 @@ private fun MemberMenu(member: Member, onRemove: (Member) -> Unit, onMakeOwner: 
                 contentDescription = stringResource(R.string.member_options, member.displayName),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
+        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
+            SpoilNotMenuItem(
                 text = { Text(stringResource(R.string.action_make_owner)) },
                 onClick = {
                     open = false
                     onMakeOwner(member)
                 },
             )
-            DropdownMenuItem(
+            SpoilNotMenuItem(
                 text = { Text(stringResource(R.string.action_remove_member)) },
                 onClick = {
                     open = false

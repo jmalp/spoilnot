@@ -25,8 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -56,6 +54,8 @@ import com.parcha.spoilnot.core.designsystem.component.PlainCard
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.RoundIconButton
 import com.parcha.spoilnot.core.designsystem.component.ScreenHeader
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -95,15 +95,15 @@ fun HouseholdGateScreen(
                         RoundIconButton(Icons.Rounded.MoreVert, stringResource(R.string.more_options), {
                             menuOpen = true
                         })
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
+                        SpoilNotMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            SpoilNotMenuItem(
                                 text = { Text(stringResource(R.string.action_sign_out)) },
                                 onClick = {
                                     menuOpen = false
                                     viewModel.signOut()
                                 },
                             )
-                            DropdownMenuItem(
+                            SpoilNotMenuItem(
                                 text = { Text(stringResource(R.string.action_delete_account)) },
                                 onClick = {
                                     menuOpen = false

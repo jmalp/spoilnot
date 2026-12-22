@@ -1,23 +1,15 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,27 +19,23 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.CountStepper
-import com.parcha.spoilnot.core.designsystem.component.FieldLabel
-import com.parcha.spoilnot.core.designsystem.component.FieldMinHeight
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
-import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
@@ -93,13 +81,13 @@ fun OpenedSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
+                .padding(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(stringResource(R.string.opened_title, batch.productName), style = SpoilNotText.SheetTitle)
+            SheetTitle(stringResource(R.string.opened_title, batch.productName))
             if (pieces) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FieldLabel(stringResource(R.string.opened_how_many))
+                    ControlLabel(stringResource(R.string.opened_how_many))
                     // A stepper (DESIGN 19.9): − and + joined to the count.
                     CountStepper(
                         value = stringResource(R.string.opened_count, count, formatQuantity(batch.quantity)),
@@ -124,13 +112,12 @@ fun OpenedSheet(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FieldLabel(stringResource(R.string.opened_use_within))
+                ControlLabel(stringResource(R.string.opened_use_within))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     choices.forEach { choice ->
-                        SpoilNotFilterChip(
+                        SpoilNotChoiceChip(
                             text = daysLabel(choice),
                             selected = days == choice,
                             onClick = { days = choice },

@@ -61,6 +61,9 @@ val FieldMinHeight = 56.dp
 /** How thick a focused or wrong field's border is. */
 val FieldBorderWidth = 2.dp
 
+/** The shape of a field, and of a picker that looks like one. */
+val FieldShape: Shape = RoundedCornerShape(SpoilNotCorners.Field)
+
 /**
  * Bridges a value/onValueChange caller to Compose 1.13's [TextFieldState]-based fields without dropping fast typing.
  * [pending] records edits already dispatched from the field so stale recompositions never overwrite newer keystrokes,
@@ -137,24 +140,32 @@ internal fun KeyboardActions.toActionHandler(imeAction: ImeAction): KeyboardActi
     }
 }
 
-/** A field's label, in [FieldLabel]'s color for its state: `error`, `primary` while focused, else `onSurfaceVariant`. */
+/** A field's label: `error`, `primary` while focused, else `onSurfaceVariant`. */
 @Composable
-fun fieldLabelColor(focused: Boolean, isError: Boolean): Color = when {
+internal fun fieldLabelColor(focused: Boolean, isError: Boolean): Color = when {
     isError -> MaterialTheme.colorScheme.error
     focused -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-/** The label above a field or a picker (DESIGN 19.10). */
+/**
+ * The label above a control that isn't a field, such as a stepper, a row of chips or a connected group (DESIGN 20.6).
+ * A field or a picker carries its label inside ([FieldBox]).
+ */
 @Composable
-fun FieldLabel(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Text(text, style = SpoilNotText.FieldLabel, color = color, modifier = modifier)
+fun ControlLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = SpoilNotText.ButtonMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 8.dp),
+    )
 }
 
 /**
- * A text field of the 2026-11 look (DESIGN 19.10): [label] above a box at least 56 dp tall with 16 dp corners on the
- * `field` color, no outline at rest, a 2 dp `primary` border while focused and a 2 dp `error` border with an icon and
- * the message under it when [error] is set; otherwise [helper] goes under it.
+ * A text field (DESIGN 20.6): a [FieldBox] with the [label] inside over what is typed, a 2 dp `primary` border while
+ * focused, and a 2 dp `error` border with an icon and the message under it when [error] is set; otherwise [helper]
+ * goes under it.
  */
 @Composable
 fun SpoilNotTextField(
@@ -194,28 +205,20 @@ fun SpoilNotTextField(
     val cursorBrush = SolidColor(if (isError) colors.error else colors.primary)
     val actionHandler = keyboardActions.toActionHandler(keyboardOptions.imeAction)
     val decorator = TextFieldDecorator { inner ->
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FieldLabel(label, color = fieldLabelColor(focused, isError))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FieldBox(
+                label = label,
                 focused = focused,
                 isError = isError,
                 enabled = enabled,
-                startPadding = if (leadingIcon != null) 12.dp else 16.dp,
-                endPadding = if (trailingIcon != null) 4.dp else 16.dp,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
             ) {
-                CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
-                    leadingIcon?.invoke()
-                    // A multi-line field starts at the top, as typing grows it downwards.
-                    Box(
-                        Modifier.weight(1f).padding(vertical = 14.dp),
-                        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
-                    ) {
-                        if (state.text.isEmpty() && placeholder != null) {
-                            Text(placeholder, style = textStyle, color = colors.onSurfaceVariant, maxLines = 1)
-                        }
-                        inner()
+                Box {
+                    if (state.text.isEmpty() && placeholder != null) {
+                        Text(placeholder, style = textStyle, color = colors.onSurfaceVariant, maxLines = 1)
                     }
-                    trailingIcon?.invoke()
+                    inner()
                 }
             }
             FieldMessage(error = error, helper = helper)
@@ -263,20 +266,21 @@ fun SpoilNotTextField(
 }
 
 /**
- * The box of a field or of a picker that looks like one: the `field` color, 16 dp corners ([shape]), at least 56 dp
- * tall, and the 2 dp border while [focused] or in error.
+ * The box of a field or of a picker that looks like one (DESIGN 20.6): fully round at 56 dp on the `field` color, its
+ * [label] at the top and the value ([content]) under it, 24 dp from the left, with the 2 dp border while [focused] or
+ * in error. A taller text area keeps the 28 dp corners. A [leadingIcon] and a [trailingIcon] sit beside both lines.
  */
 @Composable
 fun FieldBox(
+    label: String,
     focused: Boolean,
     isError: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(SpoilNotCorners.Field),
-    startPadding: Dp = 16.dp,
-    endPadding: Dp = 16.dp,
     containerColor: Color = SpoilNotSurfaces.current.field,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val border = when {
@@ -289,21 +293,32 @@ fun FieldBox(
         modifier
             .fillMaxWidth()
             .heightIn(min = FieldMinHeight)
-            .background(background, shape)
-            .border(FieldBorderWidth, border, shape)
-            .padding(start = startPadding, end = endPadding),
+            .background(background, FieldShape)
+            .border(FieldBorderWidth, border, FieldShape)
+            // A trailing icon is a 48 dp button, or keeps the space of one.
+            .padding(start = 24.dp, end = if (trailingIcon != null) 4.dp else 24.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
+            if (leadingIcon != null) Box(Modifier.padding(end = 12.dp)) { leadingIcon() }
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(label, style = SpoilNotText.FieldLabel, color = fieldLabelColor(focused, isError))
+                content()
+            }
+            trailingIcon?.invoke()
+        }
+    }
 }
 
-/** The line under a field: the error with an icon, in `error` (so it never relies on color), or the helper. */
+/**
+ * The line under a field, level with what is typed ([inset]): the error with an icon, in `error` (so it never relies
+ * on color), or the helper.
+ */
 @Composable
-fun FieldMessage(error: String?, helper: String?, modifier: Modifier = Modifier) {
+fun FieldMessage(error: String?, helper: String?, modifier: Modifier = Modifier, inset: Dp = 24.dp) {
     when {
         error != null -> Row(
-            modifier.padding(horizontal = 4.dp),
+            modifier.padding(horizontal = inset),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -320,7 +335,7 @@ fun FieldMessage(error: String?, helper: String?, modifier: Modifier = Modifier)
             helper,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.padding(horizontal = 4.dp),
+            modifier = modifier.padding(horizontal = inset),
         )
     }
 }

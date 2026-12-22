@@ -15,7 +15,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -37,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
+import com.parcha.spoilnot.core.designsystem.component.SheetMargin
+import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
@@ -104,8 +105,8 @@ fun WeekGrocerySheet(
         contentWindowInsets = sheet.contentWindowInsets,
         modifier = sheet.modifier.testTag("sheet_week_grocery"),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 16.dp)) {
-            Text(stringResource(R.string.plan_shop_title), style = SpoilNotText.SheetTitle)
+        Column(Modifier.padding(horizontal = SheetMargin).padding(top = 4.dp, bottom = 16.dp)) {
+            SheetTitle(stringResource(R.string.plan_shop_title))
             ListChips(state.lists, state.listId, onChooseList)
             if (!state.loading && availableDays.size > 1) {
                 Text(
@@ -121,7 +122,7 @@ fun WeekGrocerySheet(
                     availableDays.forEach { day ->
                         val iso = day.toString()
                         val included = iso !in excludedDays
-                        SpoilNotFilterChip(
+                        SpoilNotChoiceChip(
                             text = "${shortWeekday(day)} ${day.dayOfMonth}",
                             selected = included,
                             onClick = {
