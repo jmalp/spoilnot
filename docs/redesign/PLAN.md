@@ -730,6 +730,7 @@ until its next full sync, up to 6 days; nothing shows them.
    startup or scrolling is slower than its budget, find out why before anything else.
 2. Go through all screens at 1.5× and 2× text, with Remove animations on, with TalkBack and with a keyboard. On the
    web, 200% text and VoiceOver. The prototype was not checked at 200%, so expect to decide a few layouts here.
+   The web's small buttons outside dialogs and snackbars are still 40 px tall (R01, #225): decide their size here.
 3. All seven color themes, light and dark: Home, Shop in store mode, Add item.
 4. Remove what nothing uses: strings, icons, test tags, `LeafShape` if no caller is left, old screenshots.
 5. DESIGN 19: fold what section 20 replaced into one short history paragraph. QA: one pass over every flow so none
