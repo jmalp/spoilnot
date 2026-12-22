@@ -38,12 +38,13 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -137,7 +138,8 @@ class RecipeDetailViewModelTest {
                 assertFalse(model.grocery.value.open)
                 assertTrue(writer.applied.isNotEmpty())
             } finally {
-                model.viewModelScope.cancel()
+                // Wait for it: work still on Dispatchers.Default would resume on Main after tearDown resets it.
+                model.viewModelScope.coroutineContext.job.cancelAndJoin()
             }
         }
 
