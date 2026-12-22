@@ -26,7 +26,9 @@ its Home Screen, and three accounts are ready.
 
 1. Pantry: add Milk (expires tomorrow) on Phone A. Phone B shows it in under 2 seconds with a short highlight.
 2. Mark it used up with a swipe, then Undo from the snackbar. Throw away something with a reason; Undo. Tap a row:
-   the Edit window opens; drag it down a little (it stays) and then past halfway (it closes).
+   the Edit window opens; drag it down a little (it stays) and then past halfway (it closes). Open it again, change
+   the name and flick down quickly on the fields, on the title and beside the drag handle: it stays open every time,
+   with the new name (2026-12-22, DESIGN 6.5).
 3. Turn on Keep some in stock with Keep at least on a product and use it below that: it appears on
    the grocery list by itself on both phones.
 4. Groceries: quick-add "2 kg rice", check it off (light vibration), Add to pantry.
@@ -484,7 +486,7 @@ its Home Screen, and three accounts are ready.
     item that sorts near the top: the rows under your finger don't move until the scroll stops, then the new row
     appears. Settings > Accessibility > Larger Text at the largest size: "× 2" joins the second line, the quick dates
     are a list of radio buttons and the locations a 2 by 2 grid. Sign in, the gate and Groceries' Edit show the new
-    fields; Groceries' quick add and Recipes' search keep the outlined ones.
+    fields.
 67. The new look, step 4: Groceries (Android, after v1, 2026-11-16, DESIGN 5.3, 19.5, 19.10): with four items to buy
     and one in the cart, the header says "4 to buy" over the list's name, and tapping the name still switches lists.
     The quick-add field is round with a filled +, grey until something is typed; typing "mi" suggests Milk. Each aisle
@@ -542,8 +544,8 @@ its Home Screen, and three accounts are ready.
     Back, star, Edit and More stay over the page as you scroll, and the servings are read out as + and − change them;
     in cook mode the top reads the name, then "Step 1 of 2", the progress bar says "Step 1 of 2", and "Back to the
     previous step" is dimmed on the first step. Add to grocery list: rounded rows on the sheet, Probably in pantry as a
-    chip; Change: the pantry's products as chips. Edit: the round Back over Edit recipe, and the ingredients and steps
-    in tall fields with their labels above. Settings > Accessibility > Larger Text at the largest size: the servings
+    chip; Change: the pantry's products as chips. Edit: Back in the bar with Edit recipe large under it, and the
+    ingredients and steps in tall fields with their labels inside. Settings > Accessibility > Larger Text at the largest size: the servings
     stepper goes under Ingredients, the two buttons stack, and cook mode's Ingredients has its own line.
 73. The new look, step 7: Your kitchen and Settings (Android, after v1, 2026-11-17, DESIGN 5.6, 5.7, 6.4, 19.12):
     Home > Your kitchen: round Back, this month's name over Your kitchen, then the green card with the percentage
@@ -568,8 +570,8 @@ its Home Screen, and three accounts are ready.
     month" and "Streak" are headings, and the charts sweep and grow in once (at once with Reduce Motion on). Settings:
     the account card with the initial, Household read as one button with its summary, Appearance with Theme and Units
     as joined buttons, the colors four to a row, Week starts on under them, Data with Export household data as a row,
-    About, and a wide tonal Sign out. Household, Notifications and About: the round Back over the title; Notifications
-    in Safari shows the rounded red banner about adding the app to the Home Screen. Settings > Accessibility > Larger
+    About, and a wide tonal Sign out. Household, Notifications and About: Back in the bar with the title large under it;
+    Notifications in Safari shows the rounded red banner about adding the app to the Home Screen. Settings > Accessibility > Larger
     Text at the largest size: the ring under the numbers, Theme and Units as radio buttons, the colors two to a row.
 75. The new look, step 8: signing in and the gate (Android, after v1, 2026-11-17, DESIGN 5.1, 19.12): signed out, Welcome
     shows the jar in a large leaf, Spoil Not in the rounded face and the tagline, with Create account and Sign in as
@@ -654,16 +656,17 @@ its Home Screen, and three accounts are ready.
     left with Settings at its foot, and switching tabs leaves each title in the same place (no tab has a Settings
     button in its header). Click Settings on the rail, open About, click it again: Settings, and one Back returns to
     the tab. Home: two columns of cards. Pantry: beside the list a dashed card with a fridge says "Choose an item to
-    edit it here."; scroll down a little and click an item: its Edit item opens in that card, the row is outlined, and
+    edit it here."; scroll down a little and click an item: its Edit item opens in that card, the row turns green with round
+    corners, and
     the list keeps its width and place, scrolls and clicks; change the quantity and Save: the row shows it, the
-    outline goes and the dashed card comes back; Add item, in the header after Sort, opens as a centered dialog with
+    the green goes and the dashed card comes back; Add item, in the header after Sort, opens as a centered dialog with
     a Close (×). Point at a row: a tick
     and a bin show before its ⋮; click the tick: "used up" with Undo, and Undo brings it back; the bin asks why. Narrow
     the window to about 1000 px: the filter chips wrap onto a second row and all of them can be clicked. Plan: the
     whole week side by side, empty slots as dashed outlines, today in the green card; add "Weeknight chicken curry with
     rice" (or any long name) to Thursday's dinner: the name shows whole; ‹ and › sit beside the dates and stay put as
     you go a week on and back. Recipes: the list on the left and a dashed card with a book saying "Choose a recipe to
-    see it here."; click two recipes in turn: each opens in that card, its card outlined in the list; × in the
+    see it here."; click two recipes in turn: each opens in that card, its card turned green in the list; × in the
     recipe's top-right corner closes it and the dashed card comes back; Edit fills the window, with Back. Groceries:
     the aisles in two columns; check an item off and it moves to In cart without the
     other aisles jumping, and Add 1 to pantry shows in In cart's header after Clear cart; point at an item: a bin
@@ -733,6 +736,29 @@ its Home Screen, and three accounts are ready.
     - **Motion:** a chip's corners spring when it is chosen, and sheets open with a slight spring. Open Add to pantry
       with two items open, drag the sheet down a little and let go: it settles without shaking. With Remove animations on
       (Android Settings > Accessibility > Color and motion), all of these change at once.
+92. The redesign, R01: shared pieces on the iPhone web app (web, after v1, 2026-12-22, DESIGN 20.2 to 20.6): flow 91
+    in the Home Screen app on an iPhone, with VoiceOver instead of TalkBack. Screens keep their layout for now; where a
+    web flow above says a different size, corner, outline or check mark, this one counts.
+    - **Rows and cards:** no outlines on rows, cards, chips or dialogs, in light and dark, also in Fiery Palette, and
+      every field and chip still stands apart from what is under it, on a white row or card too (Add to pantry with a
+      row open, Household's custom locations, Week starts on).
+    - **Dark:** the meal rows on a Plan day, the search field in the bottom bar and the one on *Add meal* can each be
+      told apart from what they are on. The quick-date and location buttons have rounded joins, the two end ones too.
+    - **Filters and choices:** a chosen Pantry, Recipes or grocery list chip is filled and fully round, without a check
+      mark or an icon; VoiceOver says "selected". *Mark opened*, *Who's cooking?* and a store's radius keep the check
+      mark.
+    - **Fields:** the labels are inside the fields; VoiceOver reads a picker with what is chosen in it ("Unit, Pieces")
+      and the date with its value. Add item's quantity shows no label and is read "Quantity".
+    - **Undo:** the bar has small corners, Undo and an ×. × closes it at once and the change stays. At the largest text
+      size the buttons are under the message.
+    - **Pushed screens:** open Settings and scroll: the large title goes away and "Settings" shows in the bar beside
+      Back; scroll to the top and it comes back. The rotor finds one heading "Settings" either way.
+    - **Large text:** with Larger Text at the largest size, Home's *See all* is under its heading, on one line, and
+      nothing is cut off on any tab or sheet.
+    - **Motion:** a chip's corners spring when it is chosen, and sheets open with a slight spring; with Reduce Motion
+      on, both change at once.
+    - **Wide window** (a computer, flow 87): the item open in the Edit pane and the open recipe are green, not
+      outlined; Groceries' aisles sit on the page; a meal stands apart from its day's column in Plan.
 
 ## 3. Conditions
 

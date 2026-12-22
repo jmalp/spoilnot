@@ -10,6 +10,7 @@ import {
   createHousehold,
   defaultListId,
   expectFromServer,
+  expectDrawnAsSpecified,
   householdId,
   inDays,
   openApp,
@@ -30,6 +31,7 @@ const box = async (locator: Locator): Promise<Box> => (await locator.boundingBox
 
 /** Screenshots are compared on the Mac only, as in screens.spec.ts: Linux WebKit draws fonts differently. */
 async function shot(page: Page, name: string, mask: Locator[] = []) {
+  await expectDrawnAsSpecified(page);
   if (process.env.CI) return;
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400); // a dialog's fade-in, a tab's ripple
@@ -681,7 +683,7 @@ test('"/" goes to the search field or quick add, N opens Add item, never while t
   await expect(card).toHaveCount(0);
 });
 
-test('secondary text is a step larger and darker than on a phone', async ({ page }) => {
+test('secondary text is darker than on a phone, and the eyebrow and rail labels larger', async ({ page }) => {
   const { hid, uid } = await signedIn(page);
   await seedKitchen(hid, uid);
   await tab(page, 'Pantry').click();
@@ -694,9 +696,10 @@ test('secondary text is a step larger and darker than on a phone', async ({ page
   const wide = [await style(second), await style(eyebrow), await style(label)];
   expect(wide.map((s) => s.size)).toEqual(['14px', '16px', '14px']);
   await page.setViewportSize({ width: 839, height: 900 });
-  await expect.poll(async () => (await style(second)).size).toBe('13px');
+  await expect.poll(async () => (await style(eyebrow)).size).toBe('14px');
   const narrow = [await style(second), await style(eyebrow), await style(label)];
-  expect(narrow.map((s) => s.size)).toEqual(['13px', '14px', '12px']);
+  // A row's second line is 14 px on a phone too (DESIGN 20.2).
+  expect(narrow.map((s) => s.size)).toEqual(['14px', '14px', '12px']);
   // Darker on the light theme's page: further from it, nearer onSurface.
   const lightness = (color: string) => {
     const [r, g, b] = color.match(/[\d.]+/g)!.map(Number);

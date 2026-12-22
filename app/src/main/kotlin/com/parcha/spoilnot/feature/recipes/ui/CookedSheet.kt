@@ -75,12 +75,7 @@ fun CookedSheet(
     }.toMap()
     val canConfirm = use.isNotEmpty() || markCooked || saveLeftovers
     val sheet = rememberFormSheet()
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_cooked"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_cooked")) {
         Column(Modifier.padding(horizontal = SheetMargin).padding(top = 4.dp, bottom = 16.dp)) {
             SheetTitle(
                 stringResource(R.string.recipe_cooked_title),

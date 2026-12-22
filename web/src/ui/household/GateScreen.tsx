@@ -111,7 +111,6 @@ export function GateScreen({ session }: { session: NoHousehold }) {
       {confirm && (
         <Dialog
           title={str('join_confirm_title', confirm.householdName)}
-          titleClassName="t-dialog-title"
           onDismiss={() => setConfirm(null)}
           actions={
             <>

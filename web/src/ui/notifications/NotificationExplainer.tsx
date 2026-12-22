@@ -20,7 +20,6 @@ export function NotificationExplainer({
   return (
     <Dialog
       title={str('notif_explainer_title')}
-      titleClassName="t-dialog-title"
       onDismiss={onLater}
       actions={
         <>

@@ -168,7 +168,7 @@
   min-height: 56px;
   margin: 8px calc(16px + var(--sn-safe-right)) 0 calc(16px + var(--sn-safe-left));
   padding: 4px 6px 4px 16px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
   flex: none;
@@ -233,38 +233,53 @@
   font-weight: 700;
 }
 
-/* Compact mobile inline pushed header (spoilnot-tactile-mobile): Back button inline beside eyebrow + title. */
+/* A pushed screen's bar (DESIGN 20.6): 64 px, pinned, with Back and the actions; the large title is in the page
+   under it. Once that has scrolled away the bar takes surfaceContainer and shows the same words. */
 .sn-pushed-header {
   position: sticky;
   top: 0;
   z-index: 2;
   flex: none;
-  padding: calc(10px + var(--sn-screen-top)) calc(16px + var(--sn-safe-right)) 8px calc(16px + var(--sn-safe-left));
+  padding: var(--sn-screen-top) calc(4px + var(--sn-safe-right)) 0 calc(4px + var(--sn-safe-left));
   background: var(--sn-surface-page);
   color: var(--md-sys-color-on-surface);
+  transition: background-color var(--sn-spring-effects);
+}
+.sn-pushed-header--away {
+  background: var(--md-sys-color-surface-container);
 }
 .sn-pushed-header__row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
+  min-height: 64px;
 }
-.sn-pushed-header__titles {
-  flex: 1;
+.sn-pushed-header__bar-title {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-left: 4px;
+  /* In proportion to the font, or at large text sizes the clip cuts the descenders off (ScreenTitle's own line height
+     grows less than its size). */
+  line-height: 1.4;
 }
 .sn-pushed-header__spacer {
   flex: 1;
 }
-.sn-pushed-header__title {
+.sn-pushed-title {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 0 calc(20px + var(--sn-safe-right)) 16px calc(20px + var(--sn-safe-left));
+}
+.sn-pushed-title h1,
+.sn-pushed-title h2,
+.sn-pushed-title p {
   margin: 0;
   overflow-wrap: break-word;
-}
-.sn-pushed-header__eyebrow {
-  margin: 0;
-  color: var(--md-sys-color-primary);
-  font-weight: 800;
 }
 /* The round buttons over a recipe's hero: pinned with no height, so the hero starts at the very top. */
 .sn-overlay-header {

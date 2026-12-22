@@ -126,12 +126,7 @@ fun AddToPantrySheet(
     customLocations: List<String> = emptyList(),
 ) {
     val sheet = rememberFormSheet()
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_add_to_pantry"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_add_to_pantry")) {
         AddToPantryContent(
             items = items,
             pantry = pantry,
@@ -444,12 +439,7 @@ fun EditItemSheet(
         null
     }
 
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        modifier = sheet.modifier,
-        contentWindowInsets = sheet.contentWindowInsets,
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()

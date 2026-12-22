@@ -30,6 +30,11 @@ describe('formatDate', () => {
 describe('ExpiryField', () => {
   const field = (value: string) => render(<ExpiryField value={value} today={december21} onChange={() => {}} />);
 
+  it('is read with its label and its value', () => {
+    field('2026-12-24');
+    expect(screen.getByRole('button', { name: 'Expiration date Dec 24, 2026 · Expires in 3 days' })).toBeTruthy();
+  });
+
   it('shows a far-off date with its day and year', () => {
     field('2027-08-14');
     expect(screen.getByText('Aug 14, 2027')).toBeTruthy();

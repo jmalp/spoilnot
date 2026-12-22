@@ -1034,7 +1034,7 @@ function DayCard({
     };
   };
   const rows = (
-    <ListGroup nested={day.isToday}>
+    <ListGroup nested={day.isToday || compact}>
       {MEAL_SLOTS.flatMap((slot) => {
         const add = compact ? (
           <button

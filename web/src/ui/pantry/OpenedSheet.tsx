@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { plural, str } from '../../core/i18n';
 import type { StockBatch } from '../../domain/pantry/models';
 import { addDays, type LocalDate } from '../../domain/time';
-import { BottomSheet, Button, CountStepper, SpoilNotFilterChip, TextField } from '../kit';
+import { BottomSheet, Button, CountStepper, SpoilNotChoiceChip, TextField } from '../kit';
 import { parseQuantity } from './ItemForm';
 import { amountText, formatDate, formatQuantity } from './labels';
 import './form.css';
@@ -63,7 +63,7 @@ export function OpenedSheet({
         <h2 className="t-sheet-title">{str('opened_title', batch.productName)}</h2>
         {pieces && (
           <div className="sn-stepper-field">
-            <p className="t-field-label sn-stepper-field__label">{str('opened_how_many')}</p>
+            <p className="sn-stepper-field__label t-button-medium">{str('opened_how_many')}</p>
             <CountStepper
               value={str('opened_count', count, formatQuantity(batch.quantity))}
               minusLabel={str('opened_fewer')}
@@ -87,12 +87,12 @@ export function OpenedSheet({
           />
         )}
         <div className="sn-field-group">
-          <p className="t-field-label c-on-surface-variant" id={withinId}>
+          <p className="sn-control-label t-button-medium" id={withinId}>
             {str('opened_use_within')}
           </p>
           <div className="sn-opened__chips" role="group" aria-labelledby={withinId}>
             {choices.map((choice) => (
-              <SpoilNotFilterChip
+              <SpoilNotChoiceChip
                 key={choice}
                 label={daysLabel(choice)}
                 selected={days === choice}

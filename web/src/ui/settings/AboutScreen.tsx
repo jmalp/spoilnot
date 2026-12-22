@@ -93,7 +93,6 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
       {open && licenses && (
         <Dialog
           title={open.name}
-          titleClassName="t-dialog-title"
           onDismiss={() => setOpen(null)}
           actions={
             <>

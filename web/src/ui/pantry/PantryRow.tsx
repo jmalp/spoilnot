@@ -21,7 +21,7 @@ import {
   Menu,
   MenuItem,
   Radio,
-  SpoilNotFilterChip,
+  SpoilNotChoiceChip,
   StatusTile,
   Switch,
   TextField,
@@ -536,7 +536,6 @@ export function ThrowAwayDialog({
   return (
     <Dialog
       title={titleOverride ?? str('throw_away_title', name)}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <Button variant="text" onClick={onDismiss}>
@@ -597,7 +596,6 @@ export function UseSomeDialog({
   return (
     <Dialog
       title={str('use_some_title', batch.productName)}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>
@@ -622,13 +620,13 @@ export function UseSomeDialog({
           data-autofocus
         />
         <div className="sn-dialog-chips">
-          <SpoilNotFilterChip
+          <SpoilNotChoiceChip
             label={`¼ (${amountText(quarter, batch.unit)})`}
             selected={parsed === quarter}
             onClick={() => setInput(formatQuantity(quarter))}
             data-testid="chip_use_quarter"
           />
-          <SpoilNotFilterChip
+          <SpoilNotChoiceChip
             label={`½ (${amountText(half, batch.unit)})`}
             selected={parsed === half}
             onClick={() => setInput(formatQuantity(half))}
@@ -689,7 +687,6 @@ export function MoveDialog({
   return (
     <Dialog
       title={str('move_title')}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>

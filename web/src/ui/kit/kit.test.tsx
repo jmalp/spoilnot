@@ -5,10 +5,12 @@ import {
   ConnectedButtonGroup,
   DatePickerDialog,
   Dialog,
-  FilterChip,
   IconButton,
   INDEFINITE,
+  SelectField,
   SnackbarProvider,
+  SpoilNotChoiceChip,
+  SpoilNotFilterChip,
   TextField,
   UNDO_WINDOW_MS,
   useSnackbars,
@@ -24,10 +26,33 @@ describe('kit', () => {
     vi.useRealTimers();
   });
 
-  it('a selected filter chip says so and shows a check, never color alone', () => {
-    const { container } = render(<FilterChip label="Expiring soon" selected onClick={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Expiring soon' })).toHaveAttribute('aria-pressed', 'true');
-    expect(container.querySelector('svg')).not.toBeNull();
+  it('a chosen filter says it is selected and draws no check mark: its filled shape shows it (DESIGN 20.6)', () => {
+    const { container } = render(<SpoilNotFilterChip label="Fridge" selected onClick={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Fridge' })).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('svg')).toBeNull();
+  });
+
+  it('an icon button keeps its own look when its caller adds a class, or passes none', () => {
+    render(
+      <>
+        <IconButton icon="round/mic" label="Voice" className={undefined} />
+        <IconButton icon="round/clear" label="Plan" className="sn-rescue-card__plan" />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Voice' })).toHaveClass('m3-icon-button');
+    expect(screen.getByRole('button', { name: 'Plan' })).toHaveClass('m3-icon-button', 'sn-rescue-card__plan');
+  });
+
+  it('a chosen choice on a sheet or dialog keeps its check mark, in place of the icon it had', () => {
+    const chip = (selected: boolean) => (
+      <SpoilNotChoiceChip label="Garage" selected={selected} icon="outlined/place" onClick={() => {}} />
+    );
+    const { container, rerender } = render(chip(false));
+    const unchosen = container.querySelector('svg')!.innerHTML;
+    rerender(chip(true));
+    expect(screen.getByRole('button', { name: 'Garage' })).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    expect(container.querySelector('svg')!.innerHTML).not.toBe(unchosen);
   });
 
   it('icon buttons are announced by their label', () => {
@@ -40,6 +65,48 @@ describe('kit', () => {
     const input = screen.getByLabelText('Email');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription('Enter a valid email');
+  });
+
+  it("a picker's label is read with the value chosen in it", () => {
+    const names = { pcs: 'Pieces', kg: 'Kilograms' };
+    render(
+      <SelectField
+        label="Unit"
+        value="pcs"
+        options={['pcs', 'kg'] as const}
+        optionLabel={(u) => names[u]}
+        onPick={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Unit Pieces' })).toBeInTheDocument();
+  });
+
+  it('a snackbar closes from Dismiss without running its action, and the next one shows (DESIGN 20.6)', () => {
+    const undo = vi.fn();
+    function Trigger() {
+      const snackbars = useSnackbars();
+      return (
+        <button
+          onClick={() => {
+            snackbars.showUndo('Removed Milk', undo);
+            snackbars.show('Saved');
+          }}
+        >
+          go
+        </button>
+      );
+    }
+    render(
+      <SnackbarProvider>
+        <Trigger />
+      </SnackbarProvider>,
+    );
+    fireEvent.click(screen.getByText('go'));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(undo).not.toHaveBeenCalled();
   });
 
   it('a connected group is radio buttons, joined, and a radio list at large text (it replaced Segmented)', () => {

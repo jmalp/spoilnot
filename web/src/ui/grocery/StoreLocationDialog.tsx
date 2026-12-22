@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { str } from '../../core/i18n';
 import { STORE_LOCATION_DEFAULTS, type GroceryList, type StoreLocation } from '../../domain/grocery/models';
-import { BottomSheet, Button, Icon, SpoilNotFilterChip, Switch, TextField } from '../kit';
+import { BottomSheet, Button, Icon, SpoilNotChoiceChip, Switch, TextField } from '../kit';
 import { FormSheetColumn } from '../pantry/ItemForm';
 import './grocery.css';
 
@@ -118,15 +118,14 @@ export function StoreLocationDialog({
             </p>
           )}
           <div className="sn-store-sheet__group">
-            <span className="t-field-label c-on-surface-variant">{str('grocery_store_radius')}</span>
+            <span className="sn-control-label t-button-medium">{str('grocery_store_radius')}</span>
             <div className="sn-store-sheet__radii" role="radiogroup" aria-label={str('grocery_store_radius')}>
               {RADIUS_OPTIONS.map((meters) => (
-                <SpoilNotFilterChip
+                <SpoilNotChoiceChip
                   key={meters}
                   radio
                   label={str('grocery_store_radius_m', meters)}
                   selected={radiusMeters === meters}
-                  className="sn-filter-chip--field"
                   data-testid={`store_radius_${meters}`}
                   onClick={() => setRadiusMeters(meters)}
                 />

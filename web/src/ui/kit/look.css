@@ -1,45 +1,36 @@
-/* The shared pieces of the 2026-11 look (DESIGN 19), measured like the app's core/designsystem. The surfaces are
-   --sn-surface-* from theme.ts (DESIGN 19.2). */
+/* The shared pieces (DESIGN 19 and 20.6), measured like the app's core/designsystem. The surfaces are --sn-surface-*
+   from theme.ts (DESIGN 19.2). */
 
-/* List groups (Tactile Expressive M3E, DESIGN 19.5): crisp 1px outlined segments with spring corner morphing. */
+/* List groups (ListSegment in the app; DESIGN 20.3): rows 2 px apart, 16 px outside corners and 4 px where two meet,
+   without outlines. */
 .sn-group {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 .sn-segment {
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 4px;
+  border: none;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
   transition:
-    border-radius 280ms cubic-bezier(0.34, 1.4, 0.64, 1),
-    border-color 180ms ease,
-    background-color 180ms ease;
+    border-radius var(--sn-spring-fast),
+    background-color var(--sn-spring-effects);
 }
 .sn-group > .sn-segment:first-child {
-  border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
 }
 .sn-group > .sn-segment:last-child {
-  border-bottom-left-radius: 20px;
-  border-bottom-right-radius: 20px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
 }
-.sn-group > .sn-segment.sn-segment--open,
-.sn-group > .sn-segment.sn-segment--active {
-  border-radius: 20px;
-  border-color: var(--md-sys-color-primary);
+/* A row opened in place is round on all its corners. */
+.sn-group > .sn-segment.sn-segment--open {
+  border-radius: 16px;
 }
 .sn-group--nested > .sn-segment {
   background: var(--sn-surface-nested-row);
-}
-.sn-group--nested > .sn-segment:first-child {
-  border-top-left-radius: 18px;
-  border-top-right-radius: 18px;
-}
-.sn-group--nested > .sn-segment:last-child {
-  border-bottom-left-radius: 18px;
-  border-bottom-right-radius: 18px;
 }
 
 /* Pill status tags (Tactile Expressive): fixed color text on soft tinted pill, always paired with words. */
@@ -76,21 +67,19 @@
   color: var(--sn-status-no-date);
 }
 
-/* Circular status badge (Tactile Expressive, DESIGN 19.6): status color at 12% over the row; neutral for no date. */
+/* A row's status tile (StatusTile in the app; DESIGN 19.6): 40 px, the status color at 12% over the row; neutral
+   for no date. */
 .sn-status-tile {
   display: grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   color: var(--sn-tone);
   background: color-mix(in srgb, var(--sn-tone) 12%, var(--sn-surface-row));
 }
 .sn-status-tile--nested {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
   background: color-mix(in srgb, var(--sn-tone) 12%, var(--sn-surface-nested-row));
 }
 .sn-status-tile--fresh {
@@ -110,7 +99,7 @@
   background: var(--sn-surface-tile);
 }
 
-/* Cards (DESIGN 19.8). */
+/* Cards (DESIGN 19.8, 20.3): 28 px corners, no outline. */
 .sn-highlight-card {
   display: flex;
   flex-direction: column;
@@ -125,17 +114,14 @@
   align-items: center;
   gap: 14px;
   padding: 14px;
-  border-radius: 24px;
+  border-radius: 28px;
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
 }
 .sn-plain-card {
-  border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 28px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
-  /* A field on the card takes the page's color: the field color is the row's own in light (step 8). */
-  --sn-surface-field: var(--sn-surface-page);
 }
 
 /* Circular expressive badge (Tactile Expressive redesign, DECISIONS): replaces leaf corner badge everywhere. */
@@ -171,21 +157,19 @@
   color: var(--md-sys-color-on-secondary-container);
 }
 
-/* The search field on a page (DESIGN 19.10): 56 px, fully round, on the row color; a 2 px primary border while it has
-   the keyboard (DECISIONS 2026-11-16). */
+/* The search field on a page (DESIGN 20.6): 56 px, fully round, on the row color; a 2 px primary border while it has
+   the keyboard. */
 .sn-search {
   display: flex;
   align-items: center;
-  min-height: 52px;
+  min-height: 56px;
   padding: 0 4px 0 18px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
   border-radius: 999px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface-variant);
 }
 .sn-search:focus-within {
-  border-color: var(--md-sys-color-primary);
-  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
 }
 .sn-search__input {
   flex: 1;
@@ -215,39 +199,48 @@
   flex: none;
 }
 
-/* Filter chips (Tactile Expressive, DESIGN 19.10): 44 px outlined 12 px corners; spring-morphs to pill on select. */
+/* Chips (DESIGN 20.6): 32 px tall in a 48 px target (the clear 8 px above and below), 12 px corners; chosen, fully
+   round and primary. A filter has no icon and no check mark; a choice on a sheet or dialog keeps its check. */
 .sn-filter-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex: none;
   gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
-  border-radius: 12px;
-  background: var(--sn-surface-row);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 4px 16px;
+  border: solid transparent;
+  border-width: 8px 0;
+  border-radius: 12px / 20px;
+  background-color: var(--sn-surface-row);
+  background-clip: padding-box;
   color: var(--md-sys-color-on-surface-variant);
-  white-space: nowrap;
+  text-align: center;
   transition:
-    border-radius 280ms cubic-bezier(0.34, 1.4, 0.64, 1),
-    transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease;
-}
-.sn-filter-chip:active {
-  transform: scale(0.96);
+    border-radius var(--sn-spring-fast),
+    background-color var(--sn-spring-effects),
+    color var(--sn-spring-effects);
 }
 .sn-filter-chip--icon {
   padding-left: 12px;
 }
+/* On a sheet or a dialog a chip or search field takes the fields' color, which stands apart from either (20.3). */
+.sn-choice-chip,
+.m3-sheet .sn-filter-chip,
+.m3-sheet-pane .sn-filter-chip,
+.m3-dialog .sn-filter-chip,
+.m3-sheet .sn-search,
+.m3-sheet-pane .sn-search,
+.m3-dialog .sn-search {
+  background-color: var(--sn-surface-field);
+}
 .sn-filter-chip[aria-pressed='true'],
 .sn-filter-chip[aria-checked='true'] {
   border-radius: 999px;
-  border-color: transparent;
-  background: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  font-weight: 800;
 }
 
 /* A connected button group (DESIGN 19.9): 48 px, 2 px apart, round outside and 8 px joins; the chosen one round and
@@ -271,20 +264,24 @@
   line-height: var(--sp-20);
   font-weight: 700;
   text-align: center;
+  transition:
+    border-radius var(--sn-spring-fast),
+    background-color var(--sn-spring-effects),
+    color var(--sn-spring-effects);
 }
+/* 24 px is half the height. A larger radius beside an 8 px join makes CSS shrink every corner, the join to nothing. */
 .sn-connected__button:first-child {
-  border-top-left-radius: 999px;
-  border-bottom-left-radius: 999px;
+  border-top-left-radius: 24px;
+  border-bottom-left-radius: 24px;
 }
 .sn-connected__button:last-child {
-  border-top-right-radius: 999px;
-  border-bottom-right-radius: 999px;
+  border-top-right-radius: 24px;
+  border-bottom-right-radius: 24px;
 }
 .sn-connected__button[aria-checked='true'] {
-  border-radius: 999px;
+  border-radius: 24px;
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  font-weight: 800;
 }
 .sn-connected__label {
   display: -webkit-box;
@@ -385,7 +382,6 @@
   padding: 0 16px;
   border-radius: 8px;
   background: var(--sn-surface-field);
-  font-weight: 800;
 }
 
 /* A round icon button over a header or a picture (DESIGN 19.7): 48 px on the row color; a toggle is primary while on. */
@@ -396,7 +392,7 @@
   width: 48px;
   height: 48px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
+  border: none;
   border-radius: 24px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
@@ -409,12 +405,16 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
-/* A filter chip on a dialog or a sheet takes that place's row color (DESIGN 19.2), not the page's row color. */
-.sn-filter-chip--dialog:not([aria-pressed='true']):not([aria-checked='true']) {
-  background: var(--sn-surface-dialog-row);
+/* Without outlines, only its color tells a field or a chip from what is under it (DESIGN 20.3): inside a white row or
+   card it takes the page's step, and on a dialog the choices' color. */
+/* On what is in the row or card, not on it: some rows are drawn in the field color themselves. */
+.sn-segment > *,
+.sn-plain-card > *,
+.m3-sheet-pane > * {
+  --sn-surface-field: var(--sn-surface-inset);
 }
-.sn-filter-chip--field:not([aria-pressed='true']):not([aria-checked='true']) {
-  background: var(--sn-surface-field);
+.m3-dialog {
+  --sn-surface-field: var(--sn-surface-dialog-row);
 }
 
 /* The account's initial (Settings): the leaf in the highlight card's colors, swapped. */
@@ -452,7 +452,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 68px;
+  min-height: 72px;
   box-sizing: border-box;
   padding: 0 12px;
   font-family: inherit;
@@ -478,38 +478,48 @@
   padding: 0 16px 0 4px;
   cursor: pointer;
 }
+/* A group's name (DESIGN 20.2): 40 px tall, 8 px from the group's left edge. */
 .sn-group-heading {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
   margin: 0;
-  padding: 4px 8px 0;
+  padding: 0 8px;
   color: var(--md-sys-color-primary);
 }
+/* The name of a stepper, a row of chips or a group of choices, above it (ControlLabel in the app; DESIGN 20.6). */
+.sn-control-label {
+  margin: 0;
+  padding-left: 8px;
+  color: var(--md-sys-color-on-surface-variant);
+}
 
-/* Material 3 Expressive animated wavy progress bar (In-Store Mode, Cook Mode timers). */
+/* The wavy progress bar (WavyProgressBar in the app; DESIGN 20.6): 4 px stroke, 40 px wavelength, 3 px high. */
 .sn-wavy {
   position: relative;
   width: 100%;
-  height: 12px;
+  height: 10px;
   overflow: hidden;
 }
 .sn-wavy__svg {
   display: block;
   width: 100%;
-  height: 12px;
+  height: 10px;
 }
 .sn-wavy__wave {
   stroke-linecap: round;
   fill: none;
-  stroke-width: 3.5;
+  stroke-width: 4;
 }
 .sn-wavy__wave--animate {
-  animation: sn-wavy-slide 1.5s linear infinite;
+  animation: sn-wavy-slide 1.6s linear infinite;
 }
 @keyframes sn-wavy-slide {
   from {
     transform: translateX(0);
   }
   to {
-    transform: translateX(-24px);
+    transform: translateX(-40px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
