@@ -172,7 +172,7 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab, 
   await expect(tab(page, 'Pantry')).toHaveAttribute('aria-current', 'page');
   await expect(tab(page, 'Home')).not.toHaveAttribute('aria-current', 'page');
   // After the last tab, Your Kitchen, then Settings.
-  for (let i = 0; i < 2; i++) await page.keyboard.press('Alt+Tab');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Alt+Tab');
   await expect(tab(page, 'Shop')).toBeFocused();
   await page.keyboard.press('Alt+Tab');
   await expect(page.getByTestId('rail_insights')).toBeFocused();

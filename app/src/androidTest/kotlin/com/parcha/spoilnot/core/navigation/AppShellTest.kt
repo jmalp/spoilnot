@@ -20,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.parcha.spoilnot.EmulatorSupport
 import com.parcha.spoilnot.HiltTestActivity
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.closeKeyboard
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
 import com.parcha.spoilnot.feature.auth.domain.AuthUser
 import com.parcha.spoilnot.feature.household.domain.Role
@@ -48,7 +49,9 @@ class AppShellTest {
     private fun str(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     // A tab label also appears as the screen title, so match the selectable bar item.
-    private fun tab(id: Int) = compose.onNode(hasText(str(id)) and isSelectable())
+    private fun tabMatcher(id: Int) = hasText(str(id)) and isSelectable()
+
+    private fun tab(id: Int) = compose.onNode(tabMatcher(id))
 
     /**
      * The shell in a wide window, a tablet in landscape, with the navigation rail beside every screen. A phone shows its
@@ -109,6 +112,8 @@ class AppShellTest {
 
         choose("home_add_grocery_item", "screen_groceries")
         compose.onNodeWithTag("grocery_quick_add").assertIsFocused()
+        // The keyboard covers the tab bar, and Home's menu would still be moving with it.
+        compose.closeKeyboard(tabMatcher(R.string.tab_home))
         choose("home_add_recipe", "screen_recipes")
         choose("home_add_meal", "screen_plan")
         choose("home_add_pantry_item", "screen_pantry")
