@@ -74,26 +74,17 @@
   gap: 6px;
   padding-top: 4px;
 }
-/* Header Select / Done pill (spoilnot-tactile-mobile): soft tinted pill off, primary active. */
+/* The header's Select, in a wide window. */
 .sn-header-select-pill {
   min-height: 36px;
   padding: 6px 14px;
   border: none;
   border-radius: 999px;
   background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface-variant);
+  color: var(--md-sys-color-on-surface);
   font-size: var(--sp-13);
   font-weight: 800;
   cursor: pointer;
-}
-.sn-header-select-pill--on {
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
-@media (max-width: 839px) {
-  :root[data-large-text] .sn-header-select-pill {
-    display: none;
-  }
 }
 /* The toolbar of the selected items; on a phone it takes the navigation bar's place (DESIGN 20.7). */
 @media (max-width: 839px) {
@@ -101,58 +92,41 @@
     display: none;
   }
   .sn-shell .sn-pantry-bulk-float {
-    bottom: calc(14px + var(--sn-safe-bottom));
+    bottom: calc(12px + var(--sn-safe-bottom));
   }
 }
+.sn-screen__content:has(.sn-pantry-bulk-float) {
+  position: relative;
+}
 .sn-pantry-bulk-float {
-  position: sticky;
-  bottom: 14px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
   z-index: 15;
   display: flex;
   justify-content: center;
-  padding: 6px 16px 12px;
+  padding: 0 16px;
   pointer-events: none;
 }
-.sn-pantry-bulk-pill {
+.sn-pantry-bulk {
   pointer-events: auto;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.sn-pantry-bulk-pill__count {
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  padding: 0 6px;
-}
-.sn-pantry-bulk-pill__btn {
-  min-height: 36px;
-  padding: 6px 12px;
-  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 1 480px;
+  min-height: 64px;
+  padding: 0 8px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.18);
-  color: inherit;
-  font-size: var(--sp-12);
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sn-pantry-bulk-pill__btn--surface {
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-}
-.sn-pantry-bulk-pill__btn--tonal {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.24);
 }
-.sn-pantry-bulk-pill__close {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: none;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.2);
+.sn-pantry-bulk .m3-icon-button {
   color: inherit;
-  cursor: pointer;
+}
+.sn-pantry-bulk > .m3-button {
+  min-height: 48px;
 }
 .sn-pantry-search.sn-pantry-search--look {
   padding: 8px 16px 0;
@@ -172,6 +146,10 @@
   padding-left: 16px;
   padding-right: 16px;
 }
+/* Under the sort button's 48 px heading. */
+.sn-pantry-list--look:has(.sn-pantry-heading--sort) {
+  padding-top: 4px;
+}
 .sn-pantry-block {
   display: flex;
   flex-direction: column;
@@ -188,6 +166,24 @@
   color: var(--md-sys-color-primary);
 }
 
+/* The first heading, with the sort button at its right (DESIGN 20.9): 48 px tall. */
+.sn-pantry-heading--sort {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 0 0 8px;
+}
+.sn-pantry-heading--sort > h2 {
+  flex: 1;
+  margin: 0;
+}
+.sn-pantry-heading--sort .m3-icon-button {
+  color: var(--md-sys-color-on-surface);
+}
+.sn-pantry-no-matches {
+  flex: none;
+  padding: 4px 16px 0;
+}
 .sn-pantry-row {
   position: relative;
   overflow: hidden;
@@ -207,7 +203,7 @@
   align-items: center;
   gap: 12px;
   min-height: 72px;
-  padding: 10px 0 10px 12px;
+  padding: 10px 0 10px 16px;
   border: none;
   background: transparent;
   color: var(--md-sys-color-on-surface);
@@ -267,11 +263,6 @@
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
 }
-.sn-pantry-row__note {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .sn-dialog-body {
   display: flex;
   flex-direction: column;
@@ -286,27 +277,24 @@
   color: var(--sn-tone);
 }
 .sn-pantry-row__amount {
-  font-weight: 800;
   white-space: nowrap;
 }
+/* While selecting, the amount is part of the row and ends 16 px from its edge. */
+.sn-pantry-row__main > .sn-pantry-row__amount {
+  padding-right: 16px;
+  color: var(--md-sys-color-on-surface-variant);
+}
 .sn-qty-pill {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 4px;
   border: none;
-  background: var(--sn-surface-field);
-  color: var(--md-sys-color-on-surface);
   border-radius: 999px;
-  padding: 6px 11px;
-  min-height: 36px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 140ms var(--sn-motion-standard);
-}
-.sn-qty-pill:hover {
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 35%, var(--sn-surface-field));
-}
-.sn-qty-pill--quiet {
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
-  font-weight: 700;
+  text-align: end;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 .sn-qty-stepper {
   display: inline-flex;
@@ -340,30 +328,6 @@
 .sn-pantry-row--multi-selected .t-row-status,
 .sn-pantry-row--selected .t-row-status {
   color: inherit;
-}
-.sn-pantry-row__check {
-  display: inline-flex;
-  align-items: center;
-}
-.sn-selection-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 8px 16px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-.sn-selection-bar__top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.sn-selection-bar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 /* From 1.5x text the amount joins the second line instead (review A11Y-04). */
 .sn-pantry-row__amount-inline {
@@ -402,8 +366,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  min-height: 72px;
-  padding: 8px 4px 8px 12px;
+  min-height: 56px;
+  padding: 4px 8px 4px 16px;
 }
 .sn-pantry-fold__text {
   flex: 1;
@@ -446,8 +410,9 @@
   width: 60px;
   height: 60px;
 }
+
 .sn-pantry-empty > .m3-button {
-  align-self: stretch;
+  width: auto;
 }
 
 .sn-menu-header {

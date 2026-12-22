@@ -548,6 +548,24 @@ describe('PantryService', () => {
     expect(updated.after.note).toBe('top shelf');
   });
 
+  it('still good for several batches moves only the dates that need attention, with one undo', async () => {
+    const expired = batch('e1', 'milk', { inDays: -4 });
+    const soon = batch('s1', 'yogurt', { inDays: 2 });
+    const later = batch('l1', 'eggs', { inDays: 20 });
+    const undo = await service.snoozeAll('h', actor, [expired, soon, later, batch('n1', 'rice', { inDays: null })]);
+    const dates = (changes: HouseholdChange[]) =>
+      ofType(changes, 'pantry.updateBatch').map((c) => [c.batchId, c.after.expiryDate]);
+    expect(dates(repo.last)).toEqual([
+      ['e1', '2026-10-15'],
+      ['s1', '2026-10-17'],
+    ]);
+    expect(dates(undo!.changes)).toEqual([
+      ['e1', expired.expiryDate],
+      ['s1', soon.expiryDate],
+    ]);
+    expect(await service.snoozeAll('h', actor, [later])).toBeNull();
+  });
+
   it('snooze extends expired batches from today and expiring batches from expiry with undo', async () => {
     const expired = batch('e1', 'milk', { inDays: -4 });
     const undoExpired = await service.snooze('h', actor, expired, 3);

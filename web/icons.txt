@@ -48,6 +48,8 @@ round/schedule
 round/remove
 round/remove_circle_outline
 round/done
+round/donut_large
+round/checklist
 outlined/ac_unit
 outlined/inventory_2
 outlined/place

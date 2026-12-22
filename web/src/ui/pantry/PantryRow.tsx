@@ -14,10 +14,10 @@ import { NeedsAttention, type OutItem, type PantryItem, type PurchaseItem } from
 import type { LocalDate } from '../../domain/time';
 import {
   Button,
-  Checkbox,
   Dialog,
   Icon,
   IconButton,
+  type IconName,
   Menu,
   MenuItem,
   Radio,
@@ -62,7 +62,7 @@ export type BatchActions = {
 
 /**
  * One purchase as a row of its group (DESIGN 19.5, 19.6; PantryItemRow in the app): the status tile, the name, the
- * status in words and the location, the amount. Tap to edit; long-press to multi-select; tap the quantity pill for
+ * status in words and the location, the amount. Tap to edit; long-press to multi-select; tap the amount for
  * inline -1/+1; swipe right to use up, left to throw away; the menu has the same actions plus one less, one more,
  * Still good (+3 days) and Move.
  */
@@ -162,7 +162,6 @@ function PurchaseRow({
   };
   const amount = rowAmount(batch.quantity, batch.unit);
   const pillAmount = amount ?? `× ${formatQuantity(batch.quantity)}`;
-  const quietPill = amount === null;
   const location = locationLabel(batch.location);
   const isQuiet = quietBestBefore && batch.dateType === 'best_before' && item.status === 'expired';
   const displayTone: StatusTone = isQuiet ? 'no-date' : tone(item.status);
@@ -195,6 +194,7 @@ function PurchaseRow({
           className="sn-pantry-row__main m3-state"
           aria-label={description}
           aria-current={selected ? 'true' : undefined}
+          aria-pressed={selectionMode ? multiSelected : undefined}
           onPointerDown={(e) => {
             if (e.button !== 0 || !onToggleSelect) return;
             longPressed.current = false;
@@ -227,18 +227,7 @@ function PurchaseRow({
             }
           }}
         >
-          {selectionMode ? (
-            <span className="sn-pantry-row__check" onClick={(e) => e.stopPropagation()}>
-              <Checkbox
-                checked={multiSelected}
-                aria-label={item.name}
-                onCheckedChange={() => onToggleSelect?.(batch)}
-                data-testid={`select_check_${batch.id}`}
-              />
-            </span>
-          ) : (
-            <StatusTile tone={displayTone} icon={displayIcon} />
-          )}
+          <StatusTile tone={displayTone} icon={multiSelected ? 'round/check' : displayIcon} />
           <span className="sn-pantry-row__text">
             <NameLine name={item.name} low={item.isLow} pending={batch.pendingSync} />
             <StatusLine
@@ -250,14 +239,13 @@ function PurchaseRow({
               autoRestock={isAutoRestock}
               quiet={isQuiet}
             />
-            {batch.note && <span className="sn-pantry-row__note t-body-small c-on-surface-variant">{batch.note}</span>}
           </span>
+          {selectionMode && <span className="sn-pantry-row__amount t-row-supporting">{pillAmount}</span>}
         </button>
         {!selectionMode && (
           <QuantityPill
             batch={batch}
             amount={pillAmount}
-            quiet={quietPill}
             expanded={qtyExpanded}
             onToggle={() => onToggleQty?.(qtyExpanded ? null : batch.id)}
             onMinus={() => actions.onMinus(batch)}
@@ -295,11 +283,10 @@ function PurchaseRow({
   );
 }
 
-/** Tappable quantity pill ("× 3", "500 g") that expands inline into quick -1 / +1 buttons. */
+/** The amount ("× 3", "500 g") as plain text with a 48 px target (DESIGN 20.9), which expands inline into − and +. */
 function QuantityPill({
   batch,
   amount,
-  quiet,
   expanded,
   onToggle,
   onMinus,
@@ -307,7 +294,6 @@ function QuantityPill({
 }: {
   batch: StockBatch;
   amount: string;
-  quiet: boolean;
   expanded: boolean;
   onToggle: () => void;
   onMinus: () => void;
@@ -337,7 +323,7 @@ function QuantityPill({
   return (
     <button
       type="button"
-      className={`sn-pantry-row__amount sn-qty-pill ${quiet ? 'sn-qty-pill--quiet' : ''} t-row-title m3-state`}
+      className="sn-pantry-row__amount sn-qty-pill t-row-supporting m3-state"
       aria-label={`${amount}, ${str('pantry_adjust_quantity', batch.productName)}`}
       data-testid={`qty_pill_${batch.id}`}
       onClick={onToggle}
@@ -451,21 +437,33 @@ function PurchaseMenu({
     batch.unit === 'pcs' ? str('action_use_one') : str('action_use_amount', amountText(delta, batch.unit));
   const addLabel =
     batch.unit === 'pcs' ? str('action_add_one') : str('action_add_amount', amountText(delta, batch.unit));
-  const entries: [string, (b: StockBatch) => void][] = [
-    [useLabel, actions.onMinus],
-    [addLabel, actions.onPlus],
-    [str('action_use_some'), actions.onUseSome],
-    ...(needsAttention ? [[str('action_still_good'), actions.onStillGood] as [string, (b: StockBatch) => void]] : []),
-    ...(batch.openedOn === null
-      ? [[str('action_mark_opened'), actions.onOpened] as [string, (b: StockBatch) => void]]
-      : []),
-    [str('action_used_up'), actions.onUsedUp],
-    ...(!isStaple
-      ? [[str('action_used_up_and_add'), actions.onUsedUpAndAdd] as [string, (b: StockBatch) => void]]
-      : []),
-    [str('action_throw_away'), actions.onThrowAway],
-    [str('action_move'), actions.onMove],
-    ...(onSelect ? [[str('action_select'), () => onSelect()] as [string, (b: StockBatch) => void]] : []),
+  const entries: {
+    label: string;
+    icon: IconName;
+    run: (b: StockBatch) => void;
+    shown?: boolean;
+    destructive?: boolean;
+  }[] = [
+    { label: useLabel, icon: 'round/remove', run: actions.onMinus },
+    { label: addLabel, icon: 'round/add', run: actions.onPlus },
+    { label: str('action_use_some'), icon: 'round/donut_large', run: actions.onUseSome },
+    { label: str('action_still_good'), icon: 'round/schedule', run: actions.onStillGood, shown: needsAttention },
+    {
+      label: str('action_mark_opened'),
+      icon: 'outlined/kitchen',
+      run: actions.onOpened,
+      shown: batch.openedOn === null,
+    },
+    { label: str('action_used_up'), icon: 'round/check', run: actions.onUsedUp },
+    {
+      label: str('action_used_up_and_add'),
+      icon: 'round/add_shopping_cart',
+      run: actions.onUsedUpAndAdd,
+      shown: !isStaple,
+    },
+    { label: str('action_throw_away'), icon: 'round/delete_outline', run: actions.onThrowAway, destructive: true },
+    { label: str('action_move'), icon: 'round/arrow_forward', run: actions.onMove },
+    { label: str('action_select'), icon: 'round/checklist', run: () => onSelect?.(), shown: onSelect !== undefined },
   ];
   return (
     <span className="sn-anchor sn-pantry-row__menu">
@@ -476,16 +474,20 @@ function PurchaseMenu({
         data-testid={`menu_${batch.id}`}
       />
       <Menu open={open} onDismiss={() => setOpen(false)}>
-        {entries.map(([label, action]) => (
-          <MenuItem
-            key={label}
-            label={label}
-            onClick={() => {
-              setOpen(false);
-              action(batch);
-            }}
-          />
-        ))}
+        {entries
+          .filter(({ shown }) => shown !== false)
+          .map(({ label, icon, run, destructive }) => (
+            <MenuItem
+              key={label}
+              label={label}
+              leading={<Icon name={icon} />}
+              destructive={destructive}
+              onClick={() => {
+                setOpen(false);
+                run(batch);
+              }}
+            />
+          ))}
       </Menu>
     </span>
   );

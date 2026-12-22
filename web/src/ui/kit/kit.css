@@ -711,6 +711,9 @@
   line-height: var(--sp-20);
   font-weight: 700;
 }
+.m3-menu__item--destructive {
+  color: var(--md-sys-color-error);
+}
 .m3-menu__item:disabled {
   color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
 }

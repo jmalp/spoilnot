@@ -809,7 +809,6 @@ export const STRINGS = {
   "home_view_recipe": "View recipe",
   "home_quick_jump_placeholder": "Jump to item, recipe, or action…",
   "home_rescued_badge": "%1$d%% rescued",
-  "home_attention_throw_short": "Throw",
   "home_rescue_recipes_title": "Rescue recipes",
   "rail_expand": "Expand navigation",
   "rail_collapse": "Compact navigation",
@@ -821,7 +820,6 @@ export const STRINGS = {
   "plan_templates_card_sub": "Apply a saved week or copy a previous week",
   "plan_browse_short": "Browse",
   "pantry_select": "Select",
-  "pantry_done": "Done",
   "pantry_eyebrow_auto": "%1$s · %2$d auto-restock",
   "grocery_geofence_armed": "Geofence armed · %1$s",
   "grocery_geofence_off": "Geofence off · %1$s",
@@ -842,7 +840,6 @@ export const STRINGS = {
   "home_tonight_uses": "Uses %1$s",
   "home_groceries_compact_title": "Groceries · %1$d to buy",
   "home_groceries_compact_empty": "Groceries · All caught up",
-  "pantry_filter_all": "All",
   "pantry_badge_quiet": "Quiet",
   "pantry_bulk_freeze_short": "Freeze (+90d)",
   "plan_nothing_planned": "Nothing planned",
@@ -975,6 +972,10 @@ export const PLURALS = {
   "pantry_selected_count": {
     "one": "%1$d selected",
     "other": "%1$d selected"
+  },
+  "undo_still_good_bulk": {
+    "one": "Extended %1$d item by 3 days",
+    "other": "Extended %1$d items by 3 days"
   },
   "undo_used_up_bulk": {
     "one": "Used up %1$d item",

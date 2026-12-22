@@ -11,6 +11,7 @@ import { useHouseholdSession, usePreferences, useServices } from '../../core/ser
 import { pantryBlocks, type PantryHeading } from '../../domain/pantry/blocks';
 import { useKeepUnchanged } from '../../core/keepUnchanged';
 import {
+  NeedsAttention,
   PantryItems,
   type PantryFilter,
   type PantryGrouping,
@@ -22,6 +23,7 @@ import {
 import { checkEdit, itemEditOf, type ItemEditBase } from '../../domain/pantry/edit-watch';
 import { stepDelta, type PantryData, type Product, type StockBatch } from '../../domain/pantry/models';
 import { parsePantryQuickAdd } from '../../domain/pantry/quickAdd';
+import { Expiry } from '../../domain/pantry/rules';
 import type { Undo } from '../../domain/write';
 import {
   Button,
@@ -52,20 +54,24 @@ import {
 } from './PantryRow';
 import './pantry.css';
 
-const PRIORITY_FILTERS: [PantryFilter, StringId][] = [
+/** One row of filters (DESIGN 20.9): these, then the household's own places. None chosen means everything. */
+const FILTERS: [PantryFilter, StringId][] = [
   ['needsAttention', 'filter_needs_attention'],
-  ['all', 'pantry_filter_all'],
   ['autoRestock', 'pantry_filter_auto_restock'],
-];
-const LOCATION_FILTERS: [PantryFilter, StringId][] = [
   ['fridge', 'location_fridge'],
   ['freezer', 'location_freezer'],
   ['pantry', 'location_pantry'],
   ['other', 'location_other'],
 ];
-const SECONDARY_FILTERS: [PantryFilter, StringId][] = [
+/** After the places. Home's expired line opens the first of these, so its chip has to be here to clear it. */
+const LAST_FILTERS: [PantryFilter, StringId][] = [
   ['expired', 'filter_expired'],
   ['lowStock', 'filter_low_stock'],
+];
+const SORT_LABELS: [PantrySort, StringId][] = [
+  ['soonestExpiry', 'sort_soonest'],
+  ['name', 'sort_name'],
+  ['recentlyAdded', 'sort_recent'],
 ];
 
 /** How long the Edit window waits for the member list to name who removed its item. */
@@ -374,69 +380,85 @@ export function PantryScreen({
         : null,
     [data, quickText, today, productsWithStock, customLocations],
   );
-  const bulkPillToolbar =
-    selectionMode && activeSelected.length > 0 ? (
-      <div className="sn-floating-pill-bar sn-pantry-bulk-pill" data-testid="pantry_selection_bar">
-        <span className="sn-pantry-bulk-pill__count t-button-medium">
-          {plural('pantry_selected_count', activeSelected.length, activeSelected.length)}
-        </span>
-        <button
-          type="button"
-          className="sn-pantry-bulk-pill__btn sn-pantry-bulk-pill__btn--surface m3-state"
-          disabled={selectedBatches.length === 0}
-          data-testid="bulk_used_up"
-          onClick={() => {
-            const batchList = selectedBatches;
-            clearSelection();
-            act(
-              () => pantryService.usedUpAll(hid, actor, batchList),
-              () => plural('undo_used_up_bulk', batchList.length, batchList.length),
-            );
-          }}
-        >
-          {str('action_used_up')}
-        </button>
-        <button
-          type="button"
-          className="sn-pantry-bulk-pill__btn sn-pantry-bulk-pill__btn--tonal m3-state"
-          disabled={selectedBatches.length === 0}
+  /** Runs [work] on the selected batches and ends the selection. */
+  const bulk = (
+    work: (batches: StockBatch[]) => Promise<Undo | null>,
+    message: (undo: Undo, count: number) => string,
+  ) => {
+    const chosen = selectedBatches;
+    clearSelection();
+    act(
+      () => work(chosen),
+      (undo) => message(undo, chosen.length),
+    );
+  };
+  const nothingSelected = selectedBatches.length === 0;
+  const moveToFreezer = () => {
+    const autoExpiry = prefs.autoFreezeThawExpiry;
+    const movable = selectedBatches.filter((b) => b.location !== 'freezer').length;
+    bulk(
+      (batches) =>
+        movable === 0
+          ? Promise.resolve(null)
+          : pantryService.moveAll(
+              hid,
+              actor,
+              batches.filter((b) => b.location !== 'freezer'),
+              'freezer',
+              autoExpiry,
+            ),
+      () =>
+        autoExpiry
+          ? str('pantry_bulk_frozen_expiry', movable)
+          : plural('undo_moved_bulk', movable, movable, locationLabel('freezer')),
+    );
+  };
+  // What to do with the selected items (DESIGN 20.9): floating, fully round, with Used up as its main button.
+  const selectionToolbar = selectionMode && (
+    <div className="sn-pantry-bulk-float">
+      <div className="sn-pantry-bulk" data-testid="pantry_selection_bar">
+        <IconButton
+          icon="round/schedule"
+          label={str('action_still_good')}
+          disabled={!selectedBatches.some((b) => NeedsAttention.includes(Expiry.of(b.expiryDate, today)))}
+          data-testid="bulk_still_good"
+          onClick={() =>
+            bulk(
+              (batches) => pantryService.snoozeAll(hid, actor, batches),
+              (undo) => plural('undo_still_good_bulk', undo.changes.length, undo.changes.length),
+            )
+          }
+        />
+        <IconButton
+          icon="outlined/ac_unit"
+          label={str(prefs.autoFreezeThawExpiry ? 'pantry_bulk_freeze_short' : 'action_move_to_freezer')}
+          disabled={nothingSelected}
           data-testid="bulk_move_freezer"
-          onClick={() => {
-            const movable = selectedBatches.filter((b) => b.location !== 'freezer');
-            clearSelection();
-            if (movable.length === 0) return;
-            const autoExp = prefs.autoFreezeThawExpiry;
-            act(
-              () => pantryService.moveAll(hid, actor, movable, 'freezer', autoExp),
-              () =>
-                autoExp
-                  ? str('pantry_bulk_frozen_expiry', movable.length)
-                  : plural('undo_moved_bulk', movable.length, movable.length, locationLabel('freezer')),
-            );
-          }}
-        >
-          {str(prefs.autoFreezeThawExpiry ? 'pantry_bulk_freeze_short' : 'action_move_to_freezer')}
-        </button>
-        <button
-          type="button"
-          className="sn-pantry-bulk-pill__btn m3-state"
-          disabled={selectedBatches.length === 0}
+          onClick={moveToFreezer}
+        />
+        <IconButton
+          icon="round/delete_outline"
+          label={str('action_throw_away')}
+          disabled={nothingSelected}
           data-testid="bulk_throw_away"
           onClick={() => setBulkThrowing(true)}
+        />
+        <Button
+          icon="round/check"
+          disabled={nothingSelected}
+          data-testid="bulk_used_up"
+          onClick={() =>
+            bulk(
+              (batches) => pantryService.usedUpAll(hid, actor, batches),
+              (_, count) => plural('undo_used_up_bulk', count, count),
+            )
+          }
         >
-          {str('action_throw_away')}
-        </button>
-        <button
-          type="button"
-          className="sn-pantry-bulk-pill__close m3-state"
-          aria-label={str('action_clear_selection')}
-          data-testid="selection_clear"
-          onClick={clearSelection}
-        >
-          <Icon name="round/close" size={16} />
-        </button>
+          {str('action_used_up')}
+        </Button>
       </div>
-    ) : undefined;
+    </div>
+  );
   const [asideHost, setAsideHost] = useState<HTMLDivElement | null>(null);
   const showingEdit = Boolean(editing && data && watch?.kind !== 'removed');
   const showingAddInPane = Boolean(adding && data && wide && !empty);
@@ -491,6 +513,7 @@ export function PantryScreen({
       </div>
     ) : undefined;
 
+  const offlineBanner = !failed && <OfflineBanner offline={!!data?.fromCache} />;
   const submitQuickAdd = () => {
     if (!data || quickText.trim() === '') return;
     const draft = parsePantryQuickAdd(quickText, today, data.products, productsWithStock, customLocations);
@@ -504,11 +527,30 @@ export function PantryScreen({
     );
   };
 
+  // A tap on the chosen filter clears it: everything shows again.
+  const filterChip = ([filter, label]: [PantryFilter, StringId]) => {
+    const isSelected = !query.customLocation && query.filter === filter;
+    return (
+      <SpoilNotFilterChip
+        key={filter}
+        label={str(label)}
+        selected={isSelected}
+        data-testid={`pantry_filter_${filter}`}
+        onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
+      />
+    );
+  };
+
   return (
     <TabScaffold
-      title={str('tab_pantry')}
+      title={
+        selectionMode
+          ? plural('pantry_selected_count', activeSelected.length, activeSelected.length)
+          : str('tab_pantry')
+      }
+      onClearSelection={selectionMode ? clearSelection : undefined}
       eyebrow={
-        data
+        data && !selectionMode
           ? autoRestockCount > 0
             ? str('pantry_eyebrow_auto', plural('pantry_eyebrow_items', all.length, all.length), autoRestockCount)
             : plural('pantry_eyebrow_items', all.length, all.length)
@@ -520,25 +562,20 @@ export function PantryScreen({
       aside={aside}
       testId="screen_pantry"
       actions={
-        <>
-          {data && !empty && (
+        // On a phone a long press or the row's menu starts a selection, and Add item floats (DESIGN 20.19).
+        wide &&
+        data &&
+        !empty &&
+        !selectionMode && (
+          <>
             <button
               type="button"
-              className={`sn-header-select-pill m3-state ${selectionMode ? 'sn-header-select-pill--on' : ''}`}
+              className="sn-header-select-pill m3-state"
               data-testid="button_select_items"
-              onClick={() => (selectionMode ? clearSelection() : setSelectToggle(true))}
+              onClick={() => setSelectToggle(true)}
             >
-              {str(selectionMode ? 'pantry_done' : 'pantry_select')}
+              {str('pantry_select')}
             </button>
-          )}
-          <SortGroupMenu
-            sort={query.sort}
-            grouping={query.grouping}
-            onSort={(sort) => setQuery({ ...query, sort })}
-            onGroup={(grouping) => setQuery({ ...query, grouping })}
-          />
-          {/* In a wide window Add item is in the header, next to what it adds to, not floating (DESIGN 18.9). */}
-          {wide && data && !empty && (
             <Button
               icon="round/add"
               className="sn-header-action"
@@ -549,8 +586,8 @@ export function PantryScreen({
             >
               {str('action_add_item')}
             </Button>
-          )}
-        </>
+          </>
+        )
       }
       fab={
         !wide && data && !empty && !selectionMode ? (
@@ -564,7 +601,8 @@ export function PantryScreen({
         ) : undefined
       }
     >
-      {failed ? <LoadError onRetry={() => load.retry()} /> : <OfflineBanner offline={!!data?.fromCache} />}
+      {failed && <LoadError onRetry={() => load.retry()} />}
+      {empty && offlineBanner}
       {data === null ? (
         <div className="sn-centered">{!failed && <Progress />}</div>
       ) : empty ? (
@@ -585,123 +623,79 @@ export function PantryScreen({
         </div>
       ) : (
         <>
-          {!selectionMode && (
-            <div className={`sn-pantry-toolbar ${wide ? 'sn-pantry-toolbar--card' : ''}`}>
-              <div className="sn-pantry-search sn-pantry-search--look">
-                <SearchField
-                  value={query.search}
-                  onValueChange={(search) => setQuery({ ...query, search })}
-                  placeholder={str('pantry_search')}
-                  clearLabel={str('action_cancel')}
-                  testId="pantry_search"
-                  voice={!wide}
-                  title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
-                  {...shortcutProps(SHORTCUTS.search, wide)}
+          <div className={`sn-pantry-toolbar ${wide ? 'sn-pantry-toolbar--card' : ''}`}>
+            <div className="sn-pantry-search sn-pantry-search--look">
+              <SearchField
+                value={query.search}
+                onValueChange={(search) => setQuery({ ...query, search })}
+                placeholder={str('pantry_search')}
+                clearLabel={str('action_cancel')}
+                testId="pantry_search"
+                voice={!wide}
+                title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
+                {...shortcutProps(SHORTCUTS.search, wide)}
+              />
+            </div>
+            {wide && (
+              <div className="sn-pantry-quick-add">
+                <PillField
+                  value={quickText}
+                  onValueChange={setQuickText}
+                  placeholder={str('web_pantry_quick_add_placeholder')}
+                  aria-label={str('web_pantry_quick_add_label')}
+                  autoComplete="off"
+                  data-testid="pantry_quick_add"
+                  leadingIcon="round/bolt"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      submitQuickAdd();
+                    }
+                  }}
+                  trailing={
+                    <button
+                      type="button"
+                      className="sn-pill-add m3-state"
+                      aria-label={str('action_add_item')}
+                      title={str('action_add_item')}
+                      disabled={quickText.trim() === ''}
+                      data-testid="pantry_quick_add_submit"
+                      onClick={submitQuickAdd}
+                    >
+                      <Icon name="round/add" />
+                    </button>
+                  }
                 />
               </div>
-              {wide && (
-                <div className="sn-pantry-quick-add">
-                  <PillField
-                    value={quickText}
-                    onValueChange={setQuickText}
-                    placeholder={str('web_pantry_quick_add_placeholder')}
-                    aria-label={str('web_pantry_quick_add_label')}
-                    autoComplete="off"
-                    data-testid="pantry_quick_add"
-                    leadingIcon="round/bolt"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        submitQuickAdd();
-                      }
-                    }}
-                    trailing={
-                      <button
-                        type="button"
-                        className="sn-pill-add m3-state"
-                        aria-label={str('action_add_item')}
-                        title={str('action_add_item')}
-                        disabled={quickText.trim() === ''}
-                        data-testid="pantry_quick_add_submit"
-                        onClick={submitQuickAdd}
-                      >
-                        <Icon name="round/add" />
-                      </button>
-                    }
-                  />
-                </div>
-              )}
-              {wide && quickPreview && (
-                <div className="sn-pantry-quick-preview" data-testid="pantry_quick_preview">
-                  <span className="sn-status-pill sn-status-pill--fresh">{quickPreview.name}</span>
-                  <span className="sn-status-pill sn-status-pill--no-date">× {quickPreview.quantity}</span>
-                  <span className="sn-status-pill sn-status-pill--no-date">{locationLabel(quickPreview.location)}</span>
-                  {quickPreview.expiryDate && (
-                    <span className="sn-status-pill sn-status-pill--soon">{quickPreview.expiryDate}</span>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-          {!selectionMode && (
-            <div className="sn-filter-row sn-filter-row--look">
-              {/* No All chip: everything is the default, and tapping the chosen filter again goes back to it. */}
-              {PRIORITY_FILTERS.map(([filter, label]) => {
-                const isSelected = !query.customLocation && query.filter === filter;
-                return (
-                  <SpoilNotFilterChip
-                    key={filter}
-                    label={str(label)}
-                    selected={isSelected}
-                    data-testid={`pantry_filter_${filter}`}
-                    onClick={() =>
-                      setQuery({
-                        ...query,
-                        filter: filter === 'all' ? 'all' : isSelected ? 'all' : filter,
-                        customLocation: null,
-                      })
-                    }
-                  />
-                );
-              })}
-              {LOCATION_FILTERS.map(([filter, label]) => {
-                const isSelected = !query.customLocation && query.filter === filter;
-                return (
-                  <SpoilNotFilterChip
-                    key={filter}
-                    label={str(label)}
-                    selected={isSelected}
-                    data-testid={`pantry_filter_${filter}`}
-                    onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
-                  />
-                );
-              })}
-              {customLocations.map((loc) => {
-                const isSelected = query.customLocation === loc;
-                return (
-                  <SpoilNotFilterChip
-                    key={`custom_${loc}`}
-                    label={loc}
-                    selected={isSelected}
-                    data-testid={`pantry_filter_custom_${loc}`}
-                    onClick={() => setQuery({ ...query, filter: 'all', customLocation: isSelected ? null : loc })}
-                  />
-                );
-              })}
-              {SECONDARY_FILTERS.map(([filter, label]) => {
-                const isSelected = !query.customLocation && query.filter === filter;
-                return (
-                  <SpoilNotFilterChip
-                    key={filter}
-                    label={str(label)}
-                    selected={isSelected}
-                    data-testid={`pantry_filter_${filter}`}
-                    onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
-                  />
-                );
-              })}
-            </div>
-          )}
+            )}
+            {wide && quickPreview && (
+              <div className="sn-pantry-quick-preview" data-testid="pantry_quick_preview">
+                <span className="sn-status-pill sn-status-pill--fresh">{quickPreview.name}</span>
+                <span className="sn-status-pill sn-status-pill--no-date">× {quickPreview.quantity}</span>
+                <span className="sn-status-pill sn-status-pill--no-date">{locationLabel(quickPreview.location)}</span>
+                {quickPreview.expiryDate && (
+                  <span className="sn-status-pill sn-status-pill--soon">{quickPreview.expiryDate}</span>
+                )}
+              </div>
+            )}
+          </div>
+          {offlineBanner}
+          <div className="sn-filter-row sn-filter-row--look">
+            {FILTERS.map(filterChip)}
+            {customLocations.map((loc) => {
+              const isSelected = query.customLocation === loc;
+              return (
+                <SpoilNotFilterChip
+                  key={`custom_${loc}`}
+                  label={loc}
+                  selected={isSelected}
+                  data-testid={`pantry_filter_custom_${loc}`}
+                  onClick={() => setQuery({ ...query, filter: 'all', customLocation: isSelected ? null : loc })}
+                />
+              );
+            })}
+            {LAST_FILTERS.map(filterChip)}
+          </div>
           <PantryList
             groups={groups}
             query={query}
@@ -720,8 +714,10 @@ export function PantryScreen({
             onToggleQty={setExpandedQtyId}
             onScrolledChange={setListScrolled}
             quietBestBefore={prefs.quietBestBefore}
+            onSort={(sort) => setQuery({ ...query, sort })}
+            onGroup={(grouping) => setQuery({ ...query, grouping })}
           />
-          {bulkPillToolbar && <div className="sn-pantry-bulk-float">{bulkPillToolbar}</div>}
+          {selectionToolbar}
         </>
       )}
       {adding && data && (
@@ -760,11 +756,9 @@ export function PantryScreen({
           name=""
           titleOverride={plural('throw_away_bulk_title', selectedBatches.length, selectedBatches.length)}
           onReason={(reason) => {
-            const batchList = selectedBatches;
-            clearSelection();
-            act(
-              () => pantryService.throwAwayAll(hid, actor, batchList, reason),
-              () => plural('undo_thrown_away_bulk', batchList.length, batchList.length),
+            bulk(
+              (batches) => pantryService.throwAwayAll(hid, actor, batches, reason),
+              (_, count) => plural('undo_thrown_away_bulk', count, count),
             );
           }}
           onDismiss={() => setBulkThrowing(false)}
@@ -877,6 +871,8 @@ function PantryList({
   onToggleQty,
   quietBestBefore = false,
   onScrolledChange,
+  onSort,
+  onGroup,
 }: {
   groups: PantryItemGroup[];
   query: PantryQuery;
@@ -894,6 +890,8 @@ function PantryList({
   onToggleQty?: (batchId: string | null) => void;
   quietBestBefore?: boolean;
   onScrolledChange?: (scrolled: boolean) => void;
+  onSort: (sort: PantrySort) => void;
+  onGroup: (grouping: PantryGrouping) => void;
 }) {
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -948,14 +946,31 @@ function PantryList({
     listQuery.current = shownQuery;
     scroller?.scrollTo({ top: 0 });
   }, [shownQuery, scroller]);
-  if (shown.length === 0) return <EmptyState icon="round/search" message={str('pantry_no_matches')} />;
+  // The first heading has the sort button (DESIGN 20.9). Where the first rows have no heading of their own, the order
+  // they are in is the heading.
+  const sortLabel = str(SORT_LABELS.find(([value]) => value === shownQuery.sort)![1]);
+  const sortHeading = (heading: string) => (
+    <div className="sn-pantry-heading sn-pantry-heading--sort">
+      <h2 className="t-group-heading">{heading}</h2>
+      <SortGroupMenu sort={shownQuery.sort} grouping={shownQuery.grouping} onSort={onSort} onGroup={onGroup} />
+    </div>
+  );
+  if (shown.length === 0) {
+    return (
+      <>
+        <div className="sn-pantry-no-matches">{sortHeading(sortLabel)}</div>
+        <EmptyState icon="round/search" message={str('pantry_no_matches')} />
+      </>
+    );
+  }
   return (
     <div className="sn-pantry-list sn-pantry-list--look" data-testid="pantry_list" ref={setScroller}>
-      {blocks.map((block) => {
-        const heading = block.heading ? headingText(block.heading) : null;
+      {blocks.map((block, index) => {
+        const heading = block.heading ? headingText(block.heading) : index === 0 ? sortLabel : null;
         return (
           <section key={block.key} className="sn-pantry-block" aria-label={heading ?? undefined}>
-            {heading && <h2 className="sn-pantry-heading t-group-heading">{heading}</h2>}
+            {heading &&
+              (index === 0 ? sortHeading(heading) : <h2 className="sn-pantry-heading t-group-heading">{heading}</h2>)}
             <div className="sn-group">
               {block.lines.map((line) =>
                 line.kind === 'folded' ? (
@@ -1009,16 +1024,9 @@ function SortGroupMenu({
       <IconButton icon="round/sort" label={str('sort_and_group')} onClick={() => setOpen(true)} />
       <Menu open={open} onDismiss={() => setOpen(false)}>
         <p className="sn-menu-header t-label-medium">{str('sort_title')}</p>
-        {(
-          [
-            ['soonestExpiry', 'sort_soonest'],
-            ['name', 'sort_name'],
-            ['recentlyAdded', 'sort_recent'],
-          ] as const
-        ).map(([value, label]) => (
+        {SORT_LABELS.map(([value, label]) => (
           <MenuItem key={value} label={str(label)} leading={check(sort === value)} onClick={() => onSort(value)} />
         ))}
-        <hr className="sn-divider" />
         <p className="sn-menu-header t-label-medium">{str('group_title')}</p>
         {(
           [
