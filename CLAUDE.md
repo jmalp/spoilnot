@@ -4,6 +4,7 @@
   DESIGN section 17 (Changes after v1), add DECISIONS entries, and keep tests and the other docs (RUNBOOK, QA,
   PRIVACY, SECURITY_REVIEW) at the milestones' quality bar. A DECISIONS entry that changes what a DESIGN sentence
   says rewrites that sentence too. Each fact lives in one doc and the others link to it (DECISIONS 2026-11-24).
+- Redesign in progress: docs/redesign/PLAN.md. Don't release from main between R01 and R11.
 - Android app: Kotlin, Jetpack Compose with Material 3, Navigation 3, Hilt, Coroutines and Flow, Firebase (Auth, Firestore, FCM) on the free Spark plan. Latest stable versions through gradle/libs.versions.toml.
 - Web app for iPhone in `web/` (DESIGN 18): Vite, React, TypeScript, the Firebase web SDK on the same project. Same look as the app: colors, strings and icons are generated from the Android sources (`npm run gen`); only `web/src/data` imports Firebase; business logic in `web/src/domain` with an injectable clock and tests.
 - Never add Cloud Functions, Cloud Storage or any paid Google Cloud service. Never commit secrets.
