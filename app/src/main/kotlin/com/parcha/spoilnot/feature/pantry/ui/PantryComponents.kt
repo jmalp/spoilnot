@@ -206,7 +206,7 @@ private fun PurchaseRow(
     val shape = segmentShape(position)
     // From 1.5× text the amount joins the second line, so the name keeps the row's width (review A11Y-04).
     val large = isLargeText()
-    val secondLine = secondLine(
+    val secondLine = statusLine(
         status = chipText(batch.expiryDate, batch.dateType, today),
         tone = displayTone,
         rest = listOfNotNull(
@@ -409,7 +409,7 @@ private fun QuantityPill(
 private fun OutRow(item: PantryItem.Out, onOpen: (PantryItem) -> Unit, modifier: Modifier, position: SegmentPosition) {
     val product = item.product
     val description = stringResource(R.string.row_description_out, product.name)
-    val secondLine = secondLine(
+    val secondLine = statusLine(
         status = stringResource(R.string.badge_out),
         tone = StatusTone.Expired,
         rest = listOf(product.defaultLocation.displayName()),
@@ -435,7 +435,7 @@ private fun OutRow(item: PantryItem.Out, onOpen: (PantryItem) -> Unit, modifier:
  * color: the status colors are too close to `secondaryContainer` in most themes (DESIGN 20.3).
  */
 @Composable
-private fun secondLine(
+internal fun statusLine(
     status: String,
     tone: StatusTone,
     rest: List<String>,

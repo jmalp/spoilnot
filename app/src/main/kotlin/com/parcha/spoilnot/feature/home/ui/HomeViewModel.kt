@@ -26,7 +26,6 @@ import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
 import com.parcha.spoilnot.feature.insights.domain.StatsRepository
 import com.parcha.spoilnot.feature.insights.ui.insightsFlow
 import com.parcha.spoilnot.feature.pantry.domain.AutoExpiry
-import com.parcha.spoilnot.feature.pantry.domain.DiscardReason
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
@@ -34,15 +33,12 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryService
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.ui.todayFlow
 import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
-import com.parcha.spoilnot.feature.plan.domain.MealPlanService
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
 import com.parcha.spoilnot.feature.plan.domain.ThawHint
 import com.parcha.spoilnot.feature.plan.domain.ThawHints
-import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeBox
-import com.parcha.spoilnot.feature.recipes.domain.RecipeStockMatch
 import com.parcha.spoilnot.feature.recipes.domain.RecipeStore
 import com.parcha.spoilnot.feature.recipes.domain.UseItUp
 import com.parcha.spoilnot.feature.recipes.domain.UseItUpSuggestion
@@ -57,10 +53,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -74,7 +68,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The Home tab (DESIGN 5.6): what needs attention, today's meals (5.9), Use it up, the grocery list with low stock,
@@ -89,8 +82,7 @@ class HomeViewModel @Inject constructor(
     activity: ActivityRepository,
     stats: StatsRepository,
     recipes: RecipeStore,
-    private val mealPlan: MealPlanRepository,
-    private val mealPlanService: MealPlanService,
+    mealPlan: MealPlanRepository,
     private val pantryService: PantryService,
     households: HouseholdRepository,
     private val preferences: AppPreferences,
@@ -107,27 +99,15 @@ class HomeViewModel @Inject constructor(
         val insights: InsightsSummary? = null,
         /** Saved recipes that use food expiring soon (DESIGN 5.6). */
         val useItUp: List<UseItUpSuggestion> = emptyList(),
-        /** Today's planned meals, breakfast first (DESIGN 5.9); the card shows only when there are some. */
-        val todayMeals: List<PlannedMeal> = emptyList(),
+        /** Today's planned meals, breakfast first (DESIGN 5.9); null until the plan has loaded. */
+        val todayMeals: List<PlannedMeal>? = null,
         /** Freezer-only items needed for tomorrow's planned meals, to remind the household to thaw them. */
         val thawHints: List<ThawHint> = emptyList(),
         val members: List<Member> = emptyList(),
         /** True once the recipe box has loaded with zero recipes (for the Start here card). */
         val recipesEmpty: Boolean = false,
-        /** Name of a grocery list with an armed store geofence, for the Home grocery card badge. */
-        val armedStoreName: String? = null,
-        /** Grocery list names by id (for "Auto → Store" metadata on Needs attention rows). */
-        val groceryListNames: Map<String, String> = emptyMap(),
-        /** Household default grocery list name (fallback for Auto → Store). */
-        val defaultListName: String? = null,
-        /** First few unchecked grocery item names for the compact mobile preview card. */
-        val groceryPreviewNames: List<String> = emptyList(),
-        /** Linked recipe for tonight's featured meal, if any. */
-        val featuredRecipe: Recipe? = null,
-        /** Pantry stock match for tonight's featured recipe, if any. */
-        val featuredRecipeMatch: RecipeStockMatch? = null,
-        /** First expiring pantry item used by tonight's featured recipe, if any. */
-        val featuredExpiringName: String? = null,
+        /** Tonight's recipe, when the planned meal has one. */
+        val tonightRecipe: TonightRecipe? = null,
         /** A card's data failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     )
@@ -143,9 +123,7 @@ class HomeViewModel @Inject constructor(
         .map { it.firstDayOfWeek() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, WeekStart.Auto.firstDayOfWeek())
 
-    fun weekStart(): LocalDate = MealWeek.start(LocalDate.now(clock), firstDayState.value)
-
-    /** Current + previous month (at most 2 tiny docs) so the Home hero card shows month-over-month waste delta. */
+    /** Current + previous month (at most 2 tiny docs) as Your kitchen reads them. */
     private val insights = insightsFlow(session, stats, clock) { YearMonth.from(it).minusMonths(1) }
         .onStart { emit(null) }
 
@@ -169,15 +147,6 @@ class HomeViewModel @Inject constructor(
                     .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else grocery.observeItems(hid, id) }
                     .retryLoading(load)
                     .onStart { emit(emptyList()) }
-                val armedStore: Flow<String?> = listsFlow
-                    .map { lists -> lists.firstOrNull { it.storeLocation?.autoInStore == true }?.name }
-                    .distinctUntilChanged()
-                val listNamesFlow: Flow<Pair<Map<String, String>, String?>> = listsFlow
-                    .map { lists ->
-                        lists.associate { it.id to it.name } to
-                            (lists.firstOrNull { it.isDefault } ?: lists.firstOrNull())?.name
-                    }
-                    .distinctUntilChanged()
                 val recent: Flow<List<ActivityEvent>> = activity.observeRecent(hid, RECENT)
                     .retryLoading(load)
                     .onStart { emit(emptyList()) }
@@ -192,9 +161,9 @@ class HomeViewModel @Inject constructor(
                         insights,
                     ) { p, i, r, today, s ->
                         if (p == null) {
-                            Triple(UiState(today = today, myUid = uid, insights = s), null, i)
+                            Pair(UiState(today = today, myUid = uid, insights = s), null)
                         } else {
-                            Triple(UiState(HomeDashboard.summary(p, i, r, today), today, p.fromCache, uid, s), p, i)
+                            Pair(UiState(HomeDashboard.summary(p, i, r, today), today, p.fromCache, uid, s), p)
                         }
                     }
                 // Today's meals, tomorrow's meals (for thaw hints even on the last day of the week), and planned recipes.
@@ -212,30 +181,16 @@ class HomeViewModel @Inject constructor(
                             )
                         }
                         .retryLoading(load)
-                        .onStart { emit(PlanToday(emptyList(), emptyList(), emptySet())) }
+                        .onStart { emit(PlanToday(null, emptyList(), emptySet())) }
                 }
                 val members = households.observeMembers(hid).retryLoading().onStart { emit(emptyList()) }
-                val meta = combine(members, armedStore, listNamesFlow) { people, store, listsInfo ->
-                    HomeMeta(people, store, listsInfo.first, listsInfo.second)
-                }
-                combine(home, box, week, meta) { (state, p, groceryItems), savedBox, plan, homeMeta ->
-                    val (people, store, listNames, defaultList) = homeMeta
+                combine(home, box, week, members) { (state, p), savedBox, plan, people ->
                     val saved = savedBox?.recipes.orEmpty()
                     val names = people.associate { it.uid to it.displayName }
-                    val featured = plan.meals.firstOrNull { it.slot == MealSlot.Dinner } ?: plan.meals.lastOrNull()
-                    val featuredRecipe = featured?.recipeId?.let { rid -> saved.firstOrNull { it.id == rid } }
-                    val featuredMatch = if (featuredRecipe != null && p != null) {
-                        RecipeBox.stockMatches(listOf(featuredRecipe), p, state.today)[featuredRecipe.id]
-                    } else {
-                        null
+                    val featured = plan.meals?.let { m ->
+                        m.firstOrNull { it.slot == MealSlot.Dinner } ?: m.lastOrNull()
                     }
-                    val featuredExpiring = if (featuredRecipe != null && p != null) {
-                        UseItUp.suggestions(listOf(featuredRecipe), p, state.today)
-                            .firstOrNull()?.uses?.firstOrNull()?.product?.name
-                    } else {
-                        null
-                    }
-                    val previewNames = groceryItems.filter { !it.checked }.take(3).map { it.name }
+                    val recipe = featured?.recipeId?.let { rid -> saved.firstOrNull { it.id == rid } }
                     state.copy(
                         summary = state.summary?.let { it.copy(recent = ActivityFeed.named(it.recent, names)) },
                         useItUp = p?.let { UseItUp.suggestions(saved, it, state.today, plan.planned) }.orEmpty(),
@@ -243,13 +198,18 @@ class HomeViewModel @Inject constructor(
                         thawHints = p?.let { ThawHints.forTomorrow(plan.allMeals, saved, it, state.today) }.orEmpty(),
                         members = people,
                         recipesEmpty = savedBox != null && saved.isEmpty(),
-                        armedStoreName = store,
-                        groceryListNames = listNames,
-                        defaultListName = defaultList,
-                        groceryPreviewNames = previewNames,
-                        featuredRecipe = featuredRecipe,
-                        featuredRecipeMatch = featuredMatch,
-                        featuredExpiringName = featuredExpiring,
+                        tonightRecipe = recipe?.let {
+                            TonightRecipe(
+                                recipe = it,
+                                match = p?.let { data ->
+                                    RecipeBox.stockMatches(listOf(it), data, state.today)[it.id]
+                                },
+                                expiringName = p?.let { data ->
+                                    UseItUp.suggestions(listOf(it), data, state.today)
+                                        .firstOrNull()?.uses?.firstOrNull()?.product?.name
+                                },
+                            )
+                        },
                     )
                 }
             }
@@ -262,28 +222,7 @@ class HomeViewModel @Inject constructor(
     /** Retry on "Couldn't load": listens again at once. */
     fun retryLoad() = load.retry()
 
-    fun planRecipe(recipe: Recipe, date: LocalDate, slot: MealSlot, slotLabel: String, dayLabel: String) {
-        val current = me.value ?: return
-        val actor = Actor(current.user.uid, current.displayName)
-        viewModelScope.launch {
-            try {
-                val start = MealWeek.start(date, firstDayState.value)
-                val inSlot = withTimeoutOrNull(2_000L) {
-                    runCatching {
-                        mealPlan.observe(current.householdId, start, MealWeek.end(start)).first()
-                    }.getOrNull()
-                }?.meals?.filter { it.date == date && it.slot == slot }.orEmpty()
-                mealPlanService.addRecipe(current.householdId, actor, date, slot, recipe, emptyList(), inSlot)
-                _messages.send(UiMessage(R.string.plan_add_title, listOf(slotLabel, dayLabel)))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _messages.send(UiMessage(e.messageRes()))
-            }
-        }
-    }
-
-    /** Marks an expiring batch as used up directly from Home's Needs attention tray, with Undo. */
+    /** Marks an expiring batch as used up from its row in Needs attention, with Undo. */
     fun usedUp(batch: StockBatch) {
         val current = me.value ?: return
         val actor = Actor(current.user.uid, current.displayName)
@@ -291,38 +230,6 @@ class HomeViewModel @Inject constructor(
             try {
                 val undo = pantryService.usedUp(current.householdId, actor, batch)
                 _messages.send(UiMessage(R.string.undo_used_up, batch.productName, undo))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _messages.send(UiMessage(e.messageRes()))
-            }
-        }
-    }
-
-    /** Snoozes an expiring batch by +3 days directly from Home's Needs attention tray, with Undo. */
-    fun snooze(batch: StockBatch) {
-        val current = me.value ?: return
-        val actor = Actor(current.user.uid, current.displayName)
-        viewModelScope.launch {
-            try {
-                val undo = pantryService.snooze(current.householdId, actor, batch, 3L)
-                _messages.send(UiMessage(R.string.undo_still_good, batch.productName, undo))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _messages.send(UiMessage(e.messageRes()))
-            }
-        }
-    }
-
-    /** Throws away an expiring batch directly from Home's Needs attention tray, with Undo. */
-    fun throwAway(batch: StockBatch, reason: DiscardReason) {
-        val current = me.value ?: return
-        val actor = Actor(current.user.uid, current.displayName)
-        viewModelScope.launch {
-            try {
-                val undo = pantryService.throwAway(current.householdId, actor, batch, reason)
-                _messages.send(UiMessage(R.string.undo_thrown_away, batch.productName, undo))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -374,16 +281,9 @@ class HomeViewModel @Inject constructor(
 
     /** Today's meals, breakfast first, all meals in the window (incl. tomorrow), and recipes planned from today on. */
     private data class PlanToday(
-        val meals: List<PlannedMeal>,
+        val meals: List<PlannedMeal>?,
         val allMeals: List<PlannedMeal>,
         val planned: Set<String>,
-    )
-
-    private data class HomeMeta(
-        val members: List<Member>,
-        val armedStore: String?,
-        val groceryListNames: Map<String, String>,
-        val defaultListName: String?,
     )
 
     private companion object {
