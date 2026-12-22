@@ -731,7 +731,7 @@ its Home Screen, and three accounts are ready.
       Back; scroll to the top and it comes back. TalkBack finds one heading "Settings" either way. A long household
       name wraps on its own page at 2× text.
     - **Motion:** a chip's corners spring when it is chosen, and sheets open with a slight spring. Open Add to pantry
-      with two items open and flick the sheet down a little: it settles without shaking. With Remove animations on
+      with two items open, drag the sheet down a little and let go: it settles without shaking. With Remove animations on
       (Android Settings > Accessibility > Color and motion), all of these change at once.
 
 ## 3. Conditions
