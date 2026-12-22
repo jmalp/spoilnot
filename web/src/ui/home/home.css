@@ -21,7 +21,7 @@
   gap: 10px;
   min-height: 44px;
   padding: 0 12px 0 16px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border: none;
   border-radius: 999px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface-variant);
@@ -63,11 +63,13 @@
   flex-direction: column;
   gap: 8px;
 }
+/* At large text sizes the link goes under its heading instead of shrinking to a letter a line beside it. */
 .sn-attention-section__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0 8px;
   padding: 0 4px;
 }
 .sn-attention-section__title-wrap {
@@ -77,8 +79,11 @@
   min-width: 0;
 }
 .sn-attention-section__see-all {
+  flex: none;
+  max-width: 100%;
+  margin-left: auto;
   padding-inline: 8px;
-  min-height: 36px;
+  min-height: 48px;
 }
 .sn-home-row__name-col {
   flex: 1;
@@ -109,7 +114,7 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border: none;
   border-radius: 50%;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-primary);
@@ -118,8 +123,7 @@
 .sn-digest-preview {
   margin: 4px 16px 6px;
   padding: 12px 14px;
-  border-radius: 24px;
-  border: 2px solid var(--md-sys-color-primary);
+  border-radius: 28px;
   background: var(--sn-surface-row);
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.16);
   display: flex;
@@ -416,15 +420,14 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 28px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
   overflow: hidden;
-  transition: border-color 180ms ease;
+  transition: background-color var(--sn-spring-effects);
 }
 .sn-rescue-card:hover {
-  border-color: var(--md-sys-color-primary);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--sn-surface-row));
 }
 .sn-rescue-card__main {
   display: flex;
@@ -562,8 +565,7 @@
   padding-top: 4px;
 }
 .sn-home-grocery-add .sn-search {
-  background: var(--sn-surface-field);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--sn-surface-inset);
 }
 .sn-home-row__text {
   flex: 1;
@@ -656,7 +658,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  border-radius: 24px;
+  border-radius: 28px;
   background: var(--sn-surface-row);
 }
 .sn-today-meal__details {
@@ -807,9 +809,9 @@
   padding-top: 4px;
 }
 
-/* Join requests (DESIGN 5.6): secondaryContainer, 24 px corners. */
+/* Join requests (DESIGN 5.6): a banner, secondaryContainer with 16 px corners (DESIGN 20.3). */
 .sn-home-join {
-  border-radius: 24px;
+  border-radius: 16px;
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }

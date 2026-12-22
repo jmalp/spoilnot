@@ -42,7 +42,7 @@ function weekStartLabel(choice: WeekStart): string {
 /** A choice's label on the Appearance card: the field label's style, in onSurfaceVariant (ChoiceLabel in the app). */
 function ChoiceLabel({ text, id }: { text: string; id?: string }) {
   return (
-    <span className="t-field-label c-on-surface-variant" id={id}>
+    <span className="sn-control-label t-button-medium" id={id}>
       {text}
     </span>
   );

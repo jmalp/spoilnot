@@ -267,6 +267,13 @@ export function EditGroceryItemSheet({
       <FormSheetColumn
         look
         title={str('grocery_edit_item', item.name)}
+        supporting={
+          reason && (
+            <p className="t-body-medium c-on-surface-variant sn-grocery-reason" data-testid="grocery_auto_reason">
+              {reasonText(reason)}
+            </p>
+          )
+        }
         button={
           <Button
             primary
@@ -280,11 +287,6 @@ export function EditGroceryItemSheet({
           </Button>
         }
       >
-        {reason && (
-          <p className="t-body-medium c-on-surface-variant sn-grocery-reason" data-testid="grocery_auto_reason">
-            {reasonText(reason)}
-          </p>
-        )}
         <TextField
           label={str('field_name')}
           value={name}

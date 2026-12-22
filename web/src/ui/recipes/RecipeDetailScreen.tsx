@@ -383,7 +383,7 @@ function RecipeBody({
       <RecipeImage url={c.imageUrl} title={c.title} size="header" className="sn-recipe-detail__hero" />
       <div className="sn-recipe-detail__page">
         <div className="sn-recipe-detail__head">
-          <TitleHeading className="t-screen-title" data-testid="recipe_title">
+          <TitleHeading className="t-pushed-title" data-testid="recipe_title">
             {c.title}
           </TitleHeading>
           <div className="sn-info-pills">

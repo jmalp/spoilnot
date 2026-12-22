@@ -18,7 +18,6 @@ import {
   MenuItem,
   PlainCard,
   Progress,
-  RoundIconButton,
   TextField,
   useSnackbars,
 } from '../kit';
@@ -78,11 +77,7 @@ export function HouseholdSettingsScreen({ onBack }: { onBack: () => void }) {
       testId="screen_household"
       actions={
         isOwner && (
-          <RoundIconButton
-            icon="round/edit"
-            label={str('action_rename')}
-            onClick={() => setConfirm({ kind: 'rename' })}
-          />
+          <IconButton icon="round/edit" label={str('action_rename')} onClick={() => setConfirm({ kind: 'rename' })} />
         )
       }
     >
@@ -371,7 +366,7 @@ function InviteCard({
       <h2 className="t-section-title">{str('invite_title')}</h2>
       <p className="t-body-medium c-on-surface-variant">{str('invite_body')}</p>
       <p
-        className="t-accent-number c-primary sn-invite-code"
+        className="t-pushed-title c-primary sn-invite-code"
         aria-label={str('invite_code_description', [...formatted].join(' '))}
         data-testid="invite_code"
       >
@@ -579,7 +574,6 @@ function ConfirmFor({
   return (
     <Dialog
       title={title}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>
@@ -618,7 +612,6 @@ function RenameDialog({
   return (
     <Dialog
       title={str('rename_title')}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>

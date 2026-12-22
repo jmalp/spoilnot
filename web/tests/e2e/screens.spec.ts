@@ -5,6 +5,7 @@ import {
   createHousehold,
   defaultListId,
   expectFromServer,
+  expectDrawnAsSpecified,
   householdId,
   inDays,
   openApp,
@@ -27,6 +28,7 @@ test.setTimeout(180_000);
 /** [mask]: test ids, or locators for text without one. */
 async function shot(page: Page, name: string, mask: (string | Locator)[] = []) {
   await page.evaluate(() => document.fonts.ready);
+  await expectDrawnAsSpecified(page);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     mask: mask.map((m) => (typeof m === 'string' ? page.getByTestId(m) : m)),
   });

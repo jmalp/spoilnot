@@ -5,6 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   createHousehold,
   defaultListId,
+  expectDrawnAsSpecified,
   householdId,
   inDays,
   openApp,
@@ -26,6 +27,7 @@ const AX5 = 3.12;
 
 /** Screenshots are compared on the Mac only, as in screens.spec.ts: Linux WebKit draws fonts differently. */
 async function shot(page: Page, name: string, { maskEyebrow = true } = {}) {
+  await expectDrawnAsSpecified(page);
   if (process.env.CI) return;
   await page.waitForTimeout(600); // the tab's ripple and any highlight settle
   const mask = maskEyebrow ? [page.getByTestId('screen_eyebrow')] : [];
@@ -131,6 +133,13 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   const join = page.getByTestId('card_home_join_requests');
   await expectBelow(join.getByRole('button', { name: 'Review' }), join.locator('.sn-home-join__text'));
   await expectInside(join.getByRole('button', { name: 'Review' }), join);
+  // The section's link keeps its words whole beside the larger heading, going under it when it must (DESIGN 20.2).
+  const seeAll = page.locator('.sn-attention-section__see-all').first();
+  const oneLine = await seeAll.evaluate(
+    (el) => el.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(el).lineHeight),
+  );
+  expect(oneLine, 'See all on one line').toBe(true);
+  await expectInside(seeAll, page.getByTestId('card_home_attention'));
   await pinHomeDate(page);
   await shot(page, 'home_font3.png', { maskEyebrow: false });
 

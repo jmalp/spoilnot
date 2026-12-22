@@ -14,13 +14,8 @@
     --sn-secondary-text: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 65%, var(--md-sys-color-on-surface));
   }
 
-  /* Readability: secondary text (a row's second line, "added by", the eyebrow over a title, the rail's labels) a step
-     larger and a little darker than on a phone; the sizes still follow the text size setting. */
-  .t-row-supporting,
-  .t-row-status {
-    font-size: var(--sp-14);
-    line-height: calc(var(--sp-14) * 1.385);
-  }
+  /* Readability: the eyebrow over a title and the rail's labels a step larger than on a phone, and secondary text a
+     little darker; a row's second line is the phone's size (DESIGN 20.2). The sizes follow the text size setting. */
   .t-screen-eyebrow {
     font-size: var(--sp-16);
     line-height: var(--sp-24);
@@ -260,6 +255,7 @@
   /* Headers line up with their content's column instead of the window's edges: a tab's with the tabs' one column, so
      its title stays put from tab to tab, a pushed screen's and the household gate's with their own. */
   .sn-pushed-header,
+  .sn-pushed-title,
   .sn-gate > .sn-screen-header {
     width: 100%;
     max-width: var(--sn-content-width);
@@ -359,20 +355,11 @@
     border-left: 1px solid var(--md-sys-color-outline-variant);
     background: var(--sn-surface-page);
   }
-  /* The open recipe's card and the Pantry row in the Edit pane: outlined in primary (and aria-current). The row's
-     ring is drawn over its front, which would cover an outline. */
-  .sn-recipe-card--selected {
-    outline: 3px solid var(--md-sys-color-primary);
-    outline-offset: -3px;
-  }
-  .sn-pantry-row--selected::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border: 3px solid var(--md-sys-color-primary);
-    border-radius: inherit;
-    pointer-events: none;
+  /* The open recipe's card: on secondaryContainer, as a selected row is (DESIGN 20.3), and aria-current. */
+  .sn-recipe-card--selected,
+  .sn-recipe-card--selected:hover {
+    background-color: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
   }
 
   /* A row's swipe actions as buttons, with a mouse (PantryRow, GroceryRow): overlaid beside ⋮ on hover or keyboard
@@ -465,6 +452,10 @@
     flex-wrap: wrap;
     overflow-x: visible;
   }
+  /* A chip's 48 px box already holds the space between wrapped rows. */
+  .sn-filter-row.sn-filter-row--look {
+    row-gap: 0;
+  }
   .sn-filter-row.sn-filter-row--look {
     padding-right: 16px;
     -webkit-mask-image: none;
@@ -508,11 +499,9 @@
     display: flex;
     flex-direction: column;
     border-radius: 28px;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
     background: var(--sn-surface-row);
     color: var(--md-sys-color-on-surface);
     overflow: hidden;
-    --sn-field-notch: var(--sn-surface-row);
   }
   .m3-sheet-pane:focus-visible {
     outline: none; /* the pane takes focus when it opens, as a sheet does */
@@ -571,13 +560,16 @@
   }
   .sn-plan-days > .sn-plan-day {
     padding: 12px;
-    border-radius: 24px;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+    border-radius: 28px;
     background: var(--sn-surface-row);
+  }
+  /* A planned meal inside a day's column takes a step off the column's color (no outlines, DESIGN 20.3). */
+  .sn-plan-days .sn-group > .sn-segment {
+    background: var(--sn-surface-inset);
   }
   .sn-plan-days > .sn-plan-today {
     padding: 12px;
-    border-radius: 24px;
+    border-radius: 28px;
     border: 1.5px solid var(--md-sys-color-primary);
   }
   .sn-plan-empty {
@@ -749,9 +741,6 @@
   }
   .sn-grocery-list > .sn-pantry-block:not(.sn-cart-block) {
     padding: 14px;
-    border-radius: 24px;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 80%, transparent);
-    background: color-mix(in srgb, var(--md-sys-color-surface-container) 55%, transparent);
   }
   .sn-grocery-list > .sn-pantry-block:not(.sn-cart-block) > .sn-pantry-heading {
     position: static;
@@ -764,7 +753,7 @@
   .sn-grocery-list > .sn-cart-block {
     grid-column: 1 / -1;
   }
-  /* Sticky right-hand In cart pane on wide screens (spoilnot-tactile-web): outlined surface card + wavy progress. */
+  /* Sticky right-hand In cart pane on wide screens (spoilnot-tactile-web): a card + wavy progress. */
   .sn-cart-pane {
     flex: 1;
     min-height: 0;
@@ -773,7 +762,6 @@
     gap: 12px;
     padding: 18px 18px 16px;
     border-radius: 28px;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
     background: var(--sn-surface-row);
     overflow: hidden;
   }

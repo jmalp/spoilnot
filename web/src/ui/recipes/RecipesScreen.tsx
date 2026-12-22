@@ -294,25 +294,20 @@ function FilterRow({
   tags: string[];
   onSelect: (filter: RecipeFilter) => void;
 }) {
-  const chips: [
-    RecipeFilter,
-    string,
-    'round/check_circle' | 'round/warning_amber' | 'round/star_border' | undefined,
-  ][] = [
-    [{ kind: 'all' }, str('recipe_filter_all'), undefined],
-    [{ kind: 'ready' }, str('recipe_filter_ready'), 'round/check_circle'],
-    [{ kind: 'expiring' }, str('recipe_filter_expiring'), 'round/warning_amber'],
-    [{ kind: 'favorites' }, str('recipe_filter_favorites'), 'round/star_border'],
-    ...tags.map((tag): [RecipeFilter, string, undefined] => [{ kind: 'tag', tag }, tag, undefined]),
+  const chips: [RecipeFilter, string][] = [
+    [{ kind: 'all' }, str('recipe_filter_all')],
+    [{ kind: 'ready' }, str('recipe_filter_ready')],
+    [{ kind: 'expiring' }, str('recipe_filter_expiring')],
+    [{ kind: 'favorites' }, str('recipe_filter_favorites')],
+    ...tags.map((tag): [RecipeFilter, string] => [{ kind: 'tag', tag }, tag]),
   ];
   return (
     <div className="sn-filter-row sn-filter-row--look">
-      {chips.map(([filter, label, icon]) => (
+      {chips.map(([filter, label]) => (
         <SpoilNotFilterChip
           key={label + filter.kind}
           label={label}
           selected={sameFilter(filter, selected)}
-          icon={icon}
           onClick={() =>
             onSelect(filter.kind === 'all' ? { kind: 'all' } : sameFilter(filter, selected) ? { kind: 'all' } : filter)
           }

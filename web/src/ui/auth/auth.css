@@ -45,11 +45,11 @@
 .sn-welcome__title {
   color: var(--md-sys-color-primary);
 }
-/* The app's name (SpoilNotText.Wordmark): Fredoka 52 / 60. */
+/* The app's name (SpoilNotText.Wordmark): Fredoka 57 / 64. */
 .t-wordmark {
   font-family: var(--sn-font-display);
-  font-size: var(--sp-52);
-  line-height: calc(var(--sp-52) * 1.154);
+  font-size: var(--sp-57);
+  line-height: calc(var(--sp-57) * 1.123);
   font-weight: 600;
 }
 .sn-welcome__tagline {

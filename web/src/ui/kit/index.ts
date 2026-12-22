@@ -1,8 +1,8 @@
-export { TopAppBar, NavigationBar, type NavigationItem } from './AppBars';
+export { NavigationBar, type NavigationItem } from './AppBars';
 export { BottomSheet, SheetPane } from './BottomSheet';
 export { Button, type ButtonVariant } from './Button';
 export { Card } from './Card';
-export { FilterChip } from './Chip';
+export { SpoilNotChoiceChip, SpoilNotFilterChip } from './Chip';
 export { Dialog } from './Dialog';
 export { Fab } from './Fab';
 export { Icon, type IconName } from './Icon';
@@ -39,7 +39,6 @@ export {
   PlainCard,
   RoundIconButton,
   SearchField,
-  SpoilNotFilterChip,
   StatusTile,
   StepButton,
   SwitchRow,

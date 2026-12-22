@@ -696,7 +696,6 @@ export function GroceriesScreen({
               <SpoilNotFilterChip
                 key={l.id}
                 label={l.name}
-                icon={l.storeLocation ? 'round/location_on' : undefined}
                 selected={l.id === list?.id}
                 data-testid={`grocery_list_chip_${l.id}`}
                 onClick={() => onSelectList(l.id)}
@@ -756,7 +755,6 @@ export function GroceriesScreen({
       {duplicate && (
         <Dialog
           title={str('grocery_already_title')}
-          titleClassName="t-dialog-title"
           onDismiss={() => setDuplicate(null)}
           actions={
             <>
@@ -801,7 +799,6 @@ export function GroceriesScreen({
       {otherListDuplicate && list && (
         <Dialog
           title={str('grocery_other_list_title')}
-          titleClassName="t-dialog-title"
           onDismiss={() => setOtherListDuplicate(null)}
           actions={
             <>
@@ -917,7 +914,6 @@ export function GroceriesScreen({
       {moving && list && lists && (
         <Dialog
           title={str('grocery_move_dialog_title', moving.name)}
-          titleClassName="t-dialog-title"
           onDismiss={() => setMoving(null)}
           actions={
             <Button variant="text" onClick={() => setMoving(null)}>
@@ -1257,7 +1253,6 @@ function ListDialogs({
     return (
       <Dialog
         title={str('grocery_delete_list_title', currentName)}
-        titleClassName="t-dialog-title"
         onDismiss={onDismiss}
         actions={
           <>
@@ -1291,7 +1286,6 @@ function ListDialogs({
   return (
     <Dialog
       title={str(dialog === 'create' ? 'grocery_new_list' : 'grocery_rename_list')}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>

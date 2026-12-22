@@ -13,7 +13,7 @@ import {
   LabelChip,
   ListGroup,
   Progress,
-  SpoilNotFilterChip,
+  SpoilNotChoiceChip,
   Switch,
   TextField,
 } from '../kit';
@@ -245,12 +245,11 @@ export function ListChips({
   return (
     <div className="sn-list-chips" role="radiogroup">
       {lists.map((list) => (
-        <SpoilNotFilterChip
+        <SpoilNotChoiceChip
           key={list.id}
           radio
           label={list.name}
           selected={list.id === listId}
-          className="sn-filter-chip--field"
           onClick={() => onChoose(list.id)}
         />
       ))}
@@ -344,7 +343,6 @@ export function RenameDialog({
   return (
     <Dialog
       title={str('recipe_change_title')}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>
@@ -373,16 +371,10 @@ export function RenameDialog({
         />
         {suggestions.length > 0 && (
           <>
-            <p className="t-field-label c-on-surface-variant">{str('recipe_change_in_pantry')}</p>
+            <p className="sn-control-label t-button-medium">{str('recipe_change_in_pantry')}</p>
             <div className="sn-rename-suggestions">
               {suggestions.map((p) => (
-                <SpoilNotFilterChip
-                  key={p.id}
-                  label={p.name}
-                  selected={false}
-                  className="sn-filter-chip--dialog"
-                  onClick={() => setText(p.name)}
-                />
+                <SpoilNotChoiceChip key={p.id} label={p.name} selected={false} onClick={() => setText(p.name)} />
               ))}
             </div>
           </>

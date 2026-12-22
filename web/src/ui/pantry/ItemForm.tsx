@@ -31,7 +31,7 @@ import {
   Menu,
   MenuItem,
   SelectField,
-  SpoilNotFilterChip,
+  SpoilNotChoiceChip,
   StepButton,
   Switch,
   TextField,
@@ -448,17 +448,23 @@ export function FormSheetColumn({
   title,
   button,
   children,
+  supporting,
   look = false,
 }: {
   title: string;
   button: ReactNode;
   children: ReactNode;
+  /** A line right under the title (DESIGN 20.6). */
+  supporting?: ReactNode;
   look?: boolean;
 }) {
   return (
     <div className={`sn-form-sheet ${look ? 'sn-form-sheet--look' : ''}`}>
       <div className="sn-form-sheet__fields">
-        <h2 className={look ? 't-sheet-title' : 't-headline-small'}>{title}</h2>
+        <div className="sn-form-sheet__title">
+          <h2 className={look ? 't-sheet-title' : 't-headline-small'}>{title}</h2>
+          {supporting}
+        </div>
         {children}
       </div>
       <div className="sn-form-sheet__button">{button}</div>
@@ -711,8 +717,9 @@ function NameField({
 }
 
 /**
- * Quantity as a stepper (DESIGN 19.9): − and + joined to the typed amount, its label above; decimals allowed (5.2).
- * [fill] stretches the amount across the row, at large text sizes.
+ * Quantity as a stepper (DESIGN 20.6): − and + joined to the typed amount; its name is read, not shown, as the value
+ * stands where the Unit field's label does. Decimals allowed (5.2). [fill] stretches the amount across the row, at
+ * large text sizes.
  */
 export function QuantityStepper({
   value,
@@ -735,7 +742,7 @@ export function QuantityStepper({
     <div
       className={`sn-stepper-field ${error ? 'sn-stepper-field--error' : ''} ${fill ? 'sn-stepper-field--fill' : ''}`}
     >
-      <label className="t-field-label sn-stepper-field__label" htmlFor={id}>
+      <label className="visually-hidden" htmlFor={id}>
         {str('field_quantity')}
       </label>
       <div className="sn-joined-stepper">
@@ -747,7 +754,7 @@ export function QuantityStepper({
         />
         <input
           id={id}
-          className="sn-joined-stepper__value"
+          className="sn-joined-stepper__value t-field-text"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           inputMode="decimal"
@@ -789,6 +796,7 @@ export function ExpiryField({
 }) {
   const [picking, setPicking] = useState(false);
   const labelId = useId();
+  const valueId = useId();
   // The date in full; far-off dates' status is the date itself, so it shows once ("Jan 4, 2027", not
   // "Jan 4, 2027 · Jan 4"), and the day stays readable for a date next year (review UI-01).
   const status = value ? statusText(value, 'use_by', today) : null;
@@ -800,26 +808,31 @@ export function ExpiryField({
   const suggestedDate = suggestedDays !== null ? addDays(today, suggestedDays) : null;
   return (
     <div className="sn-field-group">
-      <span className="t-field-label c-on-surface-variant" id={labelId}>
-        {str('field_expiry')}
-      </span>
+      {/* A picker that looks like a field: its label inside, above the date, and read with it (DESIGN 20.6). */}
       <button
         type="button"
         className="sn-date-button m3-state"
-        aria-describedby={labelId}
+        aria-labelledby={`${labelId} ${valueId}`}
         onClick={() => setPicking(true)}
         data-testid={testId}
       >
         <span className="sn-date-button__icon">
           <Icon name="round/calendar_month" />
         </span>
-        <span className="sn-date-button__text t-field-text">{text}</span>
+        <span className="sn-date-button__lines">
+          <span className="sn-date-button__label t-field-label" id={labelId}>
+            {str('field_expiry')}
+          </span>
+          <span className="sn-date-button__text t-field-text" id={valueId}>
+            {text}
+          </span>
+        </span>
         <Icon name="round/expand_more" size={20} />
       </button>
       <DateChips value={value} today={today} location={location} category={category} onChange={onChange} />
       {suggestedDays !== null && suggestedDate !== null && value === null && (
         <div className="sn-shelf-life-hint">
-          <SpoilNotFilterChip
+          <SpoilNotChoiceChip
             label={str('shelf_life_typical', suggestedDays, formatDate(suggestedDate, today))}
             selected={false}
             onClick={() => onChange(suggestedDate)}
@@ -928,7 +941,7 @@ export function LocationChoice({
   ];
   return (
     <div className="sn-field-group">
-      <span className="t-field-label c-on-surface-variant" id={labelId}>
+      <span className="sn-control-label t-button-medium" id={labelId}>
         {str('field_location')}
       </span>
       <div
@@ -954,7 +967,7 @@ export function LocationChoice({
       {extras.length > 0 && (
         <div className="sn-dialog-chips">
           {extras.map((loc) => (
-            <SpoilNotFilterChip
+            <SpoilNotChoiceChip
               key={loc}
               label={loc}
               selected={selected === loc}

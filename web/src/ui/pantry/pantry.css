@@ -29,17 +29,6 @@
 .sn-pantry-search {
   padding: 4px 16px;
 }
-.sn-pantry-search .m3-text-field__box {
-  border-radius: 28px;
-}
-.sn-pantry-search .m3-text-field__input {
-  padding-left: 0;
-}
-.sn-pantry-search__leading {
-  display: flex;
-  padding-left: 16px;
-  color: var(--md-sys-color-on-surface-variant);
-}
 .sn-filter-row {
   display: flex;
   gap: 8px;
@@ -51,10 +40,6 @@
 }
 .sn-filter-row::-webkit-scrollbar {
   display: none;
-}
-.sn-filter-row .m3-chip {
-  flex: none;
-  margin: 4px 0;
 }
 .sn-pantry-list {
   flex: 1;
@@ -75,12 +60,11 @@
 .sn-pantry-toolbar--card {
   margin: 8px 16px 0;
   padding: 12px 14px !important;
-  border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border-radius: 28px;
   background: var(--sn-surface-row);
 }
 .sn-pantry-toolbar--card .sn-search {
-  background: var(--sn-surface-page);
+  background: var(--sn-surface-inset);
 }
 .sn-pantry-quick-preview {
   flex: 1 0 100%;
@@ -167,7 +151,7 @@
   flex: none;
 }
 .sn-filter-row.sn-filter-row--look {
-  padding: 12px 24px 0 16px;
+  padding: 4px 24px 0 16px;
   border-bottom: none;
   -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
   mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
@@ -214,7 +198,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 68px;
+  min-height: 72px;
   padding: 10px 0 10px 12px;
   border: none;
   background: transparent;
@@ -292,7 +276,7 @@
 .sn-dialog-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0 8px;
 }
 .sn-pantry-row__second .t-row-status {
   color: var(--sn-tone);
@@ -302,7 +286,7 @@
   white-space: nowrap;
 }
 .sn-qty-pill {
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: none;
   background: var(--sn-surface-field);
   color: var(--md-sys-color-on-surface);
   border-radius: 999px;
@@ -310,12 +294,9 @@
   min-height: 36px;
   cursor: pointer;
   flex-shrink: 0;
-  transition:
-    background-color 140ms var(--sn-motion-standard),
-    border-color 140ms var(--sn-motion-standard);
+  transition: background-color 140ms var(--sn-motion-standard);
 }
 .sn-qty-pill:hover {
-  border-color: var(--md-sys-color-primary);
   background: color-mix(in srgb, var(--md-sys-color-primary-container) 35%, var(--sn-surface-field));
 }
 .sn-qty-pill--quiet {
@@ -339,10 +320,22 @@
   padding: 0 4px;
   cursor: pointer;
 }
-.sn-pantry-row--multi-selected {
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 55%, var(--sn-surface-row));
-  outline: 1.5px solid var(--md-sys-color-primary);
-  outline-offset: -1.5px;
+/* A selected row (DESIGN 20.3): 16 px round on all its corners, on secondaryContainer, its status words in the line's
+   own color. The same for the rows ticked in selection mode and the one open in the Edit pane. */
+.sn-group > .sn-segment.sn-pantry-row--multi-selected,
+.sn-group > .sn-segment.sn-pantry-row--selected {
+  border-radius: 16px;
+}
+.sn-pantry-row--multi-selected,
+.sn-pantry-row--selected,
+.sn-pantry-row--multi-selected > .sn-pantry-row__front,
+.sn-pantry-row--selected > .sn-pantry-row__front {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.sn-pantry-row--multi-selected .t-row-status,
+.sn-pantry-row--selected .t-row-status {
+  color: inherit;
 }
 .sn-pantry-row__check {
   display: inline-flex;
@@ -405,7 +398,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  min-height: 68px;
+  min-height: 72px;
   padding: 8px 4px 8px 12px;
 }
 .sn-pantry-fold__text {
@@ -491,7 +484,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 4px 20px 16px;
+  padding: 4px 16px 16px;
 }
 .sn-opened p,
 .sn-opened h2 {
@@ -500,5 +493,5 @@
 .sn-opened__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0 8px;
 }

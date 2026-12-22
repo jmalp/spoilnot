@@ -11,26 +11,20 @@
   --sp-13: 13px;
   --sp-14: 14px;
   --sp-16: 16px;
-  --sp-17: 17px;
   --sp-18: 18px;
   --sp-20: 20px;
   --sp-22: 22px;
   --sp-24: 24px;
   --sp-26: 26px;
   --sp-28: 28px;
-  --sp-30: 30px;
   --sp-32: 32px;
-  --sp-34: 34px;
   --sp-36: 36px;
   --sp-40: 40px;
   --sp-44: 44px;
   --sp-45: 45px;
-  --sp-48: 48px;
   --sp-52: 52px;
-  --sp-54: 54px;
   --sp-57: 57px;
   --sp-64: 64px;
-  --sp-70: 70px;
   --sn-safe-top: env(safe-area-inset-top, 0px);
   --sn-safe-bottom: env(safe-area-inset-bottom, 0px);
   --sn-safe-left: env(safe-area-inset-left, 0px);
@@ -42,6 +36,11 @@
   --sn-elevation-3: 0 1px 3px rgb(0 0 0 / 30%), 0 4px 8px 3px rgb(0 0 0 / 15%);
   --sn-motion-standard: cubic-bezier(0.2, 0, 0, 1);
   --sn-motion-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* The redesign's springs (DESIGN 20.5; Motion.kt), as duration and curve: shapes that move, sheets, and colors.
+     Reduced motion stops them all (below). */
+  --sn-spring-fast: 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --sn-spring-default: 500ms cubic-bezier(0.38, 1.21, 0.22, 1);
+  --sn-spring-effects: 150ms cubic-bezier(0.31, 0.94, 0.34, 1);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   --md-sys-color-surface: #f5fbf5;
@@ -90,6 +89,8 @@ select {
 }
 
 button {
+  /* Only a piece that draws an outline has a border (DESIGN 20.3); without this a button shows the browser's own. */
+  border: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -205,73 +206,85 @@ button {
   letter-spacing: 0.03125rem;
 }
 
-/* The 2026-11 look's text styles (DESIGN 19.4; SpoilNotText in the app): heavier titles and tighter numbers than
-   Material's scale has. Manrope's variable font reaches 800 (ExtraBold). */
+/* The redesign's text styles (DESIGN 20.2; SpoilNotText in the app): heavier titles and tighter numbers than
+   Material's scale has. Manrope's variable font reaches 800 (ExtraBold). Letter spacing is in rem, so it follows the
+   text size as sp does. */
 .t-screen-title {
-  font-size: var(--sp-30);
-  line-height: var(--sp-40);
-  font-weight: 800;
-  letter-spacing: -0.03125rem;
-}
-.t-screen-eyebrow {
-  font-size: var(--sp-14);
-  line-height: var(--sp-20);
-  font-weight: 600;
-}
-.t-group-heading {
-  font-size: var(--sp-14);
-  line-height: var(--sp-20);
-  font-weight: 800;
-}
-.t-row-title {
-  font-size: var(--sp-16);
-  line-height: calc(var(--sp-16) * 1.375);
-  font-weight: 700;
-}
-.t-row-supporting {
-  font-size: var(--sp-13);
-  line-height: calc(var(--sp-13) * 1.385);
-  font-weight: 600;
-}
-.t-row-status {
-  font-size: var(--sp-13);
-  line-height: calc(var(--sp-13) * 1.385);
-  font-weight: 800;
-}
-.t-section-title {
-  font-size: var(--sp-18);
-  line-height: var(--sp-24);
-  font-weight: 800;
-}
-.t-card-title {
   font-size: var(--sp-22);
   line-height: var(--sp-28);
   font-weight: 800;
   letter-spacing: -0.0125rem;
 }
+/* A pushed screen's large title, a recipe's name, the invite code. */
+.t-pushed-title {
+  font-size: var(--sp-28);
+  line-height: var(--sp-36);
+  font-weight: 800;
+  letter-spacing: -0.01875rem;
+}
+.t-screen-eyebrow {
+  font-size: var(--sp-14);
+  line-height: var(--sp-20);
+  font-weight: 500;
+}
+.t-group-heading {
+  font-size: var(--sp-16);
+  line-height: var(--sp-24);
+  font-weight: 700;
+}
+/* A row's lines keep their line height in proportion, so two of them never touch at the largest text sizes. */
+.t-row-title {
+  font-size: var(--sp-16);
+  line-height: calc(var(--sp-16) * 1.5);
+  font-weight: 700;
+}
+.t-row-supporting {
+  font-size: var(--sp-14);
+  line-height: calc(var(--sp-14) * 1.429);
+  font-weight: 500;
+}
+.t-row-status {
+  font-size: var(--sp-14);
+  line-height: calc(var(--sp-14) * 1.429);
+  font-weight: 800;
+}
+.t-section-title {
+  font-size: var(--sp-22);
+  line-height: var(--sp-28);
+  font-weight: 800;
+  letter-spacing: -0.0125rem;
+}
+.t-card-title {
+  font-size: var(--sp-24);
+  line-height: var(--sp-32);
+  font-weight: 800;
+  letter-spacing: -0.0125rem;
+}
+/* Your kitchen's percentage and cook mode's timer. */
 .t-big-number {
-  font-size: var(--sp-48);
-  line-height: var(--sp-54);
+  font-size: var(--sp-57);
+  line-height: var(--sp-64);
   font-weight: 800;
   letter-spacing: -0.09375rem;
 }
-/* Step 7: the month's percentage on Your kitchen, and an accent card's number (the streak's days, the invite code). */
-.t-hero-number {
-  font-size: var(--sp-64);
-  line-height: var(--sp-70);
-  font-weight: 800;
-  letter-spacing: -0.125rem;
-}
+/* Home's percentage, and the streak's days. */
 .t-accent-number {
-  font-size: var(--sp-26);
-  line-height: var(--sp-32);
+  font-size: var(--sp-36);
+  line-height: var(--sp-44);
   font-weight: 800;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.03125rem;
+}
+/* Cook mode's step. */
+.t-step-text {
+  font-size: var(--sp-32);
+  line-height: var(--sp-40);
+  font-weight: 800;
+  letter-spacing: -0.01875rem;
 }
 .t-button-large {
   font-size: var(--sp-16);
   line-height: var(--sp-24);
-  font-weight: 800;
+  font-weight: 700;
 }
 .t-button-medium {
   font-size: var(--sp-14);
@@ -283,26 +296,21 @@ button {
   line-height: var(--sp-16);
   font-weight: 700;
 }
-/* Step 3 (DESIGN 19.4): a sheet's and a dialog's titles, a field's label above it and what is typed in it. */
-.t-sheet-title {
-  font-size: var(--sp-26);
-  line-height: var(--sp-34);
-  font-weight: 800;
-  letter-spacing: -0.3px;
-}
+.t-sheet-title,
 .t-dialog-title {
   font-size: var(--sp-24);
   line-height: var(--sp-32);
   font-weight: 800;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.0125rem;
 }
+/* A field's label, inside its box, and what is typed or picked under it. */
 .t-field-label {
-  font-size: var(--sp-13);
-  line-height: var(--sp-18);
+  font-size: var(--sp-12);
+  line-height: var(--sp-16);
   font-weight: 700;
 }
 .t-field-text {
-  font-size: var(--sp-17);
+  font-size: var(--sp-16);
   line-height: var(--sp-24);
   font-weight: 600;
 }

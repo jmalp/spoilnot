@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { str } from '../../core/i18n';
 import { Button } from './Button';
+import { IconButton } from './IconButton';
 
 /** How long Undo stays available, as UNDO_WINDOW_MS in the app (DESIGN 5.2). */
 export const UNDO_WINDOW_MS = 8_000;
@@ -102,7 +103,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
         {current && (
           <div
             key={current.id}
-            className="m3-snackbar t-body-medium"
+            className={`m3-snackbar t-body-medium${current.action ? ' m3-snackbar--action' : ''}`}
             role="status"
             data-held={held || undefined}
             onFocus={() => holdBy('focus', true)}
@@ -113,29 +114,33 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
             onPointerLeave={() => holdBy('pointer', false)}
           >
             <span className="m3-snackbar__text">{current.text}</span>
-            {current.secondary && (
-              <Button
-                variant="text"
-                data-testid="snackbar_secondary_action"
-                onClick={() => {
-                  current.secondary?.run();
-                  dismiss(current.id);
-                }}
-              >
-                {current.secondary.label}
-              </Button>
-            )}
-            {current.action && (
-              <Button
-                variant="text"
-                onClick={() => {
-                  current.action?.run();
-                  dismiss(current.id);
-                }}
-              >
-                {current.action.label}
-              </Button>
-            )}
+            <div className="m3-snackbar__buttons">
+              {current.secondary && (
+                <Button
+                  variant="text"
+                  data-testid="snackbar_secondary_action"
+                  onClick={() => {
+                    current.secondary?.run();
+                    dismiss(current.id);
+                  }}
+                >
+                  {current.secondary.label}
+                </Button>
+              )}
+              {current.action && (
+                <Button
+                  variant="text"
+                  onClick={() => {
+                    current.action?.run();
+                    dismiss(current.id);
+                  }}
+                >
+                  {current.action.label}
+                </Button>
+              )}
+              {/* Closes it as waiting would: the message goes and nothing runs (DESIGN 20.6). */}
+              <IconButton icon="round/close" label={str('action_dismiss')} onClick={() => dismiss(current.id)} />
+            </div>
           </div>
         )}
       </div>

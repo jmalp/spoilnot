@@ -28,6 +28,7 @@ import {
   IconButton,
   ListGroup,
   SearchField,
+  SpoilNotChoiceChip,
   SpoilNotFilterChip,
   TextField,
 } from '../kit';
@@ -55,14 +56,14 @@ function CookPicker({
   const labelId = useId();
   return (
     <div className="sn-field-group">
-      <p className="t-field-label c-on-surface-variant" id={labelId}>
+      <p className="sn-control-label t-button-medium" id={labelId}>
         {str('plan_whos_cooking')}
       </p>
       <div className="sn-chip-flow" role="group" aria-labelledby={labelId}>
         {members.map((m) => {
           const selected = cooks.includes(m.uid);
           return (
-            <SpoilNotFilterChip
+            <SpoilNotChoiceChip
               key={m.uid}
               label={m.uid === myUid ? str('plan_you') : m.displayName}
               selected={selected}
@@ -290,7 +291,7 @@ export function MealSheet({
               </p>
             </div>
             <div className="sn-stepper-field">
-              <p className="t-field-label sn-stepper-field__label">{str('plan_servings_label')}</p>
+              <p className="sn-stepper-field__label t-button-medium">{str('plan_servings_label')}</p>
               {/* A stepper (DESIGN 19.9): − below the least servings leaves them unset. */}
               <CountStepper
                 value={servings === null ? str('plan_servings_unset') : String(servings)}
@@ -415,7 +416,6 @@ function MoveDialog({
   return (
     <Dialog
       title={str('plan_move_title', meal.title)}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>
@@ -437,7 +437,7 @@ function MoveDialog({
       <div className="sn-plan-move">
         <div className="sn-field-group">
           <div className="sn-plan-move__week-row">
-            <p className="t-field-label c-on-surface-variant" id={dayId}>
+            <p className="sn-control-label t-button-medium" id={dayId}>
               {str('plan_move_day')}
             </p>
             <span className="sn-plan-move__week-arrows">
@@ -458,12 +458,11 @@ function MoveDialog({
           <div className="sn-chip-flow" role="group" aria-labelledby={dayId}>
             {/* "Fri 30" keeps the week to two rows; VoiceOver reads the whole date. */}
             {shownDays.map((date) => (
-              <SpoilNotFilterChip
+              <SpoilNotChoiceChip
                 key={date}
                 label={shortDay(date)}
                 aria-label={dayTitle(date)}
                 selected={date === day}
-                className="sn-filter-chip--dialog"
                 data-testid={`plan_move_day_${date}`}
                 onClick={() => setDay(date)}
               />
@@ -471,16 +470,15 @@ function MoveDialog({
           </div>
         </div>
         <div className="sn-field-group">
-          <p className="t-field-label c-on-surface-variant" id={slotId}>
+          <p className="sn-control-label t-button-medium" id={slotId}>
             {str('plan_move_slot')}
           </p>
           <div className="sn-chip-flow" role="group" aria-labelledby={slotId}>
             {MEAL_SLOTS.map((s) => (
-              <SpoilNotFilterChip
+              <SpoilNotChoiceChip
                 key={s}
                 label={slotLabel(s)}
                 selected={s === slot}
-                className="sn-filter-chip--dialog"
                 data-testid={`plan_move_slot_${s}`}
                 onClick={() => setSlot(s)}
               />
@@ -515,7 +513,6 @@ export function PlanRecipeDialog({
   return (
     <Dialog
       title={str('action_plan_recipe')}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>
@@ -537,7 +534,7 @@ export function PlanRecipeDialog({
         <p className="t-body-medium c-on-surface-variant">{title}</p>
         <div className="sn-field-group">
           <div className="sn-plan-move__week-row">
-            <p className="t-field-label c-on-surface-variant" id={dayId}>
+            <p className="sn-control-label t-button-medium" id={dayId}>
               {str('plan_move_day')}
             </p>
             <span className="sn-plan-move__week-arrows">
@@ -555,12 +552,11 @@ export function PlanRecipeDialog({
           </div>
           <div className="sn-chip-flow" role="group" aria-labelledby={dayId}>
             {shownDays.map((date) => (
-              <SpoilNotFilterChip
+              <SpoilNotChoiceChip
                 key={date}
                 label={shortDay(date)}
                 aria-label={dayTitle(date)}
                 selected={date === day}
-                className="sn-filter-chip--dialog"
                 data-testid={`plan_recipe_day_${date}`}
                 onClick={() => setDay(date)}
               />
@@ -568,16 +564,15 @@ export function PlanRecipeDialog({
           </div>
         </div>
         <div className="sn-field-group">
-          <p className="t-field-label c-on-surface-variant" id={slotId}>
+          <p className="sn-control-label t-button-medium" id={slotId}>
             {str('plan_move_slot')}
           </p>
           <div className="sn-chip-flow" role="group" aria-labelledby={slotId}>
             {MEAL_SLOTS.map((s) => (
-              <SpoilNotFilterChip
+              <SpoilNotChoiceChip
                 key={s}
                 label={slotLabel(s)}
                 selected={s === slot}
-                className="sn-filter-chip--dialog"
                 data-testid={`plan_recipe_slot_${s}`}
                 onClick={() => setSlot(s)}
               />
@@ -666,7 +661,7 @@ export function WeekGrocerySheet({
                 {availableDays.map((day) => {
                   const included = !excludedDays.has(day);
                   return (
-                    <SpoilNotFilterChip
+                    <SpoilNotChoiceChip
                       key={day}
                       label={shortDay(day)}
                       aria-label={dayTitle(day)}
@@ -786,7 +781,6 @@ export function SaveTemplateDialog({ onSave, onDismiss }: { onSave: (name: strin
   return (
     <Dialog
       title={str('plan_save_template')}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>

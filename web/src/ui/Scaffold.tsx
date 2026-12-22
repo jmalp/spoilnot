@@ -2,22 +2,13 @@ import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNod
 import { useTrueAfter } from '../core/hooks';
 import { plural, str } from '../core/i18n';
 import { useOptionalHouseholdSession } from '../core/services';
-import {
-  Button,
-  Icon,
-  IconButton,
-  RoundIconButton,
-  TopAppBar,
-  useOptionalSnackbars,
-  useSnackbars,
-  type IconName,
-} from './kit';
+import { Button, Icon, IconButton, RoundIconButton, useOptionalSnackbars, useSnackbars, type IconName } from './kit';
 import { ripple } from './kit/ripple';
 import { useWide } from './wide';
 import './scaffold.css';
 
-/** The floating button at 100% text (64 px) and its 16 px margin: snackbars show above it, as Scaffold places them. */
-const FAB_INSET_PX = 64 + 16;
+/** The floating button at 100% text (56 px) and its 16 px margin: snackbars show above it, as Scaffold places them. */
+const FAB_INSET_PX = 56 + 16;
 
 /**
  * A tab's screen in the 2026-11 look (TabScaffold in the app, DESIGN 19.7): the tinted page, a pinned header with the
@@ -225,13 +216,12 @@ function useFabSpace(hasFab: boolean): [(el: HTMLDivElement | null) => void, CSS
 }
 
 /**
- * A pushed screen (DetailScaffold): a titleLarge title with a back button, and an optional extended FAB or a bar under
- * the content (after v1, UX-12: a bar never covers what scrolls above it). On the page's color, the bar too, until the
- * screen's own step of the new look (DESIGN 19.7).
+ * A pushed screen (DetailScaffold), and an optional extended FAB or a bar under the content (after v1, UX-12: a bar
+ * never covers what scrolls above it).
  *
- * [header] picks the 2026-11 look's tops: 'pushed' is the round Back on its own line with the [actions] at its end, the
- * [title] under it (PushedScaffold in the app); 'overlay' puts the round Back and the actions over the content, which
- * runs under the status bar (a recipe's hero). Both take the look's bar for the main button ([bottomBar]).
+ * [header] is its top: 'pushed' is PushedScaffold in the app (DESIGN 20.6), a pinned 64 px bar with Back and the
+ * [actions], and the [title] large in the page under it, which shows in the bar once it has scrolled away; 'overlay'
+ * puts a round Back and the actions over the content, which runs under the status bar (a recipe's hero).
  */
 export function DetailScaffold({
   title,
@@ -240,7 +230,7 @@ export function DetailScaffold({
   fab,
   bottomBar,
   testId,
-  header = 'bar',
+  header = 'pushed',
   eyebrow,
   closes = false,
   inPane = closes,
@@ -264,59 +254,38 @@ export function DetailScaffold({
   /** Across the bottom, under the content, which scrolls clear of it. */
   bottomBar?: ReactNode;
   testId?: string;
-  header?: 'bar' | 'pushed' | 'overlay';
-  /** With header 'pushed', a line above the title (PushedScaffold's eyebrow in the app): Your kitchen's month. */
+  header?: 'pushed' | 'overlay';
+  /** With header 'pushed', a line under the large title (PushedScaffold's eyebrow in the app): Your kitchen's month. */
   eyebrow?: string;
   children: ReactNode;
 }) {
   // Snackbars show above the FAB or the bar; screens before sign-in have neither.
   const snackbars = useOptionalSnackbars();
-  const look = header !== 'bar';
-  const inset = bottomBar ? (look ? BOTTOM_BAR_LOOK_PX : BOTTOM_BAR_PX) : fab ? FAB_INSET_PX : 0;
+  const inset = bottomBar ? BOTTOM_BAR_LOOK_PX : fab ? FAB_INSET_PX : 0;
   useEffect(() => {
     if (!inset || !snackbars) return;
     snackbars.setBottomInset(inset);
     return () => snackbars.setBottomInset(0);
   }, [inset, snackbars]);
-  const back = closes ? null : <RoundIconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />;
   const close = closes ? (
     <RoundIconButton icon="round/close" label={str('web_close')} onClick={onBack} data-testid="pane_close" />
   ) : null;
-  const TitleHeading = inPane ? 'h2' : 'h1';
   const top =
     header === 'pushed' ? (
-      <header className="sn-pushed-header">
-        <div className="sn-pushed-header__row">
-          {back}
-          <div className="sn-pushed-header__titles">
-            {eyebrow && (
-              <p className="t-screen-eyebrow sn-pushed-header__eyebrow" data-testid="screen_eyebrow">
-                {eyebrow}
-              </p>
-            )}
-            {title && <TitleHeading className="t-screen-title sn-pushed-header__title">{title}</TitleHeading>}
-          </div>
-          {actions}
-          {close}
-        </div>
-      </header>
-    ) : header === 'overlay' ? (
+      <PushedHeader title={title} eyebrow={eyebrow} inPane={inPane} onBack={closes ? undefined : onBack}>
+        {actions}
+        {close}
+      </PushedHeader>
+    ) : (
       // Pinned with no height of its own, so the content starts at the very top and scrolls under the buttons.
       <header className="sn-overlay-header">
         <div className="sn-pushed-header__row sn-overlay-header__row">
-          {back}
+          {closes ? null : <RoundIconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />}
           <span className="sn-pushed-header__spacer" />
           {actions}
           {close}
         </div>
       </header>
-    ) : (
-      <TopAppBar
-        title={title}
-        page
-        navigation={<IconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />}
-        actions={actions}
-      />
     );
   const screen = (
     <div className="sn-screen sn-screen--page" data-testid={testId}>
@@ -334,7 +303,7 @@ export function DetailScaffold({
     return (
       <div className="sn-screen-frame sn-screen-frame--bar">
         <div className="sn-screen-frame__main">{screen}</div>
-        <div className={`sn-bottom-bar ${look ? 'sn-bottom-bar--look' : ''}`}>{bottomBar}</div>
+        <div className="sn-bottom-bar sn-bottom-bar--look">{bottomBar}</div>
       </div>
     );
   }
@@ -347,11 +316,70 @@ export function DetailScaffold({
   );
 }
 
-/** A bottom bar's height: a 48 px button with 12 px above and below. */
-const BOTTOM_BAR_PX = 72;
-
-/** The 2026-11 look's bar: the 56 px main button with 12 px above and below (BottomActionBar in the app). */
+/** A bottom bar's height: the 56 px main button with 12 px above and below (BottomActionBar in the app). */
 const BOTTOM_BAR_LOOK_PX = 80;
+
+/**
+ * A pushed screen's top (DESIGN 20.6): the pinned bar with Back and the actions, then the title large in the page. Once
+ * that has scrolled under the bar, the bar shows the same words; it is the page's title that stays the one heading.
+ */
+function PushedHeader({
+  title,
+  eyebrow,
+  inPane,
+  onBack,
+  children,
+}: {
+  title: string;
+  eyebrow?: string;
+  inPane: boolean;
+  onBack?: () => void;
+  /** The actions at the bar's end. */
+  children: ReactNode;
+}) {
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const [heading, setHeading] = useState<HTMLElement | null>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const screen = bar?.closest('.sn-screen');
+    if (!bar || !heading || !screen) return;
+    const measure = () =>
+      setAway(screen.scrollTop > 0 && heading.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom);
+    measure();
+    screen.addEventListener('scroll', measure, { passive: true });
+    return () => screen.removeEventListener('scroll', measure);
+  }, [bar, heading]);
+  const Heading = inPane ? 'h2' : 'h1';
+  return (
+    <>
+      <header ref={setBar} className={`sn-pushed-header ${away ? 'sn-pushed-header--away' : ''}`}>
+        <div className="sn-pushed-header__row">
+          {onBack && <IconButton icon="round/arrow_back" label={str('back')} onClick={onBack} />}
+          <span
+            className="sn-pushed-header__bar-title t-screen-title"
+            data-testid="bar_title"
+            aria-hidden
+            hidden={!away}
+          >
+            {title}
+          </span>
+          <span className="sn-pushed-header__spacer" />
+          {children}
+        </div>
+      </header>
+      {(title || eyebrow) && (
+        <div className="sn-pushed-title" ref={setHeading}>
+          {title && <Heading className="t-pushed-title">{title}</Heading>}
+          {eyebrow && (
+            <p className="t-screen-eyebrow c-on-surface-variant" data-testid="screen_eyebrow">
+              {eyebrow}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
 
 /** The pane beside a list in a wide window while nothing is open in it (DESIGN 18.9). */
 export function PaneHint({ icon, message, testId }: { icon: IconName; message: string; testId?: string }) {

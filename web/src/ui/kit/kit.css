@@ -90,9 +90,9 @@
   letter-spacing: 0.00625rem;
   text-align: center;
   transition:
-    transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1),
-    background-color 160ms ease,
-    border-radius 220ms cubic-bezier(0.34, 1.4, 0.64, 1);
+    transform var(--sn-spring-fast),
+    background-color var(--sn-spring-effects),
+    border-radius var(--sn-spring-fast);
 }
 .m3-button:active:not(:disabled) {
   transform: scale(0.97);
@@ -145,7 +145,7 @@
   border-radius: 28px;
   font-size: var(--sp-16);
   line-height: var(--sp-24);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
 }
 /* A button given one of the look's label styles (DESIGN 19.4: ButtonMedium, ButtonLarge) takes it over the button's own
@@ -158,7 +158,7 @@
 .m3-button.t-button-large {
   font-size: var(--sp-16);
   line-height: var(--sp-24);
-  font-weight: 800;
+  font-weight: 700;
 }
 .m3-button:disabled {
   background: transparent;
@@ -198,42 +198,39 @@
   cursor: default;
 }
 
-/* Extended FAB in the 2026-11 look (DESIGN 19.9; SpoilNotFab in the app): 64 px, 22 px corners, primary, elevation 3,
-   ButtonLarge. */
+/* Extended FAB (DESIGN 20.6; SpoilNotFab in the app): 56 px, 16 px corners, primary, elevation 3, ButtonLarge. */
 .m3-fab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
   /* Grows with large text instead of cutting its words; lists leave room for it as measured (TabScaffold). */
-  min-height: 64px;
+  min-height: 56px;
   min-width: 80px;
   max-width: calc(100vw - 32px);
-  padding: 8px 24px 8px 20px;
+  padding: 8px 20px 8px 16px;
   text-align: start;
   border: none;
-  border-radius: 22px;
+  border-radius: 16px;
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
   box-shadow: var(--sn-elevation-3);
   font-size: var(--sp-16);
   line-height: var(--sp-24);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   transition:
-    padding 180ms var(--sn-motion-standard),
-    min-width 180ms var(--sn-motion-standard),
-    min-height 180ms var(--sn-motion-standard),
-    border-radius 180ms var(--sn-motion-standard);
+    padding var(--sn-spring-fast),
+    min-width var(--sn-spring-fast),
+    min-height var(--sn-spring-fast),
+    border-radius var(--sn-spring-fast);
 }
 .m3-fab--compact {
   min-width: 56px;
   width: 56px;
-  min-height: 56px;
   height: 56px;
   padding: 0;
   gap: 0;
-  border-radius: 18px;
 }
 
 /* Cards: 16 px corners (DESIGN 6.4). */
@@ -256,44 +253,6 @@
 .m3-card--elevated {
   background: var(--md-sys-color-surface-container-low);
   box-shadow: var(--sn-elevation-1);
-}
-
-/* Top app bar: 64 px, pinned; takes surfaceContainer once content scrolls under it. */
-.m3-top-app-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  min-height: calc(64px + var(--sn-screen-top));
-  padding: var(--sn-screen-top) calc(4px + var(--sn-safe-right)) 0 calc(4px + var(--sn-safe-left));
-  background: var(--md-sys-color-surface);
-  color: var(--md-sys-color-on-surface);
-  transition: background-color 200ms var(--sn-motion-standard);
-}
-.m3-top-app-bar--scrolled {
-  background: var(--md-sys-color-surface-container);
-}
-/* Pushed screens in the 2026-11 look (DESIGN 19.7): on the page's color, which doesn't change while content scrolls. */
-.m3-top-app-bar--page,
-.m3-top-app-bar--page.m3-top-app-bar--scrolled {
-  background: var(--sn-surface-page);
-}
-.m3-top-app-bar__title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0 12px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.m3-top-app-bar__navigation + .m3-top-app-bar__title {
-  padding-left: 0;
-}
-.m3-top-app-bar__actions {
-  display: flex;
-  align-items: center;
 }
 
 /* Navigation bar: 80 px, surfaceContainer, a 64 by 32 pill behind the selected icon, labels always shown. */
@@ -370,7 +329,9 @@
   text-align: center;
 }
 
-/* Outlined text field: 56 px, 4 px corners, a floating label in the outline's notch. */
+/* Text fields and pickers (DESIGN 20.6; SpoilNotTextField in the app): 56 px, fully round, on the field color without
+   an outline, the label inside at the top and the value under it, 24 px in. 2 px primary while focused and 2 px error
+   when wrong. A taller text area keeps the 28 px corners. */
 .m3-text-field {
   display: flex;
   flex-direction: column;
@@ -380,11 +341,10 @@
 .m3-text-field__box {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   min-height: 56px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--md-sys-color-outline);
-  background: transparent;
+  border-radius: 28px;
+  background: var(--sn-surface-field);
 }
 .m3-text-field__box:focus-within {
   box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
@@ -393,48 +353,18 @@
 .m3-text-field--error .m3-text-field__box:focus-within {
   box-shadow: inset 0 0 0 2px var(--md-sys-color-error);
 }
-.m3-text-field__input {
+/* The label and the value, one under the other. The label is a part of the field: a tap on it types or opens too. */
+.m3-text-field__stack {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
-  align-self: stretch;
-  border: none;
-  background: transparent;
-  padding: 16px;
-  outline: none;
-  font-size: var(--sp-16);
-  line-height: var(--sp-24);
-  letter-spacing: 0.03125rem;
-  color: var(--md-sys-color-on-surface);
-  caret-color: var(--md-sys-color-primary);
-  border-radius: 4px;
-}
-.m3-text-field__input::placeholder {
-  color: var(--md-sys-color-on-surface-variant);
 }
 .m3-text-field__label {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  max-width: calc(100% - 24px);
-  padding: 0 4px;
-  transform: translateY(-50%);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  padding: 8px 12px 0 24px;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--sp-16);
-  line-height: var(--sp-24);
-  letter-spacing: 0.03125rem;
-  pointer-events: none;
-  transition:
-    top 150ms var(--sn-motion-standard),
-    font-size 150ms var(--sn-motion-standard);
-}
-.m3-text-field--floating .m3-text-field__label {
-  top: 0;
-  font-size: var(--sp-12);
-  line-height: var(--sp-16);
-  background: var(--sn-field-notch, var(--md-sys-color-surface));
+  overflow-wrap: anywhere;
 }
 .m3-text-field__box:focus-within .m3-text-field__label {
   color: var(--md-sys-color-primary);
@@ -442,23 +372,48 @@
 .m3-text-field--error .m3-text-field__label {
   color: var(--md-sys-color-error);
 }
+.m3-text-field__input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px 8px 24px;
+  border: none;
+  border-radius: 28px;
+  outline: none;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  caret-color: var(--md-sys-color-primary);
+}
+/* The box shows the focus, so the input draws no ring of its own. */
+.m3-text-field__input:focus-visible {
+  outline: none;
+}
+/* A field without a label: the value alone, in the middle. */
+.m3-text-field__input:only-child {
+  flex: 1;
+  padding-top: 8px;
+}
+.m3-text-field__input::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+}
 .m3-text-field--multiline .m3-text-field__input {
-  min-height: 120px;
+  min-height: 104px;
+  padding-right: 24px;
+  border-radius: 0 0 28px 28px;
   resize: vertical;
   font-family: inherit;
 }
-.m3-text-field--multiline:not(.m3-text-field--floating) .m3-text-field__label {
-  top: 16px;
-  transform: none;
-}
 .m3-text-field__trailing {
   display: flex;
+  flex: none;
   align-items: center;
   padding-right: 4px;
   color: var(--md-sys-color-on-surface-variant);
 }
 .m3-text-field__supporting {
-  padding: 0 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 24px;
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--sp-12);
   line-height: var(--sp-16);
@@ -467,92 +422,9 @@
 .m3-text-field--error .m3-text-field__supporting {
   color: var(--md-sys-color-error);
 }
-.m3-text-field__supporting {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
 .m3-text-field__supporting .m3-icon {
   flex: none;
   margin-top: 1px;
-}
-
-/* The 2026-11 look's field (DESIGN 19.10; SpoilNotTextField in the app): the label above a 56 px box on the field
-   color with 16 px corners, no outline at rest, 2 px primary while focused and 2 px error when wrong. */
-.m3-text-field--look {
-  gap: 6px;
-}
-.m3-text-field__label-above {
-  color: var(--md-sys-color-on-surface-variant);
-}
-.m3-text-field--look:focus-within .m3-text-field__label-above {
-  color: var(--md-sys-color-primary);
-}
-.m3-text-field--look.m3-text-field--error .m3-text-field__label-above {
-  color: var(--md-sys-color-error);
-}
-.m3-text-field--look .m3-text-field__box {
-  border-radius: 16px;
-  background: var(--sn-surface-field);
-  box-shadow: none;
-}
-.m3-text-field--look .m3-text-field__box:focus-within {
-  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
-}
-.m3-text-field--look.m3-text-field--error .m3-text-field__box {
-  box-shadow: inset 0 0 0 2px var(--md-sys-color-error);
-}
-.m3-text-field--look .m3-text-field__input {
-  padding: 14px 16px;
-  border-radius: 16px;
-  /* FieldText (17 / 24, semibold), over the outlined field's 16 px. */
-  font-size: var(--sp-17);
-  line-height: var(--sp-24);
-  font-weight: 600;
-  letter-spacing: 0;
-}
-.m3-text-field--look .m3-text-field__supporting {
-  padding: 0 4px;
-}
-/* A field that can't change keeps its label and helper readable and dims its box, as the app does. */
-.m3-text-field--look.m3-text-field--disabled {
-  opacity: 1;
-}
-.m3-text-field--look.m3-text-field--disabled .m3-text-field__box {
-  opacity: 0.5;
-}
-
-/* Filter chips: 32 px, 8 px corners, a check when selected (never color alone). */
-.m3-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 6px 16px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
-  box-shadow: inset 0 0 0 1px var(--md-sys-color-outline);
-  font-size: var(--sp-14);
-  line-height: var(--sp-20);
-  font-weight: 500;
-  letter-spacing: 0.00625rem;
-  /* A 48 px touch target around the 32 px chip, as Compose adds. */
-  margin: 8px 0;
-}
-.m3-chip .m3-icon {
-  width: 18px;
-  height: 18px;
-}
-.m3-chip--with-icon {
-  padding-left: 8px;
-}
-.m3-chip[aria-pressed='true'],
-.m3-chip[aria-checked='true'] {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  box-shadow: none;
 }
 
 /* Checkbox, radio button and switch: native inputs drawn as Material 3, inside 48 px targets. */
@@ -679,10 +551,14 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 24px;
+  margin-top: 20px;
+}
+.m3-dialog__actions .m3-button {
+  min-height: 48px;
+  border-radius: 24px;
 }
 
-/* Modal bottom sheets: 28 px top corners, surfaceContainerLow, a drag handle, at most 640 px wide. */
+/* Modal bottom sheets (DESIGN 20.6): 28 px top corners, surfaceContainerLow, a drag handle, at most 640 px wide. */
 /* Above the on-screen keyboard (after v1, WEB-14): BottomSheet sets --sn-keyboard (the part of the page it covers)
    and --sn-visible-height (what is left) while it is open, and data-keyboard, where the home indicator's inset is
    under the keyboard too. */
@@ -701,8 +577,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: m3-sheet-in 350ms var(--sn-motion-emphasized-decelerate);
-  --sn-field-notch: var(--md-sys-color-surface-container-low);
+  animation: m3-sheet-in var(--sn-spring-default);
 }
 .m3-sheet[data-keyboard] {
   padding-bottom: 0;
@@ -755,15 +630,16 @@
   }
 }
 
-/* Menus: surfaceContainer, 4 px corners, 48 px items. Fixed in a portal so ancestor overflow: hidden never clips. */
+/* Menus (DESIGN 20.6): surfaceContainer, 16 px corners, 48 px items with 12 px corners, ButtonMedium. Fixed in a
+   portal so ancestor overflow: hidden never clips. */
 .m3-menu {
   position: fixed;
   z-index: 100;
   min-width: 112px;
   max-width: 280px;
   overflow-y: auto;
-  padding: 8px 0;
-  border-radius: 4px;
+  padding: 4px;
+  border-radius: 16px;
   background: var(--md-sys-color-surface-container);
   box-shadow: var(--sn-elevation-2);
 }
@@ -775,7 +651,7 @@
 }
 .m3-menu__divider {
   height: 1px;
-  margin: 8px 0;
+  margin: 4px 12px;
   border: none;
   background: var(--md-sys-color-outline-variant);
 }
@@ -787,19 +663,20 @@
   min-height: 48px;
   padding: 0 12px;
   border: none;
+  border-radius: 12px;
   background: transparent;
   color: var(--md-sys-color-on-surface);
   text-align: start;
   font-size: var(--sp-14);
   line-height: var(--sp-20);
-  font-weight: 500;
-  letter-spacing: 0.00625rem;
+  font-weight: 700;
 }
 .m3-menu__item:disabled {
   color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
 }
 
-/* Snackbars: inverseSurface, 18 px corners (DESIGN 19.11), an inversePrimary action, above the navigation bar. */
+/* Snackbars (DESIGN 20.6): inverseSurface, 4 px corners, 16 px from the sides, above the navigation bar and the
+   floating button, with an inversePrimary action and a close button. From 1.5x text its buttons go under the message. */
 .m3-snackbar-host {
   position: absolute;
   left: 0;
@@ -808,30 +685,48 @@
   z-index: 5;
   display: flex;
   justify-content: center;
-  padding: 12px;
+  padding: 12px 16px;
   pointer-events: none;
 }
 .m3-snackbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
   max-width: 600px;
   min-height: 48px;
-  padding: 6px 8px 6px 18px;
-  border-radius: 18px;
+  padding: 0 0 0 16px;
+  border-radius: 4px;
   background: var(--md-sys-color-inverse-surface);
   color: var(--md-sys-color-inverse-on-surface);
   box-shadow: var(--sn-elevation-3);
   pointer-events: auto;
-  animation: m3-fade-in 150ms linear;
+  animation: m3-fade-in var(--sn-spring-effects);
 }
 .m3-snackbar__text {
   flex: 1;
-  padding: 8px 0;
+  min-width: 0;
+  padding: 14px 0;
+}
+.m3-snackbar__buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 .m3-snackbar .m3-button--text {
+  min-height: 48px;
   color: var(--md-sys-color-inverse-primary);
+}
+.m3-snackbar .m3-icon-button {
+  color: var(--md-sys-color-inverse-on-surface);
+}
+:root[data-large-text] .m3-snackbar--action {
+  flex-direction: column;
+  align-items: stretch;
+  padding-right: 0;
+}
+:root[data-large-text] .m3-snackbar--action .m3-snackbar__text {
+  padding: 14px 16px 0 0;
 }
 @keyframes m3-fade-in {
   from {
@@ -927,19 +822,24 @@
   margin-top: 1px;
 }
 
-/* Select fields: a read-only text field with a menu. */
+/* Select fields: a read-only text field with a menu. The arrow lies over the value's end, so a tap on it opens too. */
 .m3-select {
+  padding-right: 48px;
   text-align: start;
   cursor: pointer;
-  border: none;
-  background: transparent;
 }
 .m3-select__arrow {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  display: flex;
+  transform: translateY(-50%);
+  color: var(--md-sys-color-on-surface-variant);
   pointer-events: none;
-  padding-right: 8px;
 }
-.m3-text-field--disabled {
-  opacity: 0.38;
+/* A field that can't change keeps its helper readable and dims its box, as the app does. */
+.m3-text-field--disabled .m3-text-field__box {
+  opacity: 0.5;
 }
 
 /* The date picker dialog: 48 px days, the choice filled in primary, today outlined. */

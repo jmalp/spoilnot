@@ -6,9 +6,9 @@ import { ripple } from './ripple';
 import { Checkbox, Radio, Switch } from './Selection';
 import './look.css';
 
-// The shared pieces of the 2026-11 look (DESIGN 19; core/designsystem in the app). The web adds each piece with the
-// first screen that uses it: the shell and Home brought the cards, groups and tiles; Pantry (step 3) the search
-// field, the filter chip and the connected button group.
+// The shared pieces (DESIGN 19 and 20.6; core/designsystem in the app). The web adds each piece with the first screen
+// that uses it: the shell and Home brought the cards, groups and tiles; Pantry the search field and the connected
+// button group. The chips are in Chip.tsx.
 
 /**
  * A search field on a page (DESIGN 19.10; SearchField in the app): 56 px, fully round, on the row color without an
@@ -88,41 +88,6 @@ export function PillField({
 }
 
 /**
- * A filter chip of the 2026-11 look (DESIGN 19.10; SpoilNotFilterChip in the app): 44 px, on the row color with 12 px
- * corners and an optional [icon]; chosen, fully round and primary with a check. A toggle button for VoiceOver, or with
- * [radio] one of a group where only one can be chosen.
- */
-export function SpoilNotFilterChip({
-  label,
-  selected,
-  icon,
-  radio = false,
-  className,
-  ...rest
-}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
-  label: string;
-  selected: boolean;
-  icon?: IconName;
-  radio?: boolean;
-}) {
-  const leading = selected ? 'round/check' : icon;
-  return (
-    <button
-      type="button"
-      className={`sn-filter-chip m3-state t-button-medium ${leading ? 'sn-filter-chip--icon' : ''} ${className ?? ''}`}
-      role={radio ? 'radio' : undefined}
-      aria-checked={radio ? selected : undefined}
-      aria-pressed={radio ? undefined : selected}
-      onPointerDown={ripple}
-      {...rest}
-    >
-      {leading && <Icon name={leading} size={18} />}
-      {label}
-    </button>
-  );
-}
-
-/**
  * A single choice as joined buttons (DESIGN 19.9; ConnectedButtonGroup in the app): equal widths, 2 px apart, the
  * outside corners fully round and the joined ones 8 px; the chosen button is fully round and primary. From 1.5× text
  * it is a list of radio buttons, so labels are never cut off. Each is a radio button for VoiceOver either way; tapping
@@ -176,8 +141,8 @@ export function ConnectedButtonGroup<T>({
 }
 
 /**
- * A group of rows (DESIGN 19.5; ListSegment in the app): rows 2 px apart, 20 px outside corners and 6 px where two
- * meet, on the row surface; [nested] for rows inside a highlight card (18 px, the nested row surface). The corners
+ * A group of rows (DESIGN 19.5; ListSegment in the app): rows 2 px apart, 16 px outside corners and 4 px where two
+ * meet, on the row surface; [nested] for rows inside a highlight card (16 px, the nested row surface). The corners
  * come from each row's place in the group, so give each row the class sn-segment.
  */
 export function ListGroup({
@@ -200,7 +165,7 @@ export function ListGroup({
 export function StatusTile({ tone, icon, nested = false }: { tone: string; icon: IconName; nested?: boolean }) {
   return (
     <span className={`sn-status-tile sn-status-tile--${tone} ${nested ? 'sn-status-tile--nested' : ''}`} aria-hidden>
-      <Icon name={icon} size={nested ? 22 : 24} />
+      <Icon name={icon} size={24} />
     </span>
   );
 }
@@ -216,7 +181,7 @@ export function HighlightCard({ className, children, ...rest }: HTMLAttributes<H
   );
 }
 
-/** A card that suggests something (DESIGN 19.8; AccentCard in the app): tertiaryContainer, 24 px corners. */
+/** A card that suggests something (DESIGN 19.8; AccentCard in the app): tertiaryContainer, 28 px corners. */
 export function AccentCard({ className, children, ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode }) {
   return (
     <section className={`sn-accent-card ${className ?? ''}`} {...rest}>
@@ -225,7 +190,7 @@ export function AccentCard({ className, children, ...rest }: HTMLAttributes<HTML
   );
 }
 
-/** A plain card (DESIGN 19.8): the row surface with 24 px corners, no outline. */
+/** A plain card (DESIGN 19.8): the row surface with 28 px corners, no outline. */
 export function PlainCard({ className, children, ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode }) {
   return (
     <section className={`sn-plain-card ${className ?? ''}`} {...rest}>

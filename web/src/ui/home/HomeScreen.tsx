@@ -1155,7 +1155,7 @@ function TodaySection({
           onClick={() => (featured.recipeId ? onOpenRecipe(featured.recipeId) : onOpenPlan())}
         >
           <span className="visually-hidden">{description}</span>
-          <span className="t-card-title sn-home-row__name" aria-hidden>
+          <span className="t-section-title sn-home-row__name" aria-hidden>
             {featured.title}
           </span>
           {featuredMeta && (
@@ -1237,7 +1237,7 @@ function TodaySection({
                 {slotLabel(meal.slot)}
               </span>
               <span
-                className={isFeatured ? 't-card-title sn-home-row__name' : 't-row-title sn-home-row__name'}
+                className={isFeatured ? 't-section-title sn-home-row__name' : 't-row-title sn-home-row__name'}
                 aria-hidden
               >
                 {meal.title}
@@ -1331,7 +1331,7 @@ function KitchenCard({ wide, insights, onOpen }: { wide: boolean; insights: Insi
             <span className="t-body-medium">{moodText(insights.mood)}</span>
           ) : (
             <>
-              <span className="t-big-number">{pctStr}</span>
+              <span className="t-accent-number">{pctStr}</span>
               <OnPrimaryLegend used={month.used} thrown={thrown} />
             </>
           )}

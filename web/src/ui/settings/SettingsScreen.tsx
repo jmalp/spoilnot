@@ -261,7 +261,6 @@ export function SettingsScreen({
       {clearStep === 'areYouSure' && (
         <Dialog
           title={str('clear_household_title')}
-          titleClassName="t-dialog-title"
           onDismiss={() => setClearStep('none')}
           actions={
             <>
@@ -368,7 +367,6 @@ function PasswordConfirmDialog({
   return (
     <Dialog
       title={title}
-      titleClassName="t-dialog-title"
       onDismiss={onDismiss}
       actions={
         <>
