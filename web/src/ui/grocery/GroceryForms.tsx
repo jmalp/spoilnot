@@ -7,8 +7,14 @@ import { CATEGORIES, stepDelta, unitMenu, type Category, type PantryData } from 
 import type { QuantityUnit } from '../../domain/pantry/models';
 import type { LocalDate } from '../../domain/time';
 import { BottomSheet, Button, Icon, LabelChip, SelectField, Switch, TextField } from '../kit';
-import { isLargeText } from '../../theme/textScale';
-import { ExpiryField, FormSheetColumn, LocationChoice, parseQuantity, QuantityStepper } from '../pantry/ItemForm';
+import {
+  ExpiryField,
+  FormSheetColumn,
+  Halves,
+  LocationChoice,
+  parseQuantity,
+  QuantityStepper,
+} from '../pantry/ItemForm';
 import {
   amountDescription,
   amountText,
@@ -192,13 +198,12 @@ function EntryRow({
           </label>
           {!draft.skip && (
             <>
-              {/* The same stepper and unit as Add item (DESIGN 19.9), stacked from 1.5x text. */}
-              <div className={isLargeText() ? 'sn-form-stack' : 'sn-form-row'}>
+              {/* The same stepper and unit as Add item (DESIGN 20.10). */}
+              <Halves>
                 <QuantityStepper
                   value={draft.quantity}
                   onChange={(q) => onChange({ quantity: q })}
                   error={quantity === null || quantity <= 0 ? str('error_quantity') : undefined}
-                  fill={isLargeText()}
                   step={stepDelta(draft.unit)}
                   testId={`entry_quantity_${id}`}
                 />
@@ -211,7 +216,7 @@ function EntryRow({
                   disabled={draft.unitLocked}
                   supportingText={draft.unitLocked ? str('unit_locked_short') : undefined}
                 />
-              </div>
+              </Halves>
               {/* Calendar date picker + context-aware quick dates (same as Add item). */}
               <ExpiryField
                 value={draft.expiry}

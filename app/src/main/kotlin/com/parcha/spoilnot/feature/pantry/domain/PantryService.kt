@@ -120,7 +120,6 @@ class PantryService @Inject constructor(
                 expiryDate = draft.expiryDate,
                 dateType = draft.dateType,
                 location = draft.location,
-                note = draft.note?.trim()?.take(PantryLimits.MAX_NOTE_LENGTH)?.ifEmpty { null },
                 createdAt = null,
             )
             changes += PantryChange.CreateBatch(batch)
@@ -500,11 +499,9 @@ class PantryService @Inject constructor(
         val delta = edit.quantity - was.quantity
         if (delta != 0.0) changes += PantryChange.AddToBatch(batch.id, delta)
         val before = BatchEdit.of(batch)
-        val cleanNote = edit.note?.trim()?.take(PantryLimits.MAX_NOTE_LENGTH)?.ifEmpty { null }
         val after = before.copy(
             expiryDate = if (edit.expiryDate != was.expiryDate) edit.expiryDate else before.expiryDate,
             location = if (edit.location != was.location) edit.location else before.location,
-            note = if (edit.note != was.note) cleanNote else before.note,
         )
         if (after != before) changes += PantryChange.UpdateBatch(batch.id, before, after)
 

@@ -27,7 +27,6 @@ internal fun editFields(e: BatchEdit): Map<String, Any?> = mapOf(
     "expiryDate" to e.expiryDate?.toString(),
     "dateType" to e.dateType.wire,
     "location" to e.location.wire,
-    "note" to e.note,
 )
 
 /** Firestore writes for [PantryChange]s. */

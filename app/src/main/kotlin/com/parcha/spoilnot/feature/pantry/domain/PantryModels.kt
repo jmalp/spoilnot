@@ -177,7 +177,6 @@ data class StockBatch(
     val expiryDate: LocalDate?,
     val dateType: DateType,
     val location: Location,
-    val note: String?,
     val createdAt: Instant?,
     /** True while a local change has not reached the server (DESIGN 6.7 pending-sync icon). */
     val pendingSync: Boolean = false,
@@ -196,7 +195,6 @@ data class StockDraft(
     val dateType: DateType,
     val location: Location,
     val category: Category,
-    val note: String?,
     val minQuantity: Double?,
     val autoAddToGrocery: Boolean,
     val buyQuantity: Double?,
@@ -207,9 +205,9 @@ data class StockDraft(
  * A batch's own fields that an edit or the Move action sets. The quantity is not one of them: it only ever changes
  * by an increment (after v1, DESIGN 9.3).
  */
-data class BatchEdit(val expiryDate: LocalDate?, val dateType: DateType, val location: Location, val note: String?) {
+data class BatchEdit(val expiryDate: LocalDate?, val dateType: DateType, val location: Location) {
     companion object {
-        fun of(batch: StockBatch) = BatchEdit(batch.expiryDate, batch.dateType, batch.location, batch.note)
+        fun of(batch: StockBatch) = BatchEdit(batch.expiryDate, batch.dateType, batch.location)
     }
 }
 
@@ -227,7 +225,6 @@ data class ItemEdit(
     val autoAddToGrocery: Boolean,
     val minQuantity: Double?,
     val buyQuantity: Double?,
-    val note: String? = null,
     val preferredListId: String? = null,
 ) {
     companion object {
@@ -244,7 +241,6 @@ data class ItemEdit(
                 autoAddToGrocery = autoAdd,
                 minQuantity = product?.minQuantity?.takeIf { autoAdd },
                 buyQuantity = product?.buyQuantity?.takeIf { autoAdd },
-                note = batch.note,
                 preferredListId = product?.preferredListId,
             )
         }
@@ -283,5 +279,4 @@ object PantryLimits {
     const val MAX_ALIASES = 30
 
     const val MAX_NAME_LENGTH = 80
-    const val MAX_NOTE_LENGTH = 200
 }

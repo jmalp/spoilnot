@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { str, type StringId } from '../../core/i18n';
 import {
   CATEGORIES,
@@ -42,7 +42,6 @@ import {
   formatDate,
   formatFullDate,
   formatQuantity,
-  locationIcon,
   locationLabel,
   statusText,
   unitLabel,
@@ -65,7 +64,6 @@ type FormState = {
   expiryEdited?: boolean;
   expiry: LocalDate | null;
   location: Location;
-  note: string;
   autoAdd: boolean;
   keepAtLeast: string;
   buyQuantity: string;
@@ -83,7 +81,6 @@ const emptyForm = (): FormState => ({
   expiryEdited: false,
   expiry: null,
   location: 'fridge',
-  note: '',
   autoAdd: false,
   keepAtLeast: '',
   buyQuantity: '',
@@ -113,7 +110,6 @@ function fillFrom(form: FormState, product: Product, today: LocalDate): FormStat
 const optional = (text: string) => (text.trim() === '' ? null : parseQuantity(text));
 const cleanName = (form: FormState) => NameKey.clean(form.name);
 const nameOk = (form: FormState) => cleanName(form) !== '' && cleanName(form).length <= PantryLimits.MAX_NAME_LENGTH;
-const noteOk = (form: FormState) => form.note.trim().length <= PantryLimits.MAX_NOTE_LENGTH;
 /** With auto-add on, Keep at least is required and above 0. */
 const minOk = (form: FormState) => !form.autoAdd || (optional(form.keepAtLeast) ?? 0) > 0;
 const buyOk = (form: FormState) =>
@@ -207,8 +203,7 @@ export function AddItemSheet({
   const submit = (addAnother: boolean) => {
     const qty = parseQuantity(form.quantity);
     setForm({ ...form, submitted: true });
-    if (!nameOk(form) || !noteOk(form) || qty === null || qty <= 0 || !minOk(form) || !buyOk(form)) return;
-    const note = form.note.trim();
+    if (!nameOk(form) || qty === null || qty <= 0 || !minOk(form) || !buyOk(form)) return;
     const draft: StockDraft = {
       name: cleanName(form),
       quantity: qty,
@@ -217,7 +212,6 @@ export function AddItemSheet({
       dateType: 'use_by',
       location: form.location,
       category: form.category,
-      note: note === '' ? null : note,
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       autoAddToGrocery: form.autoAdd,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
@@ -318,7 +312,6 @@ export function EditItemSheet({
     locationChosen: true,
     expiry: batch.expiryDate,
     location: batch.location,
-    note: batch.note ?? '',
     autoAdd: product?.autoAddToGrocery === true,
     keepAtLeast: product?.minQuantity != null ? formatQuantity(product.minQuantity) : '',
     buyQuantity: product?.buyQuantity != null ? formatQuantity(product.buyQuantity) : '',
@@ -328,8 +321,7 @@ export function EditItemSheet({
   const save = () => {
     const qty = parseQuantity(form.quantity);
     setForm({ ...form, submitted: true });
-    if (!nameOk(form) || !noteOk(form) || qty === null || qty < 0 || !minOk(form) || !buyOk(form)) return;
-    const note = form.note.trim();
+    if (!nameOk(form) || qty === null || qty < 0 || !minOk(form) || !buyOk(form)) return;
     onSave({
       name: cleanName(form),
       quantity: qty,
@@ -337,18 +329,18 @@ export function EditItemSheet({
       category: form.category,
       expiryDate: form.expiry,
       location: form.location,
-      note: note === '' ? null : note,
       autoAddToGrocery: form.autoAdd,
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
       preferredListId: form.preferredListId,
     });
   };
+  const title = str('edit_item_title', product?.name ?? batch.productName);
   return (
-    <BottomSheet label={str('edit_item_title')} onDismiss={onDismiss} testId="sheet_edit_item" paneHost={paneHost}>
+    <BottomSheet label={title} onDismiss={onDismiss} testId="sheet_edit_item" paneHost={paneHost}>
       <FormSheetColumn
         look
-        title={str('edit_item_title')}
+        title={title}
         button={
           <Button primary onClick={save} data-testid="button_save_item">
             {str('action_save')}
@@ -408,7 +400,6 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     category: form.category,
     expiryDate: form.expiry,
     location: form.location,
-    note: form.note.trim() === '' ? null : form.note.trim(),
     autoAddToGrocery: form.autoAdd,
     minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
     buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
@@ -427,7 +418,6 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     category: rebased.category,
     expiry: rebased.expiryDate,
     location: rebased.location,
-    note: rebased.note ?? '',
     preferredListId: rebased.preferredListId ?? null,
     ...(keepUntouched
       ? {
@@ -500,8 +490,6 @@ function ItemFields({
   focusName?: boolean;
   nameInputRef?: Ref<HTMLInputElement>;
 }) {
-  const id = useId();
-  const [noteOpen, setNoteOpen] = useState(form.note !== '');
   const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
   const name = cleanName(form);
   const nameError = !form.submitted
@@ -511,11 +499,8 @@ function ItemFields({
       : name.length > PantryLimits.MAX_NAME_LENGTH
         ? str('error_name_80')
         : undefined;
-  const noteError = form.submitted && !noteOk(form) ? str('error_note_200') : undefined;
   const qty = parseQuantity(form.quantity);
   const qtyBad = qty === null || (allowZero ? qty < 0 : qty <= 0);
-  // A compact stepper beside the unit; stacked from 1.5x text, as in the app (isLargeText).
-  const large = isLargeText();
   const effectiveUnit = unitLockedTo ?? form.unit;
   const suggestedDays = form.expiry === null && !allowZero ? ShelfLife.defaultDays(form.category, form.location) : null;
   return (
@@ -529,12 +514,11 @@ function ItemFields({
         focus={focusName}
         inputRef={nameInputRef}
       />
-      <div className={large ? 'sn-form-stack' : 'sn-form-row'}>
+      <Halves>
         <QuantityStepper
           value={form.quantity}
           onChange={(v) => set({ quantity: v })}
           error={form.submitted && qtyBad ? str('error_quantity') : undefined}
-          fill={large}
           step={stepDelta(effectiveUnit)}
         />
         <SelectField
@@ -547,7 +531,7 @@ function ItemFields({
           supportingText={unitLockedTo !== null ? str('unit_locked_short') : undefined}
           testId="field_unit"
         />
-      </div>
+      </Halves>
       <ExpiryField
         value={form.expiry}
         today={today}
@@ -561,89 +545,129 @@ function ItemFields({
         customLocations={customLocations}
         onPick={(location) => set({ location, locationChosen: true })}
       />
-      {/* Usually filled in from the product or the name, so it comes after what changes every time. */}
-      <SelectField
-        label={str('field_category')}
-        value={form.category}
-        options={CATEGORIES}
-        optionLabel={categoryLabel}
-        onPick={(category) => set({ category, categoryChosen: true })}
-        testId="field_category"
-      />
-      {/* Keep some in stock (after v1, UX-07): while off it says what it does; the whole row toggles. */}
-      <label className="sn-switch-row" data-testid="switch_auto_add">
+      {/* Usually filled in from the product or the name, so they come after what changes every time. */}
+      <Halves>
+        <SelectField
+          label={str('field_category')}
+          value={form.category}
+          options={CATEGORIES}
+          optionLabel={categoryLabel}
+          onPick={(category) => set({ category, categoryChosen: true })}
+          testId="field_category"
+        />
+        <DefaultListField
+          preferredListId={form.preferredListId}
+          groceryLists={groceryLists}
+          onPick={(preferredListId) => set({ preferredListId })}
+        />
+      </Halves>
+      <KeepInStockFields form={form} set={set} step={stepDelta(effectiveUnit)} />
+    </>
+  );
+}
+
+/**
+ * Two controls that belong together, each half of the row (DESIGN 20.10). Stacked from 1.5x text, and where half the
+ * row is too narrow for a stepper (form.css).
+ */
+export function Halves({ children }: { children: ReactNode }) {
+  return <div className={`sn-halves ${isLargeText() ? 'sn-halves--stacked' : ''}`}>{children}</div>;
+}
+
+/**
+ * The list Keep some in stock and Low stock add the product to (DESIGN 20.10), shown also with one list. The
+ * household's default list is stored as null, so the product follows the default when it changes.
+ */
+function DefaultListField({
+  preferredListId,
+  groceryLists,
+  onPick,
+}: {
+  preferredListId: string | null;
+  groceryLists: GroceryList[];
+  onPick: (listId: string | null) => void;
+}) {
+  const others = groceryLists.filter((l) => !l.isDefault);
+  return (
+    <SelectField
+      label={str('field_preferred_list')}
+      value={others.find((l) => l.id === preferredListId)?.id ?? ''}
+      options={['', ...others.map((l) => l.id)]}
+      optionLabel={(id) =>
+        groceryLists.find((l) => (id === '' ? l.isDefault : l.id === id))?.name ?? str('tab_groceries')
+      }
+      onPick={(id) => onPick(id === '' ? null : id)}
+      testId="field_preferred_list"
+    />
+  );
+}
+
+/**
+ * Keep some in stock (DESIGN 20.10): a switch row, and while it is on Keep at least and Buy, which scroll into view
+ * when it is turned on. An empty Buy means "not set" (the restock rule then works the amount out).
+ */
+function KeepInStockFields({
+  form,
+  set,
+  step,
+}: {
+  form: FormState;
+  set: (patch: Partial<FormState>) => void;
+  step: number;
+}) {
+  const id = useId();
+  const steppers = useRef<HTMLDivElement>(null);
+  const turnedOn = useRef(false);
+  useEffect(() => {
+    if (form.autoAdd && turnedOn.current) steppers.current?.scrollIntoView({ block: 'nearest' });
+    turnedOn.current = false;
+  }, [form.autoAdd]);
+  return (
+    <>
+      <label className="sn-switch-row sn-switch-row--card" data-testid="switch_auto_add">
         <span className="sn-switch-row__text">
           <span className="t-row-title" id={`${id}-auto-add`}>
             {str('field_auto_add')}
           </span>
-          {!form.autoAdd && (
-            <span className="t-body-medium c-on-surface-variant" id={`${id}-auto-add-help`}>
-              {str('field_auto_add_help')}
-            </span>
-          )}
+          <span className="t-row-supporting c-on-surface-variant" id={`${id}-auto-add-help`}>
+            {str('field_auto_add_help')}
+          </span>
         </span>
         <Switch
           checked={form.autoAdd}
           aria-labelledby={`${id}-auto-add`}
-          aria-describedby={form.autoAdd ? undefined : `${id}-auto-add-help`}
-          onCheckedChange={(autoAdd) => set({ autoAdd })}
+          aria-describedby={`${id}-auto-add-help`}
+          onCheckedChange={(autoAdd) => {
+            turnedOn.current = autoAdd;
+            set({ autoAdd });
+          }}
         />
       </label>
       {form.autoAdd && (
-        <>
-          <TextField
-            label={str('field_keep_at_least')}
-            value={form.keepAtLeast}
-            onValueChange={(keepAtLeast) => set({ keepAtLeast })}
-            inputMode="decimal"
-            supportingText={str('keep_at_least_help')}
-            error={form.submitted && !minOk(form) ? str('error_keep_at_least') : undefined}
-            data-testid="field_keep_at_least"
-          />
-          <TextField
-            label={str('field_buy_quantity')}
-            value={form.buyQuantity}
-            onValueChange={(buyQuantity) => set({ buyQuantity })}
-            inputMode="decimal"
-            supportingText={str('optional')}
-            error={form.submitted && !buyOk(form) ? str('error_number') : undefined}
-          />
-          {groceryLists.length > 1 && (
-            <SelectField
-              label={str('field_preferred_list')}
-              value={
-                form.preferredListId && groceryLists.some((l) => l.id === form.preferredListId)
-                  ? form.preferredListId
-                  : ''
-              }
-              options={['', ...groceryLists.filter((l) => !l.isDefault).map((l) => l.id)]}
-              optionLabel={(listId) => {
-                if (!listId) {
-                  const def = groceryLists.find((l) => l.isDefault);
-                  return str('preferred_list_default', def?.name ?? str('tab_groceries'));
-                }
-                return groceryLists.find((l) => l.id === listId)?.name ?? listId;
-              }}
-              onPick={(listId) => set({ preferredListId: listId === '' ? null : listId })}
-              testId="field_preferred_list"
+        <div ref={steppers}>
+          <Halves>
+            <QuantityStepper
+              label={str('field_keep_at_least')}
+              showLabel
+              value={form.keepAtLeast}
+              onChange={(keepAtLeast) => set({ keepAtLeast })}
+              error={form.submitted && !minOk(form) ? str('error_keep_at_least') : undefined}
+              step={step}
+              // It has to be above 0, so − stops at the last amount that is.
+              belowStep={form.keepAtLeast}
+              testId="field_keep_at_least"
             />
-          )}
-        </>
-      )}
-      {noteOpen || form.note !== '' ? (
-        <TextField
-          label={str('field_notes')}
-          value={form.note}
-          onValueChange={(note) => set({ note })}
-          supportingText={str('optional')}
-          error={noteError}
-          data-testid="field_note"
-        />
-      ) : (
-        <div className="sn-form-note-toggle">
-          <Button variant="text" icon="round/add" onClick={() => setNoteOpen(true)} data-testid="button_add_note">
-            {str('action_add_note')}
-          </Button>
+            <QuantityStepper
+              label={str('field_buy_quantity')}
+              showLabel
+              value={form.buyQuantity}
+              onChange={(buyQuantity) => set({ buyQuantity })}
+              error={form.submitted && !buyOk(form) ? str('error_number') : undefined}
+              step={step}
+              belowStep=""
+              testId="field_buy_quantity"
+            />
+          </Halves>
         </div>
       )}
     </>
@@ -717,47 +741,51 @@ function NameField({
 }
 
 /**
- * Quantity as a stepper (DESIGN 20.6): − and + joined to the typed amount; its name is read, not shown, as the value
- * stands where the Unit field's label does. Decimals allowed (5.2). [fill] stretches the amount across the row, at
- * large text sizes.
+ * Quantity as a stepper (DESIGN 20.6): − and + joined to the typed amount, as wide as its half of the row. Its name is
+ * read, and written above it with [showLabel]; next to the Unit field its value stands where Unit's label does.
+ * Decimals allowed (5.2). [belowStep] is what − leaves when nothing would be left.
  */
 export function QuantityStepper({
   value,
   onChange,
   error,
-  fill,
   step = 1,
+  belowStep = '0',
+  label = str('field_quantity'),
+  showLabel = false,
   testId = 'field_quantity',
 }: {
   value: string;
   onChange: (v: string) => void;
   error?: string;
-  fill: boolean;
   step?: number;
+  belowStep?: string;
+  label?: string;
+  showLabel?: boolean;
   testId?: string;
 }) {
   const id = useId();
   const round = (n: number) => Math.round(n * 1000) / 1000;
+  const minus = () => {
+    const amount = parseQuantity(value);
+    if (amount === null) return;
+    const less = round(amount - step);
+    onChange(less > 0 ? formatQuantity(less) : belowStep);
+  };
   return (
-    <div
-      className={`sn-stepper-field ${error ? 'sn-stepper-field--error' : ''} ${fill ? 'sn-stepper-field--fill' : ''}`}
-    >
-      <label className="visually-hidden" htmlFor={id}>
-        {str('field_quantity')}
+    <div className={`sn-stepper-field sn-stepper-field--fill ${error ? 'sn-stepper-field--error' : ''}`}>
+      <label className={showLabel ? 'sn-stepper-field__label t-button-medium' : 'visually-hidden'} htmlFor={id}>
+        {label}
       </label>
       <div className="sn-joined-stepper">
-        <StepButton
-          icon="round/remove"
-          label={str('action_minus_one')}
-          start
-          onClick={() => onChange(formatQuantity(Math.max(0, round((parseQuantity(value) ?? 0) - step))))}
-        />
+        <StepButton icon="round/remove" label={str('action_minus_one')} start onClick={minus} />
         <input
           id={id}
           className="sn-joined-stepper__value t-field-text"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           inputMode="decimal"
+          autoComplete="off"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           data-testid={testId}
@@ -845,6 +873,10 @@ export function ExpiryField({
           value={value}
           today={today}
           onDismiss={() => setPicking(false)}
+          onClear={() => {
+            onChange(null);
+            setPicking(false);
+          }}
           onPick={(date) => {
             onChange(date);
             setPicking(false);
@@ -922,8 +954,8 @@ export function DateChips({
 }
 
 /**
- * Location as four equal tiles, icon over label (a 2 by 2 grid from 1.5x text). The chosen one is filled
- * primaryContainer, rounder and heavier (DESIGN 19.10), so it never depends on color alone.
+ * Location as a connected group of the four built-in places (DESIGN 20.10); the household's own places wrap under it as
+ * chips.
  */
 export function LocationChoice({
   selected,
@@ -934,36 +966,22 @@ export function LocationChoice({
   customLocations?: readonly string[];
   onPick: (l: Location) => void;
 }) {
-  const labelId = useId();
   const extras = [
     ...customLocations,
     ...(!isBuiltinLocation(selected) && !customLocations.includes(selected) ? [selected] : []),
   ];
   return (
     <div className="sn-field-group">
-      <span className="sn-control-label t-button-medium" id={labelId}>
-        {str('field_location')}
-      </span>
-      <div
-        className={`sn-tiles ${isLargeText() ? 'sn-tiles--two-rows' : ''}`}
-        role="radiogroup"
-        aria-labelledby={labelId}
-      >
-        {LOCATIONS.map((location) => (
-          <button
-            key={location}
-            type="button"
-            role="radio"
-            aria-checked={location === selected}
-            className={`sn-tile m3-state ${location === selected ? 'sn-tile--selected' : ''}`}
-            data-testid={`location_${location}`}
-            onClick={() => onPick(location)}
-          >
-            <Icon name={locationIcon(location)} />
-            <span className="t-button-medium">{locationLabel(location)}</span>
-          </button>
-        ))}
-      </div>
+      <span className="sn-control-label t-button-medium">{str('field_location')}</span>
+      <ConnectedButtonGroup
+        label={str('field_location')}
+        options={LOCATIONS}
+        selected={LOCATIONS.find((l) => l === selected) ?? null}
+        optionLabel={locationLabel}
+        optionKey={(l) => l}
+        optionTestId={(l) => `location_${l}`}
+        onPick={onPick}
+      />
       {extras.length > 0 && (
         <div className="sn-dialog-chips">
           {extras.map((loc) => (

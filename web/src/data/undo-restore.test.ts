@@ -256,4 +256,29 @@ describe('grocery items, recipes and meals', () => {
     expect(server.last.kind).toBe('merge');
     expect(Object.keys(server.last.fields).sort()).toEqual(restoreKeys);
   });
+
+  // The apps don't use pantry notes any more (DESIGN 20.10); one stored by an older version stays as it was.
+  it('a stored pantry note is ignored, and neither written nor cleared by an edit, a deletion or Undo', () => {
+    const server = new FakeServer();
+    const path = 'households/h1/stock/m1';
+    const milk = stockBatch('m1', 'milk');
+    server.run(pantryMapper, bob, { type: 'pantry.createBatch', batch: milk });
+    expect(server.docs.get(path)).not.toHaveProperty('note');
+    const without = toBatch(server.snapshot(path));
+    server.docs.get(path)!.note = 'Top shelf';
+    expect(toBatch(server.snapshot(path))).toEqual(without);
+
+    const before = batchEditOf(milk);
+    const after = { ...before, location: 'freezer' as const };
+    server.run(
+      pantryMapper,
+      alice,
+      { type: 'pantry.updateBatch', batchId: 'm1', before, after },
+      { type: 'pantry.updateBatch', batchId: 'm1', before: after, after: before },
+      { type: 'pantry.deleteBatch', batchId: 'm1' },
+      { type: 'pantry.restoreBatch', batch: milk },
+    );
+    expect(server.writes.some((w) => 'note' in w.fields)).toBe(false);
+    expect(server.docs.get(path)!.note).toBe('Top shelf');
+  });
 });

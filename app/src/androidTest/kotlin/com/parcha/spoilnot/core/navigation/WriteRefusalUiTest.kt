@@ -103,7 +103,7 @@ class WriteRefusalUiTest {
         }
         val draft = StockDraft(
             "Cheese", 1.0, QuantityUnit.Pieces, LocalDate.now().plusDays(4), DateType.UseBy, Location.Fridge,
-            Category.Other, null, null, false, null,
+            Category.Other, null, false, null,
         )
         val cheese = runBlocking {
             pantry.add(householdId, actor, draft, pantryRepository.observe(householdId).first())

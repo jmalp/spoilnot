@@ -57,19 +57,15 @@
 .sn-anchor.sn-name-field {
   display: block;
 }
-.sn-form-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+/* Two controls that belong together, each half of the row; under each other where a half is too narrow for a stepper. */
+.sn-halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+  align-items: start;
+  gap: 18px 8px;
 }
-.sn-form-row > .m3-text-field {
-  flex: 1;
-  min-width: 0;
-}
-.sn-form-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+.sn-halves--stacked {
+  grid-template-columns: minmax(0, 1fr);
 }
 .sn-field-group {
   display: flex;
@@ -153,44 +149,6 @@
   color: var(--md-sys-color-on-surface);
 }
 
-/* Location tiles: icon over label, 76 px; the chosen one primaryContainer, rounder and heavier. */
-.sn-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-.sn-tiles--two-rows {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.sn-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 76px;
-  padding: 8px 4px;
-  border: none;
-  border-radius: 16px;
-  background: var(--sn-surface-field);
-  color: var(--md-sys-color-on-surface-variant);
-  text-align: center;
-}
-.sn-tile span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-.sn-tile--selected {
-  border-radius: 28px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
-.sn-tile--selected .t-button-medium {
-  font-weight: 800;
-}
-
 .sn-switch-row {
   display: flex;
   align-items: center;
@@ -198,6 +156,12 @@
   gap: 16px;
   min-height: 48px;
   cursor: pointer;
+}
+/* On its own in a form (Keep some in stock): a card of the field color, as SwitchRow in the app. */
+.sn-switch-row--card {
+  padding: 10px 12px 10px 16px;
+  border-radius: 16px;
+  background: var(--sn-surface-field);
 }
 .sn-switch-row__text {
   display: flex;
@@ -225,9 +189,4 @@
 .sn-shelf-life-hint {
   display: flex;
   flex-wrap: wrap;
-}
-
-.sn-form-note-toggle {
-  display: flex;
-  justify-content: flex-start;
 }

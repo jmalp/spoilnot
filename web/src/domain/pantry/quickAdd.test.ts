@@ -84,13 +84,15 @@ describe('parsePantryQuickAdd', () => {
     });
   });
 
-  it('supports inline notes alongside location and expiry', () => {
+  it('drops an inline note and keeps the name (pantry items have no notes, DESIGN 20.10)', () => {
+    const milk = parsePantryQuickAdd('milk - organic', TODAY, [], new Set());
+    expect(milk).toMatchObject({ name: 'Milk' });
+    expect(milk).not.toHaveProperty('note');
     const draft = parsePantryQuickAdd('2 lb chicken (organic) freezer +3m', TODAY, [], new Set());
     expect(draft).toMatchObject({
       name: 'Chicken',
       quantity: 2,
       unit: 'lb',
-      note: 'organic',
       location: 'freezer',
       expiryDate: '2027-03-18',
     });

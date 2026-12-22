@@ -86,7 +86,7 @@ object QuickAddParser {
                 }
             }
         }
-        val cleanNote = note?.take(PantryLimits.MAX_NOTE_LENGTH)?.trim()?.ifEmpty { null }
+        val cleanNote = note?.take(GroceryRules.MAX_NOTE_LENGTH)?.trim()?.ifEmpty { null }
         val match = NUMBER.matchEntire(base) ?: return QuickAdd(base, null, null, cleanNote)
         val (number, space, rest) = match.destructured
         val quantity = number.replace(',', '.').toDouble()
@@ -421,7 +421,6 @@ class GroceryService @Inject constructor(
                     dateType = entry.dateType,
                     location = entry.location,
                     category = entry.item.category ?: Category.Other,
-                    note = null,
                     minQuantity = null,
                     autoAddToGrocery = false,
                     buyQuantity = null,

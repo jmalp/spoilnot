@@ -17,7 +17,6 @@ class AutoExpiryTest {
         expiryDate = expiry,
         dateType = DateType.UseBy,
         location = location,
-        note = null,
         createdAt = null,
     )
 

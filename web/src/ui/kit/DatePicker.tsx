@@ -22,13 +22,14 @@ function shiftMonth(first: LocalDate, by: number): LocalDate {
 /**
  * The Material 3 date picker dialog (DatePickerDialog in the app): "Select date", the chosen date as a headline, a
  * month grid following Settings > Appearance > Week starts on and the browser locale, with today outlined and the
- * choice filled, and Cancel and OK.
+ * choice filled, and Cancel and OK, with No date at the start where a date can be taken away.
  */
 export function DatePickerDialog({
   value,
   today,
   onPick,
   onDismiss,
+  onClear,
   weekStart: weekStartOverride,
   locale: localeOverride,
 }: {
@@ -36,6 +37,8 @@ export function DatePickerDialog({
   today: LocalDate;
   onPick: (date: LocalDate) => void;
   onDismiss: () => void;
+  /** Offers "No date", which takes the date away. */
+  onClear?: () => void;
   weekStart?: WeekStart;
   locale?: string;
 }) {
@@ -75,6 +78,11 @@ export function DatePickerDialog({
       onDismiss={onDismiss}
       actions={
         <>
+          {onClear && (
+            <Button variant="text" className="m3-date-picker__clear" onClick={onClear} data-testid="date_none">
+              {str('action_no_date')}
+            </Button>
+          )}
           <Button variant="text" onClick={onDismiss}>
             {str('action_cancel')}
           </Button>

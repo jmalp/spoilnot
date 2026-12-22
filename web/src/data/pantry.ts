@@ -99,7 +99,6 @@ export function toBatch(s: DocumentSnapshot): StockBatch {
     expiryDate: date(s.get('expiryDate')),
     dateType: dateTypeOf(s.get('dateType')),
     location: locationOf(s.get('location')),
-    note: str(s.get('note')),
     createdAt: millis(s, 'createdAt'),
     pendingSync: s.metadata.hasPendingWrites,
     openedOn: date(s.get('openedOn')),
@@ -228,7 +227,6 @@ const batchFields = (b: StockBatch) => ({
   expiryDate: b.expiryDate,
   dateType: b.dateType,
   location: b.location,
-  note: b.note,
   openedOn: b.openedOn,
 });
 

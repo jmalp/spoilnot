@@ -93,12 +93,12 @@ fun ActionRow(
 
 /**
  * A row with a switch at its end (DESIGN 19.5), such as Send crash reports: the [icon] on a tile, the [title] over
- * its [summary]. The whole row is the switch, read with both lines and its state.
+ * its [summary]; without an icon on a form. The whole row is the switch, read with both lines and its state.
  */
 @Composable
 fun SwitchRow(
     position: SegmentPosition,
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -112,9 +112,9 @@ fun SwitchRow(
         position = position,
         modifier = modifier.then(toggle),
         minHeight = if (summary == null) ListSegmentMinHeightOneLine else ListSegmentMinHeight,
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp),
+        contentPadding = PaddingValues(start = if (icon == null) 16.dp else 12.dp, end = 12.dp),
     ) {
-        IconTile(icon)
+        if (icon != null) IconTile(icon)
         RowLines(title, summary, Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = null)
     }

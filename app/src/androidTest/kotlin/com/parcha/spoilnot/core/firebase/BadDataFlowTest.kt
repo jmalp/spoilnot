@@ -80,7 +80,7 @@ class BadDataFlowTest {
 
     private fun draft(name: String) = StockDraft(
         name, 1.0, QuantityUnit.Pieces, today.plusDays(4), DateType.UseBy, Location.Fridge, Category.Other,
-        null, null, false, null,
+        null, false, null,
     )
 
     private suspend fun pantry(predicate: (PantryData) -> Boolean): PantryData =

@@ -81,7 +81,7 @@ export function parseQuickAdd(text: string): QuickAdd {
       }
     }
   }
-  const cleanNote = note ? note.slice(0, PantryLimits.MAX_NOTE_LENGTH).trim() || null : null;
+  const cleanNote = note ? note.slice(0, GroceryRules.MAX_NOTE_LENGTH).trim() || null : null;
   const withNote = (q: QuickAdd): QuickAdd => (cleanNote !== null ? { ...q, note: cleanNote } : q);
   const match = /^(\d+(?:[.,]\d+)?)(\s*)(.*)$/.exec(base);
   if (!match) return withNote({ name: base, quantity: null, unit: null });
@@ -464,7 +464,6 @@ export class GroceryService {
           dateType: entry.dateType,
           location: entry.location,
           category: entry.item.category ?? 'other',
-          note: null,
           minQuantity: null,
           autoAddToGrocery: false,
           buyQuantity: null,

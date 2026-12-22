@@ -297,7 +297,7 @@ class HouseholdFlowTest {
             alice.actor,
             StockDraft(
                 "Milk", 2.0, QuantityUnit.Pieces, today.plusDays(3), DateType.UseBy, Location.Fridge,
-                Category.Dairy, null, null, false, null,
+                Category.Dairy, null, false, null,
             ),
             withTimeout(15_000) { alice.pantryRepository.observe(householdId).first { !it.fromCache } },
         )

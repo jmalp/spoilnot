@@ -352,13 +352,10 @@ test('freeze split with undo, use some, used up & add to list, and an optional n
   await page.getByRole('navigation').getByRole('button', { name: 'Shop' }).click();
   await expect(page.getByTestId('grocery_list').getByText('Milk')).toBeVisible();
 
-  // Add item with its optional note, which rows no longer show (DESIGN 20.9).
+  // Add item has no note (DESIGN 20.10).
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
   await page.getByTestId('fab_add_item').click();
   await page.getByTestId('field_name').fill('Pasta');
-  await page.getByTestId('button_add_note').click();
-  await page.getByTestId('field_note').fill('Top shelf');
   await page.getByTestId('button_save_item').click();
   await expect(rows(page).filter({ hasText: 'Pasta' })).toBeVisible();
-  await expect(page.getByText('Top shelf')).toHaveCount(0);
 });

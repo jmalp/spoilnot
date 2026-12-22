@@ -249,7 +249,6 @@ class RecipeDetailViewModel @AssistedInject constructor(
                         dateType = DateType.UseBy,
                         location = Location.Fridge,
                         category = Category.Cooked,
-                        note = null,
                         minQuantity = null,
                         autoAddToGrocery = false,
                         buyQuantity = null,

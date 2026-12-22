@@ -66,7 +66,7 @@ class ExportFlowTest {
     fun exportReadsTheServerAndIncludesTheProfileAndActivity() = runBlocking {
         val draft = StockDraft(
             "Cheese", 1.0, QuantityUnit.Pieces, LocalDate.now().plusDays(4), DateType.UseBy, Location.Fridge,
-            Category.Other, null, null, false, null,
+            Category.Other, null, false, null,
         )
         val pantry = withTimeout(10_000) { phone.pantryRepository.observe(householdId).first { !it.fromCache } }
         phone.pantry.add(householdId, phone.actor, draft, pantry)

@@ -20,13 +20,6 @@ describe('checkEdit', () => {
     // The pending-sync flag isn't in the window.
     const pending = { ...opened, pendingSync: true, updatedBy: 'bob' };
     expect(checkEdit(base, data([pending]), 'alice')).toEqual({ kind: 'unchanged' });
-    // Notes are in the window and report a remote change.
-    const noted = { ...opened, note: 'top shelf', updatedBy: 'bob' };
-    expect(checkEdit(base, data([noted]), 'alice')).toEqual({
-      kind: 'changed',
-      byUid: 'bob',
-      live: { batch: noted, product: milk },
-    });
   });
 
   it("someone else's use or product change is reported with who did it", () => {

@@ -67,7 +67,7 @@ class DeltaSyncFlowTest {
 
     private fun draft(name: String) = StockDraft(
         name, 1.0, QuantityUnit.Pieces, today.plusDays(4), DateType.UseBy, Location.Fridge, Category.Other,
-        null, null, false, null,
+        null, false, null,
     )
 
     private suspend fun TestPhone.data(predicate: (PantryData) -> Boolean): PantryData =

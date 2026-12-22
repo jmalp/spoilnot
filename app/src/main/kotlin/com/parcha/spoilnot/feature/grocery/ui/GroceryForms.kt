@@ -73,6 +73,7 @@ import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.ui.AmountStepper
 import com.parcha.spoilnot.feature.pantry.ui.EnumDropdown
 import com.parcha.spoilnot.feature.pantry.ui.ExpiryField
+import com.parcha.spoilnot.feature.pantry.ui.Halves
 import com.parcha.spoilnot.feature.pantry.ui.LocationChoice
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
 import com.parcha.spoilnot.feature.pantry.ui.amountText
@@ -363,45 +364,38 @@ private fun EntryEditor(
             )
         }
         if (!value.skip) {
-            // The same stepper and unit as Add item (DESIGN 19.9), stacked from 1.5x text.
+            // The same stepper and unit as Add item (DESIGN 20.10).
             val qtyError = if (parseQuantity(value.quantity)?.let { it > 0 } != true) {
                 stringResource(R.string.error_quantity)
             } else {
                 null
             }
-            val large = isLargeText()
-            val stepper = @Composable {
-                AmountStepper(
-                    value.quantity,
-                    { onChange(value.copy(quantity = it)) },
-                    qtyError,
-                    fill = large,
-                    step = value.unit.stepDelta(),
-                    tag = "entry_quantity_$id",
-                )
-            }
-            val unit = @Composable { modifier: Modifier ->
-                Column(modifier) {
-                    EnumDropdown(
-                        label = stringResource(R.string.field_unit),
-                        value = value.unit,
-                        options = unitMenu(),
-                        optionLabel = { stringResource(it.label()) },
-                        onPick = { onChange(value.copy(unit = it)) },
-                        enabled = !line.defaults.unitLocked,
-                        helper = if (line.defaults.unitLocked) stringResource(R.string.unit_locked_short) else null,
+            Halves(
+                { modifier ->
+                    AmountStepper(
+                        value.quantity,
+                        { onChange(value.copy(quantity = it)) },
+                        qtyError,
+                        modifier,
+                        fill = true,
+                        step = value.unit.stepDelta(),
+                        tag = "entry_quantity_$id",
                     )
-                }
-            }
-            if (large) {
-                stepper()
-                unit(Modifier.fillMaxWidth())
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                    stepper()
-                    unit(Modifier.weight(1f))
-                }
-            }
+                },
+                { modifier ->
+                    Column(modifier) {
+                        EnumDropdown(
+                            label = stringResource(R.string.field_unit),
+                            value = value.unit,
+                            options = unitMenu(),
+                            optionLabel = { stringResource(it.label()) },
+                            onPick = { onChange(value.copy(unit = it)) },
+                            enabled = !line.defaults.unitLocked,
+                            helper = if (line.defaults.unitLocked) stringResource(R.string.unit_locked_short) else null,
+                        )
+                    }
+                },
+            )
             ExpiryField(
                 value = value.expiry,
                 today = today,

@@ -40,7 +40,6 @@ const batch = (id: string, p: Product, location: string): StockBatch => ({
   expiryDate: '2027-01-15',
   dateType: 'best_before',
   location,
-  note: null,
   openedOn: null,
   createdAt: null,
   pendingSync: false,

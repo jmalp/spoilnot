@@ -136,7 +136,7 @@ class PantryScrollPerfTest {
         repeat(500) { i ->
             val draft = StockDraft(
                 "Item ${i / 2}", 1.0 + i % 3, QuantityUnit.Pieces, today.plusDays((i % 40).toLong() - 5),
-                DateType.UseBy, Location.entries[i % 4], Category.entries[i % 9], null, null, false, null,
+                DateType.UseBy, Location.entries[i % 4], Category.entries[i % 9], null, false, null,
             )
             val plan = pantry.planAdd(draft, data)
             changes += plan.changes

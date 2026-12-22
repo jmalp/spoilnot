@@ -133,7 +133,7 @@ class ClearHouseholdDataUiTest {
             }.also { mia ->
                 val draft = StockDraft(
                     "Milk", 1.0, QuantityUnit.Pieces, LocalDate.now().plusDays(3), DateType.UseBy, Location.Fridge,
-                    Category.Dairy, null, null, false, null,
+                    Category.Dairy, null, false, null,
                 )
                 mia.pantry.add(householdId, mia.actor, draft, mia.pantry(householdId) { true })
                 mia.pantry(householdId) { d -> d.batches.size == 1 && d.batches.none { it.pendingSync } }

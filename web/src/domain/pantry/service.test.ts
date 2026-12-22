@@ -49,7 +49,6 @@ const draft = ({
   dateType: 'use_by',
   location,
   category: 'dairy',
-  note: ' ',
   minQuantity: min,
   autoAddToGrocery: true,
   buyQuantity: null,
@@ -167,7 +166,6 @@ describe('PantryService', () => {
     ]).toEqual(['Greek Yogurt', 'greek yogurt', [7], 7, true]);
     const newBatch = ofType(repo.last, 'pantry.createBatch')[0]!.batch;
     expect(newBatch.productId).toBe(created.id);
-    expect(newBatch.note).toBeNull(); // a blank note is stored as null
     expect(repo.last[2]!.type).toBe('pantry.logEvent');
     expect(result.merged).toBe(false);
   });
@@ -443,8 +441,8 @@ describe('PantryService', () => {
     buyQuantity: buy,
   });
 
-  it('the edit window changes the purchase and its product in one write, keeping date type and note', () => {
-    const b1 = { ...batch('b1', 'milk'), dateType: 'best_before' as const, note: 'Lactose free' };
+  it('the edit window changes the purchase and its product in one write, keeping its date type', () => {
+    const b1 = { ...batch('b1', 'milk'), dateType: 'best_before' as const };
     const changes = planEdit(
       b1,
       itemEdit({ name: 'Oat milk', autoAdd: true, min: 2, buy: 4 }),
@@ -454,7 +452,6 @@ describe('PantryService', () => {
       expiryDate: addDays(TODAY, 4),
       dateType: 'best_before',
       location: 'freezer',
-      note: 'Lactose free',
     });
     expect(ofType(changes, 'pantry.addToBatch')).toEqual([{ type: 'pantry.addToBatch', batchId: 'b1', delta: 1 }]);
     const p = ofType(changes, 'pantry.updateProduct')[0]!.product;
@@ -537,15 +534,6 @@ describe('PantryService', () => {
     const created = ofType(repo.last, 'pantry.createBatch')[0]!.batch;
     expect([created.quantity, created.openedOn]).toEqual([250, TODAY]);
     expect(undo.changes).toHaveLength(2);
-  });
-
-  it('editing a note writes only the note change', () => {
-    const b = batch('b1', 'milk');
-    const base = { batch: b, product: product('milk') };
-    const changes = planEdit(b, { ...itemEditOf(base), note: 'top shelf' }, data([product('milk')], [b]));
-    const updated = ofType(changes, 'pantry.updateBatch')[0]!;
-    expect(updated.before.note).toBeNull();
-    expect(updated.after.note).toBe('top shelf');
   });
 
   it('still good for several batches moves only the dates that need attention, with one undo', async () => {

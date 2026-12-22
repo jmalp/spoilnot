@@ -189,6 +189,6 @@ class EditConflictFlowTest {
 
     private fun milk(quantity: Double) = StockDraft(
         "Milk", quantity, QuantityUnit.Pieces, today.plusDays(7), DateType.UseBy, Location.Fridge, Category.Dairy,
-        note = null, minQuantity = null, autoAddToGrocery = false, buyQuantity = null,
+        minQuantity = null, autoAddToGrocery = false, buyQuantity = null,
     )
 }

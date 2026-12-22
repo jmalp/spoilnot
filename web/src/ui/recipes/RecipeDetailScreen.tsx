@@ -270,7 +270,6 @@ export function RecipeDetailScreen({
                       dateType: 'use_by',
                       location: 'fridge',
                       category: 'cooked',
-                      note: null,
                       minQuantity: null,
                       autoAddToGrocery: false,
                       buyQuantity: null,

@@ -19,6 +19,7 @@
     <!-- Common actions -->
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
+    <string name="action_no_date">No date</string>
     <string name="action_continue">Continue</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_sign_out_anyway">Sign out anyway</string>
@@ -342,8 +343,6 @@
     <string name="move_keeps_expiry">Keeps current date (%1$s)</string>
     <string name="move_keeps_no_expiry">Keeps no expiration date</string>
     <string name="shelf_life_typical">Typical: ~%1$d days (%2$s)</string>
-    <string name="action_add_note">Add a note</string>
-    <string name="error_note_200">Use 200 characters or fewer.</string>
 
     <!-- Add and edit -->
     <string name="add_item_title">Add item</string>
@@ -365,10 +364,9 @@
     <string name="field_category">Category</string>
     <string name="field_notes">Notes</string>
     <string name="field_keep_at_least">Keep at least</string>
-    <string name="keep_at_least_help">Adds it to the grocery list when you have fewer than this</string>
     <string name="field_auto_add">Keep some in stock</string>
     <string name="field_auto_add_help">Puts it on the grocery list when it runs low</string>
-    <string name="field_buy_quantity">Buy quantity</string>
+    <string name="field_buy_quantity">Buy</string>
     <string name="error_name_required">Enter a name.</string>
     <string name="error_name_80">Use 80 characters or fewer.</string>
     <string name="error_quantity">Enter a quantity above 0.</string>
@@ -754,7 +752,7 @@
     <string name="update_action">Get the update</string>
 
     <!-- Pantry edit window (beta feedback) -->
-    <string name="edit_item_title">Edit item</string>
+    <string name="edit_item_title">Edit %1$s</string>
     <!-- After v1 (DESIGN 9.2): the Edit window while someone else changes or removes its item. -->
     <string name="edit_changed_by">%1$s changed this item.</string>
     <string name="edit_changed">Someone else changed this item.</string>
@@ -882,8 +880,7 @@
     <string name="grocery_moved_to_list">Moved %1$s to %2$s.</string>
     <string name="grocery_reset_aisles">Reset aisle order</string>
     <string name="grocery_aisles_reset">Aisle order reset.</string>
-    <string name="field_preferred_list">Grocery list</string>
-    <string name="preferred_list_default">Default (%1$s)</string>
+    <string name="field_preferred_list">Default grocery list</string>
     <string name="action_copy_link">Copy link</string>
     <string name="invite_link_copied">Invite link copied.</string>
     <string name="invite_qr_show">Show QR code</string>

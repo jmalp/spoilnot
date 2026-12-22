@@ -111,7 +111,7 @@ class RestockFlowTest {
 
     private fun draft(name: String, quantity: Double, min: Double? = null) = StockDraft(
         name, quantity, QuantityUnit.Pieces, today.plusDays(5), DateType.UseBy, Location.Fridge, Category.Dairy,
-        note = null, minQuantity = min, autoAddToGrocery = min != null, buyQuantity = null,
+        minQuantity = min, autoAddToGrocery = min != null, buyQuantity = null,
     )
 
     /** Uses up [amount] from Milk's only batch on [phone]. */

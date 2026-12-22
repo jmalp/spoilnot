@@ -45,13 +45,12 @@ test('Needs attention, the Groceries row, Insights and Recent activity, from a n
   );
   await expect(page.getByTestId('card_home_activity')).toContainText('Changes by anyone in the household');
 
-  // Add item's switch says what it does while off.
+  // Add item's switch says what it does.
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
   await page.getByRole('button', { name: 'Add your first item' }).click();
   const keep = page.getByRole('switch', { name: 'Keep some in stock' });
   await expect(keep).toHaveAccessibleDescription('Puts it on the grocery list when it runs low');
   await keep.click();
-  await expect(page.getByTestId('switch_auto_add')).not.toContainText('Puts it on the grocery list');
   await expect(page.getByTestId('field_keep_at_least')).toBeVisible();
   await page.keyboard.press('Escape');
   await goHome(page);
