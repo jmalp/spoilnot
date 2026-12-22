@@ -107,12 +107,7 @@ fun AddToGrocerySheet(
             )
         }
     }
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier,
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = SheetMargin).padding(top = 4.dp, bottom = 16.dp)) {
             SheetTitle(stringResource(R.string.recipe_add_to_list))
             ListChips(state.lists, state.listId, onChooseList)

@@ -111,12 +111,7 @@ fun StoreLocationSheet(
         }
     }
 
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_store_location"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_store_location")) {
         Column(
             Modifier
                 .fillMaxWidth()

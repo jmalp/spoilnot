@@ -1,10 +1,14 @@
 package com.parcha.spoilnot.core.designsystem.component
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -27,16 +31,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 
 /**
- * A form's bottom sheet state, the modifier that measures the sheet for it, and the sheet's content insets. Pass all
- * three to `ModalBottomSheet`.
+ * A form's bottom sheet state, the modifier that measures the sheet for it, and the sheet's content insets, for the
+ * [SpoilNotSheet] that takes a form.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 class FormSheet(val state: SheetState, val modifier: Modifier, val contentWindowInsets: @Composable () -> WindowInsets)
@@ -44,7 +55,10 @@ class FormSheet(val state: SheetState, val modifier: Modifier, val contentWindow
 private val contentWindowInsets: @Composable () -> WindowInsets =
     { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) }
 
-/** How far a form sheet must be dragged down before it closes, as a share of its height. */
+/**
+ * How far a form sheet must be dragged down before it closes, as a share of its height. Material uses half for a drag
+ * that ends without speed, whatever this says, so another value needs more than a change here.
+ */
 const val FORM_SHEET_DISMISS_FRACTION = 0.5f
 
 /** A form sheet is open or closed, never half open. */
@@ -54,6 +68,7 @@ private val FORM_SHEET_VALUES = setOf(SheetValue.Expanded, SheetValue.Hidden)
 /**
  * For sheets holding a form (Add item, Edit, Add to pantry): only a drag past half the sheet's height closes it, and
  * a quick flick never does, so scrolling back up inside the form cannot throw away what was typed (beta feedback).
+ * Material 3 1.5 ignores the state's velocity threshold, so the sheet drops the speed itself ([dragWithoutSpeed]).
  *
  * The sheet stops below the status bar instead of padding its content by the status bar. Material's padding shrinks
  * as the sheet moves down, so a form taller than the screen changed height while it settled, which moved its resting
@@ -112,6 +127,63 @@ fun SpoilNotSheet(
         DropFocusWhenClosing(sheetState)
         content()
     }
+}
+
+/** The [SpoilNotSheet] of a form: a quick flick down never closes it ([rememberFormSheet], DESIGN 6.5). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpoilNotSheet(
+    sheet: FormSheet,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = sheet.modifier.then(modifier),
+        sheetState = sheet.state,
+        contentWindowInsets = sheet.contentWindowInsets,
+        dragHandle = { SheetDragHandle(Modifier.acrossTheSheet().dragWithoutSpeed()) },
+    ) {
+        DropFocusWhenClosing(sheet.state)
+        Column(Modifier.fillMaxWidth().dragWithoutSpeed()) { content() }
+    }
+}
+
+/**
+ * Lets a drag down move the sheet but not throw it: Material then settles the sheet by where it was let go. Material 3
+ * 1.5 closes a sheet on any flick down over 125 dp a second, whatever its state's velocity threshold says.
+ *
+ * A form that scrolls already moves the sheet by nested scroll. The parts that don't (the title, the buttons, the drag
+ * handle) would reach Material's own drag, speed included, so their drags go the same way here.
+ */
+@Composable
+private fun Modifier.dragWithoutSpeed(): Modifier {
+    val sheet = remember { NestedScrollDispatcher() }
+    val drag = rememberDraggableState { delta ->
+        sheet.dispatchPostScroll(Offset.Zero, Offset(0f, delta), NestedScrollSource.UserInput)
+    }
+    return nestedScroll(DropSpeedDown, sheet).draggable(
+        state = drag,
+        orientation = Orientation.Vertical,
+        onDragStopped = { velocity -> sheet.dispatchPostFling(Velocity.Zero, Velocity(0f, minOf(velocity, 0f))) },
+    )
+}
+
+/** Takes the speed a form's scroll leaves over when it flings down, before it reaches the sheet. */
+private object DropSpeedDown : NestedScrollConnection {
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(0f, maxOf(available.y, 0f))
+}
+
+/**
+ * Takes touches on the whole row of the drag handle, while Material still measures the handle at 48 dp: Material closes
+ * the sheet on a tap of what it measures.
+ */
+private fun Modifier.acrossTheSheet() = layout { measurable, constraints ->
+    val row = measurable.measure(constraints.copy(minWidth = constraints.maxWidth))
+    val width = 48.dp.roundToPx()
+    // The reverse of Material's centering, by the same rounding: half a pixel off would show at the bar's ends.
+    layout(width, row.height) { row.place(-Alignment.CenterHorizontally.align(width, row.width, layoutDirection), 0) }
 }
 
 /** The space between a sheet's sides and what is in it (DESIGN 20.6). */
