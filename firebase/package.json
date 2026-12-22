@@ -7,22 +7,18 @@
     "node": ">=24"
   },
   "scripts": {
-    "emulators": "firebase emulators:start --project demo-spoilnot --import .emulator-data --export-on-exit .emulator-data",
-    "test": "firebase emulators:exec --project demo-spoilnot --only firestore \"node --test --test-concurrency=1 'test/**/*.test.js'\"",
+    "emulators": "PATH=/opt/homebrew/opt/openjdk@25/bin:$PATH firebase emulators:start --project demo-spoilnot --import .emulator-data --export-on-exit .emulator-data",
+    "test": "PATH=/opt/homebrew/opt/openjdk@25/bin:$PATH firebase emulators:exec --project demo-spoilnot --only firestore \"node --test --test-concurrency=1 'test/**/*.test.js'\"",
     "test:watch": "node --test --watch 'test/**/*.test.js'",
-    "quota-sim": "firebase emulators:exec --project demo-spoilnot --only firestore \"node tools/quota-sim.mjs\""
+    "quota-sim": "PATH=/opt/homebrew/opt/openjdk@25/bin:$PATH firebase emulators:exec --project demo-spoilnot --only firestore \"node tools/quota-sim.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
-    "firebase": "13.5.0",
-    "firebase-tools": "15.39.0"
+    "firebase": "13.5.1",
+    "firebase-tools": "16.0.1"
   },
   "overrides": {
     "@grpc/grpc-js": "1.14.7",
-    "glob@^10": "14.0.6",
-    "uuid@<11.1.1": "11.1.1",
-    "@google-cloud/pubsub": {
-      "@opentelemetry/core": "2.12.1"
-    }
+    "glob@^10": "14.0.6"
   }
 }
