@@ -26,7 +26,9 @@ its Home Screen, and three accounts are ready.
 
 1. Pantry: add Milk (expires tomorrow) on Phone A. Phone B shows it in under 2 seconds with a short highlight.
 2. Mark it used up with a swipe, then Undo from the snackbar. Throw away something with a reason; Undo. Tap a row:
-   the Edit window opens; drag it down a little (it stays) and then past halfway (it closes).
+   the Edit window opens; drag it down a little (it stays) and then past halfway (it closes). Open it again, change
+   the name and flick down quickly on the fields, on the title and beside the drag handle: it stays open every time,
+   with the new name (2026-12-22, DESIGN 6.5).
 3. Turn on Keep some in stock with Keep at least on a product and use it below that: it appears on
    the grocery list by itself on both phones.
 4. Groceries: quick-add "2 kg rice", check it off (light vibration), Add to pantry.

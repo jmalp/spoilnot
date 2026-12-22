@@ -99,12 +99,7 @@ fun WeekGrocerySheet(
             )
         }
     }
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_week_grocery"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_week_grocery")) {
         Column(Modifier.padding(horizontal = SheetMargin).padding(top = 4.dp, bottom = 16.dp)) {
             SheetTitle(stringResource(R.string.plan_shop_title))
             ListChips(state.lists, state.listId, onChooseList)

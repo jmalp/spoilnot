@@ -131,12 +131,7 @@ fun AddItemSheet(
     customLocations: List<String> = emptyList(),
 ) {
     val sheet = rememberFormSheet()
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_add_item"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_add_item")) {
         AddItemForm(
             products = products,
             productsWithStock = productsWithStock,
@@ -412,12 +407,7 @@ fun EditItemSheet(
             it.locationChosen = true
         }
     }
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_edit_item"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_edit_item")) {
         FormSheetColumn(
             title = stringResource(R.string.edit_item_title),
             button = {
