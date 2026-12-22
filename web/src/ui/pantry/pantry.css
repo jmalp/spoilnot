@@ -98,6 +98,10 @@
 .sn-screen__content:has(.sn-pantry-bulk-float) {
   position: relative;
 }
+/* Room for the toolbar under the last row, above the home indicator. */
+.sn-screen__content:has(.sn-pantry-bulk-float) .sn-pantry-list {
+  padding-bottom: calc(96px + var(--sn-safe-bottom));
+}
 .sn-pantry-bulk-float {
   position: absolute;
   left: 0;

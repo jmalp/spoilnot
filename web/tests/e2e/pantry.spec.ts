@@ -242,7 +242,14 @@ test('selecting items: the count, the floating toolbar, and one Undo for each ac
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows(page)).toHaveCount(5);
 
+  // The last row scrolls clear of the toolbar, above an iPhone's home indicator too.
+  await page.addStyleTag({ content: ':root { --sn-safe-bottom: 34px !important; }' });
+  await page.setViewportSize({ width: 393, height: 500 });
   await start('milk');
+  await page.getByTestId('pantry_list').evaluate((list) => list.scrollTo(0, list.scrollHeight));
+  const last = (await rows(page).last().boundingBox())!;
+  const toolbar = (await page.getByTestId('pantry_selection_bar').boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(toolbar.y);
   await page.getByTestId('selection_clear').click();
   await expect(page.getByTestId('pantry_selection_bar')).toHaveCount(0);
   await expect(page.getByRole('navigation')).toBeVisible();
