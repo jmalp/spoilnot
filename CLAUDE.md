@@ -18,6 +18,8 @@
 ## Toolchain (macOS, fish shell)
 - JDK 21 (Homebrew openjdk@21) and Node 24 LTS (Homebrew node@24) are on the fish PATH. In non-fish shells:
   `export JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=/opt/homebrew/opt/node@24/bin:$PATH`
+- The Firebase emulators need JDK 25 (Homebrew openjdk@25), which the scripts that start them find themselves; keep
+  21 first on the PATH (RUNBOOK, Java 25 for the Firebase emulators).
 - Flavors: `dev` (com.parcha.spoilnot.dev, Firebase project spoilnot-dev) and `prod` (com.parcha.spoilnot, spoilnot-prod).
 - Aggregate `lintDebug`/`testDebugUnitTest` tasks don't exist with flavors; use the dev variants below.
 - `adb` isn't on the PATH: use `~/Library/Android/sdk/platform-tools/adb`, as the scripts do. A worktree has no

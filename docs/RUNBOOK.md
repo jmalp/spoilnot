@@ -934,12 +934,11 @@ Compose, Firebase or DataStore update (their code is in it; "Baseline profile").
   an `overrides` entry in that project's `package.json` (scoped to the old line, like `"glob@^10"`, so other users
   are untouched), check that the callers' APIs still exist in the new version, run the project's tests, and add a
   DECISIONS entry saying when to remove it. All four projects pass `npm audit`: since 2026-11-14, and `web/` since
-  2026-11-25, when the audit stopped listing its build-time deepmerge (DECISIONS 2026-11-25). The exception is
-  `tar` inside the Firebase CLI in `firebase/`: its advisories need `tar` 8, which the CLI doesn't allow yet, so it
-  waits for Dependabot's `firebase/` update that brings a CLI allowing it, with no override (DECISIONS 2026-12-04). The overrides (DECISIONS 2026-11-14): `@grpc/grpc-js` in `web/` and
+  2026-11-25, when the audit stopped listing its build-time deepmerge (DECISIONS 2026-11-25). The overrides
+  (DECISIONS 2026-11-14, 2026-12-22): `@grpc/grpc-js` in `web/` and
   `firebase/` (the Firebase web SDK pins it to 1.9 for its Node build; drop it when a release lifts that pin, and
-  update `firebase` in both projects together), glob, minimatch, uuid and OpenTelemetry core in the Firebase CLI and
-  the web build tools, and `@babel/plugin-transform-runtime` in `web/`, which only lets `@vitejs/plugin-react`
+  update `firebase` in both projects together), glob in the Firebase CLI, glob and minimatch in the web build
+  tools, and `@babel/plugin-transform-runtime` in `web/`, which only lets `@vitejs/plugin-react`
   install. Before removing one, `npm ls <package>` shows whether the parent brings the fixed version yet.
 - **Guava** comes only through Firestore's gRPC; the catalog's `guava` is the lowest version allowed (a constraint in
   `app/build.gradle.kts`). Dependabot raises it. Remove both when Firebase brings that version or a newer one.
@@ -995,6 +994,20 @@ repository's own `npm run …` scripts still run; npm skips `pre…` and `post�
 four projects has one. The scripts in `scripts/` install with `--ignore-scripts` either way. If a package someday
 needs its script, run it for that package alone, in that project: `npm rebuild <package> --ignore-scripts=false`.
 Undo with `npm config delete ignore-scripts`.
+
+## Java 25 for the Firebase emulators (since 2026-12-22)
+
+The emulators need Java 25 since Firebase CLI 16. Gradle stays on 21, so install 25 beside it and leave the PATH
+and `JAVA_HOME` as they are (once):
+
+```bash
+brew install openjdk@25
+```
+
+Homebrew doesn't put it on the PATH. `./scripts/emulators.sh`, `./scripts/deploy-web.sh` and the `npm` scripts in
+`firebase/` find it themselves (DECISIONS 2026-12-22). To run the CLI's emulators directly, put it first for that
+command: `PATH=/opt/homebrew/opt/openjdk@25/bin:$PATH npx firebase emulators:exec …`. Without it they stop with
+"firebase-tools no longer supports Java version before 25". Undo with `brew uninstall openjdk@25`.
 
 ## Sign-up limit per IP (Firebase Auth)
 
