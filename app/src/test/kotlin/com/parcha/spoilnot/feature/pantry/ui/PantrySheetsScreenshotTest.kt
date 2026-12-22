@@ -47,7 +47,9 @@ class PantrySheetsScreenshotTest(private val dark: Boolean, private val fontScal
 
     @Test
     fun throwAway() {
-        compose.setThemed(dark, fontScale) { ThrowAwayDialog("Milk", onReason = {}, onDismiss = {}) }
+        compose.setThemed(dark, fontScale) {
+            ThrowAwayDialog("Milk", showAddToGrocery = false, onConfirm = { _, _ -> }, onDismiss = {})
+        }
         capture("pantry_throw_away")
     }
 }

@@ -589,6 +589,27 @@ class PantryServiceTest {
     }
 
     @Test
+    fun `still good for several items moves only the dates that need attention, with one undo`() = runTest {
+        val expired = batch("e1", "milk", inDays = -4)
+        val soon = batch("s1", "yogurt", inDays = 2)
+        val undo = service.snoozeAll(
+            "h",
+            actor,
+            listOf(expired, soon, batch("l1", "eggs", inDays = 20), batch("n1", "rice", inDays = null)),
+        )!!
+        val updates = repo.last.filterIsInstance<PantryChange.UpdateBatch>()
+        assertEquals(
+            mapOf("e1" to TODAY.plusDays(3), "s1" to TODAY.plusDays(5)),
+            updates.associate { it.batchId to it.after.expiryDate },
+        )
+        assertEquals(
+            mapOf("e1" to expired.expiryDate, "s1" to soon.expiryDate),
+            undo.changes.filterIsInstance<PantryChange.UpdateBatch>().associate { it.batchId to it.after.expiryDate },
+        )
+        assertNull(service.snoozeAll("h", actor, listOf(batch("l1", "eggs", inDays = 20))))
+    }
+
+    @Test
     fun `snooze extends expired items from today and expiring items from their expiry date with undo`() = runTest {
         val expired = batch("e1", "milk", inDays = -4)
         val undoExpired = service.snooze("h", actor, expired, 3L)

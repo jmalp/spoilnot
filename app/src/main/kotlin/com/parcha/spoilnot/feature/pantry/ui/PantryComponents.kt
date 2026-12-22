@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,22 +19,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -55,6 +65,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -64,6 +76,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -75,7 +88,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
-import com.parcha.spoilnot.core.designsystem.component.CircularCheckbox
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
@@ -256,6 +268,7 @@ private fun PurchaseRow(
                 onLongClickLabel = selectLabel,
                 modifier = Modifier.semantics {
                     contentDescription = description
+                    if (selectionMode) this.selected = selected
                     customActions = listOf(
                         CustomAccessibilityAction(usedUpLabel) {
                             actions.onUsedUp(batch)
@@ -276,21 +289,18 @@ private fun PurchaseRow(
                     )
                 },
                 contentPadding = PaddingValues(
-                    start = 12.dp,
+                    start = 16.dp,
                     top = 10.dp,
                     bottom = 10.dp,
-                    end = if (selectionMode) 12.dp else 0.dp,
+                    end = if (selectionMode) 16.dp else 0.dp,
                 ),
             ) {
-                if (selectionMode) {
-                    CircularCheckbox(
-                        checked = selected,
-                        onCheckedChange = { onToggleSelect(batch) },
-                        modifier = Modifier.testTag("select_check_${batch.id}"),
-                    )
-                } else {
-                    StatusTile(displayTone, displayIcon)
-                }
+                StatusTile(
+                    displayTone,
+                    if (selected) Icons.Rounded.Check else displayIcon,
+                    // On the row's own color, so the status color stays readable on a selected row.
+                    Modifier.background(SpoilNotSurfaces.current.row, CircleShape),
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     NameLine(
                         name = item.name,
@@ -302,41 +312,38 @@ private fun PurchaseRow(
                         autoRestock = isAutoRestock,
                         quiet = isQuiet,
                     )
-                    if (!batch.note.isNullOrBlank()) {
-                        Text(
-                            batch.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                }
+                // One of something shows its "× 1" here, where a tap changes it, and not in the line of large text.
+                val shownAmount = if (large) null else amount ?: "× ${formatQuantity(batch.quantity)}"
+                if (selectionMode) {
+                    shownAmount?.let { AmountText(it) }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        shownAmount?.let {
+                            QuantityPill(
+                                batch = batch,
+                                amount = it,
+                                expanded = qtyExpanded,
+                                onToggle = { onToggleQty(if (qtyExpanded) null else batch.id) },
+                                onMinus = { actions.onMinus(batch) },
+                                onPlus = { actions.onPlus(batch) },
+                            )
+                        }
+                        PurchaseMenu(
+                            batch = batch,
+                            isStaple = isAutoRestock,
+                            needsAttention = needsAttention,
+                            actions = actions,
+                            onSelect = { onStartSelect(batch) },
                         )
                     }
-                }
-                if (!large && amount != null && !selectionMode) {
-                    QuantityPill(
-                        batch = batch,
-                        amount = amount,
-                        expanded = qtyExpanded,
-                        onToggle = { onToggleQty(if (qtyExpanded) null else batch.id) },
-                        onMinus = { actions.onMinus(batch) },
-                        onPlus = { actions.onPlus(batch) },
-                    )
-                }
-                if (!selectionMode) {
-                    PurchaseMenu(
-                        batch = batch,
-                        isStaple = item.product?.autoAddToGrocery == true,
-                        needsAttention = needsAttention,
-                        actions = actions,
-                        onSelect = { onStartSelect(batch) },
-                    )
                 }
             }
         }
     }
 }
 
-/** Tappable quantity pill ("× 3", "500 g") that expands inline into quick -1 / +1 buttons. */
+/** The amount ("× 3", "500 g") as plain text with a 48 dp target (DESIGN 20.9), which expands inline into − and +. */
 @Composable
 private fun QuantityPill(
     batch: StockBatch,
@@ -386,23 +393,24 @@ private fun QuantityPill(
         }
     } else {
         val adjustDesc = stringResource(R.string.pantry_adjust_quantity, batch.productName)
-        Surface(
-            onClick = onToggle,
-            shape = pillShape,
-            // Plain text on the row (DESIGN 20.3: no outlines); the tap target and its name stay.
-            color = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .heightIn(min = 36.dp)
+        Box(
+            Modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(pillShape)
+                .clickable(role = Role.Button, onClick = onToggle)
                 .semantics { contentDescription = "$amount, $adjustDesc" }
+                .padding(horizontal = 4.dp)
                 .testTag("qty_pill_${batch.id}"),
+            contentAlignment = Alignment.CenterEnd,
         ) {
-            Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                Text(amount, style = AmountStyle)
-            }
+            AmountText(amount)
         }
     }
 }
+
+@Composable
+private fun AmountText(amount: String) =
+    Text(amount, style = SpoilNotText.RowSupporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** A staple with nothing left (Keep at least set): "Out" in the Expired color, words and tile (DESIGN 19.6). */
 @Composable
@@ -419,7 +427,7 @@ private fun OutRow(item: PantryItem.Out, onOpen: (PantryItem) -> Unit, modifier:
         onClick = { onOpen(item) },
         onClickLabel = stringResource(R.string.action_add_stock),
         modifier = modifier.semantics { contentDescription = description }.testTag("pantry_item_out_${product.id}"),
-        contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
     ) {
         StatusTile(StatusTone.Expired, Icons.Rounded.RemoveCircleOutline)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -459,7 +467,7 @@ internal fun statusLine(
 
 private const val NO_BREAK_SPACE = ' '
 
-/** "× 2" or "500 g" at the end of a row. */
+/** The amount between the stepper's − and +. */
 private val AmountStyle = SpoilNotText.RowTitle.copy(fontWeight = FontWeight.ExtraBold)
 
 /** Supporting subtitle ("Tomorrow · Fridge") with inline Auto-restock and Quiet chips. */
@@ -562,7 +570,8 @@ internal fun ExpiredFoldRow(
     ListSegment(
         position = position,
         modifier = modifier.testTag("pantry_expired_header"),
-        contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        minHeight = 56.dp,
     ) {
         StatusTile(StatusTone.Expired, Icons.Rounded.DeleteOutline)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -603,28 +612,51 @@ private fun PurchaseMenu(
             )
         }
         SpoilNotMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            listOfNotNull(
-                useLabel to actions.onMinus,
-                addLabel to actions.onPlus,
-                stringResource(R.string.action_use_some) to actions.onUseSome,
-                (stringResource(R.string.action_still_good) to actions.onStillGood).takeIf { needsAttention },
-                (stringResource(R.string.action_mark_opened) to actions.onOpened).takeIf { batch.openedOn == null },
-                stringResource(R.string.action_used_up) to actions.onUsedUp,
-                (stringResource(R.string.action_used_up_and_add) to actions.onUsedUpAndAdd).takeIf { !isStaple },
-                stringResource(R.string.action_throw_away) to actions.onThrowAway,
-                stringResource(R.string.action_move) to actions.onMove,
-                stringResource(R.string.action_select) to { _: StockBatch -> onSelect() },
-            ).forEach { (label, action) ->
-                SpoilNotMenuItem(
-                    text = { Text(label) },
-                    onClick = {
-                        menu = false
-                        action(batch)
-                    },
-                )
+            val choose = { action: (StockBatch) -> Unit ->
+                menu = false
+                action(batch)
             }
+            MenuAction(useLabel, Icons.Rounded.Remove) { choose(actions.onMinus) }
+            MenuAction(addLabel, Icons.Rounded.Add) { choose(actions.onPlus) }
+            MenuAction(stringResource(R.string.action_use_some), Icons.Rounded.DonutLarge) { choose(actions.onUseSome) }
+            if (needsAttention) {
+                MenuAction(stringResource(R.string.action_still_good), Icons.Rounded.Schedule) {
+                    choose(actions.onStillGood)
+                }
+            }
+            if (batch.openedOn == null) {
+                MenuAction(stringResource(R.string.action_mark_opened), Icons.Outlined.Kitchen) {
+                    choose(actions.onOpened)
+                }
+            }
+            MenuAction(stringResource(R.string.action_used_up), Icons.Rounded.Check) { choose(actions.onUsedUp) }
+            if (!isStaple) {
+                MenuAction(stringResource(R.string.action_used_up_and_add), Icons.Rounded.AddShoppingCart) {
+                    choose(actions.onUsedUpAndAdd)
+                }
+            }
+            MenuAction(
+                stringResource(R.string.action_throw_away),
+                Icons.Rounded.DeleteOutline,
+                MaterialTheme.colorScheme.error,
+            ) { choose(actions.onThrowAway) }
+            MenuAction(stringResource(R.string.action_move), Icons.AutoMirrored.Rounded.ArrowForward) {
+                choose(actions.onMove)
+            }
+            MenuAction(stringResource(R.string.action_select), Icons.Rounded.Checklist) { choose { onSelect() } }
         }
     }
+}
+
+@Composable
+private fun MenuAction(label: String, icon: ImageVector, color: Color = Color.Unspecified, onClick: () -> Unit) {
+    SpoilNotMenuItem(
+        text = { Text(label, color = color) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(icon, contentDescription = null, tint = color.takeOrElse { LocalContentColor.current })
+        },
+    )
 }
 
 /** The swipe's tint, icon and words, in the row's [shape] (DESIGN 19.6): right is Used up, left is Throw away. */
@@ -663,16 +695,6 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, shape: Shape) {
 private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 /** Throw away asks for a reason (DESIGN 5.2), with an optional toggle to add the item to the grocery list. */
-@Composable
-fun ThrowAwayDialog(name: String, onReason: (DiscardReason) -> Unit, onDismiss: () -> Unit) {
-    ThrowAwayDialog(
-        name = name,
-        showAddToGrocery = false,
-        onConfirm = { reason, _ -> onReason(reason) },
-        onDismiss = onDismiss,
-    )
-}
-
 @Composable
 fun ThrowAwayDialog(
     name: String,

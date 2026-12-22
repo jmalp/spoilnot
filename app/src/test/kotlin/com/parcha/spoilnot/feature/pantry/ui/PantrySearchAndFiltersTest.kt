@@ -6,9 +6,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChildAt
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.pantry.domain.Location
@@ -17,8 +26,10 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryFilter
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.batch
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.product
+import com.parcha.spoilnot.feature.pantry.domain.PantryGrouping
 import com.parcha.spoilnot.feature.pantry.domain.PantryItems
 import com.parcha.spoilnot.feature.pantry.domain.PantryQuery
+import com.parcha.spoilnot.feature.pantry.domain.PantrySort
 import com.parcha.spoilnot.testing.setTabShell
 import com.parcha.spoilnot.testing.setThemed
 import org.junit.Assert.assertEquals
@@ -60,10 +71,10 @@ class PantrySearchAndFiltersTest {
         )
     }
 
-    private fun handlers(onSearch: (String) -> Unit = {}) = PantryHandlers(
+    private fun handlers(onSearch: (String) -> Unit = {}, onFilter: (PantryFilter) -> Unit = {}) = PantryHandlers(
         onAdd = {},
         onSearch = onSearch,
-        onFilter = {},
+        onFilter = onFilter,
         onSort = {},
         onGroup = {},
         onRetry = {},
@@ -135,6 +146,105 @@ class PantrySearchAndFiltersTest {
         state = state(PantryQuery(search = "item"))
         compose.waitForIdle()
         assertEquals(0 to 0, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+    }
+
+    private fun show(state: PantryViewModel.UiState, handlers: PantryHandlers, selected: Set<String> = emptySet()) =
+        compose.setThemed(dark = false, fontScale = 1f) {
+            PantryTab(
+                state = state,
+                snackbar = remember { SnackbarHostState() },
+                onOpenSettings = {},
+                handlers = handlers,
+                selectedIds = selected,
+            )
+        }
+
+    /** Nothing chosen means everything, so there is no "All"; tapping the chosen filter clears it (DESIGN 20.9). */
+    @Test
+    fun tappingTheChosenFilterShowsEverythingAgain() {
+        var state by mutableStateOf(state())
+        compose.setThemed(dark = false, fontScale = 1f) {
+            PantryTab(
+                state = state,
+                snackbar = remember { SnackbarHostState() },
+                onOpenSettings = {},
+                handlers = handlers(onFilter = { state = state(PantryQuery(filter = it)) }),
+            )
+        }
+        compose.onNodeWithTag("pantry_filter_All").assertDoesNotExist()
+        compose.onNodeWithTag("pantry_filter_Fridge").performScrollTo().assertIsNotSelected().performClick()
+        compose.onNodeWithTag("pantry_filter_Fridge").assertIsSelected()
+        compose.onNodeWithTag("pantry_item_b1").assertDoesNotExist()
+
+        compose.onNodeWithTag("pantry_filter_Fridge").performClick()
+        compose.onNodeWithTag("pantry_filter_Fridge").assertIsNotSelected()
+        compose.onNodeWithTag("pantry_item_b1").assertExists()
+    }
+
+    /** The sort button is in the first heading (DESIGN 20.9), which names the order when no group does. */
+    @Test
+    fun theSortButtonStaysWhateverTheListShows() {
+        var state by mutableStateOf(state())
+        compose.setThemed(dark = false, fontScale = 1f) {
+            PantryTab(
+                state = state,
+                snackbar = remember { SnackbarHostState() },
+                onOpenSettings = {},
+                handlers = handlers(),
+            )
+        }
+        val sort = compose.onNodeWithContentDescription("Sort and group")
+        sort.assertExists()
+        compose.onNode(isHeading() and hasText("Soonest expiry")).assertExists()
+
+        state = state(PantryQuery(sort = PantrySort.Name, filter = PantryFilter.Fridge))
+        compose.onNode(isHeading() and hasText("Name")).assertExists()
+        sort.assertExists()
+
+        state = state(PantryQuery(grouping = PantryGrouping.Location))
+        compose.onNode(isHeading() and hasText("Fridge")).assertExists()
+        sort.assertExists()
+
+        state = state(PantryQuery(search = "nothing like it"))
+        compose.onNodeWithText("Nothing matches", substring = true).assertExists()
+        sort.assertExists()
+    }
+
+    /** Selecting keeps the search and the filters, and the header counts and closes it (DESIGN 20.9, [select]). */
+    @Test
+    fun theHeaderAndTheToolbarWhileSelecting() {
+        val calls = mutableListOf<String>()
+        val handlers = handlers().copy(
+            onClearSelection = { calls += "clear" },
+            onBulkStillGood = { calls += "good" },
+            onBulkMoveToFreezer = { calls += "freezer" },
+            onBulkThrowAway = { calls += "throw" },
+            onBulkUsedUp = { calls += "used" },
+        )
+        // Still good is for food that needs attention, so one of the two does.
+        val soon = batches.map { if (it.id == "b1") it.copy(expiryDate = TODAY.plusDays(2)) else it }
+        val shown = state().copy(
+            groups = PantryItems.build(PantryItems.all(products, soon, TODAY), PantryQuery()),
+            data = PantryData(products, soon, fromCache = false),
+        )
+        show(shown, handlers, selected = setOf("b1", "b2"))
+
+        compose.onNode(isHeading() and hasText("2 selected")).assertExists()
+        compose.onNodeWithTag("pantry_search").assertExists()
+        compose.onNodeWithTag("pantry_filter_Fridge").assertExists()
+        compose.onNodeWithTag("pantry_item_b1").onChildAt(0).assertIsSelected()
+        compose.onNodeWithTag("pantry_item_b3").onChildAt(0).assertIsNotSelected()
+        listOf("bulk_still_good", "bulk_move_freezer", "bulk_throw_away", "bulk_used_up", "selection_clear").forEach {
+            compose.onNodeWithTag(it).performClick()
+        }
+        assertEquals(listOf("good", "freezer", "throw", "used", "clear"), calls)
+    }
+
+    /** Long press and the row's menu start a selection; only a wide window has a Select button (DESIGN 20.19). */
+    @Test
+    fun aPhoneHasNoSelectButton() {
+        show(state(), handlers())
+        compose.onNodeWithTag("button_select_items").assertDoesNotExist()
     }
 
     /** The selection toolbar takes the tab bar's place (DESIGN 20.7), and gives it back. */

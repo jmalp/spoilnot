@@ -3,6 +3,8 @@ package com.parcha.spoilnot.feature.pantry.ui
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,6 +12,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.pantry.domain.Category
@@ -25,6 +30,7 @@ import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.testing.Screenshots
 import com.parcha.spoilnot.testing.setTabShell
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,13 +105,14 @@ class PantryTabScreenshotTest(private val dark: Boolean, private val fontScale: 
         actions = BatchActions({}, {}, {}, {}, {}),
     )
 
-    private fun show(state: PantryViewModel.UiState) =
+    private fun show(state: PantryViewModel.UiState, selected: Set<String> = emptySet()) =
         compose.setTabShell(dark, fontScale, TopLevelDestination.Pantry) {
             PantryTab(
                 state = state,
                 snackbar = remember { SnackbarHostState() },
                 onOpenSettings = {},
                 handlers = handlers,
+                selectedIds = selected,
             )
         }
 
@@ -124,6 +131,23 @@ class PantryTabScreenshotTest(private val dark: Boolean, private val fontScale: 
         // Shown, the expired rows follow the folded line inside Use first.
         compose.onNodeWithTag("pantry_expired_toggle").performClick()
         compose.onNodeWithTag("pantry_item_c1").assertExists()
+    }
+
+    @Test
+    fun selectingItems() {
+        show(state(products, batches), selected = setOf("y1", "e1"))
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("pantry_tab_selecting", dark, fontScale))
+    }
+
+    /** The last row, with its menu, scrolls clear of Add item, also at 200% text (DESIGN 6.8). */
+    @Test
+    fun theLastRowIsReachableAboveTheFloatingButton() {
+        show(state(products, batches))
+        compose.onNodeWithTag("pantry_list").performScrollToNode(hasTestTag("pantry_item_r1"))
+        compose.onNodeWithTag("pantry_list").performTouchInput { swipeUp() }
+        val row = compose.onNodeWithTag("pantry_item_r1").getBoundsInRoot()
+        val button = compose.onNodeWithTag("fab_add_item").getBoundsInRoot()
+        assertTrue("row ends at ${row.bottom}, the button starts at ${button.top}", row.bottom <= button.top)
     }
 
     @Test
