@@ -45,8 +45,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The signed-in shell in the 2026-11 look (DESIGN 19.7, 19.9, 19.11): the header with its line above the title and
- * the Settings button with a join-request badge, both banners first in the content, the floating button, an Undo
+ * The signed-in shell (DESIGN 20.6, 20.7): the header with the
+ * Settings button with a join-request badge, both banners first in the content, the floating button, an Undo
  * snackbar and the tab bar; light and dark, text at 1.0 and 2.0.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -73,7 +73,6 @@ class ShellScreenshotTest(private val dark: Boolean, private val fontScale: Floa
                 ShellLayout(bar = { TabBar(TopLevelDestination.Pantry, it) {} }) {
                     TabScaffold(
                         title = "Pantry",
-                        eyebrow = "3 items",
                         onOpenSettings = {},
                         actions = {
                             IconButton(onClick = {}) {
@@ -105,7 +104,6 @@ class ShellScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         }
 
         compose.onNode(isHeading() and hasText("Pantry")).assertExists()
-        compose.onNodeWithText("3 items").assertExists()
         // The badge's number is in the button's description, not read again (review A11Y-08).
         compose.onNode(hasContentDescription("2", substring = true)).assertHasClickAction()
         compose.onNodeWithText("Add item").assertHasClickAction()

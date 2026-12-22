@@ -3,6 +3,7 @@ import { appliedTextScale, LARGE_TEXT_SCALE } from '../../theme/textScale';
 import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
 import { ripple } from './ripple';
+import { VoiceButton } from './VoiceButton';
 import { Checkbox, Radio, Switch } from './Selection';
 import './look.css';
 
@@ -21,6 +22,7 @@ export function SearchField({
   placeholder,
   clearLabel,
   testId,
+  voice = false,
   ...rest
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'placeholder'> & {
   value: string;
@@ -28,6 +30,8 @@ export function SearchField({
   placeholder: string;
   clearLabel: string;
   testId?: string;
+  /** A microphone at the end while the field is empty. */
+  voice?: boolean;
 }) {
   return (
     <PillField
@@ -42,6 +46,8 @@ export function SearchField({
       trailing={
         value ? (
           <IconButton icon="round/clear" label={clearLabel} onClick={() => onValueChange('')} />
+        ) : voice ? (
+          <VoiceButton onText={onValueChange} />
         ) : (
           // Keeps the height the clear button gives, so the field doesn't move when it appears.
           <span className="sn-search__spacer" />
@@ -71,17 +77,26 @@ export function PillField({
   leadingIcon?: IconName;
   trailing?: ReactNode;
 }) {
+  // An input cuts its placeholder to one line, so at large text sizes the hint is drawn over it and wraps.
+  const wrapsHint = value === '' && appliedTextScale() >= LARGE_TEXT_SCALE;
   return (
     <div className={`sn-search ${leadingIcon ? '' : 'sn-search--plain'} ${className ?? ''}`}>
       {leadingIcon && <Icon name={leadingIcon} />}
-      <input
-        className="sn-search__input"
-        aria-label={placeholder}
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
-        {...rest}
-      />
+      <div className="sn-search__field">
+        <input
+          className={`sn-search__input ${wrapsHint ? 'sn-search__input--hint-over' : ''}`}
+          aria-label={placeholder}
+          placeholder={placeholder}
+          value={value}
+          onChange={(event) => onValueChange(event.target.value)}
+          {...rest}
+        />
+        {wrapsHint && (
+          <span className="sn-search__hint" aria-hidden>
+            {placeholder}
+          </span>
+        )}
+      </div>
       {trailing}
     </div>
   );

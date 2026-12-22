@@ -36,6 +36,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Kitchen
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Autorenew
@@ -69,6 +72,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +99,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.FabMenu
+import com.parcha.spoilnot.core.designsystem.component.FabMenuAction
 import com.parcha.spoilnot.core.designsystem.component.HighlightCard
 import com.parcha.spoilnot.core.designsystem.component.LabelChip
 import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
@@ -113,6 +119,7 @@ import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
+import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
 import com.parcha.spoilnot.core.designsystem.component.userInitials
@@ -124,9 +131,7 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotStatus
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.designsystem.theme.StatusTone
-import com.parcha.spoilnot.core.navigation.BottomCardConfig
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
-import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.home.domain.ActivityEvent
 import com.parcha.spoilnot.feature.home.domain.ActivityType
@@ -181,6 +186,10 @@ class HomeNavigation(
     val openCookMode: (String) -> Unit = { openRecipe(it) },
     val openRecipes: () -> Unit = {},
     val openPlan: () -> Unit = {},
+    /** The floating button's other choices (DESIGN 20.8): each opens its tab, ready to add one. */
+    val addGroceryItem: () -> Unit = {},
+    val addMeal: () -> Unit = {},
+    val addRecipe: () -> Unit = {},
     val openPantryItem: (PantryFilter, String) -> Unit = { filter, _ -> openPantry(filter) },
     val openPantryAdd: () -> Unit = { openPantry(PantryFilter.All) },
     /** Asks for notifications, or opens the system's settings for them (after v1, review UX-02). */
@@ -206,33 +215,29 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val searchText by viewModel.searchText.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var planningRecipe by remember { mutableStateOf<Recipe?>(null) }
     var throwingBatch by remember { mutableStateOf<StockBatch?>(null) }
     var digestOpen by rememberSaveable { mutableStateOf(false) }
     MessageEffect(viewModel.messages, snackbar, onUndo = viewModel::undo)
-    rememberUsingBottomCard(
-        tab = TopLevelDestination.Home,
-        config = BottomCardConfig(
-            query = searchText,
-            onQueryChange = viewModel::setSearch,
-            placeholder = stringResource(R.string.home_search_compact),
-            clearLabel = stringResource(R.string.action_clear_search),
-            actionLabel = stringResource(R.string.action_add_item),
-            onActionClick = navigation.openPantryAdd,
-            fieldTestTag = "home_search",
-            actionTestTag = "home_quick_add",
-        ),
-    )
     // A start ends when Home's cards (or its error) replace the skeleton, not at the first frame: Android records
     // that as the time to full display, and StartupBenchmark measures it (DESIGN 13.1, after v1 review PERF-05).
     ReportDrawnWhen { state.summary != null || state.loadFailed }
     val locale = LocalConfiguration.current.locales[0]
+    var addMenuOpen by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     TabScaffold(
         title = stringResource(R.string.tab_home),
         eyebrow = state.today.takeIf { it != LocalDate.MIN }?.let { homeDate(it, locale) },
         onOpenSettings = navigation.openSettings,
+        scrolled = scrolled,
+        // A wide window has Add item in its rail and each tab's own buttons (DESIGN 20.19).
+        fabMenu = if (LocalIsExpanded.current) {
+            null
+        } else {
+            { HomeAddMenu(addMenuOpen, onOpenChange = { addMenuOpen = it }, navigation) }
+        },
         actions = {
             BellButton(active = digestOpen, onClick = { digestOpen = !digestOpen })
         },
@@ -246,9 +251,14 @@ fun HomeScreen(
                 OfflineBanner(offline = state.offline && state.summary != null)
             }
             Column(
-                Modifier.verticalScroll(
-                    rememberScrollState(),
-                ).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                Modifier
+                    .verticalScroll(scroll)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = if (LocalIsExpanded.current) 16.dp else listBottomPadding(),
+                    ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (digestOpen && state.summary != null) {
@@ -272,23 +282,6 @@ fun HomeScreen(
                     )
                 }
                 if (pendingJoinRequests > 0) JoinRequestsCard(pendingJoinRequests, navigation.reviewJoinRequests)
-                if (searchText.isNotBlank()) {
-                    HomeSearchResultsCard(
-                        matches = state.searchMatches,
-                        onOpenPantryItem = { id ->
-                            viewModel.setSearch("")
-                            navigation.openPantryItem(PantryFilter.All, id)
-                        },
-                        onOpenRecipe = { id ->
-                            viewModel.setSearch("")
-                            navigation.openRecipe(id)
-                        },
-                        onOpenGroceries = {
-                            viewModel.setSearch("")
-                            navigation.openGroceries()
-                        },
-                    )
-                }
                 val summary = state.summary
                 if (summary == null) {
                     if (!state.loadFailed) SkeletonCards()
@@ -342,6 +335,43 @@ fun HomeScreen(
             onDismiss = { planningRecipe = null },
         )
     }
+}
+
+/** Home's floating button (DESIGN 20.8): what to add, each on the tab it belongs to. */
+@Composable
+private fun HomeAddMenu(open: Boolean, onOpenChange: (Boolean) -> Unit, navigation: HomeNavigation) {
+    FabMenu(
+        open = open,
+        onOpenChange = onOpenChange,
+        name = stringResource(R.string.home_add),
+        actions = listOf(
+            FabMenuAction(
+                stringResource(R.string.home_add_pantry_item),
+                Icons.Outlined.Kitchen,
+                "home_add_pantry_item",
+                navigation.openPantryAdd,
+            ),
+            FabMenuAction(
+                stringResource(R.string.home_add_grocery_item),
+                Icons.Outlined.ShoppingCart,
+                "home_add_grocery_item",
+                navigation.addGroceryItem,
+            ),
+            FabMenuAction(
+                stringResource(R.string.home_add_meal),
+                Icons.Outlined.CalendarMonth,
+                "home_add_meal",
+                navigation.addMeal,
+            ),
+            FabMenuAction(
+                stringResource(R.string.home_add_recipe),
+                Icons.AutoMirrored.Outlined.MenuBook,
+                "home_add_recipe",
+                navigation.addRecipe,
+            ),
+        ),
+        modifier = Modifier.testTag("fab_home_add"),
+    )
 }
 
 /**
@@ -609,59 +639,6 @@ private fun MorningDigestPreviewCard(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeSearchResultsCard(
-    matches: List<HomeViewModel.SearchMatch>,
-    onOpenPantryItem: (String) -> Unit,
-    onOpenRecipe: (String) -> Unit,
-    onOpenGroceries: () -> Unit,
-) {
-    PlainCard(
-        title = stringResource(R.string.home_search_placeholder),
-        icon = Icons.Rounded.Search,
-        tag = "card_home_search_results",
-        calm = if (matches.isEmpty()) stringResource(R.string.home_search_no_matches) else null,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
-            matches.forEachIndexed { idx, match ->
-                val icon = when (match.kind) {
-                    HomeViewModel.SearchKind.Pantry -> Icons.Rounded.Kitchen
-                    HomeViewModel.SearchKind.Recipe -> Icons.Rounded.RestaurantMenu
-                    HomeViewModel.SearchKind.Grocery -> Icons.Rounded.ShoppingCart
-                }
-                val kindLabel = when (match.kind) {
-                    HomeViewModel.SearchKind.Pantry -> stringResource(R.string.tab_pantry)
-                    HomeViewModel.SearchKind.Recipe -> stringResource(R.string.tab_recipes)
-                    HomeViewModel.SearchKind.Grocery -> stringResource(R.string.tab_groceries)
-                }
-                ListSegment(
-                    position = segmentPosition(idx, matches.size),
-                    onClick = {
-                        when (match.kind) {
-                            HomeViewModel.SearchKind.Pantry -> onOpenPantryItem(match.id)
-                            HomeViewModel.SearchKind.Recipe -> onOpenRecipe(match.id)
-                            HomeViewModel.SearchKind.Grocery -> onOpenGroceries()
-                        }
-                    },
-                    color = SpoilNotSurfaces.current.nestedRow,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f)) {
-                        Text(match.title, style = SpoilNotText.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            kindLabel,
-                            style = SpoilNotText.RowSupporting,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
                 }
             }
         }

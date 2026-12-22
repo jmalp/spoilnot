@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
+import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryFilter
@@ -18,6 +19,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.batch
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.product
 import com.parcha.spoilnot.feature.pantry.domain.PantryItems
 import com.parcha.spoilnot.feature.pantry.domain.PantryQuery
+import com.parcha.spoilnot.testing.setTabShell
 import com.parcha.spoilnot.testing.setThemed
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -133,5 +135,47 @@ class PantrySearchAndFiltersTest {
         state = state(PantryQuery(search = "item"))
         compose.waitForIdle()
         assertEquals(0 to 0, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+    }
+
+    /** The selection toolbar takes the tab bar's place (DESIGN 20.7), and gives it back. */
+    @Test
+    fun selectingItemsHidesTheTabBar() {
+        var selecting by mutableStateOf(false)
+        compose.setTabShell(dark = false, fontScale = 1f, tab = TopLevelDestination.Pantry) {
+            PantryTab(
+                state = state(),
+                snackbar = remember { SnackbarHostState() },
+                onOpenSettings = {},
+                handlers = handlers(),
+                selecting = selecting,
+            )
+        }
+        compose.onNodeWithTag("tab_bar").assertExists()
+        compose.onNodeWithTag("fab_add_item").assertExists()
+
+        selecting = true
+        compose.onNodeWithTag("pantry_selection_bar").assertExists()
+        compose.onNodeWithTag("tab_bar").assertDoesNotExist()
+        compose.onNodeWithTag("fab_add_item").assertDoesNotExist()
+
+        selecting = false
+        compose.onNodeWithTag("tab_bar").assertExists()
+    }
+
+    @Test
+    fun theMicrophoneShowsWhileTheSearchIsEmpty() {
+        var searchText by mutableStateOf("")
+        compose.setThemed(dark = false, fontScale = 1f) {
+            PantryTab(
+                state = state(),
+                searchText = searchText,
+                snackbar = remember { SnackbarHostState() },
+                onOpenSettings = {},
+                handlers = handlers(onSearch = { searchText = it }),
+            )
+        }
+        compose.onNodeWithTag("voice_input", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("pantry_search").performTextInput("milk")
+        compose.onNodeWithTag("voice_input", useUnmergedTree = true).assertDoesNotExist()
     }
 }

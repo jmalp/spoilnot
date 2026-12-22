@@ -33,7 +33,7 @@ class BaselineProfileGenerator {
         openTab("Plan")
         flingList(times = 1)
         openAndCloseAddMeal()
-        openTab("Groceries")
+        openTab("Shop")
         flingList(times = 1)
         openTab("Recipes")
         flingList(times = 1)

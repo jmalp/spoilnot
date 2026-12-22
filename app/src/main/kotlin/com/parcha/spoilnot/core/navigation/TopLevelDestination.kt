@@ -32,5 +32,5 @@ enum class TopLevelDestination(
         Icons.AutoMirrored.Rounded.MenuBook,
         Icons.AutoMirrored.Outlined.MenuBook,
     ),
-    Groceries(GroceriesRoute, R.string.tab_groceries, Icons.Rounded.ShoppingCart, Icons.Outlined.ShoppingCart),
+    Groceries(GroceriesRoute, R.string.tab_shop, Icons.Rounded.ShoppingCart, Icons.Outlined.ShoppingCart),
 }

@@ -65,8 +65,7 @@ for (const dark of [false, true]) {
       // Loaded: the skeleton is gone and this month's card has its (empty) counts.
       await expect(page.getByTestId('card_home_insights')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId('home_skeleton')).toHaveCount(0);
-      // Home's line above the title is today's date (DESIGN 19.7).
-      await shot(page, `home_${suffix}`, ['screen_eyebrow']);
+      await shot(page, `home_${suffix}`);
       await page.getByTestId('card_install').getByRole('button', { name: 'Not now' }).click();
 
       // Dates relative to today, so the chips read the same on every run.
@@ -105,7 +104,7 @@ for (const dark of [false, true]) {
         .locator('span')
         .evaluate((el) => (el.textContent = '3 fewer items wasted than September (-75%)'));
       await page.waitForTimeout(800); // the ring's grow animation
-      await shot(page, `home_cards_${suffix}`, ['screen_eyebrow']);
+      await shot(page, `home_cards_${suffix}`);
       await page.getByTestId('card_home_insights').click();
       await expect(page.getByTestId('insights_month_details')).toContainText('3 used');
       await page.waitForTimeout(800);

@@ -150,7 +150,7 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab, 
       - button "Pantry"
       - button "Plan"
       - button "Recipes"
-      - button "Groceries"
+      - button "Shop"
       - button "Your Kitchen"
       - button "Open settings"
   `);
@@ -173,13 +173,13 @@ test('the rail: five tabs in order, the current one marked, reachable with Tab, 
   await expect(tab(page, 'Home')).not.toHaveAttribute('aria-current', 'page');
   // After the last tab, Your Kitchen, then Settings.
   for (let i = 0; i < 3; i++) await page.keyboard.press('Alt+Tab');
-  await expect(tab(page, 'Groceries')).toBeFocused();
+  await expect(tab(page, 'Shop')).toBeFocused();
   await page.keyboard.press('Alt+Tab');
   await expect(page.getByTestId('rail_insights')).toBeFocused();
   await page.keyboard.press('Alt+Tab');
   await expect(page.getByTestId('rail_settings')).toBeFocused();
   // Every tab is at least 48 px tall, and its label is not cut.
-  for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Groceries']) {
+  for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Shop']) {
     expect((await box(tab(page, name))).height).toBeGreaterThanOrEqual(48);
     const label = tab(page, name).locator('.m3-navigation-bar__label');
     expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -196,7 +196,7 @@ test("Settings is at the rail's foot, and every tab's title starts in the same p
   const button = await box(settings);
   expect(button.y + button.height).toBeGreaterThan(rail.y + rail.height - 100);
   const titles: number[] = [];
-  for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Groceries']) {
+  for (const name of ['Home', 'Pantry', 'Plan', 'Recipes', 'Shop']) {
     await tab(page, name).click();
     const title = page.getByRole('heading', { level: 1 }).first();
     await expect(title).toBeVisible();
@@ -332,7 +332,7 @@ test('Plan shows the whole week side by side; Home and Groceries use two columns
   for (const day of await days.all()) tops.add(Math.round((await box(day)).y));
   expect(tops.size).toBe(1); // one row of seven columns
 
-  await tab(page, 'Groceries').click();
+  await tab(page, 'Shop').click();
   await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
   // The first two aisles side by side, the third under the first, and In cart in the right-hand pane.
   const aisles = page.getByTestId('grocery_list').locator('section');
@@ -383,7 +383,7 @@ for (const dark of [false, true]) {
     await page.mouse.move(0, 899);
     await shot(page, `wide_recipe_open_${suffix}`);
 
-    await tab(page, 'Groceries').click();
+    await tab(page, 'Shop').click();
     await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
     await expect(page.locator('[data-remote]')).toHaveCount(0);
     await shot(page, `wide_groceries_${suffix}`);
@@ -467,7 +467,7 @@ test('the main actions sit in headers: Add item beside Sort, Add to pantry besid
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('sheet_add_item')).toHaveCount(0);
 
-  await tab(page, 'Groceries').click();
+  await tab(page, 'Shop').click();
   await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
   await expect(page.getByTestId('fab_add_to_pantry')).toHaveCount(0);
   // In cart's header: the heading, Clear cart, then Add 1 to pantry.
@@ -587,7 +587,7 @@ test("with a mouse, a row's swipe actions show on hover and on focus, named for 
   await expect(page.getByTestId('menu_rice')).toBeFocused();
 
   // Groceries: Delete, the left swipe (the right one is the row's own click), with Undo.
-  await tab(page, 'Groceries').click();
+  await tab(page, 'Shop').click();
   const flour = page.getByTestId('grocery_item_flour');
   await expect(flour).toBeVisible();
   await flour.hover();
@@ -645,7 +645,7 @@ test('"/" goes to the search field or quick add, N opens Add item, never while t
   await expect(sheet).toHaveCount(0);
 
   // Groceries: "/" is the quick add.
-  await tab(page, 'Groceries').click();
+  await tab(page, 'Shop').click();
   await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
   await blurAll(page);
   await page.keyboard.press('/');
@@ -683,7 +683,9 @@ test('"/" goes to the search field or quick add, N opens Add item, never while t
   await expect(card).toHaveCount(0);
 });
 
-test('secondary text is darker than on a phone, and the eyebrow and rail labels larger', async ({ page }) => {
+test('secondary text is darker than on a phone, the rail labels larger, and only a wide window has the eyebrow', async ({
+  page,
+}) => {
   const { hid, uid } = await signedIn(page);
   await seedKitchen(hid, uid);
   await tab(page, 'Pantry').click();
@@ -693,19 +695,20 @@ test('secondary text is darker than on a phone, and the eyebrow and rail labels 
   const second = page.getByTestId('pantry_item_eggs').locator('.sn-pantry-row__second');
   const eyebrow = page.getByTestId('screen_eyebrow');
   const label = tab(page, 'Plan').locator('.m3-navigation-bar__label');
-  const wide = [await style(second), await style(eyebrow), await style(label)];
-  expect(wide.map((s) => s.size)).toEqual(['14px', '16px', '14px']);
+  const wide = [await style(second), await style(label)];
+  expect(wide.map((s) => s.size)).toEqual(['14px', '14px']);
+  expect((await style(eyebrow)).size).toBe('16px');
   await page.setViewportSize({ width: 839, height: 900 });
-  await expect.poll(async () => (await style(eyebrow)).size).toBe('14px');
-  const narrow = [await style(second), await style(eyebrow), await style(label)];
+  await expect(eyebrow).toHaveCount(0);
+  const narrow = [await style(second), await style(label)];
   // A row's second line is 14 px on a phone too (DESIGN 20.2).
-  expect(narrow.map((s) => s.size)).toEqual(['14px', '14px', '12px']);
+  expect(narrow.map((s) => s.size)).toEqual(['14px', '12px']);
   // Darker on the light theme's page: further from it, nearer onSurface.
   const lightness = (color: string) => {
     const [r, g, b] = color.match(/[\d.]+/g)!.map(Number);
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
   };
-  for (let i = 0; i < 3; i++) expect(lightness(wide[i]!.color)).toBeLessThan(lightness(narrow[i]!.color));
+  for (let i = 0; i < 2; i++) expect(lightness(wide[i]!.color)).toBeLessThan(lightness(narrow[i]!.color));
 });
 
 test('wide accessibility, sub-route URLs, Forward/Back, resize draft preservation and shortcuts opt-out', async ({

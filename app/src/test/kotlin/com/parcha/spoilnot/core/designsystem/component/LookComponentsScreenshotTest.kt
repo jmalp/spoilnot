@@ -168,7 +168,7 @@ class LookComponentsScreenshotTest(private val dark: Boolean, private val fontSc
             Modifier.fillMaxSize().background(SpoilNotSurfaces.current.page).padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeader(title = "Pantry", eyebrow = "5 items") {
+            ScreenHeader(title = "Pantry") {
                 IconButton(onClick = {}) { Icon(Icons.Rounded.AccountCircle, contentDescription = "Settings") }
             }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -6,18 +6,20 @@ files, and when a step is done.
 
 ## Start here
 
-The owner starts each batch in a new Claude Code session with one line:
+From R02 the batches come in ten groups ("Order" below). Each group is one new Claude Code session, started with one
+line:
 
 ```
-Read CLAUDE.md and docs/redesign/PLAN.md, then do batch R00.
+Read CLAUDE.md and docs/redesign/PLAN.md, then do group 1.
 ```
 
-Then R01, and so on. A batch's web half is its own session: `… then do the web half of batch R03.`
+A group starts when the one before it is merged.
 
 ## Rules for every batch
 
-1. **One batch, one branch, one pull request.** Android first; the web half is the next pull request. Batches marked
-   *together* change shared data and do both apps in one pull request.
+1. **One group, one branch, one pull request**, with both apps in it. Take its batches in order, and in each one do
+   Android first, then the web. Commit each batch's Android and web parts separately, so the pull request can be read
+   screen by screen.
 2. **Read only** CLAUDE.md, the batch's DESIGN 20 parts and pictures, and the files it lists. Paths are under
    `app/src/main/kotlin/com/parcha/spoilnot/` unless they start elsewhere.
 3. **Tests first, then code.** Business rules are pure Kotlin or TypeScript with a fixed clock.
@@ -27,8 +29,8 @@ Then R01, and so on. A batch's web half is its own session: `… then do the web
 5. **If the code contradicts this plan, stop and say so** before working around it. Record what was decided in
    DECISIONS.
 6. **Pictures show structure, sizes and colors.** Don't copy their names, food or stores into the app.
-7. **Strings:** new text goes in `strings.xml`. The web's strings are generated from it, so an Android pull request
-   must not delete a string that `web/src` still uses (search for its name first). The web half deletes it.
+7. **Strings:** new text goes in `strings.xml`. The web's strings are generated from it, so delete a string only when
+   `web/src` no longer uses it either (search for its name first).
 8. **Test tags** stay when the piece stays. When a piece goes away, delete its tests and its strings with it.
 9. **Docs in the same pull request**, as CLAUDE.md says: the DESIGN parts it affects, a row in DESIGN 17, DECISIONS,
    and QA, RUNBOOK, PRIVACY and SECURITY_REVIEW where named.
@@ -45,39 +47,37 @@ release from it. An urgent fix goes on a branch from tag `v1.6.2`.
 
 ## Checks
 
-A batch runs this list instead of all of CLAUDE.md's "Before finishing a task" (DECISIONS 2026-12-22). The commands are
+A group runs this list instead of all of CLAUDE.md's "Before finishing a task" (DECISIONS 2026-12-22). The commands are
 there; this says which ones, and when.
 
 | When | Run |
 | --- | --- |
-| Every Android half | The `./gradlew` line (format, lint, unit tests, builds) and `verifyRoborazziDevDebug`. Then the batch's device tests from the table below, once, at the end |
-| An Android half that changes strings or the theme | Also `npm run gen:check` and `npm run check` in `web/`. CI runs the browser tests; the web half compares the web screenshots |
-| Every web half | While working, only the browser tests of its screens (`npx playwright test e2e/pantry`). At the end, once: `gen:check`, `check`, all of `e2e`, then `e2e:preview` |
-| Checkpoints: the Android half of R02, R05, R11, R12, R13 and R14, and R16 | All device tests (`connectedDevDebugAndroidTest` with no filter), once, at the end, in place of the batch's own |
+| While working | Only the tests of the screens you are changing, for example `./gradlew testDevDebugUnitTest --tests '*Pantry*'` and `npx playwright test e2e/pantry` |
+| At the end, once: Android | The `./gradlew` line (format, lint, unit tests, builds) and `verifyRoborazziDevDebug` |
+| At the end, once: web | `gen:check`, `check`, all of `e2e`, then `e2e:preview` |
+| At the end, once: device tests | The group's, from the table below |
 | `firebase/` changed | The rules tests |
 | The reminder job, recipe import, listeners or fonts changed | What CLAUDE.md lists for them |
 
-Device tests of the batches that aren't checkpoints:
-
-| Batch | Packages, after `com.parcha.spoilnot.` |
+| Group | Device tests: packages after `com.parcha.spoilnot.` |
 | --- | --- |
-| R03 | `a11y`, `core.navigation` |
-| R04 | `a11y`, `feature.pantry` |
-| R06 | `a11y`, `feature.plan` |
-| R07, R08 | `a11y`, `feature.recipes` |
-| R09 | `a11y`, `feature.grocery` |
-| R10 | `a11y`, `feature.settings`, `feature.household`, `feature.notifications`, `feature.insights` |
+| 2 | `a11y`, `core.navigation`, `feature.pantry` |
+| 4 | `a11y`, `feature.recipes` |
+| 5 | `a11y`, `feature.grocery`, `feature.settings`, `feature.household`, `feature.notifications`, `feature.insights` |
+| 1, 3, 6, 7, 8 | All of them: `connectedDevDebugAndroidTest` with no filter |
+| 9 | None |
+| 10 | All of them, and the rest of CLAUDE.md's list |
 
-Pass them in one run, with full names and commas:
+Pass packages in one run, with full names and commas:
 
 ```bash
 ./gradlew connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.parcha.spoilnot.a11y,com.parcha.spoilnot.feature.pantry
 ```
 
-- A batch that also changes another feature's screen adds that feature's package. One that changes a `data/` folder,
-  `core/firebase` or `core/navigation` runs all device tests, checkpoint or not.
-- A failing test is fixed in the batch that broke it, never left for the next checkpoint.
-- The owner merges only when CI is green, because CI has the only browser run of an Android half.
+- **After a late fix, rerun only the tests of what it touched.** CI runs the unit and browser tests again on every push.
+- A group that also changes another feature's screen adds that feature's package. One that changes a `data/` folder,
+  `core/firebase` or `core/navigation` runs all device tests.
+- A failing test is fixed in the group that broke it.
 - One session at a time uses the emulators (ports 8080, 9099 and 5173, and the Android emulator).
 
 ## Decisions
@@ -104,25 +104,25 @@ Still open, with a default, so nothing waits for an answer:
 
 ## Order
 
-| # | Batch | Size | Web half | Ships in |
+| Group | # | Batch | Size | Ships in |
 | --- | --- | --- | --- | --- |
-| R00 | Preflight: section 20, decisions, versions, baseline | S | – | – |
-| R01 | Type, shapes, shared pieces | L | Next PR | Release 1 |
-| R02 | Navigation bar, tab headers, floating buttons; no bottom card | L | Next PR | Release 1 |
-| R03 | Home | M | Next PR | Release 1 |
-| R04 | Pantry list, filters, selection, menus | M | Next PR | Release 1 |
-| R05 | Add item, Edit item, Mark opened; notes leave both apps | M | Together | Release 1 |
-| R06 | Plan | M | Next PR | Release 1 |
-| R07 | Recipes, a recipe, its sheets, edit and import | L | Next PR | Release 1 |
-| R08 | Cook mode | S | Next PR | Release 1 |
-| R09 | Shop and its sheets | M | Next PR | Release 1 |
-| R10 | Your kitchen, Settings, Household, Notifications, About | M | Next PR | Release 1 |
-| R11 | Welcome, sign-in, gate, tour, update; **release 1** | M | Next PR | Release 1 |
-| R12 | Store names and "who is at a store" in the data | M | Together | Rules first, then release 2 |
-| R13 | Store mode by location | L | Next PR | Release 2 |
-| R14 | Who is shopping, on Home and Shop; **release 2** | M | Next PR | Release 2 |
-| R15 | Delete the saved pantry notes | S | – | Owner runs it |
-| R16 | Speed, accessibility, docs clean-up | M | Same | Release 3 |
+| – | R00 | Preflight: section 20, decisions, versions, baseline | S | Done |
+| – | R01 | Type, shapes, shared pieces | L | Release 1; Android and web in two pull requests |
+| 1 | R02 | Navigation bar, tab headers, floating buttons; no bottom card | L | Release 1 |
+| 2 | R03 | Home | M | Release 1 |
+| 2 | R04 | Pantry list, filters, selection, menus | M | Release 1 |
+| 3 | R05 | Add item, Edit item, Mark opened; notes leave both apps | M | Release 1 |
+| 3 | R06 | Plan | M | Release 1 |
+| 4 | R07 | Recipes, a recipe, its sheets, edit and import | L | Release 1 |
+| 4 | R08 | Cook mode | S | Release 1 |
+| 5 | R09 | Shop and its sheets | M | Release 1 |
+| 5 | R10 | Your kitchen, Settings, Household, Notifications, About | M | Release 1 |
+| 6 | R11 | Welcome, sign-in, gate, tour, update; **release 1** | M | Release 1 |
+| 7 | R12 | Store names and "who is at a store" in the data | M | Rules first, then release 2 |
+| 8 | R13 | Store mode by location | L | Release 2 |
+| 8 | R14 | Who is shopping, on Home and Shop; **release 2** | M | Release 2 |
+| 9 | R15 | Delete the saved pantry notes | S | Owner runs it |
+| 10 | R16 | Speed, accessibility, docs clean-up | M | Release 3 |
 
 ---
 
@@ -302,7 +302,7 @@ choice is spoken. `PantryComponentsTest`, `PantryTabScreenshotTest`, `PantryScre
 
 ---
 
-## R05 Add item, Edit item, Mark opened *(together)*
+## R05 Add item, Edit item, Mark opened
 
 **Read.** 20.10. Pictures: [addItem], [addItem-keep-in-stock], [editItem], [datePick], [opened], [addItem-dark].
 
@@ -495,7 +495,7 @@ iPhone, then `./scripts/release-beta.sh --name 1.7.0 "…"` and `./scripts/deplo
 
 ---
 
-## R12 Store names and "who is at a store" in the data *(together)*
+## R12 Store names and "who is at a store" in the data
 
 **Goal.** Both apps can store a store's name and a member's store. Nothing shows it yet except the store sheet.
 
@@ -730,6 +730,7 @@ until its next full sync, up to 6 days; nothing shows them.
    startup or scrolling is slower than its budget, find out why before anything else.
 2. Go through all screens at 1.5× and 2× text, with Remove animations on, with TalkBack and with a keyboard. On the
    web, 200% text and VoiceOver. The prototype was not checked at 200%, so expect to decide a few layouts here.
+   The web's small buttons outside dialogs and snackbars are still 40 px tall (R01, #225): decide their size here.
 3. All seven color themes, light and dark: Home, Shop in store mode, Add item.
 4. Remove what nothing uses: strings, icons, test tags, `LeafShape` if no caller is left, old screenshots.
 5. DESIGN 19: fold what section 20 replaced into one short history paragraph. QA: one pass over every flow so none

@@ -3,10 +3,13 @@ package com.parcha.spoilnot.core.navigation
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -17,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.parcha.spoilnot.EmulatorSupport
 import com.parcha.spoilnot.HiltTestActivity
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.closeKeyboard
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
 import com.parcha.spoilnot.feature.auth.domain.AuthUser
 import com.parcha.spoilnot.feature.household.domain.Role
@@ -45,7 +49,9 @@ class AppShellTest {
     private fun str(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     // A tab label also appears as the screen title, so match the selectable bar item.
-    private fun tab(id: Int) = compose.onNode(hasText(str(id)) and isSelectable())
+    private fun tabMatcher(id: Int) = hasText(str(id)) and isSelectable()
+
+    private fun tab(id: Int) = compose.onNode(tabMatcher(id))
 
     /**
      * The shell in a wide window, a tablet in landscape, with the navigation rail beside every screen. A phone shows its
@@ -62,7 +68,6 @@ class AppShellTest {
     fun showsFiveTabsAndStartsOnHome() {
         compose.setContent { SpoilNotTheme { AppShell(session) } }
 
-        // A phone's bar calls Groceries "Shop" (since 2026-12-21); the rail keeps "Groceries".
         listOf(
             R.string.tab_home,
             R.string.tab_pantry,
@@ -89,6 +94,31 @@ class AppShellTest {
         ).forEach { (label, screen) ->
             tab(label).performClick()
             compose.onNodeWithTag(screen).assertIsDisplayed()
+            // Every tab says its name at the top, as a heading (DESIGN 20.6).
+            compose.onNode(hasText(str(label)) and isHeading()).assertIsDisplayed()
+        }
+    }
+
+    /** Home's floating button: each choice lands where it can be added (DESIGN 20.8). */
+    @Test
+    fun homesAddMenuGoesWhereItSays() {
+        compose.setContent { SpoilNotTheme { AppShell(session) } }
+        fun choose(tag: String, screen: String) {
+            tab(R.string.tab_home).performClick()
+            compose.onNodeWithTag("fab_home_add").performClick()
+            compose.onNodeWithTag(tag).performClick()
+            compose.onNodeWithTag(screen).assertIsDisplayed()
+        }
+
+        choose("home_add_grocery_item", "screen_groceries")
+        compose.onNodeWithTag("grocery_quick_add").assertIsFocused()
+        // The keyboard covers the tab bar, and Home's menu would still be moving with it.
+        compose.closeKeyboard(tabMatcher(R.string.tab_home))
+        choose("home_add_recipe", "screen_recipes")
+        choose("home_add_meal", "screen_plan")
+        choose("home_add_pantry_item", "screen_pantry")
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("sheet_add_item").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -102,7 +132,7 @@ class AppShellTest {
         compose.onNodeWithTag("add_recipe_manual").performClick()
         compose.onNodeWithTag("screen_recipe_edit").assertIsDisplayed()
 
-        tab(R.string.tab_groceries).performClick()
+        tab(R.string.tab_shop).performClick()
         compose.onNodeWithTag("screen_groceries").assertIsDisplayed()
 
         tab(R.string.tab_recipes).performClick()
@@ -120,7 +150,7 @@ class AppShellTest {
         compose.onNodeWithContentDescription(str(R.string.open_settings)).performClick()
         compose.onNodeWithTag("screen_settings").assertIsDisplayed()
 
-        tab(R.string.tab_groceries).performClick()
+        tab(R.string.tab_shop).performClick()
         tab(R.string.tab_pantry).performClick()
         compose.onNodeWithTag("screen_pantry").assertIsDisplayed()
         compose.onNodeWithTag("screen_settings").assertDoesNotExist()

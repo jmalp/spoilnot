@@ -26,6 +26,7 @@ import { addDays, plusMonths, yearMonthOf, type LocalDate } from '../../domain/t
 import {
   Button,
   Checkbox,
+  FabMenu,
   HighlightCard,
   Icon,
   IconButton,
@@ -44,7 +45,6 @@ import { chipText, formatQuantity, locationLabel, statusIcon, statusText, tone }
 import { Badge, ThrowAwayDialog } from '../pantry/PantryRow';
 import { InstallCard } from '../install/InstallHelp';
 import { LoadError, OfflineBanner, TabScaffold, userInitials } from '../Scaffold';
-import { useBottomCard } from '../BottomCard';
 import { openCommandPalette } from '../CommandPalette';
 import { useWide } from '../wide';
 import { activityText, homeDate, relativeTime } from './labels';
@@ -59,7 +59,13 @@ const CARD_ROWS = 4;
 export type HomeNavigation = {
   openSettings: () => void;
   openPantry: (filter: PantryFilter, batchId?: string) => void;
-  openPantryAdd?: () => void;
+  openPantryAdd: () => void;
+  /** Shop with the cursor in Add an item. */
+  addGroceryItem: () => void;
+  /** Plan with Add meal open for today's dinner. */
+  addMeal: () => void;
+  /** Recipes with the ways to add one open. */
+  addRecipe: () => void;
   openInsights: () => void;
   openGroceries: () => void;
   openRecipe: (id: string) => void;
@@ -112,18 +118,8 @@ export function HomeScreen({
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const [planningRecipe, setPlanningRecipe] = useState<Recipe | null>(null);
   const [throwing, setThrowing] = useState<StockBatch | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
   const [bellPreviewOpen, setBellPreviewOpen] = useState(false);
-  useBottomCard('home', {
-    query: searchQuery,
-    onQueryChange: setSearchQuery,
-    placeholder: str('home_search_compact'),
-    clearLabel: str('action_clear_search'),
-    actionLabel: str('action_add_item'),
-    onActionClick: () => (navigation.openPantryAdd ? navigation.openPantryAdd() : navigation.openPantry('all')),
-    fieldTestId: 'home_search',
-    actionTestId: 'home_quick_add',
-  });
+  const [addOpen, setAddOpen] = useState(false);
   // "Couldn't load. Retry" (DESIGN 6.7): Home's listeners listen again instead of spinning (after v1, WEB-10).
   const { load, failed: loadFailed } = useLoadRetry();
   const data = useObservable<PantryData | null>(
@@ -230,30 +226,6 @@ export function HomeScreen({
       (e: unknown) => snackbars.show(str(messageId(e))),
     );
   };
-  const searchMatches = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    const results: { id: string; title: string; kind: 'pantry' | 'recipe' | 'grocery' }[] = [];
-    for (const b of data?.batches ?? []) {
-      if (b.quantity > 0 && b.productName.toLowerCase().includes(q)) {
-        results.push({ id: b.id, title: b.productName, kind: 'pantry' });
-        if (results.filter((r) => r.kind === 'pantry').length >= 4) break;
-      }
-    }
-    for (const r of box?.recipes ?? []) {
-      if (r.content.title.toLowerCase().includes(q)) {
-        results.push({ id: r.id, title: r.content.title, kind: 'recipe' });
-        if (results.filter((x) => x.kind === 'recipe').length >= 4) break;
-      }
-    }
-    for (const g of groceryItems) {
-      if (!g.checked && g.name.toLowerCase().includes(q)) {
-        results.push({ id: g.id, title: g.name, kind: 'grocery' });
-        if (results.filter((x) => x.kind === 'grocery').length >= 4) break;
-      }
-    }
-    return results;
-  }, [searchQuery, data, box, groceryItems]);
   const usedUpBatch = (batch: StockBatch) => {
     void pantryService.usedUp(hid, actor, batch).then(
       (undo) => {
@@ -308,6 +280,42 @@ export function HomeScreen({
       joinRequests={joinRequests}
       testId="screen_home"
       wide
+      fab={
+        wide ? undefined : (
+          <FabMenu
+            open={addOpen}
+            onOpenChange={setAddOpen}
+            label={str('home_add')}
+            testId="fab_home_add"
+            actions={[
+              {
+                label: str('home_add_pantry_item'),
+                icon: 'outlined/kitchen',
+                testId: 'home_add_pantry_item',
+                onClick: navigation.openPantryAdd,
+              },
+              {
+                label: str('home_add_grocery_item'),
+                icon: 'outlined/shopping_cart',
+                testId: 'home_add_grocery_item',
+                onClick: navigation.addGroceryItem,
+              },
+              {
+                label: str('home_add_meal'),
+                icon: 'outlined/calendar_month',
+                testId: 'home_add_meal',
+                onClick: navigation.addMeal,
+              },
+              {
+                label: str('home_add_recipe'),
+                icon: 'outlined/menu_book',
+                testId: 'home_add_recipe',
+                onClick: navigation.addRecipe,
+              },
+            ]}
+          />
+        )
+      }
       actions={
         wide ? (
           <div className="sn-home-header-actions">
@@ -372,23 +380,6 @@ export function HomeScreen({
       <div className={`sn-home ${wide ? 'sn-home--wide' : ''}`}>
         <InstallCard />
         {joinRequests > 0 && <JoinRequestsCard count={joinRequests} onReview={navigation.reviewJoinRequests} />}
-        {searchQuery.trim() !== '' && (
-          <HomeSearchResultsCard
-            matches={searchMatches}
-            onOpenPantryItem={(id) => {
-              setSearchQuery('');
-              navigation.openPantry('all', id);
-            }}
-            onOpenRecipe={(id) => {
-              setSearchQuery('');
-              navigation.openRecipe(id);
-            }}
-            onOpenGroceries={() => {
-              setSearchQuery('');
-              navigation.openGroceries();
-            }}
-          />
-        )}
         {summary === null ? (
           !loadFailed &&
           (wide ? (
@@ -681,59 +672,6 @@ function HomeCards({
       {groceries}
       {activity}
     </>
-  );
-}
-
-function HomeSearchResultsCard({
-  matches,
-  onOpenPantryItem,
-  onOpenRecipe,
-  onOpenGroceries,
-}: {
-  matches: { id: string; title: string; kind: 'pantry' | 'recipe' | 'grocery' }[];
-  onOpenPantryItem: (id: string) => void;
-  onOpenRecipe: (id: string) => void;
-  onOpenGroceries: () => void;
-}) {
-  return (
-    <HomePlainCard
-      title={str('home_search_placeholder')}
-      icon="round/search"
-      testId="card_home_search_results"
-      calm={matches.length === 0 ? str('home_search_no_matches') : undefined}
-    >
-      <ListGroup nested>
-        {matches.map((m) => (
-          <button
-            key={`${m.kind}_${m.id}`}
-            type="button"
-            className="sn-segment sn-home-row sn-home-row--nested sn-home-row--button m3-state"
-            onClick={() => {
-              if (m.kind === 'pantry') onOpenPantryItem(m.id);
-              else if (m.kind === 'recipe') onOpenRecipe(m.id);
-              else onOpenGroceries();
-            }}
-          >
-            <Icon
-              name={
-                m.kind === 'pantry'
-                  ? 'round/kitchen'
-                  : m.kind === 'recipe'
-                    ? 'round/restaurant_menu'
-                    : 'round/shopping_cart'
-              }
-            />
-            <span className="sn-home-row__text">
-              <span className="t-row-title sn-home-row__name">{m.title}</span>
-              <span className="t-row-supporting c-on-surface-variant">
-                {str(m.kind === 'pantry' ? 'tab_pantry' : m.kind === 'recipe' ? 'tab_recipes' : 'tab_groceries')}
-              </span>
-            </span>
-            <Icon name="round/chevron_right" />
-          </button>
-        ))}
-      </ListGroup>
-    </HomePlainCard>
   );
 }
 

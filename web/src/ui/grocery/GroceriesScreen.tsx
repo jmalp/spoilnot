@@ -27,6 +27,7 @@ import type { Undo } from '../../domain/write';
 import {
   Button,
   Dialog,
+  Fab,
   Icon,
   Menu,
   MenuDivider,
@@ -35,11 +36,11 @@ import {
   Progress,
   SpoilNotFilterChip,
   TextField,
+  VoiceButton,
   WavyProgress,
   useSnackbars,
 } from '../kit';
 import { amountText, categoryLabel, unitLabel } from '../pantry/labels';
-import { useBottomCard } from '../BottomCard';
 import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../Scaffold';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
@@ -67,6 +68,8 @@ export function GroceriesScreen({
   onSelectList,
   onOpenPantry,
   deepLink = null,
+  startAdding = false,
+  onStartedAdding,
   onDeepLinkConsumed,
 }: {
   onOpenSettings: () => void;
@@ -75,6 +78,9 @@ export function GroceriesScreen({
   listId: string | null;
   onSelectList: (id: string | null) => void;
   onOpenPantry?: () => void;
+  /** Opens with the cursor in Add an item (Home's floating button). */
+  startAdding?: boolean;
+  onStartedAdding?: () => void;
   deepLink?: { inStore?: boolean; openCheckout?: boolean; quickAddItems?: string[] } | null;
   onDeepLinkConsumed?: () => void;
 }) {
@@ -143,6 +149,9 @@ export function GroceriesScreen({
   const [text, setText] = useState('');
   const [cartOpen, setCartOpen] = useState(true);
   const [inStoreMode, setInStoreMode] = useState(false);
+  useEffect(() => {
+    if (startAdding) onStartedAdding?.();
+  }, [startAdding, onStartedAdding]);
   const [autoTriggeredStore, setAutoTriggeredStore] = useState<string | null>(null);
   const [exitPromptStore, setExitPromptStore] = useState<string | null>(null);
   const [editingStore, setEditingStore] = useState(false);
@@ -447,47 +456,6 @@ export function GroceriesScreen({
       setExitPromptStore(null);
     }
   };
-  const usingBottomCard = useBottomCard('groceries', {
-    query: text,
-    onQueryChange: setText,
-    placeholder: list ? str('grocery_quick_add_store', list.name) : str('grocery_quick_add'),
-    clearLabel: str('action_clear_search'),
-    actionLabel: str('grocery_add_to_list'),
-    onActionClick: () => quickAdd(text),
-    onSubmit: () => quickAdd(text),
-    isQuickAdd: true,
-    actionEnabled: text.trim() !== '',
-    fieldTestId: 'grocery_quick_add',
-    suggestions,
-    onSuggestionClick: (name) => quickAdd(name),
-    hidden: inStoreMode,
-    replaceDock:
-      inStoreMode && list ? (
-        <>
-          <div className="sn-floating-pill-bar sn-floating-pill-bar--surface">
-            <Button
-              icon="round/inventory_2"
-              disabled={checkedCount === 0}
-              data-testid="fab_add_to_pantry"
-              onClick={() => setShopping(AddToPantryDrafts.open(list.id))}
-            >
-              {str('grocery_in_store_checkout', checkedCount)}
-            </Button>
-            <Button variant="tonal" onClick={toggleInStore} data-testid="grocery_in_store_leave_dock">
-              {str('grocery_in_store_leave')}
-            </Button>
-          </div>
-          <button
-            type="button"
-            className="sn-instore-fab m3-state"
-            aria-label={str('grocery_add_to_list')}
-            onClick={toggleInStore}
-          >
-            <Icon name="round/add" />
-          </button>
-        </>
-      ) : undefined,
-  });
   // In a wide window In cart stays pinned in a right-hand pane beside the 2-column aisles (with wavy progress & Unpack).
   const wide = useWide();
   const clearChecked = () =>
@@ -562,36 +530,29 @@ export function GroceriesScreen({
         )}
       </div>
     ) : undefined;
+  const toBuy =
+    items !== null
+      ? plural('grocery_eyebrow_to_buy', shown.length - checkedCount, shown.length - checkedCount)
+      : undefined;
+  const listMenu = (
+    <ListMenu
+      lists={lists ?? []}
+      current={list}
+      activeUncheckedCount={items !== null ? shown.length - checkedCount : null}
+      onSelect={(l) => onSelectList(l.id)}
+      onDialog={setDialog}
+      onStoreLocation={list ? () => setEditingStore(true) : undefined}
+      onResetAisles={
+        list && list.aisleOrder.length > 0
+          ? () => actUndo(() => groceryService.resetAisleOrder(hid, actor, list), str('grocery_aisles_reset'))
+          : undefined
+      }
+    />
+  );
   return (
     <TabScaffold
-      title={
-        <ListMenu
-          lists={lists ?? []}
-          current={list}
-          activeUncheckedCount={items !== null ? shown.length - checkedCount : null}
-          onSelect={(l) => onSelectList(l.id)}
-          onDialog={setDialog}
-          onStoreLocation={list ? () => setEditingStore(true) : undefined}
-          onResetAisles={
-            list && list.aisleOrder.length > 0
-              ? () => actUndo(() => groceryService.resetAisleOrder(hid, actor, list), str('grocery_aisles_reset'))
-              : undefined
-          }
-        />
-      }
-      // What is left to buy (spoilnot-tactile-mobile): pin + "N left · StoreName" on mobile.
-      eyebrow={
-        items !== null ? (
-          !wide && list ? (
-            <span className="sn-grocery-eyebrow">
-              <Icon name="round/location_on" size={13} />
-              <span>{str('grocery_eyebrow_left_store', shown.length - checkedCount, list.name)}</span>
-            </span>
-          ) : (
-            plural('grocery_eyebrow_to_buy', shown.length - checkedCount, shown.length - checkedCount)
-          )
-        ) : undefined
-      }
+      title={wide ? listMenu : str('tab_shop')}
+      eyebrow={toBuy}
       actions={
         list && (
           <>
@@ -624,17 +585,40 @@ export function GroceriesScreen({
       wide
       aside={cartAside}
       bottomBar={
-        !wide && !inStoreMode && checkedCount > 0 ? (
-          <div className="sn-grocery-cart-bar">
+        !wide && inStoreMode && list ? (
+          <div className="sn-instore-bar">
+            <div className="sn-floating-pill-bar sn-floating-pill-bar--surface">
+              <Button
+                icon="round/inventory_2"
+                disabled={checkedCount === 0}
+                data-testid="fab_add_to_pantry"
+                onClick={() => setShopping(AddToPantryDrafts.open(list.id))}
+              >
+                {str('grocery_in_store_checkout', checkedCount)}
+              </Button>
+              <Button variant="tonal" onClick={toggleInStore} data-testid="grocery_in_store_leave_dock">
+                {str('grocery_in_store_leave')}
+              </Button>
+            </div>
             <button
               type="button"
-              className="sn-grocery-unpack-pill m3-state t-button-medium"
-              data-testid="fab_add_to_pantry"
-              onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
+              className="sn-instore-fab m3-state"
+              aria-label={str('grocery_add_to_list')}
+              onClick={toggleInStore}
             >
-              {str('grocery_unpack_smart', checkedCount)}
+              <Icon name="round/add" />
             </button>
           </div>
+        ) : undefined
+      }
+      fab={
+        !wide && !inStoreMode && list && checkedCount > 0 ? (
+          <Fab
+            icon="round/inventory_2"
+            label={plural('grocery_add_to_pantry', checkedCount, checkedCount)}
+            data-testid="fab_add_to_pantry"
+            onClick={() => setShopping(AddToPantryDrafts.open(list.id))}
+          />
         ) : undefined
       }
     >
@@ -689,6 +673,16 @@ export function GroceriesScreen({
           </Button>
         </div>
       )}
+      {!wide && (
+        <div className="sn-grocery-list-line">
+          {listMenu}
+          {toBuy && (
+            <span className="t-row-supporting c-on-surface-variant" data-testid="grocery_to_buy">
+              {toBuy}
+            </span>
+          )}
+        </div>
+      )}
       <div className="sn-grocery-toolbar">
         {lists && lists.length > 1 && (
           <div className="sn-filter-row sn-filter-row--look sn-grocery-toolbar__chips" data-testid="grocery_list_chips">
@@ -703,8 +697,14 @@ export function GroceriesScreen({
             ))}
           </div>
         )}
-        {!usingBottomCard && (
-          <QuickAddField text={text} onText={setText} suggestions={suggestions} onAdd={(value) => quickAdd(value)} />
+        {(wide || !inStoreMode) && (
+          <QuickAddField
+            text={text}
+            onText={setText}
+            suggestions={suggestions}
+            onAdd={(value) => quickAdd(value)}
+            startAdding={startAdding}
+          />
         )}
       </div>
       {!inStoreMode && list?.storeLocation && (
@@ -1105,11 +1105,14 @@ function QuickAddField({
   onText,
   suggestions,
   onAdd,
+  startAdding,
 }: {
   text: string;
   onText: (t: string) => void;
   suggestions: string[];
   onAdd: (value: string) => void;
+  /** Puts the cursor in the field when the tab opens. */
+  startAdding: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const wide = useWide();
@@ -1121,6 +1124,8 @@ function QuickAddField({
     <div className="sn-quick-add sn-anchor">
       <PillField
         placeholder={str('grocery_quick_add')}
+        leadingIcon={wide ? undefined : 'round/add'}
+        autoFocus={startAdding}
         value={text}
         onValueChange={(v) => {
           onText(v);
@@ -1140,16 +1145,20 @@ function QuickAddField({
           }
         }}
         trailing={
-          <button
-            type="button"
-            className="sn-pill-add m3-state"
-            aria-label={str('grocery_add_to_list')}
-            title={str('grocery_add_to_list')}
-            disabled={text.trim() === ''}
-            onClick={() => add(text)}
-          >
-            <Icon name="round/add" />
-          </button>
+          !wide && text === '' ? (
+            <VoiceButton onText={onText} />
+          ) : (
+            <button
+              type="button"
+              className="sn-pill-add m3-state"
+              aria-label={str('grocery_add_to_list')}
+              title={str('grocery_add_to_list')}
+              disabled={text.trim() === ''}
+              onClick={() => add(text)}
+            >
+              <Icon name="round/add" />
+            </button>
+          )
         }
       />
       <Menu

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
@@ -37,6 +38,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +63,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
+import com.parcha.spoilnot.core.designsystem.component.FabMenu
+import com.parcha.spoilnot.core.designsystem.component.FabMenuAction
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
@@ -87,9 +91,6 @@ import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
-import com.parcha.spoilnot.core.navigation.BottomCardConfig
-import com.parcha.spoilnot.core.navigation.TopLevelDestination
-import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeFilter
@@ -111,21 +112,32 @@ class RecipesNavigation(
 fun RecipesScreen(
     navigation: RecipesNavigation,
     modifier: Modifier = Modifier,
+    startAdding: Boolean = false,
+    onStartedAdding: () -> Unit = {},
     viewModel: RecipesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var choosing by rememberSaveable { mutableStateOf(false) }
+    var addMenuOpen by remember { mutableStateOf(false) }
     var pasting by rememberSaveable { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
+    // Recipe in Home's add menu lands on the ways to add one; an empty box shows them on the page (DESIGN 20.8).
+    LaunchedEffect(startAdding) {
+        if (startAdding) {
+            addMenuOpen = true
+            onStartedAdding()
+        }
+    }
 
     RecipesTab(
         state = state,
         snackbar = snackbar,
         navigation = navigation,
         gridState = gridState,
+        addMenuOpen = addMenuOpen,
+        onAddMenuOpenChange = { addMenuOpen = it },
         modifier = modifier,
         handlers = RecipesHandlers(
             onSort = viewModel::setSort,
@@ -133,28 +145,10 @@ fun RecipesScreen(
             onSearch = viewModel::setSearch,
             onFilter = viewModel::setFilter,
             onToggleFavorite = viewModel::toggleFavorite,
-            onAdd = { choosing = true },
             onPaste = { pasting = true },
         ),
     )
 
-    if (choosing) {
-        AddRecipeSheet(
-            onPaste = {
-                choosing = false
-                pasting = true
-            },
-            onBrowse = {
-                choosing = false
-                navigation.openBrowser()
-            },
-            onManual = {
-                choosing = false
-                navigation.createManually()
-            },
-            onDismiss = { choosing = false },
-        )
-    }
     if (pasting) {
         PasteLinkDialog(
             onImport = {
@@ -173,13 +167,12 @@ internal class RecipesHandlers(
     val onSearch: (String) -> Unit,
     val onFilter: (RecipeFilter) -> Unit,
     val onToggleFavorite: (Recipe) -> Unit,
-    val onAdd: () -> Unit,
     val onPaste: () -> Unit,
 )
 
 /**
- * The Recipes tab (DESIGN 5.5, 19.7, 19.12): how many recipes above the title, the round search field and the chips,
- * and the recipes as cards in a grid, or the three ways to add one when the box is empty.
+ * The Recipes tab (DESIGN 5.5, 20.12): the round search field and the chips, the recipes as cards in a grid, and the
+ * floating button with the three ways to add one, which an empty box shows on the page.
  */
 @Composable
 internal fun RecipesTab(
@@ -189,36 +182,19 @@ internal fun RecipesTab(
     handlers: RecipesHandlers,
     modifier: Modifier = Modifier,
     gridState: LazyGridState = rememberLazyGridState(),
+    addMenuOpen: Boolean = false,
+    onAddMenuOpenChange: (Boolean) -> Unit = {},
 ) {
     val searchFocus = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
-    val usingBottomCard = rememberUsingBottomCard(
-        tab = TopLevelDestination.Recipes,
-        config = BottomCardConfig(
-            query = state.query.search,
-            onQueryChange = handlers.onSearch,
-            placeholder = stringResource(R.string.recipe_search_compact),
-            clearLabel = stringResource(R.string.action_clear_search),
-            actionLabel = stringResource(R.string.recipe_add),
-            onActionClick = handlers.onAdd,
-            fieldTestTag = "recipe_search",
-            actionTestTag = "fab_add_recipe",
-            actionCoachMark = TourTarget.AddRecipe.key,
-            focusRequester = searchFocus,
-            onFocusChange = { searchFocused = it },
-            hidden = state.boxEmpty,
-        ),
-    )
     val expanded = LocalIsExpanded.current
     val eyebrow = if (state.loading || state.boxEmpty) {
         null
     } else {
-        val countText = pluralStringResource(R.plurals.recipe_eyebrow_count, state.total, state.total)
-        if (expanded) countText else stringResource(R.string.recipe_eyebrow_saved_import, countText)
+        pluralStringResource(R.plurals.recipe_eyebrow_count, state.total, state.total)
     }
     TabScaffold(
         title = stringResource(R.string.tab_recipes),
-        // How many recipes the box holds (DESIGN 19.7).
         eyebrow = eyebrow,
         onOpenSettings = navigation.openSettings,
         modifier = modifier
@@ -226,15 +202,10 @@ internal fun RecipesTab(
             .testTag("screen_recipes"),
         actions = { if (!state.boxEmpty) SortMenu(state.query.sort, handlers.onSort) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (!state.boxEmpty && !usingBottomCard) {
-                SpoilNotFab(
-                    text = stringResource(R.string.recipe_add),
-                    icon = Icons.Rounded.Add,
-                    onClick = handlers.onAdd,
-                    modifier = Modifier.testTag("fab_add_recipe").coachMark(TourTarget.AddRecipe.key),
-                )
-            }
+        fabMenu = if (state.boxEmpty) {
+            null
+        } else {
+            { AddRecipeMenu(addMenuOpen, onAddMenuOpenChange, handlers.onPaste, navigation) }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -272,19 +243,20 @@ internal fun RecipesTab(
 
                 else -> {
                     // The page's round search field and the chips on the page (DESIGN 19.10), as on Pantry.
-                    if (!usingBottomCard) {
-                        SearchField(
-                            value = state.query.search,
-                            onValueChange = handlers.onSearch,
-                            placeholder = stringResource(R.string.recipe_search),
-                            clearLabel = stringResource(R.string.action_clear_search),
-                            modifier = Modifier
-                                .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                                .focusRequester(searchFocus)
-                                .onFocusChanged { searchFocused = it.hasFocus }
-                                .testTag("recipe_search"),
-                        )
-                    }
+                    SearchField(
+                        value = state.query.search,
+                        onValueChange = handlers.onSearch,
+                        placeholder = stringResource(
+                            if (expanded) R.string.recipe_search else R.string.recipe_search_compact,
+                        ),
+                        clearLabel = stringResource(R.string.action_clear_search),
+                        voice = true,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .focusRequester(searchFocus)
+                            .onFocusChanged { searchFocused = it.hasFocus }
+                            .testTag("recipe_search"),
+                    )
                     FilterRow(state.query.filter, state.tags, handlers.onFilter)
                     if (state.recipes.isEmpty()) {
                         Text(
@@ -325,63 +297,36 @@ internal fun RecipesTab(
     }
 }
 
-/** The floating button's three ways to add a recipe (DESIGN 5.5, 19.11): a group of rows on the field color. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The floating button's three ways to add a recipe (DESIGN 5.5, 20.12). */
 @Composable
-private fun AddRecipeSheet(onPaste: () -> Unit, onBrowse: () -> Unit, onManual: () -> Unit, onDismiss: () -> Unit) {
-    SpoilNotSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.padding(start = SheetMargin, end = SheetMargin, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            SheetTitle(stringResource(R.string.recipe_add))
-            Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
-                val ways = listOf(
-                    AddWay(
-                        Icons.Rounded.Link,
-                        R.string.recipe_add_paste,
-                        R.string.recipe_add_paste_hint,
-                        "add_recipe_paste",
-                        onPaste,
-                    ),
-                    AddWay(
-                        Icons.Rounded.Language,
-                        R.string.recipe_add_browse,
-                        R.string.recipe_add_browse_hint,
-                        "add_recipe_browse",
-                        onBrowse,
-                    ),
-                    AddWay(Icons.Rounded.EditNote, R.string.recipe_add_manual, null, "add_recipe_manual", onManual),
-                )
-                ways.forEachIndexed { index, way ->
-                    ListSegment(
-                        position = segmentPosition(index, ways.size),
-                        onClick = way.onClick,
-                        color = SpoilNotSurfaces.current.field,
-                        minHeight = if (way.hint == null) ListSegmentMinHeightOneLine else ListSegmentMinHeight,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        modifier = Modifier.testTag(way.tag),
-                    ) {
-                        Icon(way.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(way.title), style = SpoilNotText.RowTitle)
-                            way.hint?.let {
-                                Text(
-                                    stringResource(it),
-                                    style = SpoilNotText.RowSupporting,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+private fun AddRecipeMenu(
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    onPaste: () -> Unit,
+    navigation: RecipesNavigation,
+) {
+    FabMenu(
+        open = open,
+        onOpenChange = onOpenChange,
+        name = stringResource(R.string.recipe_add),
+        actions = listOf(
+            FabMenuAction(stringResource(R.string.recipe_add_paste), Icons.Rounded.Link, "add_recipe_paste", onPaste),
+            FabMenuAction(
+                stringResource(R.string.recipe_add_browse),
+                Icons.Rounded.Language,
+                "add_recipe_browse",
+                navigation.openBrowser,
+            ),
+            FabMenuAction(
+                stringResource(R.string.recipe_add_manual),
+                Icons.Rounded.Edit,
+                "add_recipe_manual",
+                navigation.createManually,
+            ),
+        ),
+        modifier = Modifier.testTag("fab_add_recipe").coachMark(TourTarget.AddRecipe.key),
+    )
 }
-
-/** One way to add a recipe: its icon, words and what it does. */
-private class AddWay(val icon: ImageVector, val title: Int, val hint: Int?, val tag: String, val onClick: () -> Unit)
 
 @Composable
 private fun PasteLinkDialog(onImport: (String) -> Unit, onDismiss: () -> Unit) {

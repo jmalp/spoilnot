@@ -68,8 +68,8 @@ import org.junit.runner.RunWith
  * The accessibility pass (DESIGN 6.8): Google's Accessibility Test Framework checks the 13 main screens with real
  * data, and the sheets, menus and dialogs they open, for touch targets under 48 dp, missing labels, duplicate
  * descriptions and low text contrast. The app's own rule adds what ATF misses: every control has a name
- * ([assertEveryControlHasAName]). The main buttons (floating buttons, and on a phone the bottom card's + and the
- * groceries' unpack bar) are found by their names, as TalkBack, Voice Access and the benchmark journey find them.
+ * ([assertEveryControlHasAName]). The floating buttons are found by their names, as TalkBack, Voice Access and the
+ * benchmark journey find them.
  * TalkBack itself is covered by the manual QA script.
  *
  * Every stop is checked and the test fails at the end with every problem it saw; a screen it can't reach ends the walk
@@ -179,7 +179,7 @@ class AccessibilityChecksTest {
 
     /**
      * A main button, found by its name: what A11Y-01 broke and B22's journey relies on. A floating button is named by
-     * its text, an icon button such as the phone's bottom card + by its description (DESIGN 19.12).
+     * its text, one that opens a menu by its description (DESIGN 20.6).
      */
     private fun button(name: String): SemanticsNodeInteraction {
         val matcher = (hasText(name) or hasContentDescription(name)) and hasClickAction()
@@ -247,6 +247,10 @@ class AccessibilityChecksTest {
     private fun walk() {
         awaitTag("card_home_attention")
         check("Home")
+        button(str(R.string.home_add)).performClick()
+        awaitTag("home_add_recipe")
+        check("Home's add menu")
+        back()
 
         tab(R.string.tab_pantry)
         awaitTag("pantry_search")
@@ -304,8 +308,8 @@ class AccessibilityChecksTest {
         check("Recipes")
         button(str(R.string.recipe_add)).performClick()
         awaitTag("add_recipe_manual")
-        check("Add recipe sheet")
-        closeWindows()
+        check("Recipes' add menu")
+        back()
         awaitTag("recipe_card").performClick()
         awaitTag("recipe_title")
         check("Recipe detail")
@@ -328,14 +332,12 @@ class AccessibilityChecksTest {
         awaitTag("recipe_title")
         back()
 
-        // A phone's bar calls Groceries "Shop" (since 2026-12-21).
         tab(R.string.tab_shop)
         await(tagPrefix("grocery_item_"))
         check("Groceries")
         semantics("Grocery aisle headings") { compose.assertHasHeadingIn("grocery_list") }
         compose.onAllNodes(tagPrefix("grocery_item_"))[0].performClick()
-        // On a phone the checked items' Add to pantry is the unpack bar above the bottom card.
-        button(str(R.string.grocery_unpack_smart, 1)).performClick()
+        button(resources().getQuantityString(R.plurals.grocery_add_to_pantry, 1, 1)).performClick()
         awaitTag("sheet_add_to_pantry")
         check("Add to pantry sheet")
         closeWindows()

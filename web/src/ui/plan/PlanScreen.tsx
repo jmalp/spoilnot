@@ -27,6 +27,7 @@ import { addDays, daysBetween, sortedWith, type LocalDate } from '../../domain/t
 import type { Undo } from '../../domain/write';
 import {
   Button,
+  Fab,
   HighlightCard,
   Icon,
   IconButton,
@@ -43,7 +44,6 @@ import {
 import { CookedSheet } from '../recipes/RecipeSheets';
 import { durationText } from '../recipes/components';
 import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
-import { useBottomCard } from '../BottomCard';
 import { useWide } from '../wide';
 import { CookedLabel, cookNames, dayTitle, shortDate, shortWeekday, slotLabel, useFirstDay } from './components';
 import {
@@ -77,6 +77,8 @@ export function PlanScreen({
   weekOffset,
   onWeekOffset,
   onOpenRecipe,
+  startAdding = false,
+  onStartedAdding,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
@@ -84,6 +86,9 @@ export function PlanScreen({
   weekOffset: number;
   onWeekOffset: (offset: number) => void;
   onOpenRecipe: (id: string) => void;
+  /** Opens with Add meal for today's dinner (Home's floating button). */
+  startAdding?: boolean;
+  onStartedAdding?: () => void;
 }) {
   const nav = useNav();
   const me = useHouseholdSession();
@@ -156,7 +161,6 @@ export function PlanScreen({
   const [browsingTemplates, setBrowsingTemplates] = useState(false);
   const [recipeDrawerOpen, setRecipeDrawerOpen] = useState(false);
   const [drawerSearch, setDrawerSearch] = useState('');
-  const [planSearch, setPlanSearch] = useState('');
   const [selectedDateState, setSelectedDateState] = useState<LocalDate | null>(null);
   const weekDates = useMemo(() => MealWeek.days(start), [start]);
   const defaultFocusDate = useMemo(
@@ -165,16 +169,13 @@ export function PlanScreen({
   );
   const selectedDate =
     selectedDateState && weekDates.includes(selectedDateState) ? selectedDateState : defaultFocusDate;
-  useBottomCard('plan', {
-    query: planSearch,
-    onQueryChange: setPlanSearch,
-    placeholder: str('plan_search_meals'),
-    clearLabel: str('action_clear_search'),
-    actionLabel: str('plan_add'),
-    onActionClick: () => setSheet(PlanDrafts.addMeal(selectedDate, 'dinner')),
-    fieldTestId: 'plan_search',
-    actionTestId: 'plan_quick_add',
-  });
+  const addMeal = () => setSheet(PlanDrafts.addMeal(selectedDate, 'dinner'));
+  useEffect(() => {
+    if (!startAdding) return;
+    onWeekOffset(0);
+    setSheet(PlanDrafts.addMeal(today, 'dinner'));
+    onStartedAdding?.();
+  }, [startAdding, onStartedAdding, onWeekOffset, setSheet, today]);
   const [dragging, setDragging] = useState<PlanDragPayload | null>(null);
   const [dropSlotKey, setDropSlotKey] = useState<string | null>(null);
   const templates = useObservable<MealTemplate[]>(
@@ -366,16 +367,22 @@ export function PlanScreen({
   };
 
   const rangeLabel = str('plan_week_range', shortDate(start), shortDate(MealWeek.end(start)));
-  const eyebrowText = weekOffset === 0 ? str('plan_eyebrow_this_week') : undefined;
+  const thisWeekLabel = weekOffset === 0 ? str('plan_eyebrow_this_week') : undefined;
   return (
     <TabScaffold
       title={str('tab_plan')}
-      eyebrow={eyebrowText}
+      subtitle={thisWeekLabel}
+      eyebrow={thisWeekLabel}
       onOpenSettings={onOpenSettings}
       joinRequests={joinRequests}
       innerScroll
       testId="screen_plan"
       wide
+      fab={
+        wide ? undefined : (
+          <Fab icon="round/add" label={str('plan_add_meal')} data-testid="fab_add_meal" onClick={addMeal} />
+        )
+      }
       aside={recipeAside}
       actions={
         <>
@@ -502,15 +509,7 @@ export function PlanScreen({
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
       ) : (
         <PlanDaysList
-          days={
-            planSearch.trim()
-              ? days.filter((d) =>
-                  PlanDays.meals(d).some((m) => m.title.toLowerCase().includes(planSearch.trim().toLowerCase())),
-                )
-              : !wide
-                ? days.filter((d) => d.date === selectedDate)
-                : days
-          }
+          days={wide ? days : days.filter((d) => d.date === selectedDate)}
           compact={!wide}
           members={members}
           myUid={me.user.uid}

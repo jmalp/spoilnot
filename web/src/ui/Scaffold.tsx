@@ -11,15 +11,15 @@ import './scaffold.css';
 const FAB_INSET_PX = 56 + 16;
 
 /**
- * A tab's screen in the 2026-11 look (TabScaffold in the app, DESIGN 19.7): the tinted page, a pinned header with the
- * [eyebrow] line over the title, the screen's actions and the Settings button, content centered at most 640 px wide,
- * and an optional extended FAB. The header is the old top app bar's 64 px at 100% text and keeps its color while the
- * content scrolls. With [innerScroll] the content fills the screen and scrolls itself (a fixed search and filters
- * above a list). In a wide window the header spans the tabs' one column and has no Settings button: Settings is at the
- * rail's foot (DESIGN 18.9).
+ * A tab's screen (TabScaffold in the app, DESIGN 20.6): the tinted page, a pinned 64 px header with the title, the
+ * screen's actions and the Settings button, content centered at most 640 px wide, and an optional floating button. The
+ * header turns surfaceContainer once content is under it. With [innerScroll] the content fills the screen and scrolls itself (a fixed search and filters
+ * above a list). In a wide window the header spans the tabs' one column, has the [eyebrow] line over the title and no
+ * Settings button: Settings is at the rail's foot (DESIGN 18.9).
  */
 export function TabScaffold({
   title,
+  subtitle,
   eyebrow,
   onOpenSettings,
   actions,
@@ -34,7 +34,9 @@ export function TabScaffold({
 }: {
   /** The title, or a control such as the grocery list switcher. */
   title: ReactNode;
-  /** The line above the title: the date, or how many items (DESIGN 19.7). */
+  /** A line under the title on a phone (Plan's "This week"). */
+  subtitle?: string;
+  /** The line above the title in a wide window: the date, or how many items (DESIGN 19.7). */
   eyebrow?: ReactNode;
   onOpenSettings: () => void;
   actions?: ReactNode;
@@ -53,6 +55,7 @@ export function TabScaffold({
   const snackbars = useSnackbars();
   // In a wide window Settings is at the foot of the rail instead (AppShell, DESIGN 18.9).
   const wideWindow = useWide();
+  const [scrolled, setScrolled] = useState(false);
   const [fabRef, fabSpace] = useFabSpace(Boolean(fab));
   const bottomInset = fab ? FAB_INSET_PX : bottomBar ? BOTTOM_BAR_LOOK_PX : 0;
   useEffect(() => {
@@ -65,15 +68,24 @@ export function TabScaffold({
       className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || aside ? ' sn-screen--wide' : ''}${aside ? ' sn-screen--split' : ''}${bottomBar ? ' sn-screen--has-bottom-bar' : ''}`}
       data-testid={testId}
       style={fabSpace}
+      onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
     >
-      <header className="sn-screen-header">
+      <header className={`sn-screen-header ${scrolled ? 'sn-screen-header--scrolled' : ''}`}>
         <div className="sn-screen-header__titles">
-          {eyebrow && (
+          {wideWindow && eyebrow && (
             <p className="t-screen-eyebrow c-on-surface-variant sn-screen-header__eyebrow" data-testid="screen_eyebrow">
               {eyebrow}
             </p>
           )}
           <h1 className="t-screen-title sn-screen-header__title">{title}</h1>
+          {!wideWindow && subtitle && (
+            <p
+              className="t-row-supporting c-on-surface-variant sn-screen-header__subtitle"
+              data-testid="screen_subtitle"
+            >
+              {subtitle}
+            </p>
+          )}
         </div>
         <div className="sn-screen-header__actions">
           {actions}
@@ -108,13 +120,8 @@ export function userInitials(name: string | null | undefined): string | null {
   return `${first}${last}`.toUpperCase() || null;
 }
 
-/**
- * The button that opens Settings (Tactile Expressive, DESIGN 6.2, 19.7): circular initials avatar (or person icon
- * fallback), with the owner's waiting join requests as a badge.
- */
+/** The button that opens Settings (DESIGN 20.6): a person, with the owner's waiting join requests as a badge. */
 function SettingsButton({ joinRequests, onClick }: { joinRequests: number; onClick: () => void }) {
-  const session = useOptionalHouseholdSession();
-  const initials = userInitials(session?.displayName);
   const label = settingsLabel(joinRequests);
   return (
     <button
@@ -125,7 +132,7 @@ function SettingsButton({ joinRequests, onClick }: { joinRequests: number; onCli
       onClick={onClick}
       onPointerDown={ripple}
     >
-      {initials ? <span aria-hidden>{initials}</span> : <Icon name="round/person" />}
+      <Icon name="round/person" />
       {joinRequests > 0 && (
         <span className="m3-badge" aria-hidden>
           {joinRequests}

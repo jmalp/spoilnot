@@ -33,10 +33,10 @@ class JankBenchmark {
     fun pantryScrollSteady() = scroll("Pantry", warmUp = true)
 
     @Test
-    fun groceriesScrollFirst() = scroll("Groceries", warmUp = false)
+    fun groceriesScrollFirst() = scroll("Shop", warmUp = false)
 
     @Test
-    fun groceriesScrollSteady() = scroll("Groceries", warmUp = true)
+    fun groceriesScrollSteady() = scroll("Shop", warmUp = true)
 
     @Test
     fun recipesScrollFirst() = scroll("Recipes", warmUp = false)
@@ -99,7 +99,7 @@ class JankBenchmark {
      * The field capitalizes words (DESIGN 8.1), so the keyboard turns the first letter into a capital.
      */
     @Test
-    fun groceriesQuickAddTyping() = typing("Groceries", "grocery_quick_add", shows = "Item 12")
+    fun groceriesQuickAddTyping() = typing("Shop", "grocery_quick_add", shows = "Item 12")
 
     /** Types [TYPED] a key at a time into [field], then checks that it [shows] what the keyboard made of it. */
     private fun typing(tab: String, field: String, shows: String) = measure(tab, prepare = {
@@ -156,7 +156,7 @@ class JankBenchmark {
     )
 
     private companion object {
-        val TABS = listOf("Pantry", "Plan", "Groceries", "Recipes", "Home")
+        val TABS = listOf("Pantry", "Plan", "Shop", "Recipes", "Home")
 
         /** What the typing tests type, as review 08 did. */
         const val TYPED = "item 12"

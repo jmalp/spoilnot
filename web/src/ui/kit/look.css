@@ -171,10 +171,18 @@
 .sn-search:focus-within {
   box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
 }
-.sn-search__input {
+.sn-search__field {
+  display: grid;
   flex: 1;
   min-width: 0;
   align-self: stretch;
+}
+.sn-search__field > * {
+  grid-area: 1 / 1;
+}
+.sn-search__input {
+  width: 100%;
+  min-width: 0;
   padding: 14px 12px;
   border: none;
   background: transparent;
@@ -189,6 +197,17 @@
 }
 .sn-search__input::placeholder {
   color: var(--md-sys-color-on-surface-variant);
+}
+.sn-search__input--hint-over::placeholder {
+  color: transparent;
+}
+.sn-search__hint {
+  align-self: center;
+  padding: 14px 12px;
+  font-size: var(--sp-16);
+  line-height: var(--sp-24);
+  font-weight: 500;
+  pointer-events: none;
 }
 .sn-search__input::-webkit-search-cancel-button {
   display: none;
@@ -327,7 +346,7 @@
 }
 
 /* The round field without a leading icon (Groceries' quick add): its text starts where the icon would. */
-.sn-search--plain .sn-search__input {
+.sn-search--plain :is(.sn-search__input, .sn-search__hint) {
   padding-left: 0;
 }
 /* A filled + at the end of a round field (DESIGN 19.10): primary, 48 px, grey until there is something to add. */

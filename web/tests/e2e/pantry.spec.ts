@@ -70,8 +70,7 @@ test('the list, filters and search, as on Android', async ({ page }) => {
   await expect(milk.locator('.sn-pantry-row__second')).toHaveText('Tomorrow · Fridge');
   await expect(milk.getByRole('button', { name: 'Milk, 1 piece, Expires tomorrow, Fridge' })).toBeVisible();
 
-  // The default view in two groups (DESIGN 19.12); the line above the title counts every row and auto-restock staples.
-  await expect(page.getByTestId('screen_eyebrow')).toHaveText('5 items · 1 auto-restock');
+  // The default view in two groups (DESIGN 19.12).
   const groups = page.getByTestId('pantry_list');
   await expect(groups.getByRole('heading')).toHaveText(['Use first', 'Everything else']);
   await expect(groups.getByRole('region', { name: 'Use first' }).locator('[data-testid^="pantry_item_"]')).toHaveText([

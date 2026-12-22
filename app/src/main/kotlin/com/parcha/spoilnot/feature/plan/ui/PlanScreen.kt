@@ -49,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,7 @@ import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SheetMargin
 import com.parcha.spoilnot.core.designsystem.component.SheetTitle
+import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
@@ -97,14 +99,12 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
+import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
-import com.parcha.spoilnot.core.navigation.BottomCardConfig
-import com.parcha.spoilnot.core.navigation.TopLevelDestination
-import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.plan.domain.MealPlanLimits
@@ -142,7 +142,13 @@ internal class PlanHandlers(
 
 /** The Plan tab (DESIGN 5.9). */
 @Composable
-fun PlanScreen(navigation: PlanNavigation, modifier: Modifier = Modifier, viewModel: PlanViewModel = hiltViewModel()) {
+fun PlanScreen(
+    navigation: PlanNavigation,
+    modifier: Modifier = Modifier,
+    startAdding: Boolean = false,
+    onStartedAdding: () -> Unit = {},
+    viewModel: PlanViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
@@ -178,6 +184,21 @@ fun PlanScreen(navigation: PlanNavigation, modifier: Modifier = Modifier, viewMo
             onOpenTemplates = { browsingTemplates = true },
             onRescueWeek = viewModel::autoFillRescueWeek,
         )
+    }
+
+    // Meal in Home's add menu lands on today's dinner, whatever week Plan was left on (DESIGN 20.8).
+    val today = state.days.firstOrNull { it.isToday }?.date
+    LaunchedEffect(startAdding, state.loading, today) {
+        when {
+            !startAdding || state.loading -> Unit
+
+            today == null -> viewModel.thisWeek()
+
+            else -> {
+                handlers.onAdd(today, MealSlot.Dinner)
+                onStartedAdding()
+            }
+        }
     }
 
     PlanTab(
@@ -304,9 +325,28 @@ fun PlanScreen(navigation: PlanNavigation, modifier: Modifier = Modifier, viewMo
     }
 }
 
+/** The day a phone's Plan shows: the one tapped in the row of days, or today, or the week's first day. */
+internal class ChosenDay(private val iso: MutableState<String?>) {
+    fun choose(date: LocalDate) {
+        iso.value = date.toString()
+    }
+
+    fun date(state: PlanViewModel.UiState): LocalDate? {
+        val chosen = state.days.firstOrNull { it.date.toString() == iso.value }
+        return (chosen ?: state.days.firstOrNull { it.isToday } ?: state.days.firstOrNull())?.date
+    }
+}
+
+/** Forgets the day when another week shows. */
+@Composable
+internal fun rememberChosenDay(state: PlanViewModel.UiState): ChosenDay {
+    val iso = rememberSaveable(state.weekStart) { mutableStateOf<String?>(null) }
+    return remember(iso) { ChosenDay(iso) }
+}
+
 /**
- * The Plan tab in the 2026-11 look (DESIGN 5.9, 19.7, 19.12): "This week" above the title while this week shows, the
- * week's ingredients and the ⋮ menu in the header, then the week.
+ * The Plan tab (DESIGN 5.9, 20.11): "This week" under the title while this week shows, the week's ingredients and the
+ * ⋮ menu in the header, then the week, with Add meal floating over it for the day that shows.
  */
 @Composable
 internal fun PlanTab(
@@ -317,26 +357,14 @@ internal fun PlanTab(
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    var searchText by rememberSaveable { mutableStateOf("") }
     val weekMeals = state.days.sumOf { it.meals.size }
-    val quickAddDay = state.days.firstOrNull { it.isToday }?.date ?: state.days.firstOrNull()?.date
-    rememberUsingBottomCard(
-        tab = TopLevelDestination.Plan,
-        config = BottomCardConfig(
-            query = searchText,
-            onQueryChange = { searchText = it },
-            placeholder = stringResource(R.string.plan_search_meals),
-            clearLabel = stringResource(R.string.action_clear_search),
-            actionLabel = stringResource(R.string.plan_add),
-            onActionClick = { quickAddDay?.let { handlers.onAdd(it, MealSlot.Dinner) } },
-            actionEnabled = quickAddDay != null,
-            fieldTestTag = "plan_search",
-            actionTestTag = "plan_quick_add",
-        ),
-    )
+    val expanded = LocalIsExpanded.current
+    val chosenDay = rememberChosenDay(state)
+    val thisWeek = if (state.isThisWeek) stringResource(R.string.plan_eyebrow_this_week) else null
     TabScaffold(
         title = stringResource(R.string.tab_plan),
-        eyebrow = if (state.isThisWeek) stringResource(R.string.plan_eyebrow_this_week) else null,
+        subtitle = thisWeek.takeIf { !expanded },
+        eyebrow = thisWeek.takeIf { expanded },
         onOpenSettings = onOpenSettings,
         modifier = modifier.testTag("screen_plan"),
         actions = {
@@ -458,6 +486,18 @@ internal fun PlanTab(
             }
         },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
+        floatingActionButton = {
+            // A wide window shows the whole week, with an add button on every day (DESIGN 20.19).
+            val day = chosenDay.date(state)
+            if (!expanded && day != null) {
+                SpoilNotFab(
+                    text = stringResource(R.string.plan_add_meal),
+                    icon = Icons.Rounded.Add,
+                    onClick = { handlers.onAdd(day, MealSlot.Dinner) },
+                    modifier = Modifier.testTag("fab_add_meal"),
+                )
+            }
+        },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.loadFailed) {
@@ -470,7 +510,7 @@ internal fun PlanTab(
                     if (!state.loadFailed) CircularProgressIndicator()
                 }
             } else {
-                PlanWeek(state = state, handlers = handlers, searchQuery = searchText)
+                PlanWeek(state = state, handlers = handlers, chosenDay = chosenDay)
             }
         }
     }
@@ -485,7 +525,7 @@ internal fun PlanWeek(
     state: PlanViewModel.UiState,
     handlers: PlanHandlers,
     listState: LazyListState = rememberLazyListState(),
-    searchQuery: String = "",
+    chosenDay: ChosenDay = rememberChosenDay(state),
 ) {
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
@@ -493,21 +533,12 @@ internal fun PlanWeek(
     // An empty week says how to fill it, with Copy last week out of the ⋮ menu too (after v1, UX-15).
     val empty = state.days.all { it.isEmpty }
     val openDinnerCount = state.days.count { it.slots[MealSlot.Dinner].orEmpty().isEmpty() }
-    val query = searchQuery.trim()
-    val defaultSelectedDate = (state.days.firstOrNull { it.isToday } ?: state.days.firstOrNull())?.date
-    var selectedDateIso by rememberSaveable(state.weekStart) {
-        mutableStateOf(defaultSelectedDate?.toString().orEmpty())
-    }
-    val selectedDate = remember(selectedDateIso, state.days) {
-        val parsed = runCatching { LocalDate.parse(selectedDateIso) }.getOrNull()
-        if (parsed != null && state.days.any { it.date == parsed }) parsed else defaultSelectedDate
-    }
+    val selectedDate = chosenDay.date(state)
     val shownDays = when {
-        query.isNotEmpty() -> state.days.filter { day -> day.meals.any { it.title.contains(query, ignoreCase = true) } }
         !expanded && selectedDate != null -> state.days.filter { it.date == selectedDate }
         else -> state.days
     }
-    val showRescueBanner = !empty && query.isEmpty() && state.recipes.isNotEmpty() && openDinnerCount > 0
+    val showRescueBanner = !empty && state.recipes.isNotEmpty() && openDinnerCount > 0
     // The days follow the empty week's sentence or rescue banner when it shows.
     val firstDay = if (empty || showRescueBanner) 1 else 0
     // On expanded screens this week opens on today; on compact mobile the focused day is already at index 0/1.
@@ -549,7 +580,7 @@ internal fun PlanWeek(
             ) { index ->
                 val picked = state.days.getOrNull(index)
                 if (!expanded && picked != null) {
-                    selectedDateIso = picked.date.toString()
+                    chosenDay.choose(picked.date)
                     scope.launch { listState.scrollToItem(0) }
                 } else {
                     scope.launch {
@@ -564,11 +595,16 @@ internal fun PlanWeek(
         }
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = if (expanded) 16.dp else listBottomPadding(),
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize().testTag("plan_days"),
         ) {
-            if (empty && query.isEmpty()) {
+            if (empty) {
                 item(key = "empty", contentType = "empty") {
                     EmptyWeek(
                         onCopyLastWeek = handlers.onCopyLastWeek,
@@ -614,10 +650,8 @@ internal fun PlanWeek(
                         onOpen = handlers.onOpen,
                     )
                 }
-                if (query.isEmpty()) {
-                    item(key = "templates-card", contentType = "templates-card") {
-                        TemplatesCard(handlers.onOpenTemplates)
-                    }
+                item(key = "templates-card", contentType = "templates-card") {
+                    TemplatesCard(handlers.onOpenTemplates)
                 }
             }
         }

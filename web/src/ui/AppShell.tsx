@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { catchError, concatMap, firstValueFrom, map, of, timeout } from 'rxjs';
 import { errorText } from '../core/errors';
 import { useObservable } from '../core/hooks';
@@ -32,9 +32,9 @@ import {
   type NavigationItem,
 } from './kit';
 import { EmptyState, PaneHint, RailSettingsButton, TabScaffold } from './Scaffold';
-import { BottomCardDock, BottomCardProvider } from './BottomCard';
 import { CommandPalette, type CommandPaletteHandlers } from './CommandPalette';
 import { CookTimersProvider, FloatingTimerBar } from './recipes/cookTimers';
+import { useKeyboardInset } from './keyboard';
 import { useShortcuts } from './shortcuts';
 import { useWide, wideLayout } from './wide';
 import './shell.css';
@@ -63,7 +63,7 @@ export const TAB_ITEMS: NavigationItem<Tab>[] = (
     ['pantry', 'tab_pantry', 'kitchen'],
     ['plan', 'tab_plan', 'calendar_month'],
     ['recipes', 'tab_recipes', 'menu_book'],
-    ['groceries', 'tab_groceries', 'shopping_cart'],
+    ['groceries', 'tab_shop', 'shopping_cart'],
   ] as const
 ).map(([id, label, icon]) => ({
   id,
@@ -71,11 +71,6 @@ export const TAB_ITEMS: NavigationItem<Tab>[] = (
   icon: `outlined/${icon}` as IconName,
   selectedIcon: `round/${icon}` as IconName,
 }));
-
-/** Compact mobile bottom-card tabs (spoilnot-tactile-mobile): short "Shop" label on tab 5. */
-export const MOBILE_TAB_ITEMS: NavigationItem<Tab>[] = TAB_ITEMS.map((item) =>
-  item.id === 'groceries' ? { ...item, label: str('tab_shop') } : item,
-);
 
 const RAIL_EXPANDED_KEY = 'spoilnot.railExpanded';
 const readRailExpanded = (): boolean => {
@@ -111,6 +106,7 @@ export function AppShell() {
   const turnOnReminders = () => void turnOn(() => nav.navigate({ name: 'notifications' }));
   // In a wide window the rail comes first, so Tab reaches it before the screen, in the order it is drawn.
   const wide = useWide();
+  const keyboard = useKeyboardInset(!wide);
   const [railExpanded, setRailExpanded] = useState<boolean>(readRailExpanded);
   const toggleRail = () => {
     setRailExpanded((prev) => {
@@ -197,7 +193,7 @@ export function AppShell() {
   ) : undefined;
   const tabs = (
     <NavigationBar
-      items={wide ? TAB_ITEMS : MOBILE_TAB_ITEMS}
+      items={TAB_ITEMS}
       selected={wide && (settingsOpen || insightsOpen) ? null : nav.state.tab}
       onSelect={nav.selectTab}
       expanded={wide && railExpanded}
@@ -206,42 +202,43 @@ export function AppShell() {
     />
   );
   return (
-    <BottomCardProvider enabled={!wide}>
-      <div className="sn-shell">
-        {wide && tabs}
-        <div className="sn-shell__main">
-          <SnackbarProvider>
-            <CookTimersProvider>
-              <Suspense
-                fallback={
-                  <div className="sn-centered sn-full">
-                    <Progress label={str('loading')} />
-                  </div>
-                }
-              >
-                <Screen
-                  tab={nav.state.tab}
-                  route={route}
-                  reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
-                  joinRequests={joinRequests}
-                  railAddSignal={railAddSignal}
-                />
-              </Suspense>
-              <FloatingTimerBar
-                hidden={route.name === 'cookMode'}
-                onOpenRecipe={(id) => nav.navigate({ name: 'cookMode', id, servings: null })}
+    <div
+      className={`sn-shell ${keyboard > 0 ? 'sn-shell--keyboard' : ''}`}
+      style={{ '--sn-keyboard': `${keyboard}px` } as CSSProperties}
+    >
+      {wide && tabs}
+      <div className="sn-shell__main">
+        <SnackbarProvider>
+          <CookTimersProvider>
+            <Suspense
+              fallback={
+                <div className="sn-centered sn-full">
+                  <Progress label={str('loading')} />
+                </div>
+              }
+            >
+              <Screen
+                tab={nav.state.tab}
+                route={route}
+                reminders={{ off: reminders.offOnThisPhone, turnOn: turnOnReminders }}
+                joinRequests={joinRequests}
+                railAddSignal={railAddSignal}
               />
-              {reminders.ask && (
-                <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
-              )}
-              <UpdatePrompt />
-              <WriteRefusals />
-            </CookTimersProvider>
-          </SnackbarProvider>
-        </div>
-        {!wide && route.name === 'root' && <BottomCardDock activeTab={nav.state.tab} onTabRoot tabs={tabs} />}
+            </Suspense>
+            <FloatingTimerBar
+              hidden={route.name === 'cookMode'}
+              onOpenRecipe={(id) => nav.navigate({ name: 'cookMode', id, servings: null })}
+            />
+            {reminders.ask && (
+              <NotificationExplainer hour={reminders.hour} onTurnOn={turnOnReminders} onLater={reminders.later} />
+            )}
+            <UpdatePrompt />
+            <WriteRefusals />
+          </CookTimersProvider>
+        </SnackbarProvider>
       </div>
-    </BottomCardProvider>
+      {!wide && route.name === 'root' && tabs}
+    </div>
   );
 }
 
@@ -452,6 +449,9 @@ function Screen({
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);
   const [planWeek, setPlanWeek] = useState(0);
+  // What Home's floating button was asked to add on another tab, until that tab has opened its way to add it.
+  const [adding, setAdding] = useState<'meal' | 'recipe' | 'groceryItem' | null>(null);
+  const onStartedAdding = useCallback(() => setAdding(null), []);
   // A recipe opens on the tab it was tapped in (RecipeDetailRoute(id, currentTab) in the app).
   const openRecipe = (id: string) => nav.navigate({ name: 'recipe', id });
   const createRecipe = (prefill?: RecipeContent) => {
@@ -518,6 +518,8 @@ function Screen({
       onOpenRecipe={onOpen}
       onCreateRecipe={createRecipe}
       selectedId={selectedId}
+      startAdding={adding === 'recipe'}
+      onStartedAdding={onStartedAdding}
     />
   );
   // A wide window shows the Recipes list and the open recipe side by side (DESIGN 18.9), except when the box is
@@ -599,6 +601,18 @@ function Screen({
             setPantryOpenAdd(true);
             nav.showRoot('pantry');
           },
+          addGroceryItem: () => {
+            setAdding('groceryItem');
+            nav.showRoot('groceries');
+          },
+          addMeal: () => {
+            setAdding('meal');
+            nav.showRoot('plan');
+          },
+          addRecipe: () => {
+            setAdding('recipe');
+            nav.showRoot('recipes');
+          },
           openInsights: () => nav.navigate({ name: 'insights' }),
           openGroceries: () => nav.showRoot('groceries'),
           openRecipe,
@@ -632,6 +646,8 @@ function Screen({
         weekOffset={planWeek}
         onWeekOffset={setPlanWeek}
         onOpenRecipe={openRecipe}
+        startAdding={adding === 'meal'}
+        onStartedAdding={onStartedAdding}
       />,
     );
   }
@@ -646,6 +662,8 @@ function Screen({
         onOpenPantry={() => nav.showRoot('pantry')}
         deepLink={groceryDeepLink}
         onDeepLinkConsumed={() => setGroceryDeepLink(null)}
+        startAdding={adding === 'groceryItem'}
+        onStartedAdding={onStartedAdding}
       />,
     );
   }

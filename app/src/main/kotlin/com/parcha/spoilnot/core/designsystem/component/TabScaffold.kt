@@ -1,9 +1,11 @@
 package com.parcha.spoilnot.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -36,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -44,14 +46,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.motion.Motion
+import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.navigation.LocalJoinRequestCount
 
 /** Content never grows wider than this on compact screens (DESIGN 6.2). */
@@ -65,9 +67,6 @@ val MaxExpandedContentWidth = 1280.dp
 
 /** True when the shell width is at least [ExpandedMinWidth] (840 dp); compact screens stay false. */
 val LocalIsExpanded = compositionLocalOf { false }
-
-/** Signed-in member's display name for circular initials avatar on SettingsButton; null falls back to person icon. */
-val LocalUserDisplayName = compositionLocalOf<String?> { null }
 
 /** Extracts 1–2 uppercase initials from a member display name ("Sam Rivera" -> "SR", "Sam" -> "SA"). */
 fun userInitials(name: String?): String? {
@@ -84,6 +83,9 @@ fun userInitials(name: String?): String? {
 
 /** The least room under a list's last row: a floating button at 1.0× text with its margins. */
 private val MinListBottomPadding = 96.dp
+
+/** How tall a floating button is at 1.0× text, and a [FabMenu]'s button at any size (DESIGN 20.6). */
+private val FabHeight = 56.dp
 
 /** Space left above a floating button beyond its own height and Material's 16 dp margin under it. */
 private val FloatingButtonGap = 24.dp
@@ -103,20 +105,23 @@ val LocalListBottomPadding = compositionLocalOf { MinListBottomPadding }
 fun listBottomPadding(): Dp = LocalListBottomPadding.current
 
 /**
- * Scaffold for a main tab in the 2026-11 look (DESIGN 19.7): the tinted page, and a pinned [ScreenHeader] with the
- * [eyebrow] line over the [title], the screen's [actions] and the button that opens Settings. It is the height of the
- * compact top app bar it replaces (64 dp at 1.0× text). [titleContent] replaces the plain title, for the grocery list
- * switcher.
+ * Scaffold for a main tab (DESIGN 20.6, 20.7): the tinted page, and a pinned [ScreenHeader] with the [title], the
+ * screen's [actions] and the button that opens Settings, 64 dp tall at 1.0× text. The header takes `surfaceContainer`
+ * while content is [scrolled] under it. The main action is a [floatingActionButton] or a [fabMenu] (a [FabMenu]). Only
+ * a wide window, where the rail has Settings, shows the [eyebrow] line above the title and [titleContent] in its
+ * place (DESIGN 20.19).
  */
 @Composable
 fun TabScaffold(
     title: String,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     eyebrow: String? = null,
-    eyebrowIcon: ImageVector? = null,
+    scrolled: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    fabMenu: (@Composable () -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
@@ -128,53 +133,60 @@ fun TabScaffold(
     val listPadding = max(MinListBottomPadding, with(density) { fabHeight.toDp() } + 16.dp + FloatingButtonGap)
     val page = SpoilNotSurfaces.current.page
     val expanded = LocalIsExpanded.current
-    Scaffold(
-        modifier = modifier,
-        containerColor = page,
-        floatingActionButton = {
-            Box(Modifier.onSizeChanged { fabHeight = it.height }) { floatingActionButton() }
-        },
-        bottomBar = bottomBar,
-        snackbarHost = snackbarHost,
-        topBar = {
-            // Pinned, on the page's color: the header never moves or changes color while the list scrolls under it.
-            if (expanded) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(page)
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
+    val headerColor by animateColorAsState(
+        if (scrolled) MaterialTheme.colorScheme.surfaceContainer else page,
+        Motion.fastEffects(rememberReduceMotion()),
+        label = "header",
+    )
+    Box(modifier) {
+        Scaffold(
+            containerColor = page,
+            floatingActionButton = {
+                Box(Modifier.onSizeChanged { fabHeight = it.height }) {
+                    // The menu is drawn over the whole tab; its button's place is kept free here, for the snackbar too.
+                    if (fabMenu != null) Spacer(Modifier.size(FabHeight)) else floatingActionButton()
+                }
+            },
+            bottomBar = bottomBar,
+            snackbarHost = snackbarHost,
+            topBar = {
+                if (expanded) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(headerColor)
+                            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        ScreenHeader(
+                            title = title,
+                            subtitle = subtitle,
+                            eyebrow = eyebrow,
+                            titleContent = titleContent,
+                            modifier = Modifier.widthIn(max = MaxExpandedContentWidth),
+                        ) {
+                            actions()
+                        }
+                    }
+                } else {
                     ScreenHeader(
                         title = title,
-                        eyebrow = eyebrow,
-                        eyebrowIcon = eyebrowIcon,
-                        titleContent = titleContent,
-                        modifier = Modifier.widthIn(max = MaxExpandedContentWidth),
+                        subtitle = subtitle,
+                        modifier = Modifier
+                            .background(headerColor)
+                            .windowInsetsPadding(
+                                WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                            ),
                     ) {
                         actions()
+                        SettingsButton(onOpenSettings)
                     }
                 }
-            } else {
-                ScreenHeader(
-                    title = title,
-                    eyebrow = eyebrow,
-                    eyebrowIcon = eyebrowIcon,
-                    titleContent = titleContent,
-                    modifier = Modifier
-                        .background(page)
-                        .windowInsetsPadding(
-                            WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                        ),
-                ) {
-                    actions()
-                    SettingsButton(onOpenSettings)
-                }
-            }
-        },
-    ) { padding ->
-        CompositionLocalProvider(LocalListBottomPadding provides listPadding) { CenteredContent(padding, content) }
+            },
+        ) { padding ->
+            CompositionLocalProvider(LocalListBottomPadding provides listPadding) { CenteredContent(padding, content) }
+        }
+        fabMenu?.invoke()
     }
 }
 
@@ -186,7 +198,6 @@ fun TabScaffold(
 @Composable
 internal fun SettingsButton(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val requests = LocalJoinRequestCount.current
-    val initials = userInitials(LocalUserDisplayName.current)
     val description = if (requests > 0) {
         pluralStringResource(R.plurals.open_settings_with_requests, requests, requests)
     } else {
@@ -212,15 +223,7 @@ internal fun SettingsButton(onOpenSettings: () -> Unit, modifier: Modifier = Mod
                 }
             },
         ) {
-            if (initials != null) {
-                Text(
-                    initials,
-                    style = SpoilNotText.ButtonMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
-            } else {
-                Icon(Icons.Rounded.Person, contentDescription = null)
-            }
+            Icon(Icons.Rounded.Person, contentDescription = null)
         }
     }
 }

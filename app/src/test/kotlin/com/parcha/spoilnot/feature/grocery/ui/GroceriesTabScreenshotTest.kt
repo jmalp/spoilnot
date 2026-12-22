@@ -112,7 +112,7 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
         }
 
         // Eggs, Olive oil, Tortillas and Flour are left to buy; Milk is in the cart.
-        compose.onNodeWithText("4 left · Groceries").assertExists()
+        compose.onNodeWithText("4 to buy").assertExists()
         compose.onNode(isHeading() and hasText("Dairy and eggs")).assertExists()
         compose.onNodeWithText("added by Jordan", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Added automatically", useUnmergedTree = true).assertExists()

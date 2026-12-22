@@ -132,9 +132,6 @@ import com.parcha.spoilnot.core.designsystem.component.segmentShape
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
-import com.parcha.spoilnot.core.navigation.BottomCardConfig
-import com.parcha.spoilnot.core.navigation.TopLevelDestination
-import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
@@ -155,6 +152,8 @@ fun GroceriesScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenPantry: () -> Unit = {},
+    startAdding: Boolean = false,
+    onStartedAdding: () -> Unit = {},
     viewModel: GroceriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -195,6 +194,8 @@ fun GroceriesScreen(
         onOpenSettings = onOpenSettings,
         modifier = modifier,
         listState = listState,
+        startAdding = startAdding,
+        onStartedAdding = onStartedAdding,
         showViewInPantry = canViewInPantry,
         onViewInPantry = {
             viewModel.clearViewInPantry()
@@ -392,8 +393,8 @@ internal data class GroceriesHandlers(
 )
 
 /**
- * The Groceries tab (DESIGN 5.3, 19.7): what is left to buy above the list's name, which switches lists, the
- * quick-add field, and the list in aisles, then In cart.
+ * The Shop tab (DESIGN 5.3, 20.14): the list's name, which switches lists, and what is left to buy; the quick-add
+ * field; and the list in aisles, then In cart, with Add to pantry floating over it once something is there.
  */
 @Composable
 internal fun GroceriesTab(
@@ -408,6 +409,8 @@ internal fun GroceriesTab(
     listState: LazyListState = rememberLazyListState(),
     showViewInPantry: Boolean = false,
     onViewInPantry: (() -> Unit)? = null,
+    startAdding: Boolean = false,
+    onStartedAdding: () -> Unit = {},
 ) {
     var cartOpen by rememberSaveable { mutableStateOf(true) }
     var addingInStore by rememberSaveable { mutableStateOf(false) }
@@ -416,74 +419,33 @@ internal fun GroceriesTab(
     val expanded = LocalIsExpanded.current
     val quickAddFocus = remember { FocusRequester() }
     var quickAddFocused by remember { mutableStateOf(false) }
-    val inStoreDock: (@Composable () -> Unit)? = if (state.inStoreMode) {
-        {
-            InStoreFloatingDock(
-                checkedCount = checkedCount,
-                onCheckout = handlers.onShop,
-                onLeave = handlers.onLeaveStore,
-                onQuickAdd = { addingInStore = true },
-            )
+    // Grocery item in Home's add menu puts the cursor in Add an item, or opens its dialog in the store (DESIGN 20.8).
+    LaunchedEffect(startAdding) {
+        if (startAdding) {
+            if (state.inStoreMode) addingInStore = true else quickAddFocus.requestFocus()
+            onStartedAdding()
         }
-    } else {
-        null
     }
-    val quickAddPlaceholder = state.list?.let {
-        stringResource(R.string.grocery_quick_add_store, it.name)
-    } ?: stringResource(R.string.grocery_quick_add)
-    val usingBottomCard = rememberUsingBottomCard(
-        tab = TopLevelDestination.Groceries,
-        config = BottomCardConfig(
-            query = text,
-            onQueryChange = { handlers.onText(it.take(GroceryRules.MAX_NAME_LENGTH)) },
-            placeholder = quickAddPlaceholder,
-            clearLabel = stringResource(R.string.action_cancel),
-            actionLabel = stringResource(R.string.grocery_add_to_list),
-            onActionClick = { if (text.isNotBlank()) handlers.onAdd(text) },
-            onSubmit = { if (text.isNotBlank()) handlers.onAdd(text) },
-            isQuickAdd = true,
-            actionEnabled = text.isNotBlank(),
-            fieldTestTag = "grocery_quick_add",
-            fieldCoachMark = TourTarget.QuickAdd.key,
-            focusRequester = quickAddFocus,
-            onFocusChange = { quickAddFocused = it },
-            suggestions = suggestions,
-            onSuggestionClick = handlers.onAdd,
-            hidden = state.inStoreMode,
-            replaceDock = inStoreDock,
-        ),
-    )
-    val showCompactUnpackBar = !expanded && !state.inStoreMode && checkedCount > 0
-    val eyebrow = when {
-        state.loading -> null
-
-        !expanded && state.list != null -> stringResource(
-            R.string.grocery_eyebrow_left_store,
-            state.toBuy,
-            state.list.name,
+    val toBuy = pluralStringResource(R.plurals.grocery_eyebrow_to_buy, state.toBuy, state.toBuy)
+    val listMenu = @Composable {
+        ListMenu(
+            state = state,
+            asTitle = expanded,
+            onSelect = handlers.onSelectList,
+            onDialog = handlers.onListDialog,
+            onResetAisles = handlers.onResetAisles,
+            onStoreLocation = handlers.onOpenStoreLocation,
         )
-
-        else -> pluralStringResource(R.plurals.grocery_eyebrow_to_buy, state.toBuy, state.toBuy)
     }
     TabScaffold(
-        title = state.list?.name ?: stringResource(R.string.tab_groceries),
-        // What is left to buy + store name on mobile (DESIGN 19.7).
-        eyebrow = eyebrow,
-        eyebrowIcon = if (!state.loading && !expanded && state.list != null) Icons.Rounded.LocationOn else null,
+        title = stringResource(R.string.tab_shop),
+        eyebrow = toBuy.takeIf { !state.loading },
         onOpenSettings = onOpenSettings,
         modifier = modifier
             .hardwareShortcuts(searchFocus = quickAddFocus, typingInField = { quickAddFocused })
             .testTag("screen_groceries"),
-        // The list's name is the switcher (after v1; a bare list icon did not say which list this is).
-        titleContent = {
-            ListMenu(
-                state = state,
-                onSelect = handlers.onSelectList,
-                onDialog = handlers.onListDialog,
-                onResetAisles = handlers.onResetAisles,
-                onStoreLocation = handlers.onOpenStoreLocation,
-            )
-        },
+        // A wide window's title is the list switcher; a phone has it in the row under the title (DESIGN 20.14, 20.19).
+        titleContent = listMenu,
         actions = {
             val colors = MaterialTheme.colorScheme
             val large = isLargeText()
@@ -560,7 +522,8 @@ internal fun GroceriesTab(
             )
         },
         floatingActionButton = {
-            if (checkedCount > 0 && !showCompactUnpackBar && !(state.inStoreMode && usingBottomCard)) {
+            // In the store a phone has Checkout in the dock.
+            if (checkedCount > 0 && (expanded || !state.inStoreMode)) {
                 SpoilNotFab(
                     text = pluralStringResource(R.plurals.grocery_add_to_pantry, checkedCount, checkedCount),
                     icon = Icons.Rounded.Inventory2,
@@ -570,37 +533,18 @@ internal fun GroceriesTab(
             }
         },
         bottomBar = {
-            if (showCompactUnpackBar) {
-                val colors = MaterialTheme.colorScheme
+            // Until store mode's own screen replaces it, the dock stands where the floating button does.
+            if (state.inStoreMode && !expanded) {
                 Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Surface(
-                        onClick = handlers.onShop,
-                        shape = CircleShape,
-                        color = colors.primaryContainer,
-                        contentColor = colors.onPrimaryContainer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("fab_add_to_pantry"),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        ) {
-                            Icon(Icons.Rounded.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(
-                                stringResource(R.string.grocery_unpack_smart, checkedCount),
-                                style = SpoilNotText.ButtonMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                    InStoreFloatingDock(
+                        checkedCount = checkedCount,
+                        onCheckout = handlers.onShop,
+                        onLeave = handlers.onLeaveStore,
+                        onQuickAdd = { addingInStore = true },
+                    )
                 }
             }
         },
@@ -610,6 +554,22 @@ internal fun GroceriesTab(
                 LoadError(onRetry = handlers.onRetry)
             } else {
                 OfflineBanner(offline = state.offline)
+            }
+            if (!expanded) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.weight(1f)) { listMenu() }
+                    if (!state.loading) {
+                        Text(
+                            toBuy,
+                            style = SpoilNotText.RowSupporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             if (state.lists.size > 1 && !state.inStoreMode) {
                 Row(
@@ -704,7 +664,7 @@ internal fun GroceriesTab(
                     onDismiss = handlers.onDismissExitPrompt,
                 )
             }
-            if (!usingBottomCard && !state.inStoreMode) {
+            if (!state.inStoreMode) {
                 QuickAddField(
                     text = text,
                     onText = handlers.onText,
@@ -747,7 +707,7 @@ internal fun GroceriesTab(
                 FormTextField(
                     value = draft,
                     onValueChange = { draft = it.take(GroceryRules.MAX_NAME_LENGTH) },
-                    label = quickAddPlaceholder,
+                    label = stringResource(R.string.grocery_quick_add),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
                         imeAction = ImeAction.Done,
@@ -1441,26 +1401,25 @@ private fun QuickAddField(
                 open = true
             },
             placeholder = stringResource(R.string.grocery_quick_add),
+            leadingIcon = Icons.Rounded.Add,
+            voice = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
                 imeAction = ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(onDone = { onAdd(text) }),
             modifier = Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                 .focusRequester(focusRequester)
                 .onFocusChanged { onFocusChange(it.hasFocus) }
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
                 .testTag("grocery_quick_add")
                 .coachMark(TourTarget.QuickAdd.key),
         ) {
-            FilledIconButton(
-                onClick = { onAdd(text) },
-                enabled = text.isNotBlank(),
-                shape = CircleShape,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.grocery_add_to_list))
+            if (text.isNotBlank()) {
+                FilledIconButton(onClick = { onAdd(text) }, shape = CircleShape, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.grocery_add_to_list))
+                }
             }
         }
         ExposedDropdownMenu(
@@ -1487,6 +1446,7 @@ private val ArrowSize = 24.dp
 @Composable
 private fun ListMenu(
     state: GroceriesViewModel.UiState,
+    asTitle: Boolean,
     onSelect: (GroceryList) -> Unit,
     onDialog: (ListDialog) -> Unit,
     onResetAisles: () -> Unit = {},
@@ -1495,17 +1455,21 @@ private fun ListMenu(
     var open by rememberSaveable { mutableStateOf(false) }
     val name = state.list?.name ?: stringResource(R.string.tab_groceries)
     val description = stringResource(R.string.grocery_list_switcher, name)
-    // The switcher keeps its 48 dp touch target but takes only the title's line in the header, as every other tab's
+    // As a wide window's title, the switcher keeps its 48 dp touch target but takes only the title's line in the header, as every other tab's
     // title does, so the title and the profile button sit where they do on the other tabs (owner, 2026-11-21: the
     // taller row put the title 4 dp and the profile button 8 dp lower). The overflow is split above and below. The
     // title's own height comes from its text layout, which runs while the row is measured: large text scales
     // non-linearly, so the style's line height doesn't say how tall the line is.
     val titleHeight = remember { IntArray(1) }
     Box(
-        Modifier.layout { measurable, constraints ->
-            val row = measurable.measure(constraints.copy(minHeight = 0))
-            val height = minOf(row.height, maxOf(titleHeight[0], ArrowSize.roundToPx()))
-            layout(row.width, height) { row.place(0, -(row.height - height) / 2) }
+        if (asTitle) {
+            Modifier.layout { measurable, constraints ->
+                val row = measurable.measure(constraints.copy(minHeight = 0))
+                val height = minOf(row.height, maxOf(titleHeight[0], ArrowSize.roundToPx()))
+                layout(row.width, height) { row.place(0, -(row.height - height) / 2) }
+            }
+        } else {
+            Modifier
         },
     ) {
         Row(
@@ -1520,8 +1484,7 @@ private fun ListMenu(
         ) {
             Text(
                 name,
-                // The header's title (DESIGN 19.7): the list's name is the screen's title.
-                style = SpoilNotText.ScreenTitle,
+                style = if (asTitle) SpoilNotText.ScreenTitle else SpoilNotText.RowTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { titleHeight[0] = it.size.height },
