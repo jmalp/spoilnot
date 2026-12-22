@@ -225,7 +225,8 @@ into its own file in `feature/home/ui/`, in the same pull request, without other
    shopping*, and what only they used.
 3. `KitchenCard` becomes the *Used before expiring* card: percentage, counts, `WavyProgressBar`.
 4. Keep join requests, Start here, thaw hints, reminders off, skeletons and "Couldn't load", in the new pieces.
-5. In a wide window keep the two columns; only the pieces change.
+5. In a wide window keep the two columns. The pieces change, and what item 2 removes goes there too, with the web's
+   check-off and quick add on the grocery card (20.19).
 
 **Tests.** `HomeScreenshotTest` re-recorded (cards, calm, new household, reminders off, 2×, dark). `HomeDashboardTest`
 stays as is: the numbers don't change. New: at most two items plus the expired row; *Used up* on a row has Undo.
@@ -396,7 +397,7 @@ own files first, as a separate commit that changes nothing else.
 **Do.**
 
 1. Title *Shop*; `ListMenu` moves to the row under it, with counts in the menu and "4 to buy" at the right. The chips
-   row goes.
+   row goes, in a wide window too (20.19).
 2. *Set store* beside the person button for a list without `storeLocation`; *Store location* in the menu for all.
 3. Rows, aisle headings, cart and the *Unpack* FAB as in 20.14. The compact unpack bar goes.
 4. Keep suggestions, swipes, move to another list, reset aisle order, the aisle hint and *View in Pantry*.

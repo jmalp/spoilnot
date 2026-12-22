@@ -2464,7 +2464,9 @@ and recipes that use it up."
 Plan, the toolbars, the hover actions and the shortcuts of 18.9 and DECISIONS 2026-12-16 stay as they are. They take
 the new type, shapes and pieces, and the rules that aren't about width: no "All", no check mark on filters, no
 sparkle, the person icon, store mode by location only, who is shopping, no notes. Plan's "one day at a time" is for
-phones; a wide window has room for the week without scrolling.
+phones; a wide window has room for the week without scrolling. What 20.20 removes from Home and Shop goes in a wide
+window too **(owner)**: *Still good* and *Throw away* on a Home row, Home's grocery preview with its check-off and
+quick add, and Shop's list chips.
 
 **20.20 Keep, move, remove.** What the app has today and the prototype changes or doesn't show:
 
