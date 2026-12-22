@@ -95,7 +95,15 @@
     display: none;
   }
 }
-/* Floating primary-pill bulk toolbar (Tactile Expressive M3E). */
+/* The toolbar of the selected items; on a phone it takes the navigation bar's place (DESIGN 20.7). */
+@media (max-width: 839px) {
+  .sn-shell:has(.sn-pantry-bulk-float) > .m3-navigation-bar {
+    display: none;
+  }
+  .sn-shell .sn-pantry-bulk-float {
+    bottom: calc(14px + var(--sn-safe-bottom));
+  }
+}
 .sn-pantry-bulk-float {
   position: sticky;
   bottom: 14px;

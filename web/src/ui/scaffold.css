@@ -26,8 +26,8 @@
 .sn-screen--page {
   background: var(--sn-surface-page);
 }
-/* A tab's header (DESIGN 19.7; ScreenHeader in the app): the line above the title, the title, and the actions level
-   with it; 64 px at 100% text like the top app bar it replaces, pinned, on the page's color. */
+/* A tab's header (DESIGN 20.6; ScreenHeader in the app): the title and the actions, 64 px at 100% text, pinned, on the
+   page's color. A wide window has a line above the title. */
 .sn-screen-header {
   position: sticky;
   top: 0;
@@ -61,6 +61,19 @@
   gap: 6px;
   flex: none;
 }
+@media (max-width: 839px) {
+  .sn-screen-header {
+    align-items: center;
+    padding-bottom: 0;
+    transition: background-color var(--sn-spring-effects);
+  }
+  .sn-screen-header--scrolled {
+    background: var(--md-sys-color-surface-container);
+  }
+}
+.sn-screen-header__subtitle {
+  margin: 0;
+}
 :root[data-large-text] .sn-screen-header {
   flex-wrap: wrap;
   align-items: center;
@@ -69,14 +82,14 @@
 :root[data-large-text] .sn-screen-header__titles {
   flex: 1 1 180px;
 }
-/* The Settings button (Tactile Expressive, DESIGN 19.7): circular secondaryContainer initials avatar. */
+/* The Settings button (DESIGN 20.6): a person icon on secondaryContainer; the rail's has the member's initials. */
 .sn-settings-button {
   position: relative;
   display: grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -114,7 +127,7 @@
   background: var(--md-sys-color-surface-container);
   box-shadow: 0 -1px 3px rgb(0 0 0 / 0.12);
 }
-/* Docked action bar at the foot of a tab screen (e.g. mobile Groceries soft-mint unpack pill). */
+/* A bar at the foot of a tab (in-store mode). */
 .sn-tab-bottom-bar {
   flex: none;
   padding: 6px calc(16px + var(--sn-safe-right)) 8px calc(16px + var(--sn-safe-left));

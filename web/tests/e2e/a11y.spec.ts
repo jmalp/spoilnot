@@ -26,22 +26,11 @@ test.setTimeout(150_000);
 const AX5 = 3.12;
 
 /** Screenshots are compared on the Mac only, as in screens.spec.ts: Linux WebKit draws fonts differently. */
-async function shot(page: Page, name: string, { maskEyebrow = true } = {}) {
+async function shot(page: Page, name: string) {
   await expectDrawnAsSpecified(page);
   if (process.env.CI) return;
   await page.waitForTimeout(600); // the tab's ripple and any highlight settle
-  const mask = maskEyebrow ? [page.getByTestId('screen_eyebrow')] : [];
-  await expect(page).toHaveScreenshot(name, { mask });
-}
-
-/**
- * Home's line above the title is today's date (DESIGN 19.7). At AX5 "Monday, Nov 16" fits on one line and
- * "Wednesday, Nov 18" takes two, so a mask alone still moved the whole page with the weekday. The shot shows a fixed
- * date with the longest weekday instead (what homeDate gives for 2026-11-18, labels.test.ts): the page doesn't
- * move from day to day, and the picture shows the longest date wrapping whole.
- */
-async function pinHomeDate(page: Page) {
-  await page.getByTestId('screen_eyebrow').evaluate((el) => (el.textContent = 'Wednesday, Nov 18'));
+  await expect(page).toHaveScreenshot(name);
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -108,6 +97,15 @@ const NEXT = 'Alt+Tab';
 
 const tab = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });
 
+/** A field at the top of a tab: its hint isn't cut, and its microphone is on the screen. */
+async function expectWholeField(page: Page, testId: string) {
+  const field = page.locator('.sn-search').filter({ has: page.getByTestId(testId) });
+  const hint = field.locator('.sn-search__hint');
+  await expect(hint).toBeVisible();
+  expect(await hint.evaluate((el) => el.scrollWidth <= el.clientWidth), `${testId}'s hint is whole`).toBe(true);
+  await expectInside(field.getByTestId('voice_input'), page.locator('body'));
+}
+
 test('at the largest text size what sits beside a name goes under it, and nothing is cut off (A11Y-04, A11Y-12)', async ({
   page,
 }) => {
@@ -140,8 +138,7 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   );
   expect(oneLine, 'See all on one line').toBe(true);
   await expectInside(seeAll, page.getByTestId('card_home_attention'));
-  await pinHomeDate(page);
-  await shot(page, 'home_font3.png', { maskEyebrow: false });
+  await shot(page, 'home_font3.png');
 
   // Pantry: the amount leaves the end of the row and joins the second line under the name, inside the row (DESIGN
   // 19.6); the last row clears the floating button (measured, as on Android).
@@ -154,6 +151,7 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   await expectInside(milk.locator('.sn-pantry-row__second'), milk);
   await expect(page.getByTestId('pantry_item_out_p-oil')).toContainText('Out');
   await expect(page.locator('[data-remote]')).toHaveCount(0);
+  await expectWholeField(page, 'pantry_search');
   await shot(page, 'pantry_font3.png');
   const list = page.getByTestId('screen_pantry').locator('.sn-pantry-list');
   await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
@@ -168,10 +166,12 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   // The restock engine adds the out-of-stock olive oil after its 5 s wait (DESIGN 9.6).
   await expect(page.getByTestId('grocery_item_low_p-oil')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-remote]')).toHaveCount(0);
+  await expectWholeField(page, 'grocery_quick_add');
   await shot(page, 'groceries_font3.png');
 
   // Recipe detail: the servings stepper under "Ingredients"; cook mode's Ingredients on a line of its own.
   await tab(page, 'Recipes').click();
+  await expectWholeField(page, 'recipe_search');
   await page.getByTestId('recipe_card').first().getByRole('button').first().click();
   const section = page.locator('.sn-recipe-section').filter({ hasText: 'Ingredients' });
   await expectBelow(section.locator('.sn-servings-stepper'), section.getByRole('heading', { name: 'Ingredients' }));

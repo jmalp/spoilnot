@@ -232,6 +232,46 @@
   padding: 0;
   gap: 0;
 }
+/* A floating button's menu (DESIGN 20.6): the choices 4 px apart above the button, in line with its end. */
+.m3-fab-menu {
+  position: relative;
+}
+.m3-fab--open {
+  border-radius: 28px;
+}
+.m3-fab-menu > .m3-fab {
+  position: relative;
+}
+.m3-fab-menu__outside {
+  position: fixed;
+  inset: 0;
+}
+.m3-fab-menu__items {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+.m3-fab-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 24px;
+  border: none;
+  border-radius: 28px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-size: var(--sp-16);
+  line-height: var(--sp-24);
+  font-weight: 700;
+  text-align: start;
+}
 
 /* Cards: 16 px corners (DESIGN 6.4). */
 .m3-card {
@@ -255,7 +295,8 @@
   box-shadow: var(--sn-elevation-1);
 }
 
-/* Navigation bar: 80 px, surfaceContainer, a 64 by 32 pill behind the selected icon, labels always shown. */
+/* Navigation bar (DESIGN 20.7): 64 px, surfaceContainer, a 56 by 32 pill behind the selected icon, labels always
+   shown. */
 .m3-navigation-bar {
   display: flex;
   background: var(--md-sys-color-surface-container);
@@ -269,8 +310,8 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  min-height: 80px;
-  padding: 12px 0 16px;
+  min-height: 64px;
+  padding: 6px 0;
   border: none;
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
@@ -279,7 +320,7 @@
 .m3-navigation-bar__indicator {
   display: grid;
   place-items: center;
-  width: 64px;
+  width: 56px;
   height: 32px;
   border-radius: 16px;
   position: relative;
@@ -287,10 +328,9 @@
   isolation: isolate;
   transition: background-color 200ms var(--sn-motion-standard);
 }
-/* The 2026-11 look (DESIGN 19.11): the current tab's indicator is primaryContainer. */
 .m3-navigation-bar__item[aria-current='page'] .m3-navigation-bar__indicator {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 .m3-navigation-bar__item[aria-current='page'] .m3-navigation-bar__label {
   color: var(--md-sys-color-on-surface);
@@ -299,7 +339,7 @@
    all five fit a fifth of an iPhone there, and the icon above says the same; at the accessibility sizes they were cut
    to "Ho…". 14.4 and 19.2 px are 12 and 16 sp at 1.2x (textScale.ts). An iPhone's fifth is narrower than Android's
    (79 px on a 393 px iPhone), so the size also stops at 3.3% of the screen's width and the letter spacing stays
-   0.5 px instead of growing with the root size; "Groceries" then fits from the iPhone SE up. */
+   0.5 px instead of growing with the root size; every label then fits from the iPhone SE up. */
 .m3-navigation-bar__label {
   max-width: 100%;
   overflow: hidden;
@@ -307,7 +347,7 @@
   text-overflow: ellipsis;
   font-size: min(var(--sp-12), 14.4px, 3.3vw);
   line-height: min(var(--sp-16), 19.2px);
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: 0.5px;
 }
 

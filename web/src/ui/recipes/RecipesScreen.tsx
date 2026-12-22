@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { map } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useObservable, useToday } from '../../core/hooks';
@@ -13,7 +13,7 @@ import type { Recipe, RecipeContent } from '../../domain/recipes/models';
 import { useFirstDay } from '../plan/components';
 import {
   Button,
-  Fab,
+  FabMenu,
   Icon,
   IconButton,
   Menu,
@@ -24,7 +24,6 @@ import {
   useSnackbars,
 } from '../kit';
 import { EmptyState, LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
-import { useBottomCard } from '../BottomCard';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { AddRecipeSheet, PasteRecipeSheet } from './AddRecipeSheets';
@@ -54,6 +53,8 @@ export function RecipesScreen({
   onOpenRecipe,
   onCreateRecipe,
   selectedId = null,
+  startAdding = false,
+  onStartedAdding,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
@@ -65,6 +66,9 @@ export function RecipesScreen({
   onCreateRecipe: (prefill?: RecipeContent) => void;
   /** The recipe open beside the list in a wide window (DESIGN 18.9). */
   selectedId?: string | null;
+  /** Opens with the ways to add a recipe showing (Home's floating button). */
+  startAdding?: boolean;
+  onStartedAdding?: () => void;
 }) {
   const wideWindow = useWide();
   const me = useHouseholdSession();
@@ -93,6 +97,10 @@ export function RecipesScreen({
     new Set(),
   );
   const [addSheet, setAddSheet] = useState<'none' | 'choose' | 'paste'>('none');
+  const [addMenuOpen, setAddMenuOpen] = useState(startAdding);
+  useEffect(() => {
+    if (startAdding) onStartedAdding?.();
+  }, [startAdding, onStartedAdding]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(readViewMode);
   const toggleViewMode = () => {
     setViewMode((prev) => {
@@ -121,17 +129,6 @@ export function RecipesScreen({
     void recipeService
       .setFavorite(me.householdId, actor, recipe, !recipe.favorite)
       .catch((e: unknown) => snackbars.show(str(messageId(e))));
-  const usingBottomCard = useBottomCard('recipes', {
-    query: query.search,
-    onQueryChange: (search) => onQueryChange({ ...query, search }),
-    placeholder: str('recipe_search_compact'),
-    clearLabel: str('action_clear_search'),
-    actionLabel: str('recipe_add'),
-    onActionClick: () => setAddSheet('choose'),
-    fieldTestId: 'recipe_search',
-    actionTestId: 'fab_add_recipe',
-    hidden: !box || box.recipes.length === 0,
-  });
 
   return (
     <TabScaffold
@@ -139,9 +136,7 @@ export function RecipesScreen({
       // How many recipes the box holds (DESIGN 19.7).
       eyebrow={
         box && box.recipes.length > 0
-          ? wideWindow
-            ? plural('recipe_eyebrow_count', box.recipes.length, box.recipes.length)
-            : str('recipe_eyebrow_saved_import', plural('recipe_eyebrow_count', box.recipes.length, box.recipes.length))
+          ? plural('recipe_eyebrow_count', box.recipes.length, box.recipes.length)
           : undefined
       }
       onOpenSettings={onOpenSettings}
@@ -176,12 +171,26 @@ export function RecipesScreen({
         ) : undefined
       }
       fab={
-        !wideWindow && !usingBottomCard && box && box.recipes.length > 0 ? (
-          <Fab
-            icon="round/add"
+        !wideWindow && box && box.recipes.length > 0 ? (
+          <FabMenu
+            open={addMenuOpen}
+            onOpenChange={setAddMenuOpen}
             label={str('recipe_add')}
-            data-testid="fab_add_recipe"
-            onClick={() => setAddSheet('choose')}
+            testId="fab_add_recipe"
+            actions={[
+              {
+                label: str('web_recipe_add_paste'),
+                icon: 'round/content_paste',
+                testId: 'add_recipe_paste',
+                onClick: () => setAddSheet('paste'),
+              },
+              {
+                label: str('recipe_add_manual'),
+                icon: 'round/edit',
+                testId: 'add_recipe_manual',
+                onClick: () => onCreateRecipe(),
+              },
+            ]}
           />
         ) : undefined
       }
@@ -215,19 +224,18 @@ export function RecipesScreen({
       ) : (
         <>
           {/* The page's round search field and the chips on the page (DESIGN 19.10), as on Pantry. */}
-          {!usingBottomCard && (
-            <div className="sn-pantry-search sn-pantry-search--look">
-              <SearchField
-                value={query.search}
-                onValueChange={(search) => onQueryChange({ ...query, search })}
-                placeholder={str('recipe_search')}
-                clearLabel={str('action_clear_search')}
-                testId="recipe_search"
-                title={wideWindow ? str('web_shortcut_tooltip', str('recipe_search'), SHORTCUTS.search) : undefined}
-                {...shortcutProps(SHORTCUTS.search, wideWindow)}
-              />
-            </div>
-          )}
+          <div className="sn-pantry-search sn-pantry-search--look">
+            <SearchField
+              value={query.search}
+              onValueChange={(search) => onQueryChange({ ...query, search })}
+              placeholder={str(wideWindow ? 'recipe_search' : 'recipe_search_compact')}
+              clearLabel={str('action_clear_search')}
+              testId="recipe_search"
+              voice={!wideWindow}
+              title={wideWindow ? str('web_shortcut_tooltip', str('recipe_search'), SHORTCUTS.search) : undefined}
+              {...shortcutProps(SHORTCUTS.search, wideWindow)}
+            />
+          </div>
           <FilterRow
             selected={shownQuery.filter}
             tags={tags}

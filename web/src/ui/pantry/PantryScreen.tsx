@@ -37,7 +37,6 @@ import {
   useSnackbars,
 } from '../kit';
 import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../Scaffold';
-import { useBottomCard } from '../BottomCard';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { categoryLabel, locationLabel } from './labels';
@@ -438,18 +437,6 @@ export function PantryScreen({
         </button>
       </div>
     ) : undefined;
-  const usingBottomCard = useBottomCard('pantry', {
-    query: query.search,
-    onQueryChange: (search) => setQuery({ ...query, search }),
-    placeholder: str('pantry_search'),
-    clearLabel: str('action_cancel'),
-    actionLabel: str('action_add_item'),
-    onActionClick: () => openAdd(null),
-    fieldTestId: 'pantry_search',
-    actionTestId: 'fab_add_item',
-    hidden: empty || selectionMode,
-    replaceDock: bulkPillToolbar,
-  });
   const [asideHost, setAsideHost] = useState<HTMLDivElement | null>(null);
   const showingEdit = Boolean(editing && data && watch?.kind !== 'removed');
   const showingAddInPane = Boolean(adding && data && wide && !empty);
@@ -566,7 +553,7 @@ export function PantryScreen({
         </>
       }
       fab={
-        !wide && !usingBottomCard && data && !empty && !selectionMode ? (
+        !wide && data && !empty && !selectionMode ? (
           <Fab
             icon="round/add"
             label={str('action_add_item')}
@@ -598,7 +585,7 @@ export function PantryScreen({
         </div>
       ) : (
         <>
-          {!selectionMode && !usingBottomCard && (
+          {!selectionMode && (
             <div className={`sn-pantry-toolbar ${wide ? 'sn-pantry-toolbar--card' : ''}`}>
               <div className="sn-pantry-search sn-pantry-search--look">
                 <SearchField
@@ -607,6 +594,7 @@ export function PantryScreen({
                   placeholder={str('pantry_search')}
                   clearLabel={str('action_cancel')}
                   testId="pantry_search"
+                  voice={!wide}
                   title={wide ? str('web_shortcut_tooltip', str('pantry_search'), SHORTCUTS.search) : undefined}
                   {...shortcutProps(SHORTCUTS.search, wide)}
                 />
@@ -733,7 +721,7 @@ export function PantryScreen({
             onScrolledChange={setListScrolled}
             quietBestBefore={prefs.quietBestBefore}
           />
-          {!usingBottomCard && bulkPillToolbar && <div className="sn-pantry-bulk-float">{bulkPillToolbar}</div>}
+          {bulkPillToolbar && <div className="sn-pantry-bulk-float">{bulkPillToolbar}</div>}
         </>
       )}
       {adding && data && (

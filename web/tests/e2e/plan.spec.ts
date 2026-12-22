@@ -176,15 +176,15 @@ test("an empty week says how to fill it, and its Copy last week copies or says t
   await expect(empty).toHaveCount(0);
 });
 
-test('"This week" above the title, and the row of days names each day in full and shows the day tapped', async ({
+test('"This week" under the title, and the row of days names each day in full and shows the day tapped', async ({
   page,
 }) => {
   await openApp(page);
   await signUp(page, 'Sam');
   await createHousehold(page, `Day row ${Date.now()}`);
   await tab(page, 'Plan');
-  const eyebrow = page.getByTestId('screen_eyebrow');
-  await expect(eyebrow).toContainText('This week');
+  const thisWeek = page.getByTestId('screen_subtitle');
+  await expect(thisWeek).toHaveText('This week');
 
   // Seven buttons in the week's order; today's says so, and each says what a tap does (DESIGN 19.12).
   const today = inDays(0);
@@ -202,9 +202,9 @@ test('"This week" above the title, and the row of days names each day in full an
   await buttons.nth(2).click();
   await expect(page.getByTestId(`plan_day_${third}`)).toBeVisible();
 
-  // Another week: no line above the title, no today, and Go to this week.
+  // Another week: no line under the title, no today, and Go to this week.
   await page.getByTestId('plan_next_week').click();
-  await expect(eyebrow).toHaveCount(0);
+  await expect(thisWeek).toHaveCount(0);
   await expect(page.getByTestId('plan_this_week')).toBeVisible();
   await expect(page.getByTestId('plan_day_row').getByRole('button', { name: /, today$/ })).toHaveCount(0);
 });

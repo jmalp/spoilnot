@@ -43,6 +43,7 @@
 }
 .sn-quick-add > .sn-search {
   flex: 1;
+  min-width: 0;
 }
 
 /* A row with a checkbox is at least 72 px tall, 88 px in store mode (DESIGN 20.3); in the cart a step darker. */
@@ -261,29 +262,27 @@
 .sn-entry__date-value {
   font-weight: 700;
 }
-/* Mobile soft-mint "Unpack N in cart → Pantry (Smart Memory)" pill above bottom card (spoilnot-tactile-mobile). */
-.sn-grocery-cart-bar {
-  max-width: var(--sn-content-width);
-  margin: 0 auto;
+/* Shop on a phone: the list switcher and what is left to buy, under the title. */
+.sn-grocery-list-line {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 0 24px 0 20px;
+  font-size: var(--sp-16);
+  line-height: var(--sp-24);
+  font-weight: 700;
 }
-.sn-grocery-unpack-pill {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 999px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-  font-weight: 800;
-  cursor: pointer;
+.sn-grocery-list-line .sn-list-switcher {
+  margin-block: 0;
 }
-:root[data-large-text] .sn-grocery-unpack-pill {
-  border-radius: 22px;
-}
-.sn-grocery-eyebrow {
+.sn-instore-bar {
   display: flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .sn-entry__name-row {

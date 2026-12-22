@@ -4,7 +4,7 @@ export { Button, type ButtonVariant } from './Button';
 export { Card } from './Card';
 export { SpoilNotChoiceChip, SpoilNotFilterChip } from './Chip';
 export { Dialog } from './Dialog';
-export { Fab } from './Fab';
+export { Fab, FabMenu } from './Fab';
 export { Icon, type IconName } from './Icon';
 export { IconButton } from './IconButton';
 export { Menu, MenuDivider, MenuItem } from './Menu';
@@ -43,4 +43,5 @@ export {
   StepButton,
   SwitchRow,
 } from './Look';
+export { VoiceButton } from './VoiceButton';
 export { WavyProgress } from './WavyProgress';

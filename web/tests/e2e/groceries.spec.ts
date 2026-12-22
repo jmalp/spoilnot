@@ -302,7 +302,6 @@ test("Groceries' title and Settings button sit where Pantry's do (owner, 2026-11
   await expect(title).toHaveText('Pantry');
   const pantryTitle = (await title.boundingBox())!;
   const pantrySettings = (await settings.boundingBox())!;
-  // The switcher is a 48 px button in the 40 px title line; it used to make the header taller.
   expect(Math.abs(groceriesTitle.y + groceriesTitle.height - (pantryTitle.y + pantryTitle.height))).toBeLessThan(1);
   expect(Math.abs(groceriesSettings.y - pantrySettings.y)).toBeLessThan(1);
 });

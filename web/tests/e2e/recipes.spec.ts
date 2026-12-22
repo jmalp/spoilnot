@@ -64,8 +64,6 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
 
   // The box: newest first, search by ingredient, the Favorites chip.
   await tab(page, 'Recipes');
-  // How many recipes the box holds, above the title (DESIGN 19.7).
-  await expect(page.getByTestId('screen_eyebrow')).toContainText('2 recipes');
   await expect(cards(page)).toHaveText([/Green curry.*1 hr 15 min/, /Apple pie/]);
   await page.getByTestId('recipe_search').fill('rice');
   await expect(cards(page)).toHaveCount(1);
@@ -232,7 +230,7 @@ test('create a recipe manually, paste plain text and JSON-LD, and handle duplica
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
   await expect(cards(page)).toHaveCount(1);
 
-  // FAB opens Add recipe choices -> Paste recipe text or JSON-LD (plain text).
+  // The floating button opens the ways to add a recipe -> Paste recipe text or JSON-LD (plain text).
   await page.getByTestId('fab_add_recipe').click();
   await page.getByTestId('add_recipe_paste').click();
   await page
