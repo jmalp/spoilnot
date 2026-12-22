@@ -248,7 +248,8 @@ stays as is: the numbers don't change. New: at most two items plus the expired r
 
 1. `FilterRow`: no "All", no icons, no check mark. Tapping the chosen filter calls the handler with
    `PantryFilter.All`, which stays in the code as "nothing chosen" because deep links use it.
-2. The sort button moves from the header to the first group's heading. The *Select* button goes.
+2. The sort button moves from the header to the first group's heading. The *Select* button goes
+   on phones and stays in a wide window (20.19).
 3. Rows as in 20.6. The amount is plain text with a 48 dp target; its tap-to-adjust stepper stays.
 4. The ⋮ menu gets icons. Keep every action it has today and their order.
 5. Selection toolbar: Still good, Freezer, Throw away, *Used up*, floating at the bottom.

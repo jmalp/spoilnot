@@ -2304,7 +2304,7 @@ item.
 - A row: tile, name, status and place, the amount at the right, ⋮. The amount keeps its tap-to-adjust stepper, drawn
   as plain text with a 48 dp target. **(default)**
 - Swipes, multi-select by long press and ⋮ > Select, custom places and every ⋮ action stay. The *Select* button in the
-  header goes away.
+  header goes away on phones; a wide window keeps it (20.19).
 - Extended FAB *Add item*. Item notes are not shown anywhere.
 
 **20.10 Add item and Edit item.** [addItem] [addItem-keep-in-stock] [editItem] [datePick] [opened]
@@ -2466,7 +2466,7 @@ the new type, shapes and pieces, and the rules that aren't about width: no "All"
 sparkle, the person icon, store mode by location only, who is shopping, no notes. Plan's "one day at a time" is for
 phones; a wide window has room for the week without scrolling. What 20.20 removes from Home and Shop goes in a wide
 window too **(owner)**: *Still good* and *Throw away* on a Home row, Home's grocery preview with its check-off and
-quick add, and Shop's list chips.
+quick add, and Shop's list chips. Pantry's *Select* button stays in a wide window **(owner)**.
 
 **20.20 Keep, move, remove.** What the app has today and the prototype changes or doesn't show:
 
@@ -2481,7 +2481,7 @@ quick add, and Shop's list chips.
 | Plan on a rescue recipe's row | Removed from Home **(owner)**; the recipe's own bar has *Plan this recipe* |
 | Voice input (mic) | Stays, at the end of the search and add fields while they are empty **(default)** |
 | Suggestions while typing in Add an item | Stay |
-| Pantry's *Select* button | Removed; long press and ⋮ > Select stay |
+| Pantry's *Select* button | Removed on phones; a wide window keeps it **(owner)**. Long press and ⋮ > Select stay |
 | Plan's "Search planned meals" | Removed **(owner)** |
 | Plan's *Browse* templates card | Removed; ⋮ > Week templates |
 | Lines above titles ("5 items", "Share URL to auto-import") | Removed; counts move to headings and rows |
