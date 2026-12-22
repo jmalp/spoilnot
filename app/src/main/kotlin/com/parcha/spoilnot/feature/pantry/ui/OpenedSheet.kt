@@ -70,12 +70,7 @@ fun OpenedSheet(
     val parsedAmount = parseQuantity(amountInput)
     val amountBad = nonPieces && (parsedAmount == null || parsedAmount <= 0.0 || parsedAmount > batch.quantity + 1e-6)
     val sheet = rememberFormSheet()
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_opened"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_opened")) {
         Column(
             Modifier
                 .fillMaxWidth()

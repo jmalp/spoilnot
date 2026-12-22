@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -67,12 +68,7 @@ class SpoilNotSheetTest {
                 val sheet = rememberFormSheet()
                 sheetState = sheet.state
                 scope = rememberCoroutineScope()
-                SpoilNotSheet(
-                    onDismissRequest = { dismissed = true },
-                    sheetState = sheet.state,
-                    contentWindowInsets = sheet.contentWindowInsets,
-                    modifier = sheet.modifier,
-                ) {
+                SpoilNotSheet(sheet, onDismissRequest = { dismissed = true }) {
                     var name by remember { mutableStateOf("") }
                     SpoilNotTextField(
                         value = name,
@@ -96,12 +92,7 @@ class SpoilNotSheetTest {
                 sheetState = sheet.state
                 scope = rememberCoroutineScope()
                 formScroll = rememberScrollState()
-                SpoilNotSheet(
-                    onDismissRequest = { dismissed = true },
-                    sheetState = sheet.state,
-                    contentWindowInsets = sheet.contentWindowInsets,
-                    modifier = sheet.modifier,
-                ) {
+                SpoilNotSheet(sheet, onDismissRequest = { dismissed = true }) {
                     Text(
                         "Add item",
                         Modifier.testTag("title").fillMaxWidth().height(48.dp).clickable { titleTapped = true },
@@ -166,12 +157,7 @@ class SpoilNotSheetTest {
             SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
                 val sheet = rememberFormSheet()
                 sheetState = sheet.state
-                SpoilNotSheet(
-                    onDismissRequest = { dismissed = true },
-                    sheetState = sheet.state,
-                    contentWindowInsets = sheet.contentWindowInsets,
-                    modifier = sheet.modifier,
-                ) {
+                SpoilNotSheet(sheet, onDismissRequest = { dismissed = true }) {
                     Column(Modifier.testTag("form").verticalScroll(rememberScrollState())) {
                         repeat(40) { Text("Line $it", Modifier.height(48.dp)) }
                     }
@@ -284,6 +270,63 @@ class SpoilNotSheetTest {
         compose.waitForIdle()
         assertTrue("the tap counted", titleTapped)
         assertStillOpenAndAtRest()
+    }
+
+    /** Material closes the sheet on a tap of the handle itself, which stays 48 dp wide. */
+    @Test
+    fun aTapBesideTheDragHandleDoesNothing() {
+        openForm()
+        compose.onNodeWithTag("title").performTouchInput {
+            click(Offset(24.dp.toPx(), -HANDLE_ROW_CENTER.toPx()))
+        }
+        compose.waitForIdle()
+        assertStillOpenAndAtRest()
+    }
+
+    /** Pulled down past half its height, then flicked back up: the finger's last word is to keep it. */
+    @Test
+    fun aFlickBackUpKeepsADraggedForm() {
+        openForm()
+        val title = compose.onNodeWithTag("title")
+        title.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 0.08f * sheetHeight()), delayMillis = 100) }
+        }
+        title.performTouchInput { repeat(4) { moveBy(Offset(0f, -60f)) } }
+        assertTrue("still past half", sheetState.requireOffset() - restingOffset > sheetHeight() / 2)
+        title.performTouchInput { up() }
+        compose.waitForIdle()
+        assertStillOpenAndAtRest()
+    }
+
+    @Test
+    fun aFlickStillClosesASheetWithoutAForm() {
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                SpoilNotSheet(onDismissRequest = { dismissed = true }) {
+                    Text("Sort by", Modifier.testTag("title").fillMaxWidth().height(300.dp))
+                }
+            }
+        }
+        compose.waitForIdle()
+        dragDown("title", distance = 300f, millis = 100) { center }
+        assertTrue("the sheet asked to close", dismissed)
+    }
+
+    @Test
+    fun aTapOutsideClosesAShortForm() {
+        openForm(lines = 6)
+        // Anywhere above the sheet, the top of the screen included.
+        for (y in listOf(150f, restingOffset / 2, restingOffset - 30f)) {
+            dismissed = false
+            compose.onNodeWithTag("title").performTouchInput {
+                click(Offset(centerX, y - restingOffset - 2 * HANDLE_ROW_CENTER.toPx()))
+            }
+            compose.waitForIdle()
+            assertTrue("a tap at $y asked to close", dismissed)
+            scope.launch { sheetState.show() }
+            compose.waitForIdle()
+        }
     }
 
     @Test

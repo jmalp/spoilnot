@@ -130,12 +130,7 @@ fun AddMealSheet(
     val tags = RecipeBox.tags(recipes)
     val shown = RecipeBox.list(recipes, RecipeQuery(search = search, filter = filter, sort = RecipeSort.AToZ))
     val addOther = { if (other.isNotBlank()) onAddOther(other, cooks.toList()) }
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_add_meal"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_add_meal")) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -326,12 +321,7 @@ fun MealSheet(
             onDismiss = { moving = false },
         )
     }
-    SpoilNotSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheet.state,
-        contentWindowInsets = sheet.contentWindowInsets,
-        modifier = sheet.modifier.testTag("sheet_meal"),
-    ) {
+    SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_meal")) {
         Column(
             Modifier
                 .fillMaxWidth()
