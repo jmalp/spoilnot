@@ -27,6 +27,25 @@ const openSettings = (page: Page) =>
     .click();
 const status = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 
+test('a pushed screen: its title large in the page, then in the bar once it scrolls away (DESIGN 20.6)', async ({
+  page,
+}) => {
+  await openApp(page);
+  await signUp(page, 'Sam');
+  await createHousehold(page, `Bars ${Date.now()}`);
+  await openSettings(page);
+  const heading = page.getByRole('heading', { name: 'Settings', exact: true });
+  const inBar = page.getByTestId('bar_title');
+  await expect(heading).toBeInViewport();
+  await expect(inBar).toBeHidden();
+  await page.getByTestId('screen_settings').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(inBar).toBeVisible();
+  await expect(inBar).toHaveText('Settings');
+  // Back stays reachable, and the screen still has one heading of that name.
+  await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport();
+  await expect(heading).toHaveCount(1);
+});
+
 test('theme, colors and units: chosen in Settings, kept after the app opens again', async ({ page }) => {
   await openApp(page);
   await signUp(page, 'Sam');

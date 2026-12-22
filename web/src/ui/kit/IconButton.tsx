@@ -11,9 +11,16 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
 };
 
 /** An IconButton: a 40 px state layer in a 48 px touch target. */
-export function IconButton({ icon, label, badge, ...rest }: Props) {
+export function IconButton({ icon, label, badge, className, ...rest }: Props) {
   return (
-    <button type="button" className="m3-icon-button" aria-label={label} title={label} onPointerDown={ripple} {...rest}>
+    <button
+      type="button"
+      className={className ? `m3-icon-button ${className}` : 'm3-icon-button'}
+      aria-label={label}
+      title={label}
+      onPointerDown={ripple}
+      {...rest}
+    >
       <span className="m3-icon-button__layer m3-state">
         <Icon name={icon} />
       </span>

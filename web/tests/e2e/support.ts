@@ -17,6 +17,97 @@ export function uniqueHouseholdName(name: string): string {
   return `${name} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 }
 
+/** No control shows the browser's own border (DESIGN 20.3): a piece draws the outlines it has. */
+async function expectNoBrowserBorders(page: Page) {
+  const bordered = await page
+    .locator('button, input, textarea, select')
+    .evaluateAll((controls) =>
+      controls
+        .filter((c) => c.getClientRects().length > 0 && /outset|inset/.test(getComputedStyle(c).borderStyle))
+        .map((c) => `${c.tagName.toLowerCase()}.${c.className} ${c.getAttribute('aria-label') ?? c.textContent}`),
+    );
+  expect(bordered).toEqual([]);
+}
+
+/** CSS shrinks every corner when two on one side don't fit, so a pill end would square off the 8 px join beside it. */
+async function expectCornersAsWritten(page: Page) {
+  const shrunk = await page.locator('body *').evaluateAll((elements) =>
+    elements
+      .filter((e) => {
+        const { width, height } = e.getBoundingClientRect();
+        if (width === 0 || height === 0) return false;
+        const style = getComputedStyle(e);
+        const corners = [
+          style.borderTopLeftRadius,
+          style.borderTopRightRadius,
+          style.borderBottomRightRadius,
+          style.borderBottomLeftRadius,
+        ];
+        // Equal corners stay equal when shrunk: that is how a pill is written.
+        if (corners.every((c) => c === corners[0]) || corners.some((c) => c.includes('%'))) return false;
+        const [tl, tr, br, bl] = corners.map((c) => {
+          const [x, y = x] = c.split(' ').map(parseFloat);
+          return { x: x!, y: y! };
+        });
+        return (
+          tl!.x + tr!.x > width + 1 ||
+          bl!.x + br!.x > width + 1 ||
+          tl!.y + bl!.y > height + 1 ||
+          tr!.y + br!.y > height + 1
+        );
+      })
+      .map((e) => `${e.tagName.toLowerCase()}.${e.getAttribute('class')} ${e.textContent?.slice(0, 40)}`),
+  );
+  expect(shrunk).toEqual([]);
+}
+
+/**
+ * With no outlines, color alone sets a shape apart from what it is on (DESIGN 20.3), dark too. A row must not be that
+ * very color; a chip, field or search box needs the contrast theme.test.ts asks of its pairs.
+ */
+async function expectShapesToStandOut(page: Page) {
+  const lost = await page
+    .locator('.sn-segment, .sn-choice-chip, .sn-filter-chip, .m3-text-field__box, .sn-connected__button, .sn-search')
+    .evaluateAll((shapes) => {
+      const luminance = (element: Element) => {
+        const [r, g, b, alpha = 1] = getComputedStyle(element)
+          .backgroundColor.match(/[\d.]+/g)!
+          .map(Number);
+        const linear = (c: number) => (c <= 10.31 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+        return alpha < 1 ? null : 0.2126 * linear(r!) + 0.7152 * linear(g!) + 0.0722 * linear(b!);
+      };
+      // A swipeable row's front layer covers it, so the color seen is the cover's.
+      const seen = (shape: Element): number | null => {
+        const box = shape.getBoundingClientRect();
+        const cover = [...shape.children].find((child) => {
+          const { width, height } = child.getBoundingClientRect();
+          return width >= box.width - 1 && height >= box.height - 1 && luminance(child) !== null;
+        });
+        return cover ? seen(cover) : luminance(shape);
+      };
+      return shapes
+        .filter((shape) => {
+          if (shape.getClientRects().length === 0) return false;
+          const own = seen(shape);
+          let parent = shape.parentElement;
+          while (parent && luminance(parent) === null) parent = parent.parentElement;
+          if (own === null || parent === null) return false;
+          const under = luminance(parent)!;
+          const ratio = (Math.max(own, under) + 0.05) / (Math.min(own, under) + 0.05);
+          return shape.classList.contains('sn-segment') ? ratio === 1 : ratio < 1.05;
+        })
+        .map((e) => `${e.tagName.toLowerCase()}.${e.getAttribute('class')} ${e.textContent?.slice(0, 40)}`);
+    });
+  expect(lost).toEqual([]);
+}
+
+/** What a screenshot diff can miss once it has been re-recorded: borders, corners and vanished shapes. */
+export async function expectDrawnAsSpecified(page: Page) {
+  await expectNoBrowserBorders(page);
+  await expectCornersAsWritten(page);
+  await expectShapesToStandOut(page);
+}
+
 /**
  * Opens the app on a fresh phone. Home's Add to Home Screen card (the test browser is Safari on an iPhone) is put
  * away unless [installHelp], and only the first time, so a test can see it come and go.

@@ -1,10 +1,7 @@
 /* Groceries in the 2026-11 look (DESIGN 5.3, 19.5, 19.10), as GroceriesScreen and GroceryForms lay them out. Rows are
    segments of a group (look.css); headings and the list share Pantry's (pantry.css). */
 
-/* The list's name is the switcher and the screen's title; its menu must not be clipped by the title. */
-.m3-top-app-bar__title:has(.sn-list-switcher) {
-  overflow: visible;
-}
+/* The list's name is the switcher and the screen's title. */
 .sn-list-switcher-anchor {
   max-width: 100%;
 }
@@ -48,7 +45,7 @@
   flex: 1;
 }
 
-/* A row with a checkbox is at least 64 px tall (DESIGN 19.5); in the cart a step darker. */
+/* A row with a checkbox is at least 72 px tall, 88 px in store mode (DESIGN 20.3); in the cart a step darker. */
 .sn-grocery-row {
   position: relative;
   overflow: hidden;
@@ -92,7 +89,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  min-height: 64px;
+  min-height: 72px;
   padding-left: 4px;
   cursor: pointer;
 }
@@ -241,9 +238,8 @@
   flex-direction: column;
   gap: 16px;
   padding: 0 16px 16px;
-}
-.sn-entry__editor .sn-date-button {
-  background: var(--md-sys-color-surface-container-low);
+  /* The row already has the fields' color, so the fields in it take the sheet's (DESIGN 20.3). */
+  --sn-surface-field: var(--md-sys-color-surface-container-low);
 }
 .sn-entry__skip {
   display: flex;
@@ -299,13 +295,13 @@
 
 /* In-Store Mode: larger rows for effortless one-handed tapping while pushing a shopping cart. */
 .sn-grocery-row--instore .sn-grocery-row__main {
-  min-height: 76px;
+  min-height: 88px;
 }
 
 .sn-instore-banner {
   margin: 8px 16px 4px;
   padding: 14px 16px;
-  border-radius: 24px;
+  border-radius: 16px;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   display: flex;
@@ -317,7 +313,7 @@
   place-items: center;
   width: 38px;
   height: 38px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border: none;
   border-radius: 50%;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface-variant);
@@ -330,7 +326,7 @@
 .sn-instore-pill {
   min-height: 38px;
   padding: 6px 14px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 85%, transparent);
+  border: none;
   border-radius: 999px;
   background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
@@ -437,7 +433,7 @@
 .sn-exit-unpack-banner {
   margin: 8px 16px 4px;
   padding: 10px 12px 10px 16px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
   display: flex;
@@ -476,5 +472,5 @@
 .sn-store-sheet__radii {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0 8px;
 }

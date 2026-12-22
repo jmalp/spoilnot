@@ -20,7 +20,7 @@ import {
   type PantrySort,
 } from '../../domain/pantry/items';
 import { checkEdit, itemEditOf, type ItemEditBase } from '../../domain/pantry/edit-watch';
-import { stepDelta, type Location, type PantryData, type Product, type StockBatch } from '../../domain/pantry/models';
+import { stepDelta, type PantryData, type Product, type StockBatch } from '../../domain/pantry/models';
 import { parsePantryQuickAdd } from '../../domain/pantry/quickAdd';
 import type { Undo } from '../../domain/write';
 import {
@@ -40,7 +40,7 @@ import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../
 import { useBottomCard } from '../BottomCard';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
-import { categoryLabel, locationIcon, locationLabel } from './labels';
+import { categoryLabel, locationLabel } from './labels';
 import { AddItemSheet, EditItemSheet } from './ItemForm';
 import { OpenedSheet } from './OpenedSheet';
 import {
@@ -68,10 +68,6 @@ const SECONDARY_FILTERS: [PantryFilter, StringId][] = [
   ['expired', 'filter_expired'],
   ['lowStock', 'filter_low_stock'],
 ];
-
-/** The place a location filter shows, for its chip's icon; the others have none (DECISIONS 2026-11-16). */
-const filterLocation = (filter: PantryFilter): Location | null =>
-  filter === 'fridge' || filter === 'freezer' || filter === 'pantry' || filter === 'other' ? filter : null;
 
 /** How long the Edit window waits for the member list to name who removed its item. */
 const MEMBER_NAME_WAIT_MS = 3_000;
@@ -669,7 +665,6 @@ export function PantryScreen({
                     key={filter}
                     label={str(label)}
                     selected={isSelected}
-                    icon={filter === 'autoRestock' ? 'round/autorenew' : undefined}
                     data-testid={`pantry_filter_${filter}`}
                     onClick={() =>
                       setQuery({
@@ -682,14 +677,12 @@ export function PantryScreen({
                 );
               })}
               {LOCATION_FILTERS.map(([filter, label]) => {
-                const location = filterLocation(filter);
                 const isSelected = !query.customLocation && query.filter === filter;
                 return (
                   <SpoilNotFilterChip
                     key={filter}
                     label={str(label)}
                     selected={isSelected}
-                    icon={location ? locationIcon(location) : undefined}
                     data-testid={`pantry_filter_${filter}`}
                     onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
                   />
@@ -702,7 +695,6 @@ export function PantryScreen({
                     key={`custom_${loc}`}
                     label={loc}
                     selected={isSelected}
-                    icon="outlined/place"
                     data-testid={`pantry_filter_custom_${loc}`}
                     onClick={() => setQuery({ ...query, filter: 'all', customLocation: isSelected ? null : loc })}
                   />
@@ -715,7 +707,6 @@ export function PantryScreen({
                     key={filter}
                     label={str(label)}
                     selected={isSelected}
-                    icon={filter === 'autoRestock' ? 'round/autorenew' : undefined}
                     data-testid={`pantry_filter_${filter}`}
                     onClick={() => setQuery({ ...query, filter: isSelected ? 'all' : filter, customLocation: null })}
                   />

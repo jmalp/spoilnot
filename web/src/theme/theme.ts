@@ -39,6 +39,8 @@ export function surfaces(scheme: SurfaceRoles, dark: boolean) {
         tile: scheme.surfaceContainerHighest,
         // A dialog's choices (step 3): in dark, field is the dialog's own color.
         dialogRow: scheme.surfaceContainerHighest,
+        // A field or a chip inside a row or a card: apart from it by color alone, as it has no outline (DESIGN 20.3).
+        inset: scheme.surfaceContainerHigh,
       }
     : {
         page: scheme.surfaceContainerLow,
@@ -47,6 +49,7 @@ export function surfaces(scheme: SurfaceRoles, dark: boolean) {
         field: scheme.surfaceContainerLowest,
         tile: scheme.surfaceContainer,
         dialogRow: scheme.surfaceContainerLowest,
+        inset: scheme.surfaceContainerLow,
       };
 }
 

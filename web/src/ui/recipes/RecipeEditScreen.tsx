@@ -287,7 +287,6 @@ function RecipeFormScaffold({
         {duplicate && (
           <Dialog
             title={str('recipe_already_saved')}
-            titleClassName="t-dialog-title"
             onDismiss={() => setDuplicate(null)}
             actions={
               <>
@@ -314,7 +313,6 @@ function RecipeFormScaffold({
         {confirmDiscard && (
           <Dialog
             title={str('recipe_discard_title')}
-            titleClassName="t-dialog-title"
             onDismiss={() => setConfirmDiscard(false)}
             actions={
               <>

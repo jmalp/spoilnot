@@ -1,9 +1,17 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect, useState } from 'react';
 import './look.css';
 
+// WavyProgressBar's sizes in the app (DESIGN 20.6), in CSS pixels.
+const STROKE = 4;
+const WAVELENGTH = 40;
+const AMPLITUDE = 3;
+const GAP = 4;
+const HEIGHT = STROKE + 2 * AMPLITUDE;
+const MIDDLE = HEIGHT / 2;
+
 /**
- * Material 3 Expressive wavy progress bar for In-Store Mode and Cook Mode timers.
- * Honors `prefers-reduced-motion: reduce` by pausing the wave animation.
+ * Material 3 Expressive wavy progress bar for In-Store Mode and Cook Mode timers: the done part waves, the rest is a
+ * flat track that ends in a dot. Honors `prefers-reduced-motion: reduce` by pausing the wave animation.
  */
 export function WavyProgress({
   progress,
@@ -24,23 +32,35 @@ export function WavyProgress({
   const clipId = useId();
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const pct = Math.round(clamped * 100);
-  const width = 240;
-  const fillX = Math.max(0, Math.min(width, clamped * width));
-  // Build a repeating sine-wave path slightly wider than the viewport so horizontal slide loops seamlessly.
-  const wavePath = (() => {
+  // Drawn at the bar's own width, so the wave keeps its length however wide the bar is.
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(240);
+  useLayoutEffect(() => {
+    if (!box) return;
+    const measure = () => box.clientWidth > 0 && setWidth(box.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box]);
+  const start = STROKE / 2;
+  const end = width - STROKE / 2;
+  const fillEnd = start + (end - start) * clamped;
+  // Both lines have round ends, so the gap starts half a stroke later on each side.
+  const trackStart = clamped > 0.005 ? fillEnd + STROKE + GAP : start;
+  // One wavelength past each end, so the sliding wave loops seamlessly.
+  const wave = () => {
     const parts: string[] = [];
-    const wavelength = 24;
-    const amp = 3.2;
-    const cy = 6;
-    for (let x = 0; x <= width + wavelength; x += 2) {
-      const y = cy + Math.sin((x / wavelength) * Math.PI * 2) * amp;
-      parts.push(`${x === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(2)}`);
+    for (let x = start; x <= end + WAVELENGTH; x += 2) {
+      const y = MIDDLE + Math.sin(((x - start) / WAVELENGTH) * Math.PI * 2) * AMPLITUDE;
+      parts.push(`${parts.length === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(2)}`);
     }
     return parts.join(' ');
-  })();
-
+  };
   return (
     <div
+      ref={setBox}
       className={`sn-wavy ${className}`}
       role="progressbar"
       aria-label={label}
@@ -48,27 +68,32 @@ export function WavyProgress({
       aria-valuemax={100}
       aria-valuenow={pct}
     >
-      <svg className="sn-wavy__svg" viewBox={`0 0 ${width} 12`} preserveAspectRatio="none" aria-hidden>
+      <svg className="sn-wavy__svg" viewBox={`0 0 ${width} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden>
         <defs>
           <clipPath id={clipId}>
-            <rect x="0" y="0" width={fillX} height="12" />
+            <rect x="0" y="0" width={fillEnd + STROKE / 2} height={HEIGHT} />
           </clipPath>
         </defs>
         {clamped < 1 && (
-          <line
-            x1={Math.min(width - 2, fillX + 4)}
-            y1="6"
-            x2={width - 2}
-            y2="6"
-            stroke={trackColor}
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
+          <>
+            {trackStart < end && (
+              <line
+                x1={trackStart}
+                y1={MIDDLE}
+                x2={end}
+                y2={MIDDLE}
+                stroke={trackColor}
+                strokeWidth={STROKE}
+                strokeLinecap="round"
+              />
+            )}
+            <circle cx={end} cy={MIDDLE} r={STROKE / 2} fill={color} />
+          </>
         )}
         {clamped > 0.005 && (
           <g clipPath={`url(#${clipId})`}>
             <path
-              d={wavePath}
+              d={wave()}
               stroke={color}
               className={`sn-wavy__wave ${animate && clamped < 1 ? 'sn-wavy__wave--animate' : ''}`}
             />
