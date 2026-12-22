@@ -79,11 +79,11 @@ internal fun MacrobenchmarkScope.expect(selector: BySelector, what: String) {
     check(device.wait(Until.hasObject(selector), TIMEOUT_MS)) { "$what didn't show" }
 }
 
-/** Opens a bottom navigation tab by its label and checks that its screen (`screen_<label>`) shows. */
+/** Opens a tab by its label and checks that its screen (`screen_<label>`, Shop's is `screen_groceries`) shows. */
 fun MacrobenchmarkScope.openTab(label: String) {
     val tab = checkNotNull(device.wait(Until.findObject(By.text(label)), TIMEOUT_MS)) { "No $label tab" }
     tab.click()
-    expect(screen("screen_${label.lowercase()}"), "The $label tab")
+    expect(screen(if (label == "Shop") "screen_groceries" else "screen_${label.lowercase()}"), "The $label tab")
     device.waitForIdle()
 }
 

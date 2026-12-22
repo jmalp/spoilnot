@@ -96,10 +96,6 @@ class HomeViewModel @Inject constructor(
     private val preferences: AppPreferences,
     private val clock: Clock,
 ) : ViewModel() {
-    data class SearchMatch(val id: String, val title: String, val subtitle: String, val kind: SearchKind)
-
-    enum class SearchKind { Pantry, Recipe, Grocery }
-
     data class UiState(
         /** Null until the pantry has loaded once: the skeleton shows (DESIGN 6.7). */
         val summary: HomeSummary? = null,
@@ -132,18 +128,9 @@ class HomeViewModel @Inject constructor(
         val featuredRecipeMatch: RecipeStockMatch? = null,
         /** First expiring pantry item used by tonight's featured recipe, if any. */
         val featuredExpiringName: String? = null,
-        /** Live universal search matches when the Home bottom search card has a query. */
-        val searchMatches: List<SearchMatch> = emptyList(),
         /** A card's data failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     )
-
-    private val _searchText = MutableStateFlow("")
-    val searchText: StateFlow<String> = _searchText.asStateFlow()
-
-    fun setSearch(query: String) {
-        _searchText.value = query
-    }
 
     private val me = session.session.filterIsInstance<Session.InHousehold>()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -228,14 +215,13 @@ class HomeViewModel @Inject constructor(
                         .onStart { emit(PlanToday(emptyList(), emptyList(), emptySet())) }
                 }
                 val members = households.observeMembers(hid).retryLoading().onStart { emit(emptyList()) }
-                val meta = combine(members, armedStore, listNamesFlow, _searchText) { people, store, listsInfo, query ->
-                    HomeMeta(people, store, listsInfo.first, listsInfo.second, query)
+                val meta = combine(members, armedStore, listNamesFlow) { people, store, listsInfo ->
+                    HomeMeta(people, store, listsInfo.first, listsInfo.second)
                 }
                 combine(home, box, week, meta) { (state, p, groceryItems), savedBox, plan, homeMeta ->
-                    val (people, store, listNames, defaultList, query) = homeMeta
+                    val (people, store, listNames, defaultList) = homeMeta
                     val saved = savedBox?.recipes.orEmpty()
                     val names = people.associate { it.uid to it.displayName }
-                    val matches = computeSearchMatches(query, p, saved, groceryItems)
                     val featured = plan.meals.firstOrNull { it.slot == MealSlot.Dinner } ?: plan.meals.lastOrNull()
                     val featuredRecipe = featured?.recipeId?.let { rid -> saved.firstOrNull { it.id == rid } }
                     val featuredMatch = if (featuredRecipe != null && p != null) {
@@ -264,7 +250,6 @@ class HomeViewModel @Inject constructor(
                         featuredRecipe = featuredRecipe,
                         featuredRecipeMatch = featuredMatch,
                         featuredExpiringName = featuredExpiring,
-                        searchMatches = matches,
                     )
                 }
             }
@@ -373,36 +358,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun computeSearchMatches(
-        rawQuery: String,
-        pantry: PantryData?,
-        recipes: List<Recipe>,
-        groceries: List<GroceryItem>,
-    ): List<SearchMatch> {
-        val q = rawQuery.trim()
-        if (q.isEmpty()) return emptyList()
-        val matches = mutableListOf<SearchMatch>()
-        pantry?.batches?.asSequence()
-            ?.filter { it.quantity > 0 && it.productName.contains(q, ignoreCase = true) }
-            ?.take(SEARCH_LIMIT_PER_KIND)
-            ?.forEach { batch ->
-                matches += SearchMatch(batch.id, batch.productName, batch.location.wire, SearchKind.Pantry)
-            }
-        recipes.asSequence()
-            .filter { it.title.contains(q, ignoreCase = true) }
-            .take(SEARCH_LIMIT_PER_KIND)
-            .forEach { recipe ->
-                matches += SearchMatch(recipe.id, recipe.title, "", SearchKind.Recipe)
-            }
-        groceries.asSequence()
-            .filter { !it.checked && it.name.contains(q, ignoreCase = true) }
-            .take(SEARCH_LIMIT_PER_KIND)
-            .forEach { item ->
-                matches += SearchMatch(item.id, item.name, "", SearchKind.Grocery)
-            }
-        return matches
-    }
-
     fun undo(undo: Undo) {
         val current = me.value ?: return
         val actor = Actor(current.user.uid, current.displayName)
@@ -429,12 +384,10 @@ class HomeViewModel @Inject constructor(
         val armedStore: String?,
         val groceryListNames: Map<String, String>,
         val defaultListName: String?,
-        val searchQuery: String,
     )
 
     private companion object {
         /** DESIGN 5.6: the last 10 events. */
         const val RECENT = 10
-        const val SEARCH_LIMIT_PER_KIND = 4
     }
 }

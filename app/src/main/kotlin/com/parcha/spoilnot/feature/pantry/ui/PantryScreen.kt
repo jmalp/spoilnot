@@ -87,9 +87,7 @@ import com.parcha.spoilnot.core.designsystem.component.segmentShape
 import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
-import com.parcha.spoilnot.core.navigation.BottomCardConfig
-import com.parcha.spoilnot.core.navigation.TopLevelDestination
-import com.parcha.spoilnot.core.navigation.rememberUsingBottomCard
+import com.parcha.spoilnot.core.navigation.HideTabBar
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
@@ -346,8 +344,8 @@ internal data class PantryHandlers(
 )
 
 /**
- * The Pantry tab (DESIGN 5.2, 19.12): how many rows the list has above the title, the search field, the filter chips
- * and the list, in two groups in the default view.
+ * The Pantry tab (DESIGN 5.2, 20.9): the search field, the filter chips and the list, in two groups in the default
+ * view, with Add item floating over it. Selecting items hides the tab bar and shows the selection toolbar.
  */
 @Composable
 internal fun PantryTab(
@@ -366,38 +364,7 @@ internal fun PantryTab(
     var searchFocused by remember { mutableStateOf(false) }
     val selectionMode = selecting || selectedIds.isNotEmpty()
     val autoRestockCount = remember(state.data.products) { state.data.products.count { it.autoAddToGrocery } }
-    val bulkDock: (@Composable () -> Unit)? = if (selectionMode) {
-        {
-            SelectionPillBar(
-                count = selectedIds.size,
-                autoFreezeThawExpiry = state.autoFreezeThawExpiry,
-                onClear = handlers.onClearSelection,
-                onUsedUp = handlers.onBulkUsedUp,
-                onThrowAway = handlers.onBulkThrowAway,
-                onMoveToFreezer = handlers.onBulkMoveToFreezer,
-            )
-        }
-    } else {
-        null
-    }
-    val usingBottomCard = rememberUsingBottomCard(
-        tab = TopLevelDestination.Pantry,
-        config = BottomCardConfig(
-            query = searchText,
-            onQueryChange = handlers.onSearch,
-            placeholder = stringResource(R.string.pantry_search),
-            clearLabel = stringResource(R.string.action_cancel),
-            actionLabel = stringResource(R.string.action_add_item),
-            onActionClick = handlers.onAdd,
-            fieldTestTag = "pantry_search",
-            actionTestTag = "fab_add_item",
-            actionCoachMark = TourTarget.AddItem.key,
-            focusRequester = searchFocus,
-            onFocusChange = { searchFocused = it },
-            hidden = state.pantryEmpty || selectionMode,
-            replaceDock = bulkDock,
-        ),
-    )
+    HideTabBar(selectionMode)
     val baseEyebrow = pluralStringResource(R.plurals.pantry_eyebrow_items, state.itemCount, state.itemCount)
     val eyebrow = when {
         state.loading -> null
@@ -436,7 +403,7 @@ internal fun PantryTab(
         },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!state.pantryEmpty && !selectionMode && !usingBottomCard) {
+            if (!state.pantryEmpty && !selectionMode) {
                 SpoilNotFab(
                     text = stringResource(R.string.action_add_item),
                     icon = Icons.Rounded.Add,
@@ -462,19 +429,18 @@ internal fun PantryTab(
 
                     else -> {
                         if (!selectionMode) {
-                            if (!usingBottomCard) {
-                                SearchField(
-                                    value = searchText,
-                                    onValueChange = handlers.onSearch,
-                                    placeholder = stringResource(R.string.pantry_search),
-                                    clearLabel = stringResource(R.string.action_cancel),
-                                    modifier = Modifier
-                                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                                        .focusRequester(searchFocus)
-                                        .onFocusChanged { searchFocused = it.hasFocus }
-                                        .testTag("pantry_search"),
-                                )
-                            }
+                            SearchField(
+                                value = searchText,
+                                onValueChange = handlers.onSearch,
+                                placeholder = stringResource(R.string.pantry_search),
+                                clearLabel = stringResource(R.string.action_cancel),
+                                voice = true,
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .focusRequester(searchFocus)
+                                    .onFocusChanged { searchFocused = it.hasFocus }
+                                    .testTag("pantry_search"),
+                            )
                             FilterRow(
                                 selected = state.query.filter,
                                 selectedCustom = state.query.customLocation,
@@ -499,13 +465,20 @@ internal fun PantryTab(
                     }
                 }
             }
-            if (selectionMode && !usingBottomCard && bulkDock != null) {
+            if (selectionMode) {
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    bulkDock()
+                    SelectionPillBar(
+                        count = selectedIds.size,
+                        autoFreezeThawExpiry = state.autoFreezeThawExpiry,
+                        onClear = handlers.onClearSelection,
+                        onUsedUp = handlers.onBulkUsedUp,
+                        onThrowAway = handlers.onBulkThrowAway,
+                        onMoveToFreezer = handlers.onBulkMoveToFreezer,
+                    )
                 }
             }
         }

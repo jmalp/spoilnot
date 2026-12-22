@@ -495,6 +495,8 @@
     <string name="action_try_again">Try again</string>
     <string name="action_clear_search">Clear search</string>
     <string name="action_dismiss">Dismiss</string>
+    <string name="action_close">Close</string>
+    <string name="fab_menu_close">Close menu</string>
     <string name="optional">Optional</string>
     <string name="recipe_sort_selected">Selected</string>
     <string name="share_target_label">Save recipe</string>
@@ -505,9 +507,7 @@
         <item quantity="other">%d recipes</item>
     </plurals>
     <string name="recipe_add_paste">Paste a link</string>
-    <string name="recipe_add_paste_hint">Import a recipe from a web page</string>
     <string name="recipe_add_browse">Browse the web</string>
-    <string name="recipe_add_browse_hint">Find a recipe and save it in one tap</string>
     <string name="recipe_add_manual">Create manually</string>
     <string name="recipe_link">Link</string>
     <string name="recipe_link_invalid">Enter a web link that starts with https://.</string>
@@ -774,7 +774,7 @@
     <string name="tour_open_plan">Tap Plan to plan the week: recipes for breakfast, lunch and dinner, and who\'s cooking.</string>
     <string name="tour_open_recipes">Tap Recipes for your recipe box.</string>
     <string name="tour_add_recipe">Save recipes from any website: share a page to Spoil Not or open the built-in browser. A recipe can put what you\'re missing on the grocery list.</string>
-    <string name="tour_open_groceries">Tap Groceries for your shopping list.</string>
+    <string name="tour_open_groceries">Tap Shop for your shopping list.</string>
     <string name="tour_quick_add">Type what you need here. In the store, tap an item or swipe it right to check it off, and swipe left to delete it. Add to pantry then puts them all away at once.</string>
     <string name="tour_invite">Invite your household from here: Household, then Invite people. You can take this tour again from Settings.</string>
     <string name="tour_progress">%1$d of %2$d</string>
@@ -816,6 +816,7 @@
     <string name="plan_something_else">Something else</string>
     <string name="plan_something_else_hint">Leftovers, eat out…</string>
     <string name="plan_add">Add</string>
+    <string name="plan_add_meal">Add meal</string>
     <string name="plan_search_recipes">Search recipes</string>
     <string name="plan_no_recipes">No saved recipes yet. Add some in Recipes, or plan something else above.</string>
     <string name="plan_no_matches">No recipes match.</string>
@@ -1004,10 +1005,8 @@
     <string name="insights_section_top_rescued">Top rescued items</string>
     <string name="insights_top_rescued_help">Used up within 3 days of expiring</string>
 
-    <!-- Tactile Expressive redesign, unified bottom search card, Store Geofence In-Store Mode & Smart Automations -->
+    <!-- Tactile Expressive redesign, Store Geofence In-Store Mode & Smart Automations -->
     <string name="home_kitchen_used_before_expiring">Your kitchen · Used before expiring</string>
-    <string name="home_search_placeholder">Search pantry, recipes, lists…</string>
-    <string name="home_search_no_matches">No matches found</string>
     <string name="home_auto_store_badge">Auto-Store</string>
     <string name="home_auto_store_armed">Geofence armed for %1$s</string>
     <string name="home_thaw_moved_auto">Moved %1$s to Fridge · Expiry set to +3 days</string>
@@ -1128,10 +1127,12 @@
 
     <!-- Tactile Mobile 100% parity -->
     <string name="tab_shop">Shop</string>
-    <string name="home_search_compact">Search pantry, recipes…</string>
-    <string name="plan_search_meals">Search planned meals…</string>
-    <string name="recipe_search_compact">Search title, ingredient…</string>
-    <string name="grocery_quick_add_store">Quick add to %1$s…</string>
+    <string name="home_add">Add</string>
+    <string name="home_add_pantry_item">Pantry item</string>
+    <string name="home_add_grocery_item">Grocery item</string>
+    <string name="home_add_meal">Meal</string>
+    <string name="home_add_recipe">Recipe</string>
+    <string name="recipe_search_compact">Search title, ingredient</string>
     <string name="voice_quick_add">Voice quick-add</string>
     <string name="voice_not_supported">Voice input is not available on this device</string>
     <string name="voice_listening">Listening…</string>
@@ -1150,9 +1151,7 @@
     <string name="pantry_filter_all">All</string>
     <string name="pantry_badge_quiet">Quiet</string>
     <string name="pantry_bulk_freeze_short">Freeze (+90d)</string>
-    <string name="plan_eyebrow_this_week_range">This week · %1$s – %2$s</string>
     <string name="plan_nothing_planned">Nothing planned</string>
-    <string name="recipe_eyebrow_saved_import">%1$s · Share URL to auto-import</string>
     <string name="recipe_filter_all">All</string>
     <string name="recipe_in_pantry_pill">%1$d of %2$d in pantry</string>
     <string name="recipe_auto_list_pill">+ Auto-List</string>
@@ -1161,8 +1160,6 @@
     <string name="cook_step_ratio">%1$d / %2$d</string>
     <string name="cook_timer_plus_1m">+1m</string>
     <string name="cook_finish_short">Finish</string>
-    <string name="grocery_eyebrow_left_store">%1$d left · %2$s</string>
-    <string name="grocery_unpack_smart">Unpack %1$d in cart → Pantry (Smart Memory)</string>
     <string name="grocery_test_arrival">Test arrival</string>
     <string name="insights_goal_title">Monthly goal progress</string>
     <string name="insights_goal_ratio">%1$d%% / %2$d%%</string>

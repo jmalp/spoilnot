@@ -113,8 +113,8 @@ class PantryTabScreenshotTest(private val dark: Boolean, private val fontScale: 
     fun theDefaultViewInTwoGroups() {
         show(state(products, batches))
 
-        // 3 cheese, milk, yogurt, eggs, rice and the Out olive oil: every row of the unfiltered list + auto-restock count.
-        compose.onNodeWithText("8 items · 1 auto-restock").assertExists()
+        // Title only: no line of counts above it (DESIGN 20.6).
+        compose.onNodeWithText("8 items", substring = true).assertDoesNotExist()
         compose.onNode(isHeading() and hasText("Use first")).assertExists()
         compose.onNode(isHeading() and hasText("Everything else")).assertExists()
         compose.onNodeWithText("3 expired items").assertExists()
@@ -129,7 +129,6 @@ class PantryTabScreenshotTest(private val dark: Boolean, private val fontScale: 
     @Test
     fun anEmptyPantry() {
         show(state(emptyList(), emptyList()))
-        compose.onNodeWithText("0 items").assertExists()
         compose.onNodeWithTag("button_add_first_item").assertHasClickAction()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("pantry_tab_empty", dark, fontScale))
     }

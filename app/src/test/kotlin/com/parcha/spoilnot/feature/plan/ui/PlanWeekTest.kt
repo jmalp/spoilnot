@@ -89,6 +89,20 @@ class PlanWeekTest {
         compose.onNodeWithTag("plan_day_2026-11-01").assertIsDisplayed()
     }
 
+    /** Add meal starts on the day that shows (DESIGN 20.11): today, then whichever day was tapped. */
+    @Test
+    fun addMealIsForTheDayShown() {
+        val added = mutableListOf<LocalDate>()
+        val adding = PlanHandlers({}, {}, {}, { day, _ -> added += day }, {}, {}, {}, {}, {})
+        compose.setThemed(dark = false, fontScale = 1f) {
+            PlanTab(state(), remember { SnackbarHostState() }, onOpenSettings = {}, handlers = adding)
+        }
+        compose.onNodeWithTag("fab_add_meal").performClick()
+        compose.onNodeWithTag("plan_day_button_2026-10-29").performClick()
+        compose.onNodeWithTag("fab_add_meal").performClick()
+        assertEquals(listOf(today, LocalDate.of(2026, 10, 29)), added)
+    }
+
     @Test
     fun atNormalTextTheRowFitsTheWidth() {
         show(state())
@@ -102,14 +116,14 @@ class PlanWeekTest {
     }
 
     @Test
-    fun thisWeekIsSaidAboveTheTitle_otherWeeksOfferThisWeek() {
+    fun thisWeekIsSaidUnderTheTitle_otherWeeksOfferThisWeek() {
         show(state())
         compose.onNodeWithText("This week", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("plan_this_week").assertDoesNotExist()
     }
 
     @Test
-    fun anotherWeekHasNoLineAboveTheTitle_andGoesBackToThisWeek() {
+    fun anotherWeekHasNoLineUnderTheTitle_andGoesBackToThisWeek() {
         show(state(isThisWeek = false))
         compose.onNodeWithText("This week", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("plan_this_week").assertIsDisplayed()

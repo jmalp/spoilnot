@@ -2,6 +2,8 @@ package com.parcha.spoilnot.feature.recipes.ui
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -48,26 +50,36 @@ class RecipesTabScreenshotTest(private val dark: Boolean, private val fontScale:
         Recipe("pudding", RecipeContent(title = "Creamy milk pudding")),
     )
 
+    private fun show(addMenuOpen: Boolean = false) = compose.setTabShell(dark, fontScale, TopLevelDestination.Recipes) {
+        RecipesTab(
+            state = RecipesViewModel.UiState(
+                loading = false,
+                recipes = recipes,
+                tags = listOf("Breakfast"),
+                total = recipes.size,
+            ),
+            snackbar = remember { SnackbarHostState() },
+            navigation = RecipesNavigation({}, {}, {}, {}, {}),
+            handlers = RecipesHandlers({}, {}, {}, {}, {}, {}),
+            addMenuOpen = addMenuOpen,
+        )
+    }
+
     @Test
     fun theBoxAsCards() {
-        val state = RecipesViewModel.UiState(
-            loading = false,
-            recipes = recipes,
-            tags = listOf("Breakfast"),
-            total = recipes.size,
-        )
-        val handlers = RecipesHandlers({}, {}, {}, {}, {}, {}, {})
-        val navigation = RecipesNavigation({}, {}, {}, {}, {})
-        compose.setTabShell(dark, fontScale, TopLevelDestination.Recipes) {
-            RecipesTab(
-                state = state,
-                snackbar = remember { SnackbarHostState() },
-                navigation = navigation,
-                handlers = handlers,
-            )
-        }
-        compose.onNodeWithText("4 recipes · Share URL to auto-import").assertExists()
+        show()
+        // Title only: no line of counts above it (DESIGN 20.6).
+        compose.onNodeWithText("4 recipes", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("recipe_search").assertExists()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("recipes_tab", dark, fontScale))
+    }
+
+    @Test
+    fun theWaysToAddOne() {
+        show(addMenuOpen = true)
+        listOf("add_recipe_paste", "add_recipe_browse", "add_recipe_manual").forEach {
+            compose.onNodeWithTag(it).assertIsDisplayed().assertHasClickAction()
+        }
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("recipes_tab_add_menu", dark, fontScale))
     }
 }

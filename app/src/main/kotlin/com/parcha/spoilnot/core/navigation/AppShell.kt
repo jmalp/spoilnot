@@ -5,17 +5,10 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,14 +19,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,8 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +60,6 @@ import com.parcha.spoilnot.core.designsystem.component.CoachMarks
 import com.parcha.spoilnot.core.designsystem.component.ExpandedMinWidth
 import com.parcha.spoilnot.core.designsystem.component.LocalCoachMarks
 import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
-import com.parcha.spoilnot.core.designsystem.component.LocalUserDisplayName
 import com.parcha.spoilnot.core.designsystem.component.SettingsButton
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.coachMark
@@ -78,8 +67,6 @@ import com.parcha.spoilnot.core.designsystem.component.rememberScreenReaderOn
 import com.parcha.spoilnot.core.designsystem.motion.Motion
 import com.parcha.spoilnot.core.designsystem.motion.StretchOverscrollWarmUp
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.grocery.ui.GroceriesScreen
@@ -117,7 +104,10 @@ import com.parcha.spoilnot.feature.tutorial.ui.TourViewModel
 /** Waiting join requests, shown as a badge on the Settings avatar for the owner (DESIGN 5.1). */
 val LocalJoinRequestCount = compositionLocalOf { 0 }
 
-/** The signed-in app: five tabs in a bottom NavigationBar, each with its own back stack (DESIGN 6.2). */
+/** What Home's floating button asked another tab to start adding (DESIGN 20.8). */
+private enum class HomeAdd { GroceryItem, Meal, Recipe }
+
+/** The signed-in app: five tabs in a bottom navigation bar, each with its own back stack (DESIGN 6.2). */
 @Composable
 fun AppShell(
     session: Session.InHousehold,
@@ -199,6 +189,13 @@ fun AppShell(
             null -> Unit
         }
     }
+    // Saved, so a screen that is still loading when the phone rotates starts adding all the same.
+    var homeAdd by rememberSaveable { mutableStateOf<HomeAdd?>(null) }
+    val startAdding = { what: HomeAdd, tab: TopLevelDestination ->
+        homeAdd = what
+        navigator.showRoot(tab)
+    }
+    val startedAdding = { homeAdd = null }
     val openRecipe = { id: String -> navigator.navigate(RecipeDetailRoute(id, navigator.currentTab)) }
     val provider = entryProvider<NavKey> {
         entry<HomeRoute>(metadata = onTab(TopLevelDestination.Home)) {
@@ -207,6 +204,9 @@ fun AppShell(
                     openSettings = openSettings,
                     openPantry = { filter -> shellViewModel.open(DeepLink.Pantry(filter)) },
                     openPantryAdd = { shellViewModel.open(DeepLink.Pantry(PantryFilter.All, openAdd = true)) },
+                    addGroceryItem = { startAdding(HomeAdd.GroceryItem, TopLevelDestination.Groceries) },
+                    addMeal = { startAdding(HomeAdd.Meal, TopLevelDestination.Plan) },
+                    addRecipe = { startAdding(HomeAdd.Recipe, TopLevelDestination.Recipes) },
                     openPantryItem = { filter, batchId -> shellViewModel.open(DeepLink.Pantry(filter, batchId)) },
                     openGroceries = { navigator.showRoot(TopLevelDestination.Groceries) },
                     reviewJoinRequests = { navigator.navigate(HouseholdSettingsRoute(navigator.currentTab)) },
@@ -225,7 +225,11 @@ fun AppShell(
         }
         entry<PantryRoute>(metadata = onTab(TopLevelDestination.Pantry)) { PantryScreen(onOpenSettings = openSettings) }
         entry<PlanRoute>(metadata = onTab(TopLevelDestination.Plan)) {
-            PlanScreen(PlanNavigation(openSettings = openSettings, openRecipe = openRecipe))
+            PlanScreen(
+                PlanNavigation(openSettings = openSettings, openRecipe = openRecipe),
+                startAdding = homeAdd == HomeAdd.Meal,
+                onStartedAdding = startedAdding,
+            )
         }
         entry<RecipesRoute>(metadata = onTab(TopLevelDestination.Recipes)) {
             RecipesScreen(
@@ -236,6 +240,8 @@ fun AppShell(
                     openBrowser = { navigator.navigate(RecipeBrowserRoute(null, navigator.currentTab)) },
                     createManually = { navigator.navigate(RecipeEditRoute(null, navigator.currentTab)) },
                 ),
+                startAdding = homeAdd == HomeAdd.Recipe,
+                onStartedAdding = startedAdding,
             )
         }
         entry<RecipeDetailRoute>(metadata = ::onItsTab) { key ->
@@ -310,6 +316,8 @@ fun AppShell(
             GroceriesScreen(
                 onOpenSettings = openSettings,
                 onOpenPantry = { navigator.showRoot(TopLevelDestination.Pantry) },
+                startAdding = homeAdd == HomeAdd.GroceryItem,
+                onStartedAdding = startedAdding,
             )
         }
         entry<SettingsRoute>(metadata = ::onItsTab) {
@@ -346,18 +354,18 @@ fun AppShell(
         }
     val visibleEntries = navigator.visible(entriesByTab::getValue)
 
-    val bottomCard = remember { BottomCardController() }
+    var tabBarHidden by remember { mutableStateOf(false) }
+    val hideTabBar = remember { { hide: Boolean -> tabBarHidden = hide } }
     val onTabRoot = backStacks.getValue(currentTab).size == 1
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val isExpanded = maxWidth >= ExpandedMinWidth
         CompositionLocalProvider(
             LocalJoinRequestCount provides pendingJoinRequests,
-            LocalUserDisplayName provides session.displayName,
             LocalUnits provides session.units,
             LocalCoachMarks provides coachMarks,
             LocalIsExpanded provides isExpanded,
-            LocalBottomCardHost provides if (isExpanded) null else bottomCard,
+            LocalHideTabBar provides hideTabBar,
         ) {
             val reduceMotion = rememberReduceMotion()
             // TalkBack stays on the tour's card while it shows (review A11Y-10). Only with a screen reader on: a finger
@@ -367,20 +375,12 @@ fun AppShell(
                 navigator.selectTab(tab)
                 tourViewModel.on(TourEvent.TabOpened(tab.tourTab()))
             }
-            val activeBottomConfig = if (onTabRoot) bottomCard.configFor(currentTab) else null
             ShellLayout(
                 modifier = Modifier.fillMaxSize(),
                 expanded = isExpanded,
                 hideBehindOverlay = tourStep != null && screenReader,
                 bar = { barModifier ->
-                    if (onTabRoot) {
-                        TabBar(
-                            currentTab = currentTab,
-                            modifier = barModifier,
-                            bottomConfig = activeBottomConfig,
-                            onSelect = onSelectTab,
-                        )
-                    }
+                    if (onTabRoot && !tabBarHidden) TabBar(currentTab, barModifier, onSelectTab)
                 },
                 rail = { railModifier ->
                     TabRail(
@@ -414,85 +414,37 @@ fun AppShell(
 }
 
 /**
- * The unified compact bottom card (Tactile Expressive, DESIGN 6.2 & 19.11): integrates the active tab's contextual
- * search / quick-add pill + circular `+` button directly above the five tabs inside one rounded-top `surfaceContainer`
- * card. While the soft keyboard is open, the card rides above the keyboard and hides the tab row for maximum viewport.
+ * A phone's navigation bar (DESIGN 20.7): five tabs, 64 dp tall on `surfaceContainer`, the chosen one's filled icon on
+ * a `secondaryContainer` pill, every label always shown.
  */
 @Composable
 internal fun TabBar(
     currentTab: TopLevelDestination,
     modifier: Modifier = Modifier,
-    bottomConfig: BottomCardConfig? = null,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
-    val colors = NavigationBarItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    val scheme = MaterialTheme.colorScheme
+    val colors = ShortNavigationBarItemDefaults.colors(
+        selectedIconColor = scheme.onSecondaryContainer,
+        selectedTextColorTopIconPosition = scheme.onSurface,
+        selectedIndicatorColor = scheme.secondaryContainer,
+        unselectedIconColor = scheme.onSurfaceVariant,
+        unselectedTextColor = scheme.onSurfaceVariant,
     )
-    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val replacement = bottomConfig?.replaceDock
-    if (replacement != null) {
-        Box(
-            modifier
-                .fillMaxWidth()
-                .background(SpoilNotSurfaces.current.page)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .imePadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            replacement()
-        }
-        return
-    }
-    val showSearch = bottomConfig != null && !bottomConfig.hidden
-    Box(modifier.imePadding()) {
-        // Drawn first, so the card's opaque surface covers it (DESIGN 13.1).
+    Box(modifier) {
+        // Drawn first, so the bar's opaque surface covers it (DESIGN 13.1).
         StretchOverscrollWarmUp(Modifier.matchParentSize())
-        Surface(
-            modifier = Modifier.fillMaxWidth().testTag("bottom_card"),
-            shape = RoundedCornerShape(topStart = SpoilNotCorners.Card, topEnd = SpoilNotCorners.Card),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 3.dp,
-            shadowElevation = 6.dp,
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                if (showSearch) {
-                    BottomCardSearchRow(bottomConfig)
-                }
-                if (!imeOpen || !showSearch) {
-                    NavigationBar(
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp,
-                    ) {
-                        TopLevelDestination.entries.forEach { tab ->
-                            val selected = tab == currentTab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { onSelect(tab) },
-                                modifier = Modifier.coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}"),
-                                icon = {
-                                    Icon(
-                                        if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = {
-                                    val labelRes = if (tab == TopLevelDestination.Groceries) {
-                                        R.string.tab_shop
-                                    } else {
-                                        tab.label
-                                    }
-                                    TabLabel(stringResource(labelRes))
-                                },
-                                colors = colors,
-                            )
-                        }
-                    }
-                }
+        ShortNavigationBar(Modifier.testTag("tab_bar"), containerColor = scheme.surfaceContainer) {
+            TopLevelDestination.entries.forEach { tab ->
+                val selected = tab == currentTab
+                ShortNavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelect(tab) },
+                    modifier = Modifier.coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}"),
+                    icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = null) },
+                    label = { TabLabel(stringResource(tab.label)) },
+                    colors = colors,
+                )
             }
         }
     }

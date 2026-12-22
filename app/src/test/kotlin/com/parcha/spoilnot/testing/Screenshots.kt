@@ -3,15 +3,16 @@ package com.parcha.spoilnot.testing
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.unit.Density
-import com.parcha.spoilnot.core.designsystem.component.LocalUserDisplayName
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
-import com.parcha.spoilnot.core.navigation.BottomCardController
-import com.parcha.spoilnot.core.navigation.LocalBottomCardHost
+import com.parcha.spoilnot.core.navigation.LocalHideTabBar
 import com.parcha.spoilnot.core.navigation.ShellLayout
 import com.parcha.spoilnot.core.navigation.TabBar
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
@@ -44,28 +45,18 @@ fun ComposeContentTestRule.setThemed(dark: Boolean, fontScale: Float, content: @
     }
 }
 
-/**
- * Sets a top-level tab inside the real compact mobile shell: circular initials avatar ("SA") and unified bottom card
- * hosting the tab's contextual search/quick-add bar directly above the 5 navigation tabs.
- */
+/** Sets a tab above the real tab bar of a phone, as the app's shell does. */
 fun ComposeContentTestRule.setTabShell(
     dark: Boolean,
     fontScale: Float,
     tab: TopLevelDestination,
-    displayName: String = "Sam Alvarez",
     content: @Composable () -> Unit,
 ) {
     setThemed(dark, fontScale) {
-        val bottomCard = remember { BottomCardController() }
-        CompositionLocalProvider(
-            LocalUserDisplayName provides displayName,
-            LocalBottomCardHost provides bottomCard,
-        ) {
-            ShellLayout(
-                bar = { TabBar(currentTab = tab, modifier = it, bottomConfig = bottomCard.configFor(tab)) {} },
-            ) {
-                content()
-            }
+        var barHidden by remember { mutableStateOf(false) }
+        val hide = remember { { hidden: Boolean -> barHidden = hidden } }
+        CompositionLocalProvider(LocalHideTabBar provides hide) {
+            ShellLayout(bar = { if (!barHidden) TabBar(tab, it) {} }) { content() }
         }
     }
 }

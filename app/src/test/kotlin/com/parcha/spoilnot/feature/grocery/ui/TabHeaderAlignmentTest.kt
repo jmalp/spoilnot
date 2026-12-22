@@ -10,6 +10,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +30,13 @@ import com.parcha.spoilnot.feature.pantry.ui.BatchActions
 import com.parcha.spoilnot.feature.pantry.ui.PantryHandlers
 import com.parcha.spoilnot.feature.pantry.ui.PantryTab
 import com.parcha.spoilnot.feature.pantry.ui.PantryViewModel
+import com.parcha.spoilnot.feature.plan.ui.PlanHandlers
+import com.parcha.spoilnot.feature.plan.ui.PlanTab
+import com.parcha.spoilnot.feature.plan.ui.PlanViewModel
+import com.parcha.spoilnot.feature.recipes.ui.RecipesHandlers
+import com.parcha.spoilnot.feature.recipes.ui.RecipesNavigation
+import com.parcha.spoilnot.feature.recipes.ui.RecipesTab
+import com.parcha.spoilnot.feature.recipes.ui.RecipesViewModel
 import com.parcha.spoilnot.testing.setThemed
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -38,8 +47,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Groceries' header lines up with every other tab's (DESIGN 19.7; owner, 2026-11-21): its title is the list switcher,
- * a 48 dp button, which made the header taller and put the title and the profile button lower than on Pantry.
+ * Every tab's header lines up (DESIGN 20.6): the tab's name, a heading, starts at the same place, with the person
+ * button at the same height. Home's header needs its view model, so AppShellTest looks at it.
  */
 @RunWith(RobolectricTestRunner::class)
 // Real text metrics: without them a title line isn't 40 sp tall and the header can't be compared.
@@ -70,58 +79,82 @@ class TabHeaderAlignmentTest {
         myUid = "u1",
     )
 
-    /** The title's and the profile button's bounds on Pantry, then on Groceries. */
-    private fun headers(fontScale: Float): Pair<Pair<DpRect, DpRect>, Pair<DpRect, DpRect>> {
-        var showGroceries by mutableStateOf(false)
-        compose.setThemed(dark = false, fontScale = fontScale) {
-            if (showGroceries) {
-                GroceriesTab(
-                    state = groceries,
-                    text = "",
-                    suggestions = emptyList(),
-                    aisleHint = false,
-                    snackbar = remember { SnackbarHostState() },
-                    onOpenSettings = {},
-                    handlers = GroceriesHandlers({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
-                )
-            } else {
-                PantryTab(
-                    state = pantry,
-                    snackbar = remember { SnackbarHostState() },
-                    onOpenSettings = {},
-                    handlers = PantryHandlers({}, {}, {}, {}, {}, {}, {}, BatchActions({}, {}, {}, {}, {})),
-                )
-            }
+    private enum class Tab(val title: String) { Pantry("Pantry"), Recipes("Recipes"), Plan("Plan"), Shop("Shop") }
+
+    private var shown by mutableStateOf(Tab.Pantry)
+
+    private fun show(fontScale: Float) = compose.setThemed(dark = false, fontScale = fontScale) {
+        val snackbar = remember { SnackbarHostState() }
+        when (shown) {
+            Tab.Pantry -> PantryTab(
+                state = pantry,
+                snackbar = snackbar,
+                onOpenSettings = {},
+                handlers = PantryHandlers({}, {}, {}, {}, {}, {}, {}, BatchActions({}, {}, {}, {}, {})),
+            )
+
+            Tab.Recipes -> RecipesTab(
+                state = RecipesViewModel.UiState(loading = false),
+                snackbar = snackbar,
+                navigation = RecipesNavigation({}, {}, {}, {}, {}),
+                handlers = RecipesHandlers({}, {}, {}, {}, {}, {}),
+            )
+
+            Tab.Plan -> PlanTab(
+                state = PlanViewModel.UiState(loading = false, isThisWeek = true),
+                snackbar = snackbar,
+                onOpenSettings = {},
+                handlers = PlanHandlers({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}),
+            )
+
+            Tab.Shop -> GroceriesTab(
+                state = groceries,
+                text = "",
+                suggestions = emptyList(),
+                aisleHint = false,
+                snackbar = snackbar,
+                onOpenSettings = {},
+                handlers = GroceriesHandlers({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+            )
         }
-        val pantryTitle = compose.onNodeWithText("Pantry").getBoundsInRoot()
-        val pantrySettings = compose.onNode(hasContentDescription(settings) and hasClickAction()).getBoundsInRoot()
-        showGroceries = true
-        compose.waitForIdle()
-        val groceriesTitle = compose.onNodeWithText("Groceries", useUnmergedTree = true).getBoundsInRoot()
-        val groceriesSettings = compose.onNode(hasContentDescription(settings) and hasClickAction()).getBoundsInRoot()
-        return (pantryTitle to pantrySettings) to (groceriesTitle to groceriesSettings)
     }
 
-    private fun assertSameTop(what: String, expected: Dp, actual: Dp) =
+    /** The bounds of [tab]'s title, which is a heading, and of its person button. */
+    private fun header(tab: Tab): Pair<DpRect, DpRect> {
+        shown = tab
+        compose.waitForIdle()
+        val title = compose.onNode(isHeading() and hasText(tab.title)).getBoundsInRoot()
+        return title to compose.onNode(hasContentDescription(settings) and hasClickAction()).getBoundsInRoot()
+    }
+
+    private fun assertSame(what: String, expected: Dp, actual: Dp) =
         assertEquals(what, expected.value, actual.value, 0.5f)
 
-    @Test
-    fun theTitleAndTheProfileButtonSitWherePantryHasThem() {
-        val (pantry, groceries) = headers(fontScale = 1f)
-        assertSameTop("title", pantry.first.top, groceries.first.top)
-        assertSameTop("profile button", pantry.second.top, groceries.second.top)
+    private fun assertHeadersLineUp(fontScale: Float) {
+        show(fontScale)
+        val (pantryTitle, pantryButton) = header(Tab.Pantry)
+        Tab.entries.forEach { tab ->
+            val (title, button) = header(tab)
+            assertSame("$tab's title starts", pantryTitle.left, title.left)
+            assertSame("$tab's person button", pantryButton.right, button.right)
+            // Plan has "This week" under its title, which lifts the title (DESIGN 20.11).
+            if (tab != Tab.Plan) {
+                assertSame("$tab's title top", pantryTitle.top, title.top)
+                assertSame("$tab's person button top", pantryButton.top, button.top)
+            }
+        }
     }
 
     @Test
-    fun alsoAtTwiceTheTextSize() {
-        val (pantry, groceries) = headers(fontScale = 2f)
-        assertSameTop("title", pantry.first.top, groceries.first.top)
-        assertSameTop("profile button", pantry.second.top, groceries.second.top)
-    }
+    fun everyTabsNameIsAHeadingInTheSamePlace() = assertHeadersLineUp(fontScale = 1f)
+
+    @Test
+    fun alsoAtTwiceTheTextSize() = assertHeadersLineUp(fontScale = 2f)
 
     @Test
     fun theSwitcherKeepsA48DpTargetThatWorksAtItsEdges() {
-        headers(fontScale = 1f)
+        show(fontScale = 1f)
+        header(Tab.Shop)
         val switcher = compose.onNodeWithTag("grocery_list_switcher")
         val bounds = switcher.getBoundsInRoot()
         assert(bounds.bottom - bounds.top >= 48.dp) { "the switcher is ${bounds.bottom - bounds.top} tall" }

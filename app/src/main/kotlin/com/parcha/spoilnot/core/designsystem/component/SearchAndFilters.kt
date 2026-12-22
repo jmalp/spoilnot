@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -54,8 +55,9 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 
 /**
  * A search field on a page (DESIGN 20.6): 56 dp, fully round, on the `row` color without an outline, a search icon
- * at the start and a clear button ([clearLabel]) once something is typed. [placeholder] names it for screen readers
- * too, as Material's placeholder does. On a sheet pass the `field` color as [containerColor].
+ * at the start and a clear button ([clearLabel]) once something is typed; with [voice], the microphone until then.
+ * [placeholder] names it for screen readers too, as Material's placeholder does. On a sheet pass the `field` color as
+ * [containerColor].
  */
 @Composable
 fun SearchField(
@@ -65,6 +67,7 @@ fun SearchField(
     clearLabel: String,
     modifier: Modifier = Modifier,
     containerColor: Color = SpoilNotSurfaces.current.row,
+    voice: Boolean = false,
 ) {
     PillField(
         value = value,
@@ -74,6 +77,7 @@ fun SearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = modifier,
         containerColor = containerColor,
+        voice = voice,
     ) {
         if (value.isNotEmpty()) {
             IconButton(onClick = { onValueChange("") }) {
@@ -83,7 +87,7 @@ fun SearchField(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        } else {
+        } else if (!voice) {
             // Keeps the height the clear button gives, so the field doesn't move when it appears.
             Box(Modifier.size(48.dp))
         }
@@ -118,7 +122,8 @@ fun Modifier.hardwareShortcuts(
 /**
  * The round field of a page (DESIGN 20.6), under the search field and the quick-add field: 56 dp, fully round, on the
  * `row` color without an outline, a 2 dp `primary` border while it has the keyboard, an optional [leadingIcon], and
- * [trailing] at the end. [placeholder] names it for screen readers too, as Material's placeholder does.
+ * [trailing] at the end; with [voice], a microphone too while the field is empty. [placeholder] names it for screen
+ * readers too, as Material's placeholder does.
  */
 @Composable
 fun PillField(
@@ -130,6 +135,7 @@ fun PillField(
     containerColor: Color = SpoilNotSurfaces.current.row,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    voice: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     val (state, syncInput) = rememberSyncedTextFieldState(value, onValueChange)
@@ -172,11 +178,14 @@ fun PillField(
                             placeholder,
                             style = style,
                             color = colors.onSurfaceVariant,
-                            maxLines = 1,
+                            // Large text gets a second line, so the hint can still be read whole.
+                            maxLines = if (isLargeText()) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     inner()
                 }
+                if (voice && state.text.isEmpty()) VoiceButton(onValueChange)
                 trailing()
             }
         },
