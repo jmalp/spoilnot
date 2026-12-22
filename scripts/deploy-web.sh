@@ -72,8 +72,9 @@ if $SKIP_TESTS; then
 else
   step "Browser tests against the emulators, then the build under the hosting headers (a few minutes)"
   # One retry, as in CI: a long flow that runs out of time once on a busy Mac does not stop the deploy, while a test
-  # that fails twice still does (Playwright reports it as flaky or failed).
-  (cd firebase && npx --no-install firebase emulators:exec --project demo-spoilnot --only auth,firestore \
+  # that fails twice still does (Playwright reports it as flaky or failed). The emulators need Java 25, first on the
+  # PATH as in firebase/package.json.
+  (cd firebase && PATH="/opt/homebrew/opt/openjdk@25/bin:$PATH" npx --no-install firebase emulators:exec --project demo-spoilnot --only auth,firestore \
     "cd ../web && npx playwright test --retries=1 && npx playwright test -c playwright.preview.config.ts --retries=1")
 fi
 
