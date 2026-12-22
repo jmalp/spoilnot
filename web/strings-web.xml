@@ -19,7 +19,6 @@
     <string name="web_shortcuts_toggle">Single-key shortcuts</string>
     <string name="web_shortcuts_toggle_help">Use / to search and N to add an item</string>
     <!-- A row's actions shown on hover in a wide window (DESIGN 18.9), the swipes' own: %1$s is the item's name. -->
-    <string name="web_row_used_up">Used up: %1$s</string>
     <string name="web_row_throw_away">Throw away: %1$s</string>
     <string name="web_row_delete">Delete %1$s</string>
     <!-- The date picker dialog (the app uses Material's own strings for it). -->
@@ -75,8 +74,6 @@
     <string name="web_plan_drop_here">Drop to plan in %1$s on %2$s</string>
     <string name="web_recipes_view_grid">Grid view</string>
     <string name="web_recipes_view_list">Compact list view</string>
-    <string name="web_home_snooze_item">Still good (+3 days): %1$s</string>
-    <string name="web_home_quick_add_placeholder">Quick add to list…</string>
     <string name="web_command_title">Quick jump</string>
     <string name="web_command_placeholder">Jump to an item, recipe, list, or action…</string>
     <string name="web_command_empty">No matches.</string>

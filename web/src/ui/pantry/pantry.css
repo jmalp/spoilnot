@@ -246,10 +246,6 @@
   overflow: hidden;
 }
 .sn-pantry-row__second {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
   color: var(--md-sys-color-on-surface-variant);
 }
 .sn-pantry-inline-chip {

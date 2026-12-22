@@ -5,6 +5,7 @@ import {
   householdId,
   inDays,
   openApp,
+  patchFields,
   seedMeal,
   seedPantry,
   seedRecipe,
@@ -26,9 +27,7 @@ function months(): [string, string] {
   return [ym(now), ym(last)];
 }
 
-test('Needs attention, the Grocery list card, Insights and Recent activity, from a new household on', async ({
-  page,
-}) => {
+test('Needs attention, the Groceries row, Insights and Recent activity, from a new household on', async ({ page }) => {
   const email = uniqueEmail('Sam');
   const household = `Home ${Date.now()}`;
   await openApp(page);
@@ -39,11 +38,11 @@ test('Needs attention, the Grocery list card, Insights and Recent activity, from
   await expect(page.getByTestId('card_home_attention')).toContainText(
     'Add food with its date, and what to use first shows here.',
   );
-  await expect(page.getByTestId('home_grocery_start')).toHaveText(
+  const groceries = page.getByTestId('card_home_groceries');
+  await expect(groceries).toContainText('Groceries · All caught up');
+  await expect(groceries).toContainText(
     'Turn on Keep some in stock for food you always want at home, and it goes on the list when it runs low.',
   );
-  await expect(page.getByTestId('card_home_groceries')).toContainText('Nothing to buy right now.');
-  await expect(page.getByTestId('card_home_low_stock')).toHaveCount(0);
   await expect(page.getByTestId('card_home_activity')).toContainText('Changes by anyone in the household');
 
   // Add item's switch says what it does while off.
@@ -80,38 +79,30 @@ test('Needs attention, the Grocery list card, Insights and Recent activity, from
   // the whole set and opens Pantry's Needs attention filter, which lists the same purchases (R8).
   const attention = page.getByTestId('card_home_attention');
   await expect(attention.locator('.sn-home-row')).toHaveText([
-    /Bread.*Today/,
-    /Milk.*Tomorrow/,
-    '2 expired items to throw away or check',
+    /Bread.*Today.*Fridge/,
+    /Milk.*Tomorrow.*Fridge/,
+    '2 expired items Review',
   ]);
-  await expect(page.getByTestId('home_attention_expired')).toBeVisible();
+  await expect(attention.getByTestId('home_see_all')).toHaveText('See all 4');
   await attention.getByRole('button', { name: 'See all 4 in Pantry' }).click();
   await expect(page.getByTestId('pantry_filter_needsAttention')).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveText([/Cheese/, /Yogurt/, /Bread/, /Milk/]);
 
-  // One Grocery list card with what is running low, out of stock first (R1, R2); no Low stock card.
+  // One row for the grocery list with what is running low, out of stock first (R1, R2; DESIGN 20.8).
   await goHome(page);
-  const groceries = page.getByTestId('card_home_groceries');
-  await expect(page.getByTestId('card_home_low_stock')).toHaveCount(0);
-  await expect(page.getByTestId('home_grocery_start')).toHaveCount(0);
-  const low = page.getByTestId('home_running_low');
-  await expect(low.getByRole('heading', { name: 'Running low' })).toBeVisible();
-  await expect(low.locator('.sn-home-row')).toHaveText([/Flour.*Out/, /Olive oil.*Out/, /Sugar.*Out/, /Butter.*Low/]);
-  await expect(low).toContainText('and 1 more');
-  await groceries.getByRole('button', { name: 'Open list' }).click();
+  await expect(groceries).toContainText('Running low: Flour, Olive oil, Sugar, Butter and 1 more');
+  await groceries.getByRole('button').click();
   await expect(page.getByTestId('screen_groceries')).toBeVisible();
 
   // This month's kitchen, then Insights with the month details.
   await goHome(page);
   const card = page.getByTestId('card_home_insights');
-  // The whole card is one control, read once: its title and the ring's sentence (DESIGN 19.8).
+  // The whole card is one control, read once: its title and the month's sentence (DESIGN 20.8).
   await expect(card).toContainText('75%');
   await expect(card).toContainText('Used 3');
   await expect(card).toContainText('Thrown away 1');
   await expect(card).toHaveRole('button');
-  await expect(card).toHaveAccessibleName(
-    'Your kitchen · Used before expiring, This month: 3 used, 1 thrown away, 75% used.',
-  );
+  await expect(card).toHaveAccessibleName('Used before expiring, This month: 3 used, 1 thrown away, 75% used.');
   await card.click();
   await expect(page.getByTestId('screen_insights')).toBeVisible();
   // The 2026-11 look (DESIGN 19.8): this month above the title, the month card's ring read once with its sentence,
@@ -133,6 +124,12 @@ test('Needs attention, the Grocery list card, Insights and Recent activity, from
   await expect(page.getByTestId('card_insights_reasons')).toContainText('Expired');
   await page.getByRole('button', { name: 'Back' }).click();
 
+  // The check marks one used up, with Undo.
+  await page.getByTestId('home_used_up_bread').click();
+  await expect(attention).not.toContainText('Bread');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(attention).toContainText('Bread');
+
   // Throwing something away shows in Recent activity, in this month's counts and in Needs attention.
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
   await page.getByTestId('menu_yogurt').click();
@@ -143,8 +140,12 @@ test('Needs attention, the Grocery list card, Insights and Recent activity, from
   await expect(page.getByTestId('card_home_activity')).toContainText('Just now');
   await expect(card).toContainText('Used 3');
   await expect(card).toContainText('Thrown away 2');
-  await expect(page.getByTestId('home_attention_expired')).toHaveText('1 expired item to throw away or check');
+  await expect(page.getByTestId('home_attention_expired')).toHaveText('1 expired item Review');
   await expect(attention.getByRole('button', { name: 'See all 3 in Pantry' })).toBeVisible();
+
+  // A tap on a row edits it in Pantry.
+  await attention.getByRole('button', { name: /^Bread,/ }).click();
+  await expect(page.getByTestId('sheet_edit_item').getByLabel('Name')).toHaveValue('Bread');
 });
 
 test("Use it up leaves out recipes planned this week, on Home and in Plan's picker, with Week starts on", async ({
@@ -172,7 +173,7 @@ test("Use it up leaves out recipes planned this week, on Home and in Plan's pick
   await seedRecipe(hid, uid, { id: 'pancakes', title: 'Pancakes', ingredients: ['2 cups milk', '1 egg'] });
   await seedRecipe(hid, uid, { id: 'shake', title: 'Milkshake', ingredients: ['1 cup milk', '2 scoops ice cream'] });
   const useItUp = page.getByTestId('card_home_use_it_up');
-  await expect(useItUp.locator('.sn-use-it-up')).toHaveText([/Milkshake/, /Pancakes/]);
+  await expect(useItUp.getByRole('button')).toHaveText([/Milkshake/, /Pancakes/]);
 
   // Pancakes on the last day of Plan's week: on a Monday-first week, a Sunday (or today, on a Sunday).
   await tab(page, 'Plan');
@@ -204,5 +205,65 @@ test("Use it up leaves out recipes planned this week, on Home and in Plan's pick
 
   // Home's card leaves it out too.
   await goHome(page);
-  await expect(useItUp.locator('.sn-use-it-up')).toHaveText([/Milkshake/]);
+  await expect(useItUp.getByRole('button')).toHaveText([/Milkshake/]);
+});
+
+test('Tonight offers to plan, then shows the dinner with its recipe, and says when it is cooked', async ({ page }) => {
+  const email = uniqueEmail('Sam');
+  const household = `Tonight ${Date.now()}`;
+  await openApp(page);
+  await signUp(page, 'Sam', email);
+  await createHousehold(page, household);
+  const hid = await householdId(household);
+  const uid = await uidOf(email);
+  const tonight = page.getByTestId('card_home_today');
+  await expect(tonight).toContainText('Nothing planned tonight');
+  await tonight.getByRole('button', { name: 'Plan' }).click();
+  await expect(page.getByTestId('sheet_add_meal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await goHome(page);
+
+  await seedPantry(hid, uid, [
+    { id: 'milk', name: 'Milk', expiry: inDays(1) },
+    { id: 'chicken', name: 'Chicken', expiry: inDays(60), location: 'freezer' },
+  ]);
+  await seedRecipe(hid, uid, {
+    id: 'soup',
+    title: 'Milk soup',
+    totalMinutes: 30,
+    ingredients: ['2 cups milk', '1 leek'],
+    steps: ['Boil.'],
+  });
+  await seedRecipe(hid, uid, { id: 'curry', title: 'Curry', ingredients: ['1 chicken'] });
+  await seedMeal(hid, uid, {
+    id: 'd',
+    date: inDays(0),
+    slot: 'dinner',
+    title: 'Milk soup',
+    recipeId: 'soup',
+    cooks: [uid],
+  });
+  await seedMeal(hid, uid, { id: 'b', date: inDays(0), slot: 'breakfast', title: 'Porridge' });
+  await seedMeal(hid, uid, { id: 'c', date: inDays(1), slot: 'dinner', title: 'Curry', recipeId: 'curry' });
+  await expect(tonight.getByTestId('home_today_meal')).toHaveText('Milk soup30 min · Uses Milk · 1/2 stocked');
+  await expect(tonight).toContainText('cooking: You');
+  // The day's other meals are in Plan on a phone.
+  await expect(tonight).not.toContainText('Porridge');
+
+  // Tomorrow's chicken moves to the fridge from here, with Undo.
+  await tonight.getByTestId('home_thaw_move_p-chicken').click();
+  await expect(tonight).not.toContainText('Thaw Chicken');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(tonight).toContainText("Thaw Chicken for tomorrow's Curry");
+
+  await tonight.getByRole('button', { name: 'Cook now' }).click();
+  await expect(page.locator('.sn-cook__controls')).toBeVisible();
+  await page.goBack();
+  await tonight.getByRole('button', { name: 'View recipe' }).click();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Milk soup');
+  await page.getByRole('button', { name: 'Back' }).click();
+
+  await patchFields(`households/${hid}/meals/d`, { cookedAt: new Date() });
+  await expect(tonight).toContainText("Tonight's dinner is cooked");
+  await expect(tonight.getByRole('button', { name: 'Cook now' })).toHaveCount(0);
 });

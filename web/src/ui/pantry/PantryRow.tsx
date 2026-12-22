@@ -241,7 +241,7 @@ function PurchaseRow({
           )}
           <span className="sn-pantry-row__text">
             <NameLine name={item.name} low={item.isLow} pending={batch.pendingSync} />
-            <SecondLine
+            <StatusLine
               status={chipText(batch.expiryDate, batch.dateType, today)}
               tone={displayTone}
               rest={[location, ...(batch.openedOn ? [str('pantry_opened')] : [])]}
@@ -269,7 +269,7 @@ function PurchaseRow({
           <span className="sn-row-actions">
             <IconButton
               icon="round/done"
-              label={str('web_row_used_up', item.name)}
+              label={str('home_used_up_item', item.name)}
               data-testid={`used_up_${batch.id}`}
               onClick={() => actions.onUsedUp(batch)}
             />
@@ -362,7 +362,7 @@ function OutRow({ item, onOpen }: { item: OutItem; onOpen: (item: PantryItem) =>
           <StatusTile tone="expired" icon="round/remove_circle_outline" />
           <span className="sn-pantry-row__text">
             <NameLine name={product.name} low={false} pending={false} />
-            <SecondLine status={str('badge_out')} tone="expired" rest={[locationLabel(product.defaultLocation)]} />
+            <StatusLine status={str('badge_out')} tone="expired" rest={[locationLabel(product.defaultLocation)]} />
           </span>
         </button>
       </div>
@@ -377,7 +377,7 @@ const NBSP = ' ';
  * "Tomorrow · Fridge · Opened": the status in its color and heavier, then the rest (DESIGN 19.6). No date reads like
  * the rest of the line. [amount] shows here only from 1.5x text (CSS), where it leaves the end of the row.
  */
-function SecondLine({
+export function StatusLine({
   status,
   tone,
   rest,

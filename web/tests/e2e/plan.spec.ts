@@ -56,12 +56,13 @@ test('plan meals, change and cook one, move with Undo, copy and clear weeks, sho
   const leftovers = todayCard.getByRole('button', { name: /Leftovers/ });
   await expect(leftovers).toBeVisible();
 
-  // Home highlights tonight's dinner and opens the plan.
+  // Home shows tonight's dinner, which opens its recipe.
   await tab(page, 'Home');
   const todayHome = page.getByTestId('card_home_today');
-  await expect(todayHome.locator('.sn-today-meal')).toContainText('Tacos');
-  await todayHome.getByRole('button', { name: 'Open plan' }).click();
-  await expect(page.getByTestId('screen_plan')).toBeVisible();
+  await todayHome.getByRole('button', { name: /^Tacos/ }).click();
+  await expect(page.getByTestId('recipe_title')).toHaveText('Tacos');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await tab(page, 'Plan');
 
   // Change the servings and note, then Cooked: 3 eggs come off the pantry (2 eggs for 2, scaled to 3).
   await tacos.click();

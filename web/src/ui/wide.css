@@ -383,12 +383,8 @@
   }
   @media (hover: hover) {
     .sn-pantry-row:not(.sn-pantry-row--qty-open):hover .sn-row-actions,
-    .sn-grocery-row:hover .sn-row-actions,
-    .sn-home-attention-wrap:hover .sn-home-row-actions {
+    .sn-grocery-row:hover .sn-row-actions {
       width: auto;
-    }
-    .sn-home-attention-wrap:hover .sn-home-status {
-      opacity: 0;
     }
     .sn-pantry-row:not(.sn-pantry-row--qty-open):hover .sn-pantry-row__amount {
       opacity: 0;
@@ -407,16 +403,8 @@
     }
   }
   .sn-pantry-row:not(.sn-pantry-row--qty-open):focus-within .sn-row-actions,
-  .sn-grocery-row:focus-within .sn-row-actions,
-  .sn-home-attention-wrap:focus-within .sn-home-row-actions {
+  .sn-grocery-row:focus-within .sn-row-actions {
     width: auto;
-  }
-  .sn-home-attention-wrap:focus-within .sn-home-status {
-    opacity: 0;
-  }
-  .sn-home-row-actions {
-    right: 8px;
-    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--sn-surface-row));
   }
   .sn-pantry-row:not(.sn-pantry-row--qty-open):focus-within .sn-pantry-row__amount:not(:focus-visible) {
     opacity: 0;
@@ -528,7 +516,7 @@
     inset: 24px;
   }
 
-  /* Home: 7fr action hub on the left, 5fr kitchen score + groceries + activity on the right (spoilnot-tactile-web). */
+  /* Home: what needs doing on the left (7), the household's state on the right (5), as in the app. */
   .sn-home--wide {
     display: grid;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -542,7 +530,7 @@
     grid-column: auto;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 12px;
     min-width: 0;
   }
 
