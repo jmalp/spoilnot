@@ -78,7 +78,7 @@ its Home Screen, and three accounts are ready.
     details change (counts, % used, reasons). With TalkBack, swipe through the months: each is read on its own with
     "selected" on the chosen one, and the new details are announced.
 20. App tour (Android; DESIGN 5.8): on a fresh install, create a household. The tour starts on Home. Follow it by
-    tapping what is highlighted (the Pantry tab, Add item, the Plan tab, the Recipes tab, Add recipe, the Groceries
+    tapping what is highlighted (the Pantry tab, Add item, the Plan tab, the Recipes tab, Add recipe, the Shop
     tab); each tap moves it on. Taps on the dimmed part do nothing. At
     200% text the card stays readable and its buttons wrap. Restart the app: no tour. Settings > Take the app tour:
     it starts again; Skip tour ends it at any step. Open Settings from Home and take the tour: Start the tour closes
@@ -742,7 +742,7 @@ its Home Screen, and three accounts are ready.
     - **Rows and cards:** no outlines on rows, cards, chips or dialogs, in light and dark, also in Fiery Palette, and
       every field and chip still stands apart from what is under it, on a white row or card too (Add to pantry with a
       row open, Household's custom locations, Week starts on).
-    - **Dark:** the meal rows on a Plan day, the search field in the bottom bar and the one on *Add meal* can each be
+    - **Dark:** the meal rows on a Plan day, the search field and the one on *Add meal* can each be
       told apart from what they are on. The quick-date and location buttons have rounded joins, the two end ones too.
     - **Filters and choices:** a chosen Pantry, Recipes or grocery list chip is filled and fully round, without a check
       mark or an icon; VoiceOver says "selected". *Mark opened*, *Who's cooking?* and a store's radius keep the check
@@ -759,6 +759,23 @@ its Home Screen, and three accounts are ready.
       on, both change at once.
     - **Wide window** (a computer, flow 87): the item open in the Edit pane and the open recipe are green, not
       outlined; Groceries' aisles sit on the page; a meal stands apart from its day's column in Plan.
+93. The redesign, group 1: navigation (Android, after v1, 2026-12-22, DESIGN 20.6, 20.7): where a flow above says a
+    line above a tab's title, initials in the Settings button, the avatar, or *Groceries* for the tab, this one counts.
+    - **Every tab:** its name at the top, the same height on each, with a round person button at the end. The bar has
+      five labelled tabs, the last one *Shop*; the chosen one has a filled icon in a pill. TalkBack's headings find the
+      tab's name first. At 2× text the names, the tabs' labels and the search hints are whole.
+    - **Home:** scroll: the header turns a shade darker. The + opens *Pantry item*, *Grocery item*, *Meal* and
+      *Recipe*; ×, Back and a tap elsewhere close it. Each opens its own way to add: Add item, Shop with the cursor in
+      *Add an item*, Add meal for today's dinner, and Recipes with its own menu open.
+    - **Pantry and Recipes:** search is at the top, with a microphone while it is empty. Recipes' + opens *Paste a
+      link*, *Browse the web* and *Create manually*. Select two items in Pantry: the bar gives way to the toolbar and
+      comes back after.
+    - **Plan:** *This week* is under the title this week only. *Add meal* is for the day shown.
+    - **Shop:** the list's name and "4 to buy" are under the title. Tap *Add an item*: the keyboard covers the bar, and
+      the list's last row scrolls clear of it. Check an item: *Add 1 to pantry* shows as the floating button.
+94. The redesign, group 1 on the iPhone (web, after v1, 2026-12-22, DESIGN 20.6, 20.7): flow 93 in the Home Screen app
+    on an iPhone, with VoiceOver instead of TalkBack, and × or a tap elsewhere to close a menu. Recipes' + has *Paste
+    recipe text or JSON-LD* and *Create manually*. On a computer (flow 87) nothing has moved; the rail says *Shop*.
 
 ## 3. Conditions
 
@@ -775,7 +792,7 @@ its Home Screen, and three accounts are ready.
 | TalkBack | Turn on TalkBack; go through Home, Pantry, a recipe and Groceries; on each, find the floating button (Add item, Add N to pantry after checking an item off, Add recipe, Cook) | Every control is announced with its name and state ("Milk, 2, expires tomorrow, fridge"); the floating buttons are read by their text ("Add item, button"), never just "Button"; every swipe action is also in a menu |
 | Small screen | The small-screen emulator | No horizontal cut-offs; sheets scroll; buttons reachable |
 | Rotation | Turn the phone sideways on each tab | Nothing breaks; content stays centered |
-| Web desktop & mobile UX | Desktop (`>= 840 px`) and iPhone PWA (`< 840 px`) | Mobile Groceries docks `Add N to pantry` cleanly above tabs; mobile Pantry FAB collapses on scroll; Pantry qty pills (`× 1`, `500 g`) expand inline; desktop Pantry side-pane Add, inline quick-add (`2 milk fridge +7d`), `Select` + `Shift+Click`; desktop Groceries sticky `In cart` pane; Plan drag-and-drop + `Recipes` drawer; Recipes Grid/List toggle; Home hover actions + Grocery card check-off/quick-add; `Cmd/Ctrl+K` Quick Jump + `1–5` tabs; Cook Mode timer pill persists across tabs with `+1 min` snooze |
+| Web desktop & mobile UX | Desktop (`>= 840 px`) and iPhone PWA (`< 840 px`) | Mobile Shop shows `Add N to pantry` as a floating button above the tabs; mobile Pantry FAB collapses on scroll; Pantry qty pills (`× 1`, `500 g`) expand inline; desktop Pantry side-pane Add, inline quick-add (`2 milk fridge +7d`), `Select` + `Shift+Click`; desktop Groceries sticky `In cart` pane; Plan drag-and-drop + `Recipes` drawer; Recipes Grid/List toggle; Home hover actions + Grocery card check-off/quick-add; `Cmd/Ctrl+K` Quick Jump + `1–5` tabs; Cook Mode timer pill persists across tabs with `+1 min` snooze |
 
 ## 4. Budgets (DESIGN 13.1)
 
