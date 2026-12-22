@@ -157,11 +157,11 @@ Rows marked **You** are decisions you made. The rest are my defaults: change any
 - One row per purchase (stock batch; `PantryItems`), plus one **Out** row for every **staple** (a product with Keep at least set) that has nothing left. Since beta 2 (2026-10-18, DECISIONS); v1 had one row per product that expanded into its batches, and its code was deleted after the 2026-11 review (CODE-01). Only Home's Running low lines still total a product's stock (`PantryList.rows`).
 - A row shows the purchase's name, amount, status and place (since the 2026-11 look a status tile, then the status in words, the location and Opened, below). Tapping it opens the Edit window (9.4), which edits the purchase and its product, name included. v1's product rows showed the total and the soonest batch's status chip, and v1's product detail and its save (`updateProduct`) are gone (below).
 - **Sort:** soonest expiry (default), name, recently added. **Group by:** none (default), location, category.
-- **Filter chips:** Fridge, Freezer, Pantry, Other, Needs attention (expired or expiring within 3 days), Expired, Low stock. After v1 (2026-11-12, review R8) *Needs attention* replaced *Expiring soon*, which left the expired out: it is the one set Home's card counts and the daily reminder opens (5.4, 5.6), with its expired folded at the top as below. A search bar filters by name as you type. After v1 there is no *All* chip: no filter is the default, and tapping the chosen filter again clears it. In the 2026-11 look (19.10) the location chips show their location's icon.
+- **Filter chips:** Fridge, Freezer, Pantry, Other, Needs attention (expired or expiring within 3 days), Expired, Low stock. After v1 (2026-11-12, review R8) *Needs attention* replaced *Expiring soon*, which left the expired out: it is the one set Home's card counts and the daily reminder opens (5.4, 5.6), with its expired folded at the top as below. A search bar filters by name as you type. After v1 there is no *All* chip: no filter is the default, and tapping the chosen filter again clears it. In the 2026-11 look (19.10) the location chips show their location's icon. *Redesign: 20.9 has the filters and their order, and 20.6 the chip, without an icon.*
 - Empty state: one sentence explaining the app and a button, “Add your first item”.
 - **Search and filters (owner, 2026-11-21).** The search field shows what was typed at once, from its own copy in the view model, never the list's state, which comes back later (it had lost and doubled letters while typing). A new search, filter, sort or grouping starts the list at its top: with nothing in Use first, the default view and a filtered list share row keys, so taking a filter off left the list on the filtered list's first row with the rows above it out of sight. Both apps.
 - **After v1, row and list polish.** The status chip alone showed the status (a second status icon at the start of the row only repeated it), until the 2026-11 look's status tile replaced the chip (19.6). The amount at the end reads "× 3" for pieces, nothing for a single piece, and "500 g" for other units; an Out row shows only its badge. Names sort the way people expect: case and accents ignored and numbers by value ("Bag 2" before "Bag 10"), here and on the grocery list and in Recipes A to Z. With **3 or more expired** purchases, and no search or Expired filter, they fold into one header at the top ("65 expired items" with *Show*), so a backlog does not push everything else off the screen. Each is thrown away from its row as usual (the bulk *Throw away all* button was removed after beta 7, owner feedback).
-- **The 2026-11 look (19.6, 19.12; step 3, 2026-11-16).** Rows are grouped (19.5) and each starts with a status tile; the second line says the status in words in its color, then the location and Opened ("Tomorrow · Fridge · Opened"), and an Out staple's says "Out" in the Expired color. In the default view (soonest expiry, no grouping, search or filter) the list splits into *Use first* (the Needs attention set) and *Everything else*, with the folded expired line as Use first's first row. The line above the title counts every row of the unfiltered list ("8 items"). A fresh purchase's date shows its day when it is this year or within six months ("Jan 4" on December 21), and month and year further off in another year ("Mar 2027"); the date field of Add item and Edit always shows the full date ("Jan 4, 2027"). Before, every date in another year lost its day, so in late December all new food read "Jan 2027" (after v1, 2026-12-21, review UI-01). A row's identity in the list is its own, not its group's, so a row that changes group (the last Use first row goes and the list becomes one) slides to its new place; it used to fade out while a copy faded in (2026-12-21, review UI-04). The empty pantry shows a kitchen in a leaf above its sentence.
+- **The 2026-11 look (19.6, 19.12; step 3, 2026-11-16).** Rows are grouped (19.5) and each starts with a status tile; the second line says the status in words in its color, then the location and Opened ("Tomorrow · Fridge · Opened"), and an Out staple's says "Out" in the Expired color. In the default view (soonest expiry, no grouping, search or filter) the list splits into *Use first* (the Needs attention set) and *Everything else*, with the folded expired line as Use first's first row. The line above the title counts every row of the unfiltered list ("8 items"). A fresh purchase's date shows its day when it is this year or within six months ("Jan 4" on December 21), and month and year further off in another year ("Mar 2027"); the date field of Add item and Edit always shows the full date ("Jan 4, 2027"). Before, every date in another year lost its day, so in late December all new food read "Jan 2027" (after v1, 2026-12-21, review UI-01). A row's identity in the list is its own, not its group's, so a row that changes group (the last Use first row goes and the list becomes one) slides to its new place; it used to fade out while a copy faded in (2026-12-21, review UI-04). The empty pantry shows a kitchen in a leaf above its sentence. *Redesign: 20.9 moves the sort button to the first heading and 20.20 removes the line above the title.*
 
 **Add item** (extended FAB; a bottom sheet that grows to full screen)
 
@@ -176,16 +176,16 @@ Rows marked **You** are decisions you made. The rest are my defaults: change any
 | Keep at least (advanced) | Optional number. Helper text: “Adds it to the grocery list when you have fewer than this” (after v1, 2026-11-12; “Add to the grocery list when fewer than this remain” before). Since the beta it shows only with the switch below on (required, above 0) |
 | Keep some in stock (advanced) | Toggle, called *Add to grocery list automatically* until 2026-11-12 (after v1, review UX-07: it named the mechanism, not the idea, and the idea only appeared once it was on). While off it says “Puts it on the grocery list when it runs low”. Since the beta, turning it on shows Keep at least and an optional buy quantity, and turning it off clears both. After v1 (2026-11-09) a product from before the beta with Keep at least but the switch off (an *older staple*) keeps its Keep at least when edited with the switch left off, since the form never showed it |
 
-**Date type and notes (after v1).** The form has neither since beta 2 (DECISIONS 2026-10-18): every new purchase is Use by and has no note. Purchases saved before keep their date type, so an old Best before item still reads "Past its best before date. Check before using" and is counted with the expired; a new one past its date reads "Expired … Throw it away", rice and pasta included. The owner kept it so (2026-11-13, review UX-04, DECISIONS): the status table below describes both wordings because both exist.
+**Date type and notes (after v1).** The form has neither since beta 2 (DECISIONS 2026-10-18): every new purchase is Use by and has no note. Purchases saved before keep their date type, so an old Best before item still reads "Past its best before date. Check before using" and is counted with the expired; a new one past its date reads "Expired … Throw it away", rice and pasta included. The owner kept it so (2026-11-13, review UX-04, DECISIONS): the status table below describes both wordings because both exist. Since 2026-12-16 the form offers an optional note again (*Add a note*, DECISIONS). *Redesign: 20.10 takes the note out, and 20.20 deletes the saved ones.*
 
-After v1 the form is laid out by how often each field changes: Name; a compact quantity stepper beside the Unit (stacked at large text sizes); the date button with its four quick chips as equal tiles in one row (two rows at large text sizes); Location as four equal tiles with an icon over the label (a 2 by 2 grid at large text sizes; the chosen one has a border, a fill and a bold label); then Category, which the product or the name usually fills in. Add to pantry uses the same date chips and location tiles. In the 2026-11 look (19.9, 19.10; step 3) every label sits above its field, the stepper joins − and + to the amount, the quick dates are a connected group (radio buttons from 1.5× text), and the chosen location tile is filled `primaryContainer`, rounder and heavier.
+After v1 the form is laid out by how often each field changes: Name; a compact quantity stepper beside the Unit (stacked at large text sizes); the date button with its four quick chips as equal tiles in one row (two rows at large text sizes); Location as four equal tiles with an icon over the label (a 2 by 2 grid at large text sizes; the chosen one has a border, a fill and a bold label); then Category, which the product or the name usually fills in. Add to pantry uses the same date chips and location tiles. In the 2026-11 look (19.9, 19.10; step 3) every label sits above its field, the stepper joins − and + to the amount, the quick dates are a connected group (radio buttons from 1.5× text), and the chosen location tile is filled `primaryContainer`, rounder and heavier. *Redesign: 20.10 has the form's fields and their order.*
 
 Saving writes a batch. If a batch for the same product, date and location already exists, its quantity is incremented instead of creating a duplicate.
 
 - **Batch actions** (swipe or row menu; every swipe action MUST have a menu equivalent): −1 and +1 (*Use 1* and *Add 1* in the menu; the form's stepper says *Remove 1* and *Add 1*, after v1, 2026-11-13), **Used up** (deletes the batch), **Throw away** (asks a reason: Expired, Spoiled, Didn't like it, Other; deletes the batch and logs the event), Edit, Move location. After v1 (2026-12-18):
   - **Multi-select bulk actions:** long-press a pantry row (or pick *Select* in ⋮) to enter selection mode and bulk-apply **Used up**, **Throw away** (with reason), or **Move to Freezer** across selected batches in one batch write with one Undo.
   - **Quick snooze:** expired and expiring batches show **Still good (+3 days)** in ⋮ to extend the expiry date by 3 days with Undo.
-  - **Inline quantity stepper:** tapping the quantity pill (`× N` or amount) on a row expands an inline `-` / `+` stepper directly on the row.
+  - **Inline quantity stepper:** tapping the quantity pill (`× N` or amount) on a row expands an inline `-` / `+` stepper directly on the row. *Redesign: 20.9 draws the amount as plain text.*
   - **Custom storage locations:** households can add up to 6 custom storage locations (1–40 chars, stored on `households/{hid}.customLocations`, managed in Settings > Household, synced across Android and Web); they appear alongside Fridge, Freezer, Pantry and Other in Pantry filters, Add/Edit/Move and Groceries' Add to pantry.
   Every destructive action shows an Undo snackbar for 8 seconds, or longer when the phone asks for more: on Android (after v1, 2026-11-12) the time comes from the accessibility manager's recommended timeout, which follows Accessibility > "Time to take action" and what a screen reader requests, and is never under 8 seconds (review A11Y-02). The web app (2026-11-13) keeps 8 seconds, not counting the time its snackbar has focus or the pointer over it: the timer waits and then goes on with the time that was left, since a web page can't read the iPhone's accessibility settings.
 
@@ -209,7 +209,7 @@ Saving writes a batch. If a batch for the same product, date and location alread
 
 ### 5.3 Grocery lists and automatic restocking
 
-**Lists.** Each household has a default list named “Groceries”. Users can add more lists (for example “Costco”), rename and delete them. Low-stock items always go to the default list. After v1 the list's name in the top bar is the switcher ("Groceries ▾"), with the lists and New, Rename and Delete list; a bare list icon did not say which list was open. After v1 (2026-12-18) households with two or more lists also get a horizontal row of store/list switcher chips above Quick Add, and adding an item already unchecked on another list checks on demand (zero standing listeners) and offers **Move here** (with Undo) or **Add here anyway**.
+**Lists.** Each household has a default list named “Groceries”. Users can add more lists (for example “Costco”), rename and delete them. Low-stock items always go to the default list. After v1 the list's name in the top bar is the switcher ("Groceries ▾"), with the lists and New, Rename and Delete list; a bare list icon did not say which list was open. After v1 (2026-12-18) households with two or more lists also get a horizontal row of store/list switcher chips above Quick Add, and adding an item already unchecked on another list checks on demand (zero standing listeners) and offers **Move here** (with Undo) or **Add here anyway**. Since 2026-12-16 a product can name its own list for low stock (`preferredListId`, DECISIONS). *Redesign: 20.14 moves the switcher to the row under the title and removes the chips, and 20.10 shows the product's list in Add item.*
 
 **Items.** Name (required), optional quantity and unit, note, category (used to group by aisle), checked state, who added it and when, and a source badge (Manual, Low stock, Recipe). Adding a name that is already on the list unchecked shows “Already on the list” with Increase quantity or Add anyway; after v1 (2026-11-13, UX-18) it says how much: “Add 2 more to the 6 on the list, or add it as a separate item?” with *Add more* and *Add separately* (an item without an amount counts as 1). After v1 (2026-11-11) Increase quantity is offered only when the units match or one side has none; for "2 kg rice" with "Rice 500 g" on the list it says "Rice is already on the list as 500 g. Amounts in different units aren't added together." with Add anyway only (there is no conversion). After v1, tapping an item's Edit also changes its name; the item then links to the household product of that name, if there is one, or to none. After v1 each source badge has its own icon (Low stock, Recipe) and Back in stock sits on the same line as the badges with its Remove.
 
@@ -217,11 +217,11 @@ Saving writes a batch. If a batch for the same product, date and location alread
 
 **Aisle guess (after v1).** An item typed without a matching product gets a guessed aisle so it groups (and follows the store order) instead of landing in Other: first from the household's own products (the product with the most words that are all in the name, so "oat milk, barista" takes the household's Oat milk aisle), then from a built-in English word list where longer phrases win ("peanut butter" is a pantry staple, "frozen peas" frozen). After v1 (2026-11-13, review LOGIC-17) modifier words decide before the food word they come with: how it is kept ("frozen", "canned", "tinned") wins over everything but a phrase that contains it ("frozen ground beef" is frozen), and what kind of product it is ("broth", "stock", "sauce", "paste", "dressing", "juice") wins over single food words ("chicken broth" and "tomato paste" are pantry staples, "apple juice" a drink). Before, the longer single word won, so "chicken broth" went to Meat and fish. Unknown names stay in Other. The same guess applies to recipe ingredients that link to no product.
 
-**Interactions.** A quick-add field stays at the top; typing suggests pantry products and previously used names. It reads a leading amount and unit ("2 kg rice"); after v1 (2026-11-11) it also takes the recipe parser's words for the pantry's units ("3 lbs apples", "2 litres milk", "1 kilo flour"), a unit right after the number ("2l milk", "500g rice"; a name never, so "7up" stays a name), and treats an amount of 0 as none ("0 eggs" is eggs). After v1 (2026-12-18) Quick Add also parses inline notes written after a spaced dash (`2 lb chicken - organic`) or trailing parentheses (`milk (oat)`), while keeping hyphenated foods (`stir-fry veggies`) intact. Tap to check (strike-through; the item moves to a collapsed In cart section). After v1 (2026-11-13, review UX-10) a **swipe right checks the item off** (or, in the cart, puts it back) and a **swipe left deletes it** with Undo; while the row moves, the background shows a check and "Check off" ("Back to list" in the cart) or a trash can and "Delete". Before, either swipe deleted, the opposite of what Pantry's swipe right (Used up) teaches. The tap and the ⋮ menu (Edit, Delete) do the same (6.8). Items are sorted by category, then time added. *Clear cart* (called Clear checked before 2026-11-13) removes everything in the cart, with Undo. In the 2026-11 look (19.5, 19.10; step 4, 2026-11-16) the line above the list's name says how many are left to buy ("4 to buy"); the quick-add field is the page's round field with a filled + at its end; each aisle is a group of rows under its pinned heading, every row with its checkbox, the amount beside the name and the source as a label chip ("Added automatically", "Meal plan", "Recipe"; Back in stock in the person chip's colors); In cart is a heading in `onSurfaceVariant` with Clear cart beside it, its rows a step darker and struck through. Add to pantry's lines are a group of rows that each open in place, with Add item's stepper, unit, quick dates and location tiles. After v1 (2026-12-05; the iPhone web app, Android to follow) an add made before the list and its own items have loaded is kept, its text still in the field, and made once they have, checked for Already on the list against that list. Before, it was dropped without a word while the list was loading (right after a household is created its listeners wait for the creation to reach the server, 9.1's `retryAfterOwnWrites`), and right after a list switch it was checked against the old list's items.
+**Interactions.** A quick-add field stays at the top; typing suggests pantry products and previously used names. It reads a leading amount and unit ("2 kg rice"); after v1 (2026-11-11) it also takes the recipe parser's words for the pantry's units ("3 lbs apples", "2 litres milk", "1 kilo flour"), a unit right after the number ("2l milk", "500g rice"; a name never, so "7up" stays a name), and treats an amount of 0 as none ("0 eggs" is eggs). After v1 (2026-12-18) Quick Add also parses inline notes written after a spaced dash (`2 lb chicken - organic`) or trailing parentheses (`milk (oat)`), while keeping hyphenated foods (`stir-fry veggies`) intact. Tap to check (strike-through; the item moves to a collapsed In cart section). After v1 (2026-11-13, review UX-10) a **swipe right checks the item off** (or, in the cart, puts it back) and a **swipe left deletes it** with Undo; while the row moves, the background shows a check and "Check off" ("Back to list" in the cart) or a trash can and "Delete". Before, either swipe deleted, the opposite of what Pantry's swipe right (Used up) teaches. The tap and the ⋮ menu (Edit, Delete) do the same (6.8). Items are sorted by category, then time added. *Clear cart* (called Clear checked before 2026-11-13) removes everything in the cart, with Undo. In the 2026-11 look (19.5, 19.10; step 4, 2026-11-16) the line above the list's name says how many are left to buy ("4 to buy"); the quick-add field is the page's round field with a filled + at its end; each aisle is a group of rows under its pinned heading, every row with its checkbox, the amount beside the name and the source as a label chip ("Added automatically", "Meal plan", "Recipe"; Back in stock in the person chip's colors); In cart is a heading in `onSurfaceVariant` with Clear cart beside it, its rows a step darker and struck through. *Redesign: 20.14 has the page, with the count beside the list's name.* Add to pantry's lines are a group of rows that each open in place, with Add item's stepper, unit, quick dates and location tiles. After v1 (2026-12-05; the iPhone web app, Android to follow) an add made before the list and its own items have loaded is kept, its text still in the field, and made once they have, checked for Already on the list against that list. Before, it was dropped without a word while the list was loading (right after a household is created its listeners wait for the creation to reach the server, 9.1's `retryAfterOwnWrites`), and right after a list switch it was checked against the old list's items.
 
 **Store order (after v1).** Aisles (item categories) on each list follow the order the household walks that store, learned from check-offs and saved on the list (`aisleOrder`), since lists are often for different stores. During a trip (check-offs on one list with no gap over 2 hours), when the first item of an aisle goes into the cart and the saved order puts that aisle before one already visited this trip, it moves to just after the last visited one; the first aisle of a trip changes nothing. A few trips settle the order; aisles never seen keep the default order after the learned ones. Items without a category stay in Other.
 
-**Done shopping, then Pantry.** When at least one item is checked, an **Add to pantry** button appears. It opens a sheet with one row per checked item: name, quantity, unit, expiry quick chips (pre-filled from typical shelf life) and location. After v1 each row is one line summing up what will be added ("2 · Fridge · Oct 26"); tapping it opens that row's editor, and the button reads **Add all N to pantry** when nothing is skipped (Remove from the list when everything is). An invalid amount opens its row. Confirming creates the stock batches, creates products that do not exist yet, and removes those items from the list in a single batched write. Skip removes an item without adding stock.
+**Done shopping, then Pantry.** When at least one item is checked, an **Add to pantry** button appears. It opens a sheet with one row per checked item: name, quantity, unit, expiry quick chips (pre-filled from typical shelf life) and location. After v1 each row is one line summing up what will be added ("2 · Fridge · Oct 26"); tapping it opens that row's editor, and the button reads **Add all N to pantry** when nothing is skipped (Remove from the list when everything is). An invalid amount opens its row. Confirming creates the stock batches, creates products that do not exist yet, and removes those items from the list in a single batched write. Skip removes an item without adding stock. *Redesign: 20.14 has the button that opens the sheet, and when it is hidden.*
 
 After v1 (2026-11-11):
 
@@ -258,7 +258,7 @@ Example for three items. Title: “3 items need attention”. Body: “Throw awa
 
 ### 5.5 Recipes
 
-**Recipe box.** Cards with image, title, total time and a favorite star. Search by title, ingredient and tag. Chips: **Ready to cook**, **Uses expiring** (after v1, 2026-12-18: lazily observe the pantry only while active so normal browsing adds zero reads, sorting recipes by % of ingredients in stock and showing "Ready to cook", "Missing N items", or "Uses N expiring" on each card), Favorites and user tags; after v1 (2026-11-13, R16) there is no *All* chip, as on Pantry: no filter is the default, and tapping the chosen chip again clears it. Sort: recent, A to Z. After v1 a recipe without a photo shows its first letter on one of the theme's container colors (chosen by the title, so it stays the same), titles always take two lines and the time row keeps its place, so cards side by side match. An empty box offers the three ways to add one right there: Paste a link, Browse the web, Create manually.
+**Recipe box.** Cards with image, title, total time and a favorite star. Search by title, ingredient and tag. Chips: **Ready to cook**, **Uses expiring** (after v1, 2026-12-18: lazily observe the pantry only while active so normal browsing adds zero reads, sorting recipes by % of ingredients in stock and showing "Ready to cook", "Missing N items", or "Uses N expiring" on each card), Favorites and user tags; after v1 (2026-11-13, R16) there is no *All* chip, as on Pantry: no filter is the default, and tapping the chosen chip again clears it. Sort: recent, A to Z. After v1 a recipe without a photo shows its first letter on one of the theme's container colors (chosen by the title, so it stays the same), titles always take two lines and the time row keeps its place, so cards side by side match. An empty box offers the three ways to add one right there: Paste a link, Browse the web, Create manually. *Redesign: 20.12 has the filters, the cards and the add menu.*
 
 **Add a recipe** (FAB with three choices)
 
@@ -268,7 +268,7 @@ Example for three items. Title: “3 items need attention”. Body: “Throw awa
 
 **Built-in browser.** A web view with an address and search bar. After every page load the app checks for a recipe. When one is found, a bottom bar slides up: “Recipe found: *Title*. Save”. This is the Paprika-style experience you described; details are in section 11.
 
-**Recipe detail.** Hero image, title, chips (time, servings, source site), a servings stepper that scales the quantities that could be parsed, an ingredient checklist (after v1, 2026-12-18: tapping an ingredient checks it off with strikethrough, and missing ingredients show a 1-tap cart button to add that single ingredient to the grocery list with Undo), numbered steps, notes, an Open original link, and the actions Favorite, Edit, Share and Delete. In the 2026-11 look (19.12, step 6) a recipe without a photo has its letter in a leaf as the hero, the facts are pills, the checklist and the steps are groups of rows, and Back, Favorite, Edit and ⋮ are round buttons over the hero.
+**Recipe detail.** Hero image, title, chips (time, servings, source site), a servings stepper that scales the quantities that could be parsed, an ingredient checklist (after v1, 2026-12-18: tapping an ingredient checks it off with strikethrough, and missing ingredients show a 1-tap cart button to add that single ingredient to the grocery list with Undo), numbered steps, notes, an Open original link, and the actions Favorite, Edit, Share and Delete. In the 2026-11 look (19.12, step 6) a recipe without a photo has its letter in a leaf as the hero, the facts are pills, the checklist and the steps are groups of rows, and Back, Favorite, Edit and ⋮ are round buttons over the hero. *Redesign: 20.12 has the page and its bottom bar.*
 
 After v1 (2026-11-13, review LOGIC-13) the stepper goes up to 100 or the recipe's own servings when it makes more ("Makes 120 meatballs"; recipes keep 1 to 1,000), and a scaled amount under 1/16 reads "a pinch of" and the ingredient, without its unit ("1/8 tsp salt" at a tenth is "a pinch of salt"; it read "0 tsp salt"). The words come from strings.xml (`recipe_scaled_pinch`).
 
@@ -280,7 +280,7 @@ After v1 (2026-11-13, review UX-12, R9, R10, R13):
 - **Delete** deletes at once and goes back to the recipe box, which offers Undo (6.1); there is no "Delete recipe?" dialog.
 - **Add to grocery list** with nothing selected says "Select items to add" and is disabled (it read "Add 0 items").
 
-**Cook mode** (*Start cooking*). The screen stays awake, large type, one step at a time with swipe, ingredients in a bottom sheet. After v1 (2026-12-18), step text is parsed for durations (e.g. "25 min", "1 hr 30 min", "10–15 minutes" using the lower bound) and rendered as tappable duration pills on the step card; active timers persist in a bar across steps with countdown, Pause/Resume, Reset, Dismiss, an assertive completion announcement and an audio chime (notification ringtone/tone + haptic on Android; Web Audio triad on Web). In the 2026-11 look (19.12, step 6) Back and the recipe's name are at the top with "Step 1 of 2" as a chip, a bar per step shows where the cook is, the step sits on a card with its number in a leaf, and Back, Ingredients and Next are joined at the bottom.
+**Cook mode** (*Start cooking*). The screen stays awake, large type, one step at a time with swipe, ingredients in a bottom sheet. After v1 (2026-12-18), step text is parsed for durations (e.g. "25 min", "1 hr 30 min", "10–15 minutes" using the lower bound) and rendered as tappable duration pills on the step card; active timers persist in a bar across steps with countdown, Pause/Resume, Reset, Dismiss, an assertive completion announcement and an audio chime (notification ringtone/tone + haptic on Android; Web Audio triad on Web). In the 2026-11 look (19.12, step 6) Back and the recipe's name are at the top with "Step 1 of 2" as a chip, a bar per step shows where the cook is, the step sits on a card with its number in a leaf, and Back, Ingredients and Next are joined at the bottom. *Redesign: 20.13 has the screen.*
 
 **Add to grocery list.** Choose all or some ingredients. Ones that look like pantry items are pre-unchecked and tagged “In pantry” (simple name matching, section 11.5). Added items carry the source Recipe.
 
@@ -299,6 +299,8 @@ After v1, each ingredient is added as something you would buy, and the sheet sho
 ### 5.6 Home, activity and settings
 
 **Home** (first tab) has these cards: *Needs attention* (expired and expiring within 3 days; opens the filtered Pantry), after v1 *Today* (today's planned meals with their cooks and Cooked, breakfast first, and *Open plan*; shown only when something is planned, 5.9), after v1 (2026-12-18) *Thaw for tomorrow* (shown when tomorrow's uncooked planned meals rely on Freezer-only stock: "Thaw Chicken for tomorrow's Curry" with 1-tap **Move to Fridge** and Undo; Home extends its meal window to `max(weekEnd, tomorrow)`), after v1 *Use it up* (below), *Grocery list* (what is left to buy and what is running low; opens the list), *Your kitchen this month* (after v1, 5.7; opens Insights, called *Your kitchen* on screen) and *Recent activity* (last 10 events such as “Sam added Eggs to Groceries”). The household owner also sees a *Join requests* card while someone is waiting for approval. After v1 (2026-11-15, the new look, 19.12) *Your kitchen this month* comes right after *Today*, before *Use it up*, and the whole card opens Insights.
+
+*Redesign: 20.8 has Home's cards, their order and how many rows each shows, and 20.20 what leaves Home. It replaces what the rest of this part says about Home's cards where the two differ.*
 
 After v1 (2026-11-12, review UX-01, UX-06, UX-07, R1, R2, R8):
 
@@ -321,7 +323,7 @@ After v1, a card with nothing to show (nothing needs attention, no activity yet)
 How the household is doing at using food before it spoils, shown so it feels good to look at rather than as a scolding.
 
 - **What is counted.** A batch (one purchase) counts once when it is finished: **used** when it is used up (swipe right, Used up, Use 1 or an edit down to 0) and **thrown away** with its reason. Using part of a batch counts only when it is finished. Counts are of batches, not quantities, because units differ. Undo takes the count back off the same month. Counting starts with the version that added it (October 2026, which the note on the screen now names); nothing earlier is filled in.
-- **Home card** *Your kitchen this month*: a small ring with the share used (solid for used, dashed for thrown away), the counts ("11 used · 1 thrown away"), a friendly line by share (90% or more "Amazing! Almost nothing went to waste.", 75% "Nice work!", 50% "Good start.", below that an encouraging line pointing to Needs attention) and *See your kitchen* (*See insights* before 2026-11-13: one screen had three names; it is *Your kitchen* everywhere, Settings' clear and delete texts included). With nothing finished yet, it explains what it will show.
+- **Home card** *Your kitchen this month*: a small ring with the share used (solid for used, dashed for thrown away), the counts ("11 used · 1 thrown away"), a friendly line by share (90% or more "Amazing! Almost nothing went to waste.", 75% "Nice work!", 50% "Good start.", below that an encouraging line pointing to Needs attention) and *See your kitchen* (*See insights* before 2026-11-13: one screen had three names; it is *Your kitchen* everywhere, Settings' clear and delete texts included). With nothing finished yet, it explains what it will show. *Redesign: 20.8 has the card and its new name, and 20.17 the month on Your kitchen.*
 - **Insights screen:** this month's ring with a legend and (after v1, 2026-12-18) a month-over-month waste comparison line with directional icon ("N% less waste than September", "N% more waste than September", or "Same waste as September"); the last 6 months as bars (solid used, striped thrown away, the number above each bar; after v1 each month can be tapped, the latest selected first, and its details show below: the counts, the share used and the reasons, e.g. "Thrown away: Expired 4, Spoiled 1"); the best month (highest share used, at least 5 batches, when two months qualify); the streak (days since anything was thrown away, or days of counting with nothing thrown away; counting starts with the first month with counts, or the household's first day when that is later, so a household made on December 21 has no "best streak: 20 days" from December 1 to 20; after v1, 2026-12-21, review UI-03); why things were thrown away (striped bars by reason); **Top rescued items** (after v1, 2026-12-18: top products used within 0–3 days of expiry, read from cached `products.rescuedCount` with zero extra server reads); a note on what is counted. From 2026-11-17 (the new look, step 7, 19.8) this month's name sits above the title, this month is the `primary` card Home has (the percentage large, the counts, the ring and the friendly line), the months and the reasons are plain cards with the chosen month's details in a box of the page's color, and the streak is an accent card with the days large ("15 days" over "with nothing thrown away").
 - **Accessibility.** Thrown away is never shown by color alone: dashed in the ring, striped in bars, always with a text legend and numbers. Each chart has a spoken summary; the months chart is read one month at a time, each a tab that says whether it is selected, and the selected month is marked by a tinted background and a bold label, not color alone. Charts grow in over 700 ms, or appear at once with reduce motion on; from 2026-11-17 they grow in the draw phase (6.4, review PERF-03). Colors come from the theme (primary for used, tertiary for thrown away).
 - **Months** follow the phone's local date.
@@ -333,7 +335,7 @@ A short follow-along tour teaches new users the app and its main actions. The ow
 - **When.** Once per phone, the first time the household app opens (a local preference, `tour_done`; nothing is stored in Firestore). Finishing it or tapping *Skip tour* at any step ends it for good; Settings > *Take the app tour* starts it again.
 - **How it looks.** The screen is dimmed except for a rounded hole around one element, outlined in the theme's primary color, with a card next to it ("3 of 9", the text, *Skip tour* and *Next*; *Done* on the last step). The card goes below a target in the top half and above one in the bottom half, or covers a target too tall to leave room. Taps on the dimmed part do nothing; taps in the hole reach the app.
 - **Follow along.** Steps that point at a tab move on when the user opens that tab, and steps that point at a button (Add item, Add recipe) move on when it is tapped, so the user learns by doing. *Next* always works too, and opens the tab the next step needs, at its root: taken from Settings, the first step closes Settings even on the Home tab (after v1; it used to stay open with nothing highlighted).
-- **Steps.** Welcome; Home's Needs attention card (after v1 its text also names Today, Use it up and the month's card); tap Pantry; Add item (dates and reminders); pantry rows (swipe right used up, left throw away, Undo, tap to edit, ⋮ for Mark opened); tap Plan (after v1, 5.9); tap Recipes; Add recipe (share sheet, built-in browser, missing ingredients to the list); tap Groceries; the quick-add field (check off with a tap or a swipe right, swipe left deletes, Add to pantry; after v1, 2026-11-13); the Settings avatar (invite the household, replay the tour). A target that is not on screen (an empty pantry has no rows) shows its card in the middle.
+- **Steps.** Welcome; Home's Needs attention card (after v1 its text also names Today, Use it up and the month's card); tap Pantry; Add item (dates and reminders); pantry rows (swipe right used up, left throw away, Undo, tap to edit, ⋮ for Mark opened); tap Plan (after v1, 5.9); tap Recipes; Add recipe (share sheet, built-in browser, missing ingredients to the list); tap Groceries; the quick-add field (check off with a tap or a swipe right, swipe left deletes, Add to pantry; after v1, 2026-11-13); the Settings avatar (invite the household, replay the tour). A target that is not on screen (an empty pantry has no rows) shows its card in the middle. *Redesign: 20.18 has the new targets.*
 - **Accessibility.** The card is a pane announced politely when it changes, every step has a text and a button, so it works without seeing the highlight, and text follows the font scale (buttons wrap at 200%).
 
 ### 5.9 Meal planner (after v1)
@@ -341,7 +343,7 @@ A short follow-along tour teaches new users the app and its main actions. The ow
 A fifth tab, **Plan** (Home, Pantry, Plan, Recipes, Groceries), shows one week of meals for the household, shared by every member.
 
 - **Week.** The header shows the week ("Oct 26 – Nov 1") with Previous and Next week buttons, and *Go to this week* when another week is shown. In the 2026-11 look (19.12, step 5) the week is a round bar under the title with the row of the week's days under it, and both stay in place while the days scroll; "This week" sits above the title while this week shows. The week starts on the first day of the phone's region (Sunday in the US, Monday in most places). This week opens scrolled to today. In the web app (after v1, 2026-11-12) Settings > Appearance > *Week starts on* chooses it (Automatic, Sunday, Monday or Saturday), because a web app cannot read the iPhone's own First Day of Week setting (18.1).
-- **Days.** One card per day with three slots, **Breakfast, Lunch and Dinner**. Today has a thicker border and a *Today* label (never color alone); past days have a quieter title. In the 2026-11 look (step 5) today is the highlight card with a *Today* badge and every other day a heading over a group of rows: an empty slot is a row with its name and **+**, a slot with meals has a row per meal (the slot's name over the meal's), and the slot's first meal carries its **+**, so each slot has one.
+- **Days.** One card per day with three slots, **Breakfast, Lunch and Dinner**. Today has a thicker border and a *Today* label (never color alone); past days have a quieter title. In the 2026-11 look (step 5) today is the highlight card with a *Today* badge and every other day a heading over a group of rows: an empty slot is a row with its name and **+**, a slot with meals has a row per meal (the slot's name over the meal's), and the slot's first meal carries its **+**, so each slot has one. *Redesign: on phones 20.11 shows one day at a time, for this bullet and the one above. A wide window keeps the week (20.19).*
 - **Adding.** **+** on a slot opens "Dinner · Thursday, Oct 29": *Who's cooking?* (any members, as chips with their names), *Something else* (a typed meal without a recipe such as "Leftovers" or "Eat out"), and the recipe box with a search. Tapping a recipe adds it at once with the recipe's servings. A slot can hold several meals; new ones go after the others.
 - **A planned meal** shows its name, servings and cooks (chips with a person icon and the name, "You" for the user). Tapping it opens its sheet: servings (− and +, or not set; up to 100, or the recipe's own servings when it makes more, after v1, 2026-11-13, LOGIC-13: a recipe for 120 was planned at 100, so the week's list used 0.83 of it; meals keep 1 to 1,000, also in the rules), cooks, a note, *Open recipe* (when the recipe still exists) and *Remove from plan* with Undo. A meal whose recipe was deleted keeps its name and says *Recipe deleted*; a member who left disappears from the cooks.
 - **Who may change it.** Every member, like the rest of the household's data. Planning is not logged in Recent activity, to keep it useful; cooking still is (5.5).
@@ -357,11 +359,13 @@ A fifth tab, **Plan** (Home, Pantry, Plan, Recipes, Groceries), shows one week o
 
 ## 6. UX and visual design
 
-After v1 (2026-11-15) the app is getting a new look, described in section 19. It replaces 6.4's *Shape and surface* and 6.5's component patterns one screen at a time; a screen that has not been rebuilt yet keeps what this section says, and the rest of this section holds for both.
+After v1 (2026-11-15) the app is getting a new look, described in section 19. It replaces 6.4's *Shape and surface* and 6.5's component patterns one screen at a time; a screen that has not been rebuilt yet keeps what this section says, and the rest of this section holds for both. The redesign of December 2026 is described in section 20, which replaces what this section says where the two differ, in the same way: one screen at a time.
 
 **6.1 Principles.** Glanceable (what needs attention comes first), fast capture (adding an item takes under 10 seconds with thumb-reachable controls), calm (color is reserved for status), trustworthy (Undo on every destructive action, visible sync state). After v1 (2026-11-12) "calm" holds on every theme: the presets' filled buttons and floating buttons keep their hue at least 45° (OKLCH) from the Soon, Today/Tomorrow and Expired colors, so what needs attention stands out next to them (review UX-17), and Undo stays as long as the phone's accessibility timeout asks (5.2). After v1 (2026-11-11), Add to pantry has Undo too; the household actions, Clear household data and Delete list ask first instead (DECISIONS). **One rule for confirmations** (after v1, 2026-11-13, review UX-11, R13): an action with Undo never asks first (Delete recipe and Clear this week asked, then offered Undo too), and only an action without Undo asks (Delete list, Leave, Remove member, Transfer ownership, New code, Delete household, Clear household data, Delete account, Sign out with unsynced changes). Forms and sheets keep what was typed or picked through rotation, theme and font changes and Android closing the app: the Add to pantry rows, Plan's Add meal sheet (open, with its title and cooks) and a meal's cooks, cook mode's ticked ingredients, a recipe's Add to grocery list choices and renames, and I cooked this amounts. In the web app (after v1, 2026-11-12) the Add to pantry rows and Plan's Add meal sheet (cooks and typed meal) and meal sheet (servings, cooks and note) also come back, still open, when iOS reloads a page it discarded in the background (18.3).
 
 **6.2 Navigation.** A bottom `NavigationBar` with four destinations: Home, Pantry, Recipes, Groceries (after v1, five: Plan between Pantry and Recipes, 5.9). Settings opens from the avatar button in each tab's top app bar. Each tab keeps its own back stack (Navigation 3) so scroll position and sub-screens survive tab switches. Portrait-first; landscape and tablets MUST NOT break (use window size classes, center content, maximum width 640 dp). After v1 (2026-11-13, review UX-14, A11Y-11) the bar sits under the screen in the layout, so Tab from a keyboard (and switch access) reaches the screen before the five tabs; tab labels stay on one line, growing with the phone's text size up to 1.2× (`TAB_LABEL_MAX_FONT_SCALE`) next to their icons, where at 2× they broke mid-word ("Pantr / y"). The iPhone web app (18.2) has the same order and labels (2026-11-13): the screen comes before the tab bar in the page, and labels stop at 1.2×, or at 3.3% of the screen's width where that is less, since an iPhone's fifth is narrower.
+
+*Redesign: section 20 replaces 6.2 where the two differ. 20.7 has the navigation bar, 20.6 the tab header and the button that opens Settings.*
 
 **6.3 Screens**
 
@@ -382,6 +386,8 @@ After v1 (2026-11-15) the app is getting a new look, described in section 19. It
 v1 also had a Product detail screen; it was removed in beta 2 (5.2).
 
 **6.4 Design tokens**
+
+*Redesign: section 20 replaces 6.4 where the two differ. 20.2 has the type, 20.3 the shapes, 20.4 the color roles and 20.5 the motion.*
 
 **Color.** Build the light and dark `ColorScheme`s from the seed `#2E7D5B` (leafy green) with the Material Theme Builder. On Android 12 and later, dynamic color (Material You, through `dynamicLightColorScheme` and `dynamicDarkColorScheme`) is an Appearance option, on by default.
 
@@ -411,11 +417,11 @@ Status MUST never rely on color alone: always icon plus text. Text contrast at l
 
 **App icon.** "Fresh jar": a cream (#F5FBF5) jar with a leaf cut out of it on the brand green (#2E7D5B). The same shape is the monochrome (themed icon) layer, the notification icon and the welcome screen's mark.
 
-**6.5 Component patterns.** After v1: content cards are outlined everywhere (Home, Insights, Settings, Household), filled cards are kept for recipe tiles, highlights such as join requests and errors; search and quick-add fields are pills; an empty screen offers its ways to start under its sentence. `SearchBar`, horizontally scrolling `FilterChip` rows, filled tonal `Card`s, list rows with a leading status icon (removed after v1, then back as the 2026-11 look's status tile, 19.6), `SwipeToDismissBox` rows with background actions, `ModalBottomSheet` with a drag handle (after v1 every sheet is `SpoilNotSheet`, whose handle has a 48 dp touch target instead of Material's 32 dp, review A11Y-06; after v1, 2026-12-05, a sheet that starts to close takes the focus out of its fields, so the keyboard slides away with it instead of after it), snackbars with Undo, `SingleChoiceSegmentedButtonRow` (after v1: a list of radio buttons at font scale 1.5 and above, so labels are never cut off; from 2026-11-17 the theme and units choices, its last users, are a connected button group, 19.9, which does the same), skeleton shimmer on first load only, and an `ExtendedFloatingActionButton` that stays extended (after v1: it used to collapse while scrolling, owner feedback). Amounts in pieces show as just the number ("× 2", "2"), and TalkBack reads "2 pieces"; other units keep their symbol ("500 g") (after v1). Use `Scaffold` with edge-to-edge insets, support predictive back, and provide an adaptive launcher icon with a monochrome layer (themed icons).
+**6.5 Component patterns.** After v1: content cards are outlined everywhere (Home, Insights, Settings, Household), filled cards are kept for recipe tiles, highlights such as join requests and errors; search and quick-add fields are pills; an empty screen offers its ways to start under its sentence. `SearchBar`, horizontally scrolling `FilterChip` rows, filled tonal `Card`s, list rows with a leading status icon (removed after v1, then back as the 2026-11 look's status tile, 19.6), `SwipeToDismissBox` rows with background actions, `ModalBottomSheet` with a drag handle (after v1 every sheet is `SpoilNotSheet`, whose handle has a 48 dp touch target instead of Material's 32 dp, review A11Y-06; after v1, 2026-12-05, a sheet that starts to close takes the focus out of its fields, so the keyboard slides away with it instead of after it), snackbars with Undo, `SingleChoiceSegmentedButtonRow` (after v1: a list of radio buttons at font scale 1.5 and above, so labels are never cut off; from 2026-11-17 the theme and units choices, its last users, are a connected button group, 19.9, which does the same), skeleton shimmer on first load only, and an `ExtendedFloatingActionButton` that stays extended (after v1: it used to collapse while scrolling, owner feedback). Amounts in pieces show as just the number ("× 2", "2"), and TalkBack reads "2 pieces"; other units keep their symbol ("500 g") (after v1). Use `Scaffold` with edge-to-edge insets, support predictive back, and provide an adaptive launcher icon with a monochrome layer (themed icons). *Redesign: 20.6 has the shared pieces.*
 
 **Form sheets** (Add item, Edit, Add to pantry, Edit grocery item, Add to grocery list) close only when dragged past half their height; a quick flick never closes them, and Back or tapping outside still does. They stop below the status bar and pad only the bottom (navigation bar and keyboard), so their height never changes while they move.
 
-**6.6 Wireframes.** In these sketches (SK) is the avatar button that opens Settings, the line above each title is the screen's eyebrow (19.7), and the status tiles (19.6) are [!] urgent, [~] soon, [ok] fresh and [o] out of stock; rows are grouped, without dividers (19.5). After v1 (redrawn 2026-11-24): five tabs (5.9) and no *All* chip (5.2); v1's sketches had four tabs and an (All) chip.
+**6.6 Wireframes.** In these sketches (SK) is the avatar button that opens Settings, the line above each title is the screen's eyebrow (19.7), and the status tiles (19.6) are [!] urgent, [~] soon, [ok] fresh and [o] out of stock; rows are grouped, without dividers (19.5). After v1 (redrawn 2026-11-24): five tabs (5.9) and no *All* chip (5.2); v1's sketches had four tabs and an (All) chip. *Redesign: the pictures [pantry] and [shop] in `docs/redesign/screens/` replace these sketches.*
 
 Pantry:
 
@@ -615,7 +621,7 @@ households/{hid}/stock/{stockId}:     # one batch
   expiryDate: 'YYYY-MM-DD' | null
   dateType: use_by | best_before
   location: string (1-40)             # fridge | freezer | pantry | other, or a household custom location (after v1)
-  note: string | null
+  note: string | null                # a pantry note; the redesign removes it (20.20)
   openedOn: 'YYYY-MM-DD' | null       # after v1: when it was opened (5.2)
   createdAt, createdBy, updatedAt, updatedBy
 households/{hid}/groceryLists/{listId}:
@@ -1619,6 +1625,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-21 | UI review 15 fixes, Android and web: a date within six months keeps its day and the date field shows the full date (UI-01); the exit-store prompt's buttons are readable in every color theme and its count agrees in number (UI-02); streaks count from the household's first day (UI-03); a Pantry row that changes group slides there instead of showing twice (UI-04, Android) | 5.2, 5.7, 9.1, 19.12, DECISIONS |
 | 2026-12-21 | Three of the web's browser tests follow the redesign they were left out of: `csp.spec.ts` opens the *Shop* tab, `hosting.spec.ts` goes back from About and Settings before it uses the tab bar, which a phone shows only at a tab's root, and `plan.spec.ts` checks that another week has no line above the title. They had failed on `main` since that change, whose web job CI skipped | 18.7 |
 | 2026-12-22 | The flaky unit test behind CI's occasional `QuotaSignalTest` failure: `RecipeDetailViewModelTest` left work running after it ended, and now waits for it (tests only) | DECISIONS |
+| 2026-12-22 | The redesign the owner chose ("By the book") is specified in section 20, with its pictures in `docs/redesign/screens/` and its build plan in `docs/redesign/PLAN.md`. The sentences it replaces have a note that names the part of section 20. Documents only: no screen has changed yet | 5.2, 5.3, 5.5 to 5.9, 6, 8.2, 18.2, 18.9, 19, 20, Appendix B, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 
@@ -1667,7 +1674,8 @@ live. The Android app does not change.
   so at 200% body text nearly doubles and headlines grow by about a third. Each size is a CSS variable (`--sp-16`);
   past Android's 200% (iPhone accessibility sizes) the 200% table grows with the scale. From 1.5× (`LARGE_TEXT_SCALE`, as `LARGE_TEXT_FONT_SCALE` in the app) `applyTextScale` marks the page `data-large-text`, and what sits beside a name goes under it (after v1, 2026-11-13, review A11Y-04): status chips and Low/Out badges on Home and Pantry, the join card's Review button, the recipe's servings stepper, I cooked this amounts, cook mode's Ingredients button and Insights' legend; a status chip may take two lines rather than run past its card. Tab lists leave room under the last row for the floating button as measured (`--sn-fab-space`, at least 96 px), and the button grows with the text instead of cutting it.
 - **Shapes and spacing**: the Material 3 defaults with 16 dp cards and 28 dp sheets (6.4), the 640 dp content width
-  (6.2; wider in a wide window, 18.9) and 48 dp touch targets; 1 dp is 1 CSS pixel.
+  (6.2; wider in a wide window, 18.9) and 48 dp touch targets; 1 dp is 1 CSS pixel. *Redesign: 20.2 to
+  20.5 have the type, shapes, color roles and motion of both apps.*
 - **The new look (section 19, after v1, 2026-11-16)** follows the app step by step. `theme.ts` sets the surfaces of
   19.2 as `--sn-surface-page`, `-row`, `-nested-row`, `-field` and `-tile` from the same roles in light and dark;
   `base.css` has 19.4's styles as `.t-screen-title`, `.t-row-title` and so on, with `--sp-13`, `-18`, `-30`, `-48`
@@ -1723,6 +1731,7 @@ live. The Android app does not change.
   pinned top app bar, the 80 dp navigation bar with a pill indicator and filled or outlined icons, outlined cards,
   buttons, icon buttons, the extended FAB, outlined text fields, filter chips with a check, checkboxes, radio buttons,
   switches, menus, dialogs, modal bottom sheets with a drag handle, snackbars with Undo and state layers on press.
+  *Redesign: 20.6 and 20.7 have the pieces and the navigation bar.*
   After v1 (2026-11-12, WEB-14) sheets stay above the on-screen keyboard like `imePadding` in the app: an iPhone
   doesn't resize the page for the keyboard, it shrinks the visual viewport, so `BottomSheet` follows
   `window.visualViewport` (`resize` and `scroll`), lifts the sheet by the part of the page the keyboard covers
@@ -1955,6 +1964,8 @@ below 840 px, every iPhone included, nothing changes, not a pixel (every rule is
 `web/src/ui/wide.css`, with only the hover-or-touch queries of the row actions inside it, checked by `wide.test.ts`;
 `useWide()` gives components the same answer and follows resizes).
 
+*Redesign: 20.19 says what stays as described here and what changes.*
+
 - **Navigation rail**: the bottom bar's five tabs, in the same order with the same icons and labels, down the left
   edge (96 px, the bar's color, the tabs from 44 px down). It comes before the screen in the page, so Tab and
   VoiceOver reach it first, as drawn. Hover and the focus ring are the kit's state layer.
@@ -2043,6 +2054,10 @@ names are web-only strings (`strings-web.xml`).
 
 ## 19. Visual overhaul (after v1)
 
+**Section 20 replaces this section where the two differ** (2026-12-22). A screen stays as described here until its
+batch in `docs/redesign/PLAN.md` has rebuilt it. Notes that start with *Redesign:*, here and in the sections before,
+name the part of section 20 that replaces the text they stand with.
+
 **19.1 What it is.** A new look for every screen, chosen by the owner on 2026-11-14 from mockups ("Look A"): a tinted page, rows grouped into rounded blocks instead of outlined cards and dividers, one filled card per screen for what matters most, heavier titles, joined button groups, and a leaf shape taken from the app icon. The mockups, with every screen in light and dark, the states and a components sheet, are on the owner's design canvas (https://claude.ai/artifact/BtRJVW4ojnhaUNNkG3vfp9); where they and this section differ, this section wins.
 
 It replaces 6.4's *Shape and surface* and 6.5's component patterns, one screen at a time (19.13). Until a screen is rebuilt it keeps what section 6 says. Everything else in section 6 holds: the principles (6.1), five tabs and Settings behind the avatar button (6.2), the fixed status colors and "never color alone" (6.4), Manrope, the color themes, motion, the states (6.7), the accessibility rules (6.8) and the copy rules (6.9). Features and data do not change, except the two additions in 19.12.
@@ -2062,9 +2077,9 @@ Colors are always Material 3 roles from the active theme, or the app's `StatusCo
 
 The navigation bar is `surfaceContainer`; sheets are `surfaceContainerLow` and dialogs `surfaceContainerHigh`, as Material has them. `ColorThemesContrastTest` checks text (4.5:1) on every one of these in every fixed theme, and that rows are lighter than the page, fields than a sheet and a dialog's choices than the dialog (in dark `field` is the dialog's own color, hence `dialogRow`).
 
-**19.3 Shape.** `SpoilNotCorners`: a group of rows has 20 dp outside corners and 6 dp where two rows meet (18 dp outside inside a highlight card); plain and accent cards 24 dp; highlight cards, sheets and dialogs 28 dp; text fields 16 dp; label chips 8 dp; buttons, search fields and the chosen button of a group fully round. **Circular emblem badges** (updated 2026-12-20, replacing the former leaf shape everywhere): `LeafShape` and `.sn-leaf-badge` render as crisp circles (`CircleShape` / `border-radius: 50%`) for recipe letters, step numbers, account initials, accent card icons, and sign-in emblems.
+**19.3 Shape.** `SpoilNotCorners`: a group of rows has 20 dp outside corners and 6 dp where two rows meet (18 dp outside inside a highlight card); plain and accent cards 24 dp; highlight cards, sheets and dialogs 28 dp; text fields 16 dp; label chips 8 dp; buttons, search fields and the chosen button of a group fully round. **Circular emblem badges** (updated 2026-12-20, replacing the former leaf shape everywhere): `LeafShape` and `.sn-leaf-badge` render as crisp circles (`CircleShape` / `border-radius: 50%`) for recipe letters, step numbers, account initials, accent card icons, and sign-in emblems. *Redesign: 20.3 has the corners and sizes.*
 
-**19.4 Type.** Manrope, with ExtraBold added to the bundled weights. `SpoilNotText` holds the styles Material's scale lacks; body text and labels keep Material's styles. All are sp and follow the phone's text size.
+**19.4 Type.** Manrope, with ExtraBold added to the bundled weights. `SpoilNotText` holds the styles Material's scale lacks; body text and labels keep Material's styles. All are sp and follow the phone's text size. *Redesign: 20.2 has the sizes.*
 
 | Style | Size / line | Weight | Used for |
 | --- | --- | --- | --- |
@@ -2088,32 +2103,32 @@ The navigation bar is `surfaceContainer`; sheets are `surfaceContainerLow` and d
 | `FieldLabel` | 13 / 18 | Bold | The label above a field or a picker (step 3) |
 | `FieldText` | 17 / 24 | SemiBold | What is typed in a field, a picker's value (step 3) |
 
-**19.5 List groups.** Rows that belong together are one group (`ListSegment`, `segmentPosition`, `segmentShape`): each row is a `row` surface, at least 68 dp tall with two lines (64 dp with a checkbox, 56 dp with one line), 2 dp from the next (`ListGroupGap`), with the corners of 19.3 by its place in the group; a single row is rounded all round. No dividers and no outlines. A group may have a heading (`GroupHeading`: `primary`, sentence case, a heading for screen readers). A row that opens something is one control with its sentence (6.8); its ⋮ stays a separate 48 dp stop. From step 7 Settings' kind of row has its own pieces: `ActionRow` (an icon on a 40 dp `secondaryContainer` tile, `IconTile`, the name over its second line, a chevron when it opens a page; one button) and `SwitchRow` (the same with a switch at the end; one switch). Notifications' stages and expired mode are one-line rows with a checkbox or a radio button at the start, the whole row the control.
+**19.5 List groups.** Rows that belong together are one group (`ListSegment`, `segmentPosition`, `segmentShape`): each row is a `row` surface, at least 68 dp tall with two lines (64 dp with a checkbox, 56 dp with one line), 2 dp from the next (`ListGroupGap`), with the corners of 19.3 by its place in the group; a single row is rounded all round. No dividers and no outlines. A group may have a heading (`GroupHeading`: `primary`, sentence case, a heading for screen readers). A row that opens something is one control with its sentence (6.8); its ⋮ stays a separate 48 dp stop. From step 7 Settings' kind of row has its own pieces: `ActionRow` (an icon on a 40 dp `secondaryContainer` tile, `IconTile`, the name over its second line, a chevron when it opens a page; one button) and `SwitchRow` (the same with a switch at the end; one switch). Notifications' stages and expired mode are one-line rows with a checkbox or a radio button at the start, the whole row the control. *Redesign: 20.2 has the heading and 20.3 the corners and row heights.*
 
-**19.6 Status.** A row starts with a circular **status tile** (`StatusTile`, updated 2026-12-20 to `CircleShape` / `border-radius: 50%`): 44 dp (40 dp inside a highlight card), the status icon of 6.4 in the status color, on that color at 12% over the row (`STATUS_TINT_ALPHA`). A row without a date gets a neutral circle (`tile`). The row says the status **in words** in its second line, in the status color (`RowStatus`), before the location. So status is still icon plus text and never color alone; the tile is decoration for screen readers, which get the row's sentence. This replaces the status chip on rows and brings back the leading icon that 2026-10-19 removed (DECISIONS). Swipe backgrounds keep their tint, icon and words.
+**19.6 Status.** A row starts with a circular **status tile** (`StatusTile`, updated 2026-12-20 to `CircleShape` / `border-radius: 50%`): 44 dp (40 dp inside a highlight card), the status icon of 6.4 in the status color, on that color at 12% over the row (`STATUS_TINT_ALPHA`). A row without a date gets a neutral circle (`tile`). The row says the status **in words** in its second line, in the status color (`RowStatus`), before the location. So status is still icon plus text and never color alone; the tile is decoration for screen readers, which get the row's sentence. This replaces the status chip on rows and brings back the leading icon that 2026-10-19 removed (DECISIONS). Swipe backgrounds keep their tint, icon and words. *Redesign: 20.6 has the tile's size.*
 
-**19.7 Screen header.** `ScreenHeader` replaces the top app bar: a small line (`ScreenEyebrow`, `onSurfaceVariant`) above the title (`ScreenTitle`), actions at the end level with the title, 20 dp from the start and 16 dp from the end. At 1.0× text it is 64 dp, the height of the compact bar it replaces (DECISIONS 2026-10-19 holds), it stays pinned, and it grows with the text. Groceries' title is its list switcher, a 48 dp button that takes only the title's line in the header, so its title and profile button sit where every other tab has them (owner, 2026-11-21: the taller button had put them 4 and 8 dp lower). The line says: Home, today's date ("Saturday, Nov 14"); Pantry, how many rows the unfiltered list has ("6 items"); Groceries, how many are left to buy ("4 to buy"); Recipes, how many recipes ("4 recipes"); Plan, "This week" while the current week shows. Each tab gets its line with its own step (19.13); Home's came with step 2. Pushed screens have a round back button (48 dp, `row` color) on its own line above the title; until their step they keep the small top app bar, on the page's color. From step 6 that is `PushedScaffold` (`BackButton`, `RoundIconButton`; the screen's actions at the end of the back button's line), first on the recipe editor and the import preview; a recipe and cook mode draw their own tops. Step 7 moves Settings, Household (its Rename a round button beside Back), Notifications, About and Your kitchen to it; Your kitchen has a line above its title, this month's name (`PushedScaffold`'s `eyebrow`). The Settings button is a 48 dp `secondaryContainer` circle with a person; the owner's join-request badge keeps its number to 1.2× text, as tab labels do, because Material's badge doesn't grow.
+**19.7 Screen header.** `ScreenHeader` replaces the top app bar: a small line (`ScreenEyebrow`, `onSurfaceVariant`) above the title (`ScreenTitle`), actions at the end level with the title, 20 dp from the start and 16 dp from the end. At 1.0× text it is 64 dp, the height of the compact bar it replaces (DECISIONS 2026-10-19 holds), it stays pinned, and it grows with the text. Groceries' title is its list switcher, a 48 dp button that takes only the title's line in the header, so its title and profile button sit where every other tab has them (owner, 2026-11-21: the taller button had put them 4 and 8 dp lower). The line says: Home, today's date ("Saturday, Nov 14"); Pantry, how many rows the unfiltered list has ("6 items"); Groceries, how many are left to buy ("4 to buy"); Recipes, how many recipes ("4 recipes"); Plan, "This week" while the current week shows. Each tab gets its line with its own step (19.13); Home's came with step 2. Pushed screens have a round back button (48 dp, `row` color) on its own line above the title; until their step they keep the small top app bar, on the page's color. From step 6 that is `PushedScaffold` (`BackButton`, `RoundIconButton`; the screen's actions at the end of the back button's line), first on the recipe editor and the import preview; a recipe and cook mode draw their own tops. Step 7 moves Settings, Household (its Rename a round button beside Back), Notifications, About and Your kitchen to it; Your kitchen has a line above its title, this month's name (`PushedScaffold`'s `eyebrow`). The Settings button is a 48 dp `secondaryContainer` circle with a person; the owner's join-request badge keeps its number to 1.2× text, as tab labels do, because Material's badge doesn't grow. *Redesign: 20.6 has the tab header, the pushed screen and the person button. 20.20 removes the lines above titles.*
 
-**19.8 Cards.** Three kinds. A **highlight card** (`HighlightCard`: `primaryContainer`, 28 dp corners, title in `CardTitle`) holds the one thing a screen wants read first: Home's Needs attention with its count in a badge, Plan's today, the account in Settings. Its rows are nested rows. Its count badge (`onPrimaryContainer`) isn't read by screen readers: the rows and *See all N* say it. When it has nothing to list it is a compact plain card with one line instead. An **accent card** (`AccentCard`: `tertiaryContainer`, 24 dp) suggests something, with a `LeafBadge` in the swapped colors: Use it up, the streak. **Your kitchen this month** is `primary` with `onPrimary` text: the percentage in `BigNumber`, the counts as a legend (a solid swatch for used, an outlined one for thrown away), and the ring at the end with the used arc in `primaryContainer` and the thrown-away arc in `onPrimary` dashes, so the two are told apart without color. Its title is `onPrimary` too: `primaryContainer` text is under 4.5:1 on four light themes' `primary`. The whole card is the control that opens Your kitchen, and TalkBack reads its title and the ring's sentence once; the friendly sentence shows only while nothing has been counted this month. Your kitchen's own screen starts with the same card (step 7), larger: the percentage in `HeroNumber`, the 112 dp ring, and the friendly sentence always under them; it isn't a control there. Other content sits on plain cards (`PlainCard` from step 7: `row`, 24 dp; a text field on one takes the page's color, step 8) or directly on the page: Your kitchen's months and reasons, Settings' Appearance, Household's invite. On Household the owner's waiting join requests are the highlight card, Approve filled and Decline tonal on each nested row.
+**19.8 Cards.** Three kinds. A **highlight card** (`HighlightCard`: `primaryContainer`, 28 dp corners, title in `CardTitle`) holds the one thing a screen wants read first: Home's Needs attention with its count in a badge, Plan's today, the account in Settings. Its rows are nested rows. Its count badge (`onPrimaryContainer`) isn't read by screen readers: the rows and *See all N* say it. When it has nothing to list it is a compact plain card with one line instead. An **accent card** (`AccentCard`: `tertiaryContainer`, 24 dp) suggests something, with a `LeafBadge` in the swapped colors: Use it up, the streak. **Your kitchen this month** is `primary` with `onPrimary` text: the percentage in `BigNumber`, the counts as a legend (a solid swatch for used, an outlined one for thrown away), and the ring at the end with the used arc in `primaryContainer` and the thrown-away arc in `onPrimary` dashes, so the two are told apart without color. Its title is `onPrimary` too: `primaryContainer` text is under 4.5:1 on four light themes' `primary`. The whole card is the control that opens Your kitchen, and TalkBack reads its title and the ring's sentence once; the friendly sentence shows only while nothing has been counted this month. Your kitchen's own screen starts with the same card (step 7), larger: the percentage in `HeroNumber`, the 112 dp ring, and the friendly sentence always under them; it isn't a control there. Other content sits on plain cards (`PlainCard` from step 7: `row`, 24 dp; a text field on one takes the page's color, step 8) or directly on the page: Your kitchen's months and reasons, Settings' Appearance, Household's invite. On Household the owner's waiting join requests are the highlight card, Approve filled and Decline tonal on each nested row. *Redesign: 20.3 has the corners, 20.4 the containers and 20.8 Home's cards.*
 
-**19.9 Buttons.** A screen's or sheet's main button is filled `primary`, fully round, 56 dp (60 dp on Welcome and Sign in, 48 dp inside a card), `ButtonLarge`. A second action is `TonalButton`: `secondaryContainer`, 48 dp. Text buttons are 44 dp, `primary`. Icon buttons are 48 dp and round, on the `row` color when they float over a header. **The floating button** is `primary` with `onPrimary` (it was `primaryContainer`), 64 dp tall, 22 dp corners, `ButtonLarge`, always extended. **A connected group** (`ConnectedButtonGroup`) is a single choice shown as joined buttons: 48 dp, 2 dp apart, outside corners fully round and joined ones 8 dp; the chosen button is fully round, `primary` with `onPrimary`, the others `surfaceContainerHigh` with `onSurfaceVariant`. It serves the theme and units choices, the quick dates and cook mode's Back, Ingredients, Next. Steppers join − and + to their value the same way. From 1.5× text a group is a list of radio buttons, as segmented buttons were (6.5; step 7 replaced their last users, Settings' theme and units, and removed `Segmented`); each button is a radio button for screen readers either way.
+**19.9 Buttons.** A screen's or sheet's main button is filled `primary`, fully round, 56 dp (60 dp on Welcome and Sign in, 48 dp inside a card), `ButtonLarge`. A second action is `TonalButton`: `secondaryContainer`, 48 dp. Text buttons are 44 dp, `primary`. Icon buttons are 48 dp and round, on the `row` color when they float over a header. **The floating button** is `primary` with `onPrimary` (it was `primaryContainer`), 64 dp tall, 22 dp corners, `ButtonLarge`, always extended. **A connected group** (`ConnectedButtonGroup`) is a single choice shown as joined buttons: 48 dp, 2 dp apart, outside corners fully round and joined ones 8 dp; the chosen button is fully round, `primary` with `onPrimary`, the others `surfaceContainerHigh` with `onSurfaceVariant`. It serves the theme and units choices, the quick dates and cook mode's Back, Ingredients, Next. Steppers join − and + to their value the same way. From 1.5× text a group is a list of radio buttons, as segmented buttons were (6.5; step 7 replaced their last users, Settings' theme and units, and removed `Segmented`); each button is a radio button for screen readers either way. *Redesign: 20.6 has the buttons, the FAB, the FAB menu, the connected group and the stepper.*
 
-**19.10 Chips, fields and controls.** Filter chips are 44 dp, on the `row` color with 12 dp corners, and fully round in `primary` with a check when chosen; with nothing chosen none is filled (there is no All chip, DECISIONS 2026-10-19). Label chips (`LabelChip`) are 24 dp with 8 dp corners: `tertiaryContainer` for where an item came from, `secondaryContainer` for a person. Search and quick-add fields are 56 dp, fully round, on the `row` color. Text fields are 56 dp with 16 dp corners on the `field` color, their label above them; focus draws a 2 dp `primary` border, an error a 2 dp `error` border with the message and an icon under the field. Switches, checkboxes and radio buttons are Material's.
+**19.10 Chips, fields and controls.** Filter chips are 44 dp, on the `row` color with 12 dp corners, and fully round in `primary` with a check when chosen; with nothing chosen none is filled (there is no All chip, DECISIONS 2026-10-19). Label chips (`LabelChip`) are 24 dp with 8 dp corners: `tertiaryContainer` for where an item came from, `secondaryContainer` for a person. Search and quick-add fields are 56 dp, fully round, on the `row` color. Text fields are 56 dp with 16 dp corners on the `field` color, their label above them; focus draws a 2 dp `primary` border, an error a 2 dp `error` border with the message and an icon under the field. Switches, checkboxes and radio buttons are Material's. *Redesign: 20.6 has the chips and the fields, for this paragraph and the next.*
 
 Built in step 3: `SpoilNotTextField` is a `BasicTextField` whose decoration holds the label, the box (`FieldBox`) and the message (`FieldMessage`), because Material 3 can put a label above its field only in the `TextFieldState` version. The label and the message are read with the field, and tapping the label focuses it. `FormTextField` and `EnumDropdown` (a read-only field with a menu) use it, so every form has it from step 3; the recipe editor's multi-line fields and Groceries' and Recipes' search and quick-add fields change in their steps (Groceries' with step 4; the editor's, `minLines` 4 and starting at the top, and Recipes' search with step 6). `SearchField` is the round search field, with the fields' focus border; `SpoilNotFilterChip` is Material's filter chip in these colors and shapes (only location chips and Recipes' Favorites, with its star, have an icon; in a dialog or on a sheet it takes the `dialogRow` or `field` color); a stepper is two `secondaryContainer` buttons joined to its value, 56 dp (`StepButton`, and `CountStepper` for a value that isn't typed; 48 dp beside a recipe's Ingredients).
 
-**19.11 Bars, banners and overlays.** The navigation bar keeps its five labelled tabs; the indicator is `primaryContainer`. After v1 (2026-11-23) the bar also covers the stretch overscroll warm-up for two frames after the start (13.1); nothing of it shows. "Couldn't load." is a rounded banner (20 dp, `errorContainer`) and Offline a rounded banner (16 dp, `surfaceContainerHighest`), first in the screen's content; the daily-limit banner stays full width at the very top with 24 dp bottom corners. The snackbar (`SpoilNotSnackbarHost`, on every screen and the shell) is `inverseSurface` with 18 dp corners and Undo in `inversePrimary`; it shows above the floating button. Sheets and dialogs keep their behavior (6.5); a dialog's choices are a list group. From step 3 a form sheet's title is `SheetTitle`, 20 dp from its sides with 18 dp between fields; a dialog's title is `DialogTitle` and its choices are radio rows on `dialogRow`, 56 dp, with 18 dp outside corners.
+**19.11 Bars, banners and overlays.** The navigation bar keeps its five labelled tabs; the indicator is `primaryContainer`. After v1 (2026-11-23) the bar also covers the stretch overscroll warm-up for two frames after the start (13.1); nothing of it shows. "Couldn't load." is a rounded banner (20 dp, `errorContainer`) and Offline a rounded banner (16 dp, `surfaceContainerHighest`), first in the screen's content; the daily-limit banner stays full width at the very top with 24 dp bottom corners. The snackbar (`SpoilNotSnackbarHost`, on every screen and the shell) is `inverseSurface` with 18 dp corners and Undo in `inversePrimary`; it shows above the floating button. Sheets and dialogs keep their behavior (6.5); a dialog's choices are a list group. From step 3 a form sheet's title is `SheetTitle`, 20 dp from its sides with 18 dp between fields; a dialog's title is `DialogTitle` and its choices are radio rows on `dialogRow`, 56 dp, with 18 dp outside corners. *Redesign: 20.7 has the navigation bar, 20.6 the snackbar, sheet, dialog and menu, and 20.4 the Offline banner's colors.*
 
 **19.12 What changes besides the look.** Each is built with its screen (19.13).
 
 - **Pantry, two groups.** In the default view (Sort: Soonest expiry, Group by: None, no search, no filter) the list has two groups: *Use first*, the Needs attention set of 5.4 (every purchase that has expired or expires within 3 days), and *Everything else*. The line that folds three or more expired purchases (5.2) is the first row of Use first. When nothing needs attention there are no headings. Any other sort, a Group by, a search or a filter shows the list as that choice orders it, without the two groups (built in step 3, `PantryBlocks`). Headings stay pinned while their rows scroll; outside the default view a folded expired line is a group of its own at the top.
-- **Groceries** (built in step 4): no change besides the look; the line above the list's name counts what is left to buy.
-- **Plan, a row of days** (built in step 5). Under the week switcher, seven buttons in the week's order (Week starts on): the weekday's short name over the day of the month, today's filled. A tap scrolls to that day's card (the last days of the week, which can't reach the top, as far as the list goes); with Remove animations on it jumps. Each is named in full for screen readers ("Saturday, Nov 14, today") and says what a tap does ("Show this day"). From 1.5× text the row scrolls sideways instead of shrinking. The switcher and the row stay above the days while they scroll, so any day is one tap away; *Go to this week* is a text button between them on other weeks, which have no line above the title. Today's card is the highlight card, its *Today* badge under the title from 1.5× text. A meal row is one control read as one sentence ("Dinner: Tacos, 4 servings, cooking: Sam, Cooked"), with **+** its own stop. The sheets follow 19.11: Add meal's *Something else* field has its label above, "Leftovers, eat out…" inside and a filled **+** at its end; its Use it up and recipe rows are groups on the `field` color under the round search field; the meal's servings are a stepper (`CountStepper`, which Mark opened now uses too); Cooked, Move and Open recipe are tonal buttons; Move's chips are on the dialog's row color. *This week's ingredients* and *What did you use?* are built from Recipes' pieces and change with step 6.
-- **Compact mobile unified bottom card & Tactile Expressive home/automations (2026-12-20).** On compact phones (`< 840 dp/px`), the bottom navigation bar becomes a unified rounded-top `surfaceContainer` card (`28 dp`) that houses each tab's contextual Search / Quick-Add pill and circular `+` action button directly above the 5 navigation tabs (eliminating top-bar search clutter and floating FAB overlaps; expanded/desktop viewports keep the left navigation rail, `⌘K` Quick Jump, and top toolbars). On Home, `"Your kitchen · Used before expiring"` (with its big percentage, `UsageRing`, counts, and month-over-month waste delta) sits at the top of the screen on mobile (and top of the right column on desktop) while the bottom card provides live universal search across Pantry, Recipes, and Groceries. On Groceries, lists can save an optional on-device store geofence (`storeLocation`) that automatically switches to that store and launches **In-Store Mode** (wavy progress bar, taller rows, exit-store unpack prompt); Settings → *Smart automations* toggles Store geofencing, Exit-store unpack, Smart store routing, Freeze (+90d)/Thaw (+3d) auto-expiry, Quiet best-before staples, and (Android) Notification quick actions. The exit-store prompt's Unpack and Cancel are in the card's own text color: in the theme's primary they were 1.1:1 on Android 17 in the dark, where the wallpaper's colors make the card as light as primary; its count agrees in number ("Unpack 1 item") (2026-12-21, review UI-02).
-- **Recipe** (built in step 6). Without a photo the header is a block with the recipe's letter in a leaf. **Cook mode** gets a back button and the recipe's name at the top, "Step 1 of 2" as a chip beside it, and the step's number in a leaf. Also in step 6: the box says how many recipes it holds above its title; its cards are plain cards with the photo or the letter in a leaf (120 dp, the leaf in the strong color of the block's container color, chosen by the title), the star in a round button over it; Favorites keeps its star. The recipe's hero (220 dp under the status bar; a photo gets a band of the page's color, 88% opaque, behind the status bar that fades out 24 dp below it, so the bar's icons stay readable, after v1, 2026-12-04, 6.4) is overlapped by the page with 28 dp corners; Back, the star, Edit and ⋮ are round buttons that stay over it while the page scrolls. The facts are pills (`InfoPill`; the site opens the original), the servings stepper (48 dp) sits beside Ingredients, the checklist and the steps are groups of rows (the step numbers in leaves), Add to grocery list and I cooked this are tonal buttons side by side (one under the other from 1.5× text), and Start cooking is the main button in a bar under the content (`BottomActionBar`). Cook mode's step text is `headlineLarge` bold on a card, a bar per step stands for the progress bar (the chip says it), and Back, Ingredients and Next are joined, 60 dp, Next filled. The add sheet's three ways are a group of rows; Paste a link, Change and Already saved have the dialog style; Add to grocery list (and Plan's week's ingredients) shows its lines as a group of rows on the field color with Probably in pantry and On the list as label chips; I cooked this has its amounts in fields of the new look. The editor and the import preview are pushed screens (`PushedScaffold`: the round Back over the title); the preview shows its facts, ingredients and steps as the recipe will, with Save in a bar. The in-app browser has the round Close and Back around the page's round address field, and its found and not-found bars have rounded tops.
-- **Settings** (built in step 7). The account is a highlight card with the name's initial in a leaf, the name and the email (the nested *Resend email* row was removed on 2026-12-18 when email verification was dropped). Household and Notifications are a group of `ActionRow`s with chevrons; Appearance is a plain card under its heading, Theme and Units as connected groups and the colors in a grid of up to four swatches (fewer as the text grows, so names wrap between words), the choice with a ring and a check on a dot of the page's text color; Data is a group under its heading, *Export household data* now the row itself (there was an Export button under it) and *Send crash reports* (it was with About) a `SwitchRow`; the tour and About are a group. Sign out is a full-width tonal button at the end, 56 dp; *Delete account* and the owner's *Clear household data*, which the mockup leaves out, stay under it as error-colored text buttons. Household, Notifications and About are pushed screens of the look: Household's members are a group of rows with their initials on tiles and its invite a plain card with the code large and Copy and Share tonal; Notifications' switches, stages and expired mode are groups of rows, *Send test notification* tonal and the blocked banner rounded; About's version is a row, privacy a plain card and the licenses on the page's color. Settings' dialogs (and the gate's, which share them) take `DialogTitle`.
-- **Your kitchen** (built in step 7, with review batch B24). This month's name above the title; the month as Home's card, larger; the last six months with the chosen month on a `secondaryContainer` block and its details in a box of the page's color; the streak as an accent card with the days large; the reasons as striped, outlined bars on `tertiaryContainer`.
-- **Sign in** (built in step 8). An error outlines its field and shows an icon beside the message: a wrong email or password on the password field, an email the server refuses on Email (on Create account also an email already in use, a weak password on Password), and the focus moves to that field so TalkBack reads it with its error. Any other failure (offline, too many tries) shows under the fields, and every form-level message (`ErrorText`) now has the error icon beside it. Welcome has the jar in a 208 dp leaf, the name in Fredoka (`Wordmark`, 52 sp), the tagline, and Create account and Sign in as 60 dp buttons at the bottom; Sign in, Create account and Reset password are pushed screens (`PushedScaffold`) with fields 18 dp apart. The household gate has the page's header ("Welcome, Sam", a round ⋮), Create and Join on plain cards (a field on a plain card takes the page's color, so it stands out in light) and the join request in flight as the highlight card; the tour's card takes the dialogs' surface and corners; Update required has its icon in a leaf, as Welcome has the jar.
+- **Groceries** (built in step 4): no change besides the look; the line above the list's name counts what is left to buy. *Redesign: 20.14 has Shop.*
+- **Plan, a row of days** (built in step 5). Under the week switcher, seven buttons in the week's order (Week starts on): the weekday's short name over the day of the month, today's filled. A tap scrolls to that day's card (the last days of the week, which can't reach the top, as far as the list goes); with Remove animations on it jumps. Each is named in full for screen readers ("Saturday, Nov 14, today") and says what a tap does ("Show this day"). From 1.5× text the row scrolls sideways instead of shrinking. The switcher and the row stay above the days while they scroll, so any day is one tap away; *Go to this week* is a text button between them on other weeks, which have no line above the title. Today's card is the highlight card, its *Today* badge under the title from 1.5× text. A meal row is one control read as one sentence ("Dinner: Tacos, 4 servings, cooking: Sam, Cooked"), with **+** its own stop. The sheets follow 19.11: Add meal's *Something else* field has its label above, "Leftovers, eat out…" inside and a filled **+** at its end; its Use it up and recipe rows are groups on the `field` color under the round search field; the meal's servings are a stepper (`CountStepper`, which Mark opened now uses too); Cooked, Move and Open recipe are tonal buttons; Move's chips are on the dialog's row color. *This week's ingredients* and *What did you use?* are built from Recipes' pieces and change with step 6. *Redesign: 20.11 has Plan.*
+- **Compact mobile unified bottom card & Tactile Expressive home/automations (2026-12-20).** On compact phones (`< 840 dp/px`), the bottom navigation bar becomes a unified rounded-top `surfaceContainer` card (`28 dp`) that houses each tab's contextual Search / Quick-Add pill and circular `+` action button directly above the 5 navigation tabs (eliminating top-bar search clutter and floating FAB overlaps; expanded/desktop viewports keep the left navigation rail, `⌘K` Quick Jump, and top toolbars). On Home, `"Your kitchen · Used before expiring"` (with its big percentage, `UsageRing`, counts, and month-over-month waste delta) sits at the top of the screen on mobile (and top of the right column on desktop) while the bottom card provides live universal search across Pantry, Recipes, and Groceries. On Groceries, lists can save an optional on-device store geofence (`storeLocation`) that automatically switches to that store and launches **In-Store Mode** (wavy progress bar, taller rows, exit-store unpack prompt); Settings → *Smart automations* toggles Store geofencing, Exit-store unpack, Smart store routing, Freeze (+90d)/Thaw (+3d) auto-expiry, Quiet best-before staples, and (Android) Notification quick actions. The exit-store prompt's Unpack and Cancel are in the card's own text color: in the theme's primary they were 1.1:1 on Android 17 in the dark, where the wallpaper's colors make the card as light as primary; its count agrees in number ("Unpack 1 item") (2026-12-21, review UI-02). *Redesign: 20.7 removes the bottom card, 20.8 has Home and 20.15 store mode, which only the phone's location starts and ends.*
+- **Recipe** (built in step 6). Without a photo the header is a block with the recipe's letter in a leaf. **Cook mode** gets a back button and the recipe's name at the top, "Step 1 of 2" as a chip beside it, and the step's number in a leaf. Also in step 6: the box says how many recipes it holds above its title; its cards are plain cards with the photo or the letter in a leaf (120 dp, the leaf in the strong color of the block's container color, chosen by the title), the star in a round button over it; Favorites keeps its star. The recipe's hero (220 dp under the status bar; a photo gets a band of the page's color, 88% opaque, behind the status bar that fades out 24 dp below it, so the bar's icons stay readable, after v1, 2026-12-04, 6.4) is overlapped by the page with 28 dp corners; Back, the star, Edit and ⋮ are round buttons that stay over it while the page scrolls. The facts are pills (`InfoPill`; the site opens the original), the servings stepper (48 dp) sits beside Ingredients, the checklist and the steps are groups of rows (the step numbers in leaves), Add to grocery list and I cooked this are tonal buttons side by side (one under the other from 1.5× text), and Start cooking is the main button in a bar under the content (`BottomActionBar`). Cook mode's step text is `headlineLarge` bold on a card, a bar per step stands for the progress bar (the chip says it), and Back, Ingredients and Next are joined, 60 dp, Next filled. The add sheet's three ways are a group of rows; Paste a link, Change and Already saved have the dialog style; Add to grocery list (and Plan's week's ingredients) shows its lines as a group of rows on the field color with Probably in pantry and On the list as label chips; I cooked this has its amounts in fields of the new look. The editor and the import preview are pushed screens (`PushedScaffold`: the round Back over the title); the preview shows its facts, ingredients and steps as the recipe will, with Save in a bar. The in-app browser has the round Close and Back around the page's round address field, and its found and not-found bars have rounded tops. *Redesign: 20.12 has the recipe and 20.13 cook mode.*
+- **Settings** (built in step 7). The account is a highlight card with the name's initial in a leaf, the name and the email (the nested *Resend email* row was removed on 2026-12-18 when email verification was dropped). Household and Notifications are a group of `ActionRow`s with chevrons; Appearance is a plain card under its heading, Theme and Units as connected groups and the colors in a grid of up to four swatches (fewer as the text grows, so names wrap between words), the choice with a ring and a check on a dot of the page's text color; Data is a group under its heading, *Export household data* now the row itself (there was an Export button under it) and *Send crash reports* (it was with About) a `SwitchRow`; the tour and About are a group. Sign out is a full-width tonal button at the end, 56 dp; *Delete account* and the owner's *Clear household data*, which the mockup leaves out, stay under it as error-colored text buttons. Household, Notifications and About are pushed screens of the look: Household's members are a group of rows with their initials on tiles and its invite a plain card with the code large and Copy and Share tonal; Notifications' switches, stages and expired mode are groups of rows, *Send test notification* tonal and the blocked banner rounded; About's version is a row, privacy a plain card and the licenses on the page's color. Settings' dialogs (and the gate's, which share them) take `DialogTitle`. *Redesign: 20.17 has these screens.*
+- **Your kitchen** (built in step 7, with review batch B24). This month's name above the title; the month as Home's card, larger; the last six months with the chosen month on a `secondaryContainer` block and its details in a box of the page's color; the streak as an accent card with the days large; the reasons as striped, outlined bars on `tertiaryContainer`. *Redesign: 20.17 has the screen.*
+- **Sign in** (built in step 8). An error outlines its field and shows an icon beside the message: a wrong email or password on the password field, an email the server refuses on Email (on Create account also an email already in use, a weak password on Password), and the focus moves to that field so TalkBack reads it with its error. Any other failure (offline, too many tries) shows under the fields, and every form-level message (`ErrorText`) now has the error icon beside it. Welcome has the jar in a 208 dp leaf, the name in Fredoka (`Wordmark`, 52 sp), the tagline, and Create account and Sign in as 60 dp buttons at the bottom; Sign in, Create account and Reset password are pushed screens (`PushedScaffold`) with fields 18 dp apart. The household gate has the page's header ("Welcome, Sam", a round ⋮), Create and Join on plain cards (a field on a plain card takes the page's color, so it stands out in light) and the join request in flight as the highlight card; the tour's card takes the dialogs' surface and corners; Update required has its icon in a leaf, as Welcome has the jar. *Redesign: 20.18 has these screens.*
 
 **19.13 Order of work.** One change (pull request) per step, Android first; the iPhone web app (section 18) follows each step with the same look, generated from the Android sources as before.
 
@@ -2131,6 +2146,351 @@ Built in step 3: `SpoilNotTextField` is a `BasicTextField` whose decoration hold
 Each step re-records the screenshots it changes (13.1), keeps `AccessibilityChecksTest` and the 2× text layouts passing, and adds its QA flows. After the last step: a new baseline profile and the benchmarks (RUNBOOK); done 2026-11-17, with the numbers in 13.1.
 
 **19.14 Tests for the shared pieces.** `ListGroupTest` (a row's corners by its place), `ColorThemesContrastTest` (19.2's surfaces, status words and tiles on rows, the snackbar and banners, in every fixed theme), and `LookComponentsScreenshotTest` (all the pieces on one page, light and dark, text at 1.0 and 2.0; headings, a row as one control and the connected group's single choice). Step 3 adds `FieldsAndFiltersTest` (a field read with its label and message, tapping the label focuses it, its error, the search field's name and Clear, the filter chip's selected state) and the field, sheet and dialog pairs to `ColorThemesContrastTest`. Step 5 adds `PlanWeekTest` (a day button's full name and what a tap does, a tap scrolling to the day, the row scrolling sideways only from 1.5× text, "This week" and *Go to this week*, a meal read as one sentence with one + per slot, days as headings) and Plan's Cooked and Move's chips to `ColorThemesContrastTest`. Step 6 adds `RecipeLookTest` (cook mode's Back, the recipe's name as a heading and the step chip as the page turns, the step's Back named for what it does and greyed on the first step, Next greyed on the last; a recipe's step read with its number) and `RecipesTabScreenshotTest`; `RecipePagesScreenshotTest` draws the editor under `PushedScaffold` and adds the import preview. Step 8 adds `AuthErrorsTest` (a wrong password on the password field, focused, and said once; offline under the form; an email in use on Email). Step 7 adds `SettingsScreenshotTest` (the owner's page at its top and its end; its rows read as one button each, crash reports as one switch, the tour not as a checkbox) and `ConnectedButtonGroupTest` (joined buttons at 1.0× text, radio buttons at 2.0×, picking in both; it replaces `SegmentedTest`); Your kitchen's, Household's, Notifications' and About's screenshots draw the whole page with its header, and `ColorThemeScreenshotTest` checks the theme and units choices.
+
+## 20. Redesign (after v1, 2026-12)
+
+**20.1 What it is.** The owner chose direction A, "By the book", on 2026-12-22: the app's own colors and features in
+the sizes, shapes and patterns of Material 3 Expressive. The clickable prototype is on the owner's design canvas
+(https://claude.ai/artifact/ENkcaWSUBzM7rRDfEWpqT1). Where the prototype, the pictures and this section differ, this
+section wins. It replaces the parts of section 19 and of 6.2 that say something else. What section 19 says and this
+section doesn't mention still holds: surfaces (19.2), status colors and "never color alone" (19.6), the color themes,
+and the accessibility and copy rules (6.8, 6.9).
+
+**(owner)** marks what the owner decided in words. **(default)** marks what was filled in while planning because the
+prototype doesn't show it; the owner can overrule it. Everything else is in the prototype the owner approved. Names in
+brackets, such as [home], are pictures in `docs/redesign/screens/`; they show structure, sizes and colors with sample
+data (412 × 892, 1 px = 1 dp).
+
+What the owner asked for, in short:
+
+- Every tab shows its own name at the top. Shop shows the grocery list's name on the row below.
+- No search bar on Home. No "All" filter on Pantry or Recipes: tapping a chosen filter clears it. No check mark on
+  chosen filters.
+- No sparkle icons anywhere.
+- Plan shows one day at a time, picked from the days at the top.
+- Settings opens from a person icon, not initials.
+- Add item: *Keep at least* and *Buy* are centered over two equal steppers; *Add a note* is gone; *Default grocery
+  list* sits beside *Category*.
+- Store mode starts and ends by the phone's location only. It names the store, and the other tabs stay usable.
+- The household sees who is at which store, at the top of Home. On by default, with a switch.
+- Notes saved on pantry items are deleted.
+
+**20.2 Type.** Manrope as now. `SpoilNotText` keeps its names where it can, so most screens change by changing the
+values:
+
+| Style | Now | New (size/line, weight) | Used for |
+| --- | --- | --- | --- |
+| `ScreenTitle` | 30/40 | 22/28 ExtraBold | A tab's title; a pushed screen's title once it has scrolled into the bar |
+| `PushedTitle` (new) | | 28/36 ExtraBold | A pushed screen's large title, a recipe's name, the invite code |
+| `ScreenEyebrow` | 14/20 above the title | 14/20 Medium, under the title | Only Plan ("This week") and cook mode ("Step 1 of 4 · screen stays on") |
+| `GroupHeading` | 14/20 | 16/24 Bold, `primary` | A group of rows. 48 dp tall with an action, 40 dp without; 8 dp from the group's left edge |
+| `RowTitle` | 16/22 | 16/24 Bold | A row's name |
+| `RowSupporting` | 13/18 | 14/20 Medium, `onSurfaceVariant` | A row's second line |
+| `RowStatus` | 13/18 | 14/20 ExtraBold, status color | The status words in that line |
+| `SectionTitle` | 18/24 | 22/28 ExtraBold | Ingredients, Steps, a plain card's title |
+| `CardTitle` | 22/28 | 24/32 ExtraBold | *Needs attention*, *Waiting for the owner to approve*. Tonight's meal uses 22/28 |
+| `AccentNumber` | 26/32 | 36/44 ExtraBold | Home's percentage |
+| `BigNumber`, `HeroNumber` | 48/54, 64/70 | one style, 57/64 ExtraBold | Your kitchen's percentage, cook mode's timer |
+| `StepText` (new) | | 32/40 ExtraBold | Cook mode's step |
+| `ButtonLarge` | 16/24 | 16/24 Bold | 56 dp buttons |
+| `ButtonMedium` | 14/20 | 14/20 Bold | 40 and 48 dp buttons, filter chips, connected buttons, menu items |
+| `ChipLabel` | 12/16 | 12/16 Bold | Label chips, navigation labels, badges |
+| `SheetTitle`, `DialogTitle` | 26/34, 24/32 | 24/32 ExtraBold | Sheets and dialogs |
+| `FieldLabel` | 13/18 above the field | 12/16 Bold, inside the field | Fields and pickers |
+| `FieldText` | 17/24 | 16/24 SemiBold | What is typed or picked |
+| `Wordmark` | 52/60 | 57/64 | Welcome |
+
+**20.3 Shape and size.** `SpoilNotCorners`:
+
+| Token | Now | New |
+| --- | --- | --- |
+| `GroupOuter` / `GroupInner` | 20 / 6 | 16 / 4, with 2 dp between rows (`ListGroupGap`, unchanged) |
+| `NestedOuter` | 18 | 16 |
+| `Card`, `Highlight` | 24, 28 | 28, one token |
+| `Field` | 16 | fully round (28 on a 56 dp field); a taller text area keeps 28 |
+| `FilterChip` | 12 | 12, fully round when chosen (unchanged) |
+| `Chip`, `Connected` | 8 | 8 (unchanged) |
+| `RecipeCard` (new) | | 12 |
+| `Banner`, `Fab`, `Menu` (new) | | 16; a menu's items 12; a snackbar 4 |
+
+- Row heights: 56 dp (one line), 72 dp (two lines; `ListSegmentMinHeight` is 68 now), 88 dp in store mode. A selected
+  row is 16 dp round on all corners on `secondaryContainer`.
+- **No outlines** on rows, cards, chips, the navigation bar or dialogs. An outline stays only where it means
+  something: a focused field (2 dp `primary`), a field with an error (2 dp `error`), today in Plan's days, the chosen
+  color theme, an empty checkbox or radio.
+- Page margins 16 dp, 12 dp between cards, 48 dp smallest touch target.
+
+**20.4 Color.** Only roles, as 19.1 says. `AppSurfaces` (19.2) doesn't change. New uses:
+
+| Where | Container / content |
+| --- | --- |
+| *Needs attention*, today's day card, store mode's header, the FAB menu's items, a join request | `primaryContainer` / `onPrimaryContainer` |
+| *Tonight*, "Jordan is at Costco" rows and card, the running timer, the streak | `tertiaryContainer` / `onTertiaryContainer` |
+| Navigation indicator, person button, steppers' − and +, tonal buttons | `secondaryContainer` / `onSecondaryContainer` |
+| Offline, "Location is off" | `surfaceContainerHighest` / `onSurface` |
+| A person on a store row | `tertiary` / `onTertiary` with their initial; you are `primary` / `onPrimary` with the person icon |
+
+A text button on a container uses the container's text color (DECISIONS 2026-12-21).
+
+**20.5 Motion.** `Motion.kt` gets Material's expressive springs. Every one follows Remove animations.
+
+| Name | Spring (damping, stiffness) | Web curve | For |
+| --- | --- | --- | --- |
+| `FastSpatial` | 0.6, 800 | `cubic-bezier(.42,1.67,.21,.9)` 350 ms | Corners of chips, connected buttons, days and the FAB; a switch's thumb |
+| `DefaultSpatial` | 0.8, 380 | `cubic-bezier(.38,1.21,.22,1)` 500 ms | Sheets, the FAB menu, the tour's highlight |
+| `FastEffects` | 1.0, 3800 | `cubic-bezier(.31,.94,.34,1)` 150 ms | Colors, fades |
+
+Screen changes keep today's `sharedAxis` and `tabSwitch` (review PERF-09 and PERF-10 tuned them).
+
+**20.6 Shared pieces.** Sizes in dp.
+
+| Piece | Spec |
+| --- | --- |
+| Tab header | 64 tall under the status bar, title 4 in from the margin, no line above it. Page color; `surfaceContainer` once content scrolls under it |
+| Pushed screen | 64 bar with Back, then `PushedTitle` in the page. When it scrolls away the same words show in the bar at `ScreenTitle` |
+| Person button | 48 round, `secondaryContainer`, `Icons.Rounded.Person`. Red join-request badge as now. "Settings" to TalkBack |
+| Search field | 56, fully round, on `row`, icon at the left, Clear at the right while there is text |
+| Text field, picker | 56, fully round, on `field`; label inside at the top, value under it, 24 from the left. Help and errors under the field, 24 in |
+| Filter chip | 32 tall in a 48 target, 12 corners, no icon, **no check mark**. Chosen: `primary` / `onPrimary`, fully round. It says "selected" to TalkBack |
+| Choice chip in a sheet | The same, and keeps its check mark, because several can be chosen |
+| Connected group | 48 tall, 2 apart, 8 inner corners, the chosen one fully round and `primary` |
+| Stepper | − and + 56 × 56, 28 outer and 8 inner corners, `secondaryContainer`; the value between them on `field`, 8 corners, and it can be typed |
+| Buttons | 56 (main action), 48, 40 in a 48 target; fully round. Filled, tonal, text; destructive ones are text in `error` |
+| Status tile | 40 round, status color on that color at 12% (19.6) |
+| Label chip | 24 tall, 8 corners, `tertiaryContainer` |
+| Extended FAB | 56 tall, 16 corners, `primary`, icon and label |
+| FAB menu | 56 button, 16 corners that go fully round with an X when open; items 56 tall, fully round, 4 apart, right-aligned above it, `primaryContainer` |
+| Snackbar | 4 corners, 16 from the sides, above the FAB, with a close button. Timing and Undo as now |
+| Sheet | 28 top corners, drag handle, `SheetTitle`, 16 margins, main button pinned at the bottom |
+| Dialog | 28 corners, 24 padding, text buttons at the end |
+| Menu | 16 corners, items 48 tall with 12 corners and an icon |
+| Wavy progress | 4 stroke, 40 wavelength, 3 high, 4 gap, stop dot |
+| Large text | From 1.5× the layouts stack as they do now (`isLargeText`) |
+
+**20.7 Navigation.** [home]
+
+- A 64 dp bar with five items: Home, Pantry, Plan, Recipes, Shop. Icon in a 56 × 32 indicator on `secondaryContainer`,
+  label always shown, filled icon when chosen. Color `surfaceContainer`, no outline, no shadow.
+- The bottom card of 2026-12-20 goes away on phones. Search and quick add move to the top of their tab, and the main
+  action is a floating button again.
+- In store mode Shop's icon is the storefront with a count of what is left to get. TalkBack: "Shop, in store, 4 left".
+- Selecting items hides the bar and shows the selection toolbar.
+
+**20.8 Home.** [home] [home-scrolled-1] [homeAdd] [homeMany] [homeStore] [home-dark]
+
+In this order, 12 dp apart:
+
+1. *At the store now*, only while someone is (20.16).
+2. Join requests card (owner only) and *Start here* (new household), as now. **(default)**
+3. *Needs attention*: `primaryContainer`, title and *See all 5*, then a group on `nestedRow`: the two most urgent
+   items and "2 expired items · Review". A row has the status tile, name, "Tomorrow · Fridge · × 2" and one check
+   button (Used up, with Undo). A tap on the row edits it. Calm state: "Nothing expires in the next 3 days."
+4. *Tonight · Dinner*: `tertiaryContainer`, the cooks as chips, the meal's name, *Cook now* and *View recipe*. Cooked:
+   "Tonight's dinner is cooked". Nothing planned: "Nothing planned tonight. Plan dinner around what's expiring" and
+   *Plan*. The thaw hint keeps its place in this card. **(default)**
+5. *Used before expiring*: the percentage, "Used 11 · Thrown away 1", a wavy bar. Opens Your kitchen.
+6. *Rescue recipes*: up to two rows, "Uses Milk (Tomorrow)". Opens the recipe.
+7. One row for the default list: "Groceries · 4 to buy" and "Running low: Olive oil". Opens Shop.
+8. *Recent activity*: three lines.
+
+The FAB opens *Pantry item*, *Grocery item*, *Meal*, *Recipe*. *Grocery item* opens Shop with the cursor in Add an
+item.
+
+**20.9 Pantry.** [pantry] [pantry-filtered] [select] [itemMenu] [sortMenu] [throwAway] [empty] [offline]
+
+- Search field, then one row of filters that scrolls sideways: Needs attention, Auto-restock, Fridge, Freezer, Pantry,
+  Other, then the household's own places. Nothing chosen means everything. Tapping the chosen filter clears it.
+- *Use first* and *Everything else* as in 19.12. The first heading has the sort button at its right.
+- A row: tile, name, status and place, the amount at the right, ⋮. The amount keeps its tap-to-adjust stepper, drawn
+  as plain text with a 48 dp target. **(default)**
+- Swipes, multi-select by long press and ⋮ > Select, custom places and every ⋮ action stay. The *Select* button in the
+  header goes away on phones; a wide window keeps it (20.19).
+- Extended FAB *Add item*. Item notes are not shown anywhere.
+
+**20.10 Add item and Edit item.** [addItem] [addItem-keep-in-stock] [editItem] [datePick] [opened]
+
+From top to bottom:
+
+1. Name, with suggestions as now.
+2. Quantity stepper and *Unit*, two equal halves, 8 dp apart.
+3. Expiration date, then the quick dates as a connected group.
+4. Location as a connected group; with custom places it wraps as it does now.
+5. *Category* and *Default grocery list*, two equal halves. The list picker always shows, whatever *Keep some in
+   stock* says, and is filled in with the household's default list. It saves to `products.preferredListId`, which
+   exists; choosing the default list saves null, as now.
+6. *Keep some in stock*, a switch row: "Puts it on the grocery list when it runs low". When on, two equal halves 8 dp
+   apart: **Keep at least** and **Buy**, each label centered over its stepper. The amounts can still be typed, so
+   decimals (0.5 kg) work. The sheet scrolls so both are in view.
+7. *Add item* / *Save*, and *Save and add another* on Add.
+
+There is no note field. From 1.5× text the halves stack.
+
+**20.11 Plan.** [plan] [plan-other-day] [planMenu] [addMeal] [meal] [moveMeal] [weekIng] [templates]
+
+- Title *Plan* with "This week", "Next week", "Last week", "In 2 weeks" or "2 weeks ago" under it. At the right: the
+  cart (*This week's ingredients*), ⋮ and the person button.
+- ‹ Oct 26 – Nov 1 ›, with *This week* when another week is open. Under it seven days, 64 dp tall. Chosen: `primary`,
+  fully round. Today when another day is chosen: a 2 dp `primary` outline. A dot marks days with meals.
+- **One day at a time** **(owner)**: the page shows only the chosen day. Opening Plan shows today. ‹ and › keep the
+  weekday. Leaving the tab and coming back shows today again. Adding or moving a meal goes to the day it landed on.
+- "4 open dinners this week · Filled with what's expiring" with *Auto-fill*. No sparkle icon. It counts dinners from
+  today on (today's code counts past days of the week too) and hides at zero.
+- The day's card: meals as rows (slot, name, servings and cooks, *Cooked*), empty meals as 56 dp rows with +. Today's
+  card is `primaryContainer` with a *Today* badge.
+- Extended FAB *Add meal*, which starts on the chosen day.
+- ⋮: Copy last week, Copy another week, Week templates, Save week as template, Clear this week.
+
+**20.12 Recipes.** [recipes] [recipeFab] [recipe] [recipe-scrolled-1] [cooked] [addToList] [editRecipe] [paste]
+[preview] [browser]
+
+- Search field; filters Ready to cook, Uses expiring, Favorites, then the household's tags. Same rules as Pantry's. "6
+  recipes" with the sort button. Two columns of cards, 12 dp corners, 8 dp apart: picture or tinted block (112 dp),
+  name, time, "Uses Milk". The star sits in a 40 dp round button on the picture.
+- FAB menu: *Paste a link*, *Browse the web*, *Create manually*.
+- A recipe: picture or tinted block 224 dp, the page over it with 28 dp corners, round Back, star, Edit and ⋮ that
+  stay on top. Facts as chips. *Ingredients* with the servings stepper beside it, a checklist that says "In your
+  pantry", "On Groceries" or "Not in your pantry" (with a cart button). *Steps* as numbered rows. A bottom bar with
+  Add to grocery list, I cooked this, Plan this recipe and *Start cooking*.
+
+**20.13 Cook mode.** [cook] [cookTimer] [cookIng]
+
+- Back, the recipe's name, "Step 1 of 4 · screen stays on", a wavy bar, the step at `StepText`. Under it the timers
+  its text has, as tonal buttons. A running timer is a `tertiaryContainer` card with *Pause*, *+1 min* and reset.
+  Several timers stack, as now.
+- A floating toolbar, 64 dp, fully round: Back, Ingredients, Next.
+
+**20.14 Shop.** [shop] [shop-no-store-saved] [costco] [listMenu] [already] [grocEdit] [unpack] [locOff]
+
+- Title *Shop*. A list with no saved store shows *Set store* beside the person button.
+- Under it the list picker, "Groceries ▾", and at the right "4 to buy" or "All caught up".
+- The picker's menu: every list with its count, tagged "Jordan is there" or "2 people there"; then New list, Rename
+  list, Store location, Reset aisle order, Delete list. The row of list chips goes away.
+- *Add an item* field with suggestions, as now. Aisle headings, 72 dp rows with a round check, name and amount, "Added
+  by Jordan", and label chips (Meal plan, Recipe, Added automatically, Remembered).
+- *In cart (1)* with *Clear cart*, done rows on `surfaceContainerHigh`. A row someone else checked off says "Jordan
+  got it".
+- Extended FAB *Unpack 1 to pantry* when something is in the cart.
+- While someone else is shopping this list and you are not there, *Clear cart* and *Unpack* are hidden, so nobody
+  empties their cart from home.
+
+**20.15 Store mode.** [store] [openStore] [both] [pantry-while-in-store] [leftStore] [storeLoc]
+
+**Only the phone's location turns it on or off (owner).** There is no button to enter, leave or test it.
+
+On screen:
+
+- A `primaryContainer` header with 28 dp bottom corners: the storefront icon, "In store · Corner Market", the person
+  button; "1 of 5 in cart" and, when the store's name differs from the list's, "Groceries list"; a wavy bar; the add
+  field. **No list picker.** Rows are 88 dp with names at 22/28 and 32 dp checks.
+- The other tabs work as always, and Shop's icon shows the store and what is left (20.7).
+- Unpacking doesn't end store mode.
+
+When it starts and ends:
+
+| Situation | What happens |
+| --- | --- |
+| The app opens at a saved store (cold start, or back after 5 minutes or more) | Shop opens on that store's list in store mode, with "You're at Corner Market" |
+| The app opens there from a notification, a share or an invite, during the tour, or the person already tapped something | The screen stays. Store mode starts, and the snackbar has *Open list* |
+| You arrive while the app is open | The tab stays. "You're at Corner Market" with *Open list*. On Shop the list switches by itself |
+| The first time others can see it | The message adds "Your household can see that." |
+| You leave | "You left Corner Market" and *Unpack 1* when the cart has something and *Exit-store unpack prompt* is on. If the app was closed by then, the message shows once at the next open within 12 hours **(default)** |
+| *Store geofence In-Store Mode* is off, or the store's own switch is off | It never starts; switching off ends it at once |
+| Location permission or the phone's location is off | Shop shows "Location is off, so store mode can't start" and *Turn on*, only for a list with a store whose switch is on |
+| Only approximate location is allowed | The same notice: "Store mode needs your precise location" **(default)** |
+
+The rules (pure code, tested with a fixed clock):
+
+| Rule | Value |
+| --- | --- |
+| A last known fix counts if it is at most | 2 minutes old |
+| A fix is ignored if its accuracy is worse than | the larger of 100 m and the store's radius |
+| Enter on open | the first good fix inside the radius |
+| Enter while the app is already open | two good fixes inside, at least 30 s apart (so driving past doesn't start it) |
+| Leave | two good fixes in a row farther than the radius + 50 m |
+| Two stores in range | the nearest; at the same place the list with things to buy, then the list open now, then the default list |
+| Checking for a fix | every 30 s, only while the app is on screen and a store with its switch on exists |
+| Things left to buy | not needed; store mode also starts with an empty list |
+
+The store sheet, "Store for Groceries": "Your household shares this store. While you shop, they see its name, never
+your location." Then *Store name* (new), *Address*, *Use my current location*, *Radius* (100, 150 or 250 m as now; the
+picture says 300; new stores start at 150, because today's default of 120 is none of the choices), *Start in-store
+mode here*, *Prompt to unpack on exit*, and *Remove store location* when one is saved. Save needs a name and a place.
+A store saved before names existed shows its list's name.
+
+**20.16 Who is shopping.** [homeMany] [homeStore] [costco] [both] [listMenu]
+
+- **Home**, first thing on the page: one `tertiaryContainer` row per store, yours first, 72 dp, 2 dp apart. Up to
+  three overlapping 40 dp circles (initials; a person icon for you).
+
+| Who | Title | Second line |
+| --- | --- | --- |
+| One | "Jordan is at Costco" | "2 left to get. Need anything?" |
+| Two or three | "Jordan and Taylor are at Costco", "Alex, Jordan and Taylor are at Costco" | the same |
+| More | "Alex, Jordan and 2 more are at Costco" | the same |
+| You | "You're at Corner Market" | "4 left to get" |
+| You and others | "You and Jordan are at Costco" | "2 left to get" |
+| Nothing left | | "Everything is in the cart" |
+
+  A tap opens that list. While you are in a store yourself, the other stores' rows are information only, without an
+  arrow.
+- **Shop**, on a list someone else is shopping: a card "Jordan is at Costco" and "Got 1 of 3 so far. Add what you
+  need." In store mode: "Jordan is here too" and "You both see what gets checked off."
+- **The data:** `members/{uid}.atStore = { listId, since }` or null, written only by that member's own phone, only
+  while store mode is on and *Show when I'm in store* is on. It holds the list, never a position. `since` is the
+  server's time, written on entering and once an hour while still there. Phones hide one older than 2 hours. It is
+  cleared on leaving, on switching either setting off, and on sign-out.
+- **Settings > Smart automations > Show when I'm in store**: "Your household sees the store's name, never your
+  location". On by default **(owner)**.
+- **A limit to know:** the app looks at the location only while it is on screen. If you pocket the phone, drive home
+  and don't open the app, the household sees you at the store until the 2 hours are over. The owner chose this over
+  letting the app read the location while it is closed.
+
+**20.17 Your kitchen, Settings, Household, Notifications, About.** [kitchen] [kitchen-scrolled-1] [settings]
+[settings-scrolled-1] [settings-scrolled-2] [household] [qr] [notifs] [about] [signOut]
+
+The same content in the new pieces. Changes: Your kitchen's month shows a 57/64 percentage with a wavy bar; Settings'
+*Storage locations* row goes away, since Household has the card that edits them **(owner)**; *Smart automations*
+gets *Show when I'm in store* as its second row; the account card keeps the initials, because there they stand for the
+person.
+
+**20.18 Welcome, sign-in, household gate, tour, update.** [welcome] [signin] [signup] [reset] [gate] [waiting] [tour]
+[tourStep] [update]
+
+The same content in the new pieces. The tour keeps its steps and points at the new places: the FABs, Shop's *Add an
+item* field and the person button. Home's step says "Home starts with what needs you: food to use soon, today's meals
+and recipes that use it up."
+
+**20.19 Wide windows (840 dp and up).** **(default)** The rail, the two columns, the side panes, the whole week on
+Plan, the toolbars, the hover actions and the shortcuts of 18.9 and DECISIONS 2026-12-16 stay as they are. They take
+the new type, shapes and pieces, and the rules that aren't about width: no "All", no check mark on filters, no
+sparkle, the person icon, store mode by location only, who is shopping, no notes. Plan's "one day at a time" is for
+phones; a wide window has room for the week without scrolling. What 20.20 removes from Home and Shop goes in a wide
+window too **(owner)**: *Still good* and *Throw away* on a Home row, Home's grocery preview with its check-off and
+quick add, and Shop's list chips. Pantry's *Select* button stays in a wide window **(owner)**.
+
+**20.20 Keep, move, remove.** What the app has today and the prototype changes or doesn't show:
+
+| Today | From now on |
+| --- | --- |
+| Phones' bottom card with search or quick add and + | Removed; field at the top of the tab, FAB at the bottom |
+| Home's search, on phones and on the web's narrow layout | Removed **(owner)**. ⌘K quick jump on wide web stays |
+| Home's bell and morning digest preview | Removed **(owner)**; Notifications has *Send test notification* |
+| Home's *Still good* and *Throw away* on a row | Removed from Home **(owner)**; both are in Pantry's ⋮ |
+| Home's kitchen card with the ring, first on the page | *Used before expiring* card, after Tonight. Its month-over-month line stays in Your kitchen |
+| Home's grocery preview and *Start shopping* | One row that opens Shop |
+| Plan on a rescue recipe's row | Removed from Home **(owner)**; the recipe's own bar has *Plan this recipe* |
+| Voice input (mic) | Stays, at the end of the search and add fields while they are empty **(default)** |
+| Suggestions while typing in Add an item | Stay |
+| Pantry's *Select* button | Removed on phones; a wide window keeps it **(owner)**. Long press and ⋮ > Select stay |
+| Plan's "Search planned meals" | Removed **(owner)** |
+| Plan's *Browse* templates card | Removed; ⋮ > Week templates |
+| Lines above titles ("5 items", "Share URL to auto-import") | Removed; counts move to headings and rows |
+| Shop's chips per list | Removed; the picker lists them all |
+| In-Store switch, *Leave*, *Test arrival*, the pin and the "Geofence armed" pill | Removed **(owner)** |
+| *Exit-store* banner on Shop | The "You left …" snackbar |
+| "Added by", pending-sync icon, "changed by" highlight, swipes, aisle hint, reset aisle order, move to another list, skeletons, offline and quota banners, "Couldn't load" | Stay |
+| Notes on grocery items, recipes and meals | Stay |
+| Notes on pantry items | Removed and deleted **(owner)** |
 
 ## Appendix A. Kickoff prompt and CLAUDE.md
 
@@ -2174,6 +2534,7 @@ spoilnot/
   firebase/               firestore.rules, firestore.indexes.json, firebase.json, rules tests (test/), tools/ (quota-sim)
   docs/                   DESIGN.md, DECISIONS.md, RUNBOOK.md, QA.md, PRIVACY.md, SECURITY_REVIEW.md,
                           import-test-sites.md
+  docs/redesign/          the redesign's build plan (PLAN.md) and the prototype's pictures (screens/), for section 20
   benchmark/              macrobenchmarks and the baseline profile generator (never shipped)
   scripts/                emulators.sh, release-beta.sh, deploy-web.sh, baseline-profile.sh, benchmark-summary.py,
                           subset-fonts.sh, recipe-snapshot.js
