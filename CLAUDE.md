@@ -41,6 +41,7 @@
 - String resources: escape apostrophes (`\'`). A bad string fails the resource build, not `compileDevDebugKotlin`, so check `BUILD SUCCESSFUL`.
 
 ## Before finishing a task
+A redesign batch runs the shorter list in docs/redesign/PLAN.md, "Checks". Everything else runs this one:
 - `./gradlew spotlessApply` then `./gradlew spotlessCheck lintDevDebug testDevDebugUnitTest assembleDebug compileDevDebugAndroidTestKotlin :benchmark:compileBenchmarkKotlin`
 - `cd firebase && npm test` (rules tests in the Firestore emulator)
 - Reminder job changes (`backend/`): `cd backend/reminder && npm run typecheck && npm test && npm run build`, then with
