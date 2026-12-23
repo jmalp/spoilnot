@@ -9,6 +9,7 @@ import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.toUiMessage
 import com.parcha.spoilnot.core.write.HouseholdWriter
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
+import com.parcha.spoilnot.feature.grocery.domain.Shoppers
 import com.parcha.spoilnot.feature.grocery.domain.StoreModeEvent
 import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
 import com.parcha.spoilnot.feature.grocery.domain.StoreNotice
@@ -18,6 +19,7 @@ import com.parcha.spoilnot.feature.household.domain.Role
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -47,12 +49,31 @@ class ShellViewModel @Inject constructor(
     private val storeMode: StoreModeTracker,
     private val grocery: GroceryRepository,
     private val preferences: AppPreferences,
+    private val clock: Clock,
 ) : ViewModel() {
-    /** What store mode has to say on any tab; [unpack] items in the cart are offered to unpack after leaving. */
-    data class StoreMessage(val notice: StoreNotice, val unpack: Int = 0)
+    /**
+     * What store mode has to say on any tab; [unpack] items in the cart are offered to unpack after leaving, and
+     * [shared] is true the first time that others see the arrival (DESIGN 20.16).
+     */
+    data class StoreMessage(val notice: StoreNotice, val unpack: Int = 0, val shared: Boolean = false)
 
     val storeMessages: Flow<StoreMessage> = storeMode.notices.map { notice ->
-        StoreMessage(notice, if (notice.event is StoreModeEvent.Left) toUnpack(notice.event.listId) else 0)
+        when (notice.event) {
+            is StoreModeEvent.Left -> StoreMessage(notice, unpack = toUnpack(notice.event.listId))
+            is StoreModeEvent.Arrived -> StoreMessage(notice, shared = !notice.quiet && firstShared())
+        }
+    }
+
+    /** True once on this phone: others in the household see this arrival, and nobody has said so yet. */
+    private suspend fun firstShared(): Boolean {
+        if (preferences.storeShareTold.first() || !preferences.shareStorePresence.first()) return false
+        val me = session.session.value as? Session.InHousehold ?: return false
+        val others = withTimeoutOrNull(CART_WAIT_MS) {
+            runCatching { households.observeMembers(me.householdId).first().any { it.uid != me.user.uid } }.getOrNull()
+        }
+        if (others != true) return false
+        preferences.setStoreShareTold()
+        return true
     }
 
     /** What is left to get at the store this phone is at, for the Shop tab's icon (DESIGN 20.7); null when at none. */
@@ -68,14 +89,19 @@ class ShellViewModel @Inject constructor(
         .retryLoading(fallback = null)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** How many items [listId]'s cart has, unless its store or the setting says not to ask. */
+    /** How many items [listId]'s cart has, unless its store or the setting says not to ask or others still shop it. */
     private suspend fun toUnpack(listId: String): Int {
-        val hid = (session.session.value as? Session.InHousehold)?.householdId ?: return 0
+        val me = session.session.value as? Session.InHousehold ?: return 0
+        val hid = me.householdId
         if (!preferences.autoExitUnpack.first()) return 0
         return withTimeoutOrNull(CART_WAIT_MS) {
             runCatching {
                 val list = grocery.observeCachedLists(hid).first().firstOrNull { it.id == listId }
                 if (list?.storeLocation?.exitUnpack != true) return@runCatching 0
+                val members = households.observeMembers(hid).first()
+                if (Shoppers.at(members, listOf(list), me.user.uid, null, clock.instant()).isNotEmpty()) {
+                    return@runCatching 0
+                }
                 grocery.observeItems(hid, listId).first().count { it.checked }
             }.getOrNull()
         } ?: 0

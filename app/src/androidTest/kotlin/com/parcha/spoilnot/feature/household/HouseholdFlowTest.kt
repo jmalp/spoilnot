@@ -7,6 +7,8 @@ import com.parcha.spoilnot.EmulatorSupport.PASSWORD
 import com.parcha.spoilnot.EmulatorSupport.uniqueEmail
 import com.parcha.spoilnot.TestPhone
 import com.parcha.spoilnot.core.error.AppError
+import com.parcha.spoilnot.feature.grocery.domain.Shoppers
+import com.parcha.spoilnot.feature.grocery.domain.StoreVisitors
 import com.parcha.spoilnot.feature.home.domain.ActivityType
 import com.parcha.spoilnot.feature.household.domain.EmailMask
 import com.parcha.spoilnot.feature.household.domain.InviteCodes
@@ -21,12 +23,16 @@ import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.StockDraft
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.recipes.domain.RecipeContent
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.time.measureTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -268,6 +274,33 @@ class HouseholdFlowTest {
         assertTrue(bob.sessionManager.signOut())
         aliceSeesBobAt(null)
         Unit
+    }
+
+    /** What Alice's Home shows (DESIGN 20.16): Bob at the store within 3 seconds, and no longer once he leaves. */
+    @Test
+    fun aliceSeesBobAtTheStoreWithin3Seconds_andGoneWhenHeLeaves() = runBlocking {
+        val householdId = aliceAndBobInOneHousehold()
+        val listId = bob.groceryRepository.observeLists(householdId).first { it.isNotEmpty() }.single().id
+        val seen = MutableStateFlow<List<StoreVisitors>?>(null)
+        val watching = launch(Dispatchers.Default) {
+            Shoppers.watch(
+                alice.households.observeMembers(householdId),
+                alice.groceryRepository.observeLists(householdId),
+                alice.uid,
+                flowOf(null),
+                Clock.systemUTC(),
+            ).collect { seen.value = it }
+        }
+        withTimeout(10_000) { seen.first { it != null && it.isEmpty() } }
+
+        bob.households.setAtStore(householdId, bob.uid, listId)
+        val rows = withTimeout(3_000) { seen.first { !it.isNullOrEmpty() } }
+        assertEquals(listOf("Bob"), rows?.single()?.others)
+        assertEquals(listId, rows?.single()?.listId)
+
+        bob.households.setAtStore(householdId, bob.uid, null)
+        withTimeout(3_000) { seen.first { it != null && it.isEmpty() } }
+        watching.cancel()
     }
 
     @Test

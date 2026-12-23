@@ -496,7 +496,7 @@ internal fun GroceriesTab(
             )
         },
         floatingActionButton = {
-            if (checkedCount > 0) {
+            if (checkedCount > 0 && !state.cartIsTheirs) {
                 SpoilNotFab(
                     text = pluralStringResource(R.plurals.grocery_unpack, checkedCount, checkedCount),
                     icon = Icons.Outlined.Kitchen,
@@ -530,6 +530,9 @@ internal fun GroceriesTab(
             }
             if (store == null) quickAdd()
             state.locationProblem?.let { LocationNotice(it, onTurnOn = handlers.onTurnOnLocation) }
+            state.othersHere?.let {
+                ShoppersCard(it, inStore = store != null, got = checkedCount, total = totalCount)
+            }
             when {
                 state.loading -> Box(
                     Modifier.fillMaxSize(),
@@ -544,7 +547,7 @@ internal fun GroceriesTab(
                     aisleHint = aisleHint,
                     cartOpen = cartOpen,
                     onToggleCart = { cartOpen = !cartOpen },
-                    onClearCart = handlers.onClearCart,
+                    onClearCart = handlers.onClearCart.takeIf { !state.cartIsTheirs },
                     onDismissHint = handlers.onDismissHint,
                     onToggle = handlers.onToggle,
                     onDelete = handlers.onDelete,
@@ -569,7 +572,7 @@ private fun GroceryList(
     aisleHint: Boolean,
     cartOpen: Boolean,
     onToggleCart: () -> Unit,
-    onClearCart: () -> Unit,
+    onClearCart: (() -> Unit)?,
     onDismissHint: () -> Unit,
     onToggle: (GroceryItem) -> Unit,
     onDelete: (GroceryItem) -> Unit,
@@ -711,7 +714,7 @@ private fun CartHeader(
     count: Int,
     open: Boolean,
     onToggle: () -> Unit,
-    onClear: () -> Unit,
+    onClear: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val state = stringResource(if (open) R.string.state_expanded else R.string.state_collapsed)
@@ -744,8 +747,10 @@ private fun CartHeader(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onClear, modifier = Modifier.heightIn(min = 44.dp)) {
-            Text(stringResource(R.string.grocery_clear_checked), style = SpoilNotText.ButtonMedium)
+        if (onClear != null) {
+            TextButton(onClick = onClear, modifier = Modifier.heightIn(min = 44.dp)) {
+                Text(stringResource(R.string.grocery_clear_checked), style = SpoilNotText.ButtonMedium)
+            }
         }
     }
 }

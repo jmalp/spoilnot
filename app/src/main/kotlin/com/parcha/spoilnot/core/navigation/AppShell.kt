@@ -221,7 +221,7 @@ fun AppShell(
     val resources = LocalResources.current
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(shellViewModel) {
-        shellViewModel.storeMessages.collect { (notice, unpack) ->
+        shellViewModel.storeMessages.collect { (notice, unpack, shared) ->
             val event = notice.event
             val showList = { shellViewModel.open(DeepLink.Groceries(listId = event.listId)) }
             val opens = notice.opensShop && tourViewModel.step.value == null
@@ -231,7 +231,10 @@ fun AppShell(
             launch {
                 when (event) {
                     is StoreModeEvent.Arrived -> {
-                        val text = resources.getString(R.string.store_arrived, event.storeName)
+                        val text = resources.getString(
+                            if (shared) R.string.store_arrived_shared else R.string.store_arrived,
+                            event.storeName,
+                        )
                         if (onShop) {
                             shellSnackbar.showSnackbar(text)
                         } else {
@@ -276,6 +279,7 @@ fun AppShell(
                     addRecipe = { startAdding(HomeAdd.Recipe, TopLevelDestination.Recipes) },
                     openPantryItem = { filter, batchId -> shellViewModel.open(DeepLink.Pantry(filter, batchId)) },
                     openGroceries = { navigator.showRoot(TopLevelDestination.Groceries) },
+                    openGroceryList = { shellViewModel.open(DeepLink.Groceries(listId = it)) },
                     reviewJoinRequests = { navigator.navigate(HouseholdSettingsRoute(navigator.currentTab)) },
                     openInsights = { navigator.navigate(InsightsRoute(navigator.currentTab)) },
                     openRecipe = openRecipe,

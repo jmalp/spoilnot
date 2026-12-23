@@ -219,7 +219,14 @@ internal fun ListMenu(
                 val count = if (current) state.toBuy.takeIf { !state.loading } else state.otherCounts[list.id]
                 SpoilNotMenuItem(
                     text = {
-                        Text(count?.let { stringResource(R.string.grocery_list_count, list.name, it) } ?: list.name)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(count?.let { stringResource(R.string.grocery_list_count, list.name, it) } ?: list.name)
+                            state.shoppers.firstOrNull { it.listId == list.id && it.others.isNotEmpty() }
+                                ?.let { LabelChip(shoppersTag(it.others)) }
+                        }
                     },
                     // The check mark says which list is open, so it is read too.
                     modifier = Modifier.semantics { selected = current },

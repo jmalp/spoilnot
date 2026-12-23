@@ -43,6 +43,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.ui.MessageEffect
+import com.parcha.spoilnot.feature.grocery.ui.StoresNow
 import com.parcha.spoilnot.feature.home.domain.HomeSummary
 import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
@@ -71,6 +72,8 @@ class HomeNavigation(
     val addMeal: () -> Unit = {},
     val addRecipe: () -> Unit = {},
     val openPantryItem: (PantryFilter, String) -> Unit = { filter, _ -> openPantry(filter) },
+    /** Shop, on the list with this id. */
+    val openGroceryList: (String) -> Unit = {},
     val openPantryAdd: () -> Unit = { openPantry(PantryFilter.All) },
     /** Asks for notifications, or opens the system's settings for them (after v1, review UX-02). */
     val turnOnReminders: () -> Unit = {},
@@ -92,6 +95,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val stores by viewModel.stores.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(viewModel.messages, snackbar, onUndo = viewModel::undo)
     // A start ends when Home's cards (or its error) replace the skeleton, not at the first frame: Android records
@@ -132,6 +136,7 @@ fun HomeScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (stores.isNotEmpty()) StoresNow(stores, navigation.openGroceryList)
                 if (pendingJoinRequests > 0) JoinRequestsCard(pendingJoinRequests, navigation.reviewJoinRequests)
                 val summary = state.summary
                 if (summary == null) {

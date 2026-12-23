@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
+import com.parcha.spoilnot.feature.grocery.domain.SharedVisit
 import com.parcha.spoilnot.feature.grocery.domain.StoreMemory
 import com.parcha.spoilnot.feature.grocery.domain.StoreModeSettings
 import com.parcha.spoilnot.feature.grocery.domain.StoreStay
@@ -113,6 +114,8 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
     private val weekStartKey = stringPreferencesKey("week_start")
     private val selectedGroceryListIdKey = stringPreferencesKey("selected_grocery_list_id")
     private val autoGeofenceKey = booleanPreferencesKey("auto_geofence")
+    private val shareStoreKey = booleanPreferencesKey("share_store_presence")
+    private val storeShareToldKey = booleanPreferencesKey("store_share_told")
     private val autoExitUnpackKey = booleanPreferencesKey("auto_exit_unpack")
     private val autoRouteStoreKey = booleanPreferencesKey("auto_route_store")
     private val autoFreezeThawExpiryKey = booleanPreferencesKey("auto_freeze_thaw_expiry")
@@ -121,6 +124,10 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
 
     /** Smart automations on this phone (all $0 on-device, toggleable in Settings). */
     override val autoGeofence: Flow<Boolean> = context.dataStore.data.map { it[autoGeofenceKey] != false }
+    override val shareStorePresence: Flow<Boolean> = context.dataStore.data.map { it[shareStoreKey] != false }
+
+    /** "Your household can see that." was shown once on this phone. */
+    val storeShareTold: Flow<Boolean> = context.dataStore.data.map { it[storeShareToldKey] == true }
     val autoExitUnpack: Flow<Boolean> = context.dataStore.data.map { it[autoExitUnpackKey] != false }
     val autoRouteStore: Flow<Boolean> = context.dataStore.data.map { it[autoRouteStoreKey] != false }
     val autoFreezeThawExpiry: Flow<Boolean> = context.dataStore.data.map { it[autoFreezeThawExpiryKey] != false }
@@ -129,6 +136,14 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
 
     suspend fun setAutoGeofence(enabled: Boolean) {
         context.dataStore.edit { it[autoGeofenceKey] = enabled }
+    }
+
+    suspend fun setShareStorePresence(enabled: Boolean) {
+        context.dataStore.edit { it[shareStoreKey] = enabled }
+    }
+
+    suspend fun setStoreShareTold() {
+        context.dataStore.edit { it[storeShareToldKey] = true }
     }
 
     suspend fun setAutoExitUnpack(enabled: Boolean) {
@@ -179,6 +194,31 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
     private val storeNameKey = stringPreferencesKey("store_name")
     private val storeEnteredKey = longPreferencesKey("store_entered")
     private val storeSeenKey = longPreferencesKey("store_seen")
+
+    private val sharedHouseholdKey = stringPreferencesKey("store_shared_household")
+    private val sharedListKey = stringPreferencesKey("store_shared_list")
+    private val sharedAtKey = longPreferencesKey("store_shared_at")
+
+    override suspend fun sharedVisit(): SharedVisit? {
+        val prefs = context.dataStore.data.first()
+        return SharedVisit(
+            prefs[sharedHouseholdKey] ?: return null,
+            prefs[sharedListKey] ?: return null,
+            Instant.ofEpochMilli(prefs[sharedAtKey] ?: return null),
+        )
+    }
+
+    override suspend fun setSharedVisit(visit: SharedVisit?) {
+        context.dataStore.edit { prefs ->
+            if (visit == null) {
+                listOf(sharedHouseholdKey, sharedListKey, sharedAtKey).forEach { prefs.remove(it) }
+            } else {
+                prefs[sharedHouseholdKey] = visit.householdId
+                prefs[sharedListKey] = visit.listId
+                prefs[sharedAtKey] = visit.at.toEpochMilli()
+            }
+        }
+    }
 
     override suspend fun storeMemory(): StoreMemory? {
         val prefs = context.dataStore.data.first()

@@ -26,12 +26,14 @@ import com.parcha.spoilnot.feature.grocery.domain.PantryEntry
 import com.parcha.spoilnot.feature.grocery.domain.QuickAddParser
 import com.parcha.spoilnot.feature.grocery.domain.QuickAddResult
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
+import com.parcha.spoilnot.feature.grocery.domain.Shoppers
 import com.parcha.spoilnot.feature.grocery.domain.ShoppingTrip
 import com.parcha.spoilnot.feature.grocery.domain.StoreGeofence
 import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
 import com.parcha.spoilnot.feature.grocery.domain.StoreOrder
 import com.parcha.spoilnot.feature.grocery.domain.StoreStay
+import com.parcha.spoilnot.feature.grocery.domain.StoreVisitors
 import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
@@ -124,6 +126,8 @@ class GroceriesViewModel @Inject constructor(
         val locationProblem: LocationAccess? = null,
         /** What is left to buy on the other lists, by list id; read while the picker's menu is open (DESIGN 20.14). */
         val otherCounts: Map<String, Int> = emptyMap(),
+        /** Who is at the lists' stores now, you included (DESIGN 20.16). */
+        val shoppers: List<StoreVisitors> = emptyList(),
         /** A list failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     ) {
@@ -132,6 +136,12 @@ class GroceriesViewModel @Inject constructor(
          * this tab always has, hasn't heard from the server, as on the web.
          */
         val offline: Boolean get() = !loading && pantry.fromCache
+
+        /** Someone else shops the open list now. */
+        val othersHere: StoreVisitors? get() = shoppers.firstOrNull { it.listId == list?.id && it.others.isNotEmpty() }
+
+        /** The cart belongs to who is there: no Clear cart and no Unpack from here (DESIGN 20.16). */
+        val cartIsTheirs: Boolean get() = othersHere != null && store == null
 
         /** Items still to buy, for the line above the title (DESIGN 19.7). */
         val toBuy: Int get() = items.count { !it.checked }
@@ -211,6 +221,15 @@ class GroceriesViewModel @Inject constructor(
     private val members = hid.flatMapLatest { if (it == null) flowOf(emptyList()) else households.observeMembers(it) }
         .map { list -> list.associate { it.uid to it.displayName } }
         .retryLoading(fallback = emptyMap())
+    private val shoppers: Flow<List<StoreVisitors>> = me
+        .map { it?.let { s -> s.householdId to s.user.uid } }
+        .distinctUntilChanged()
+        .flatMapLatest { ids ->
+            val (h, uid) = ids ?: return@flatMapLatest flowOf(emptyList())
+            Shoppers.watch(households.observeMembers(h), lists, uid, tracker.stay, clock)
+        }
+        .retryLoading(fallback = emptyList())
+        .onStart { emit(emptyList()) }
     private val customLocations = hid.flatMapLatest {
         if (it ==
             null
@@ -257,6 +276,7 @@ class GroceriesViewModel @Inject constructor(
             s.copy(locationProblem = access?.takeIf { wanted && it != LocationAccess.Precise })
         }
         .combine(otherCounts) { s, counts -> s.copy(otherCounts = counts) }
+        .combine(shoppers) { s, visits -> s.copy(shoppers = visits) }
         .onStart { known = null }
         .onEach(::announceOthersAdditions)
         .onEach(::flushPendingQuickAdd)

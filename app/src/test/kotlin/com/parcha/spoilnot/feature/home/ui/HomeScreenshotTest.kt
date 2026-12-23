@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -31,6 +33,9 @@ import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
+import com.parcha.spoilnot.feature.grocery.domain.StoreVisitors
+import com.parcha.spoilnot.feature.grocery.ui.StoreNow
+import com.parcha.spoilnot.feature.grocery.ui.StoresNow
 import com.parcha.spoilnot.feature.home.domain.HomeDashboard
 import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.household.domain.Role
@@ -161,6 +166,57 @@ class HomeScreenshotTest(private val dark: Boolean, private val fontScale: Float
         assertEquals("lines of See all 5", 1, layouts.single().lineCount)
         val suffix = "${if (dark) "dark" else "light"}_font${fontScale.toInt()}"
         compose.onRoot().captureRoboImage("home_cards_$suffix.png")
+    }
+
+    /** Who is at which store (DESIGN 20.16): on its own, several people, and while you shop yourself. */
+    @Test
+    fun atTheStoreNow() {
+        val opened = mutableListOf<String>()
+        fun at(id: String, store: String, you: Boolean, left: Int?, vararg others: String) =
+            StoreNow(StoreVisitors(id, store, you, others.toList()), left)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                SpoilNotTheme(darkTheme = dark, colorTheme = ColorTheme.SpoilNot) {
+                    Surface(color = SpoilNotSurfaces.current.page) {
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            StoresNow(listOf(at("a", "Costco", false, 1, "Jordan")), { opened += it })
+                            StoresNow(
+                                listOf(
+                                    at("b", "Bakery", false, 0, "Alex", "Jordan"),
+                                    at("c", "Costco", false, 2, "Alex", "Jordan", "Robin", "Taylor"),
+                                ),
+                                { opened += it },
+                            )
+                            StoresNow(
+                                listOf(at("d", "Corner Market", true, 4), at("e", "Costco", false, 2, "Jordan")),
+                                { opened += it },
+                            )
+                            StoresNow(listOf(at("f", "Costco", true, null, "Jordan")), { opened += it })
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("home_store_a").assert(
+            hasText("Jordan is at Costco") and hasText("1 left to get. Need anything?"),
+        ).performClick()
+        compose.onNodeWithTag("home_store_b").assert(
+            hasText("Alex and Jordan are at Bakery") and hasText("Everything is in the cart"),
+        )
+        compose.onNodeWithTag("home_store_c").assert(hasText("Alex, Jordan and 2 more are at Costco"))
+        compose.onNodeWithTag("home_store_d").assert(hasText("You're at Corner Market") and hasText("4 left to get"))
+            .performScrollTo().performClick()
+        // While you shop, another store's row only informs.
+        compose.onNodeWithTag("home_store_e").assertHasNoClickAction().assert(hasText("2 left to get"))
+        compose.onNodeWithTag("home_store_f").assert(hasText("You and Jordan are at Costco"))
+        compose.runOnIdle { assertEquals(listOf("a", "d"), opened) }
+        val suffix = "${if (dark) "dark" else "light"}_font${fontScale.toInt()}"
+        compose.onNodeWithTag("home_store_a").performScrollTo()
+        compose.onRoot().captureRoboImage("home_stores_$suffix.png")
     }
 
     /** A new household: Needs attention and the grocery list say how to start, with no "all done" check (UX-07). */

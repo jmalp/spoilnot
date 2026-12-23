@@ -1048,7 +1048,34 @@
     <string name="store_title">In store · %1$s</string>
     <string name="store_list">%1$s list</string>
     <string name="store_arrived">You\'re at %1$s</string>
+    <string name="store_arrived_shared">You\'re at %1$s. Your household can see that.</string>
     <string name="store_left">You left %1$s</string>
+    <!-- Who is shopping (DESIGN 20.16). -->
+    <string name="store_at_one">%1$s is at %2$s</string>
+    <string name="store_at_many">%1$s are at %2$s</string>
+    <string name="store_at_you">You\'re at %1$s</string>
+    <string name="names_two">%1$s and %2$s</string>
+    <string name="names_three">%1$s, %2$s and %3$s</string>
+    <plurals name="names_more">
+        <item quantity="one">%1$s, %2$s and %3$d more</item>
+        <item quantity="other">%1$s, %2$s and %3$d more</item>
+    </plurals>
+    <plurals name="store_left_to_get">
+        <item quantity="one">%1$d left to get</item>
+        <item quantity="other">%1$d left to get</item>
+    </plurals>
+    <string name="store_need_anything">%1$s. Need anything?</string>
+    <string name="store_all_in_cart">Everything is in the cart</string>
+    <string name="store_card_progress">Got %1$d of %2$d so far. Add what you need.</string>
+    <string name="store_here_too_one">%1$s is here too</string>
+    <string name="store_here_too_many">%1$s are here too</string>
+    <string name="store_both_see">You both see what gets checked off.</string>
+    <string name="store_all_see">You all see what gets checked off.</string>
+    <string name="store_tag_one">%1$s is there</string>
+    <plurals name="store_tag_many">
+        <item quantity="one">%1$d person there</item>
+        <item quantity="other">%1$d people there</item>
+    </plurals>
     <string name="store_open_list">Open list</string>
     <plurals name="store_unpack">
         <item quantity="one">Unpack %1$d</item>
@@ -1079,6 +1106,8 @@
     <string name="settings_automations">Smart automations</string>
     <string name="settings_auto_geofence">Store geofence In-Store Mode</string>
     <string name="settings_auto_geofence_sub">Switch to a store\'s list &amp; start In-Store Mode when you arrive</string>
+    <string name="settings_share_store">Show when I\'m in store</string>
+    <string name="settings_share_store_sub">Your household sees the store\'s name, never your location</string>
     <string name="settings_auto_exit_unpack">Exit-store unpack prompt</string>
     <string name="settings_auto_exit_unpack_sub">Remind to unpack checked items when leaving a saved store</string>
     <string name="settings_auto_route_store">Smart store routing</string>

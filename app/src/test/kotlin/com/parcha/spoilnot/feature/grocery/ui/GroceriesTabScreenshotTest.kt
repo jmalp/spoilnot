@@ -2,6 +2,7 @@ package com.parcha.spoilnot.feature.grocery.ui
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -22,6 +23,7 @@ import com.parcha.spoilnot.feature.grocery.domain.LocationAccess
 import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.grocery.domain.StoreOrder
 import com.parcha.spoilnot.feature.grocery.domain.StoreStay
+import com.parcha.spoilnot.feature.grocery.domain.StoreVisitors
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
@@ -160,6 +162,44 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_store_mode", dark, fontScale))
     }
 
+    private val jordanIsThere =
+        listOf(StoreVisitors("default", "Corner Market", you = false, others = listOf("Jordan")))
+    private val jordansCart = items.map { if (it.checked) it.copy(checkedBy = "u2") else it }
+
+    /** Someone else shops the open list (DESIGN 20.16): their cart isn't yours to clear or unpack. */
+    @Test
+    fun someoneElseShopsIt() {
+        val cart = StoreOrder.sort(GroceryLayout.of(jordansCart), emptyList())
+        show(state.copy(items = jordansCart, view = cart, shoppers = jordanIsThere))
+
+        compose.onNodeWithTag("grocery_shoppers").assert(
+            hasText("Jordan is at Corner Market") and hasText("Got 1 of 5 so far. Add what you need."),
+        )
+        compose.onNodeWithText("Clear cart").assertDoesNotExist()
+        compose.onNodeWithTag("fab_add_to_pantry").assertDoesNotExist()
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_someone_shops", dark, fontScale))
+    }
+
+    @Test
+    fun bothInStore() {
+        val now = Instant.parse("2026-12-23T15:00:00Z")
+        val cart = StoreOrder.sort(GroceryLayout.of(jordansCart), emptyList())
+        show(
+            state.copy(
+                items = jordansCart,
+                view = cart,
+                shoppers = jordanIsThere.map { it.copy(you = true) },
+                store = StoreStay("default", "Corner Market", now, now),
+            ),
+        )
+
+        compose.onNodeWithTag("grocery_shoppers").assert(
+            hasText("Jordan is here too") and hasText("You both see what gets checked off."),
+        )
+        compose.onNodeWithTag("fab_add_to_pantry").assertHasClickAction()
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_both_in_store", dark, fontScale))
+    }
+
     @Test
     fun locationOff() {
         var asked = 0
@@ -197,9 +237,10 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
     @Test
     fun theMenuShowsEachListsCount() {
         val costco = GroceryList("costco", "Costco", isDefault = false)
+        val atCostco = listOf(StoreVisitors("costco", "Costco", you = false, others = listOf("Jordan")))
         val menu = mutableListOf<Boolean>()
         show(
-            state.copy(lists = state.lists + costco, otherCounts = mapOf("costco" to 2)),
+            state.copy(lists = state.lists + costco, otherCounts = mapOf("costco" to 2), shoppers = atCostco),
             handlers.copy(onListMenu = { menu += it }),
         )
         compose.onNodeWithText("Costco", substring = true).assertDoesNotExist()
@@ -209,7 +250,8 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
         compose.waitForIdle()
         assertTrue("the menu asks for the other lists' counts", menu.last())
         compose.onNodeWithText("Groceries · 4").assertExists()
-        compose.onNodeWithText("Costco · 2").assertExists()
+        compose.onNodeWithText("Costco · 2", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Jordan is there", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Store location").assertExists()
         // Only the phone's location starts store mode (DESIGN 20.15).
         compose.onNodeWithText("In-Store", substring = true).assertDoesNotExist()

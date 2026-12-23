@@ -19,6 +19,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -73,7 +74,10 @@ class StoreModeTrackerTest {
         val grocery = mockk<GroceryRepository> { every { observeCachedLists("h1") } returns lists }
         val notices = mutableListOf<StoreNotice>()
         var stay: StoreStay? = null
-        val tracker = StoreModeTracker(session, grocery, phone, settings, scope, clock)
+        val tracker = StoreModeTracker(session, grocery, households, phone, settings, scope, clock)
+
+        /** The lists the household was told, in order; null is "at no store". */
+        val told: List<String?> get() = households.visits.map { it.last() }
 
         init {
             scope.launch { tracker.notices.collect { notices += it } }
@@ -116,10 +120,18 @@ class StoreModeTrackerTest {
 
     private class FakeSettings(var memory: StoreMemory?) : StoreModeSettings {
         override val autoGeofence = MutableStateFlow(true)
+        override val shareStorePresence = MutableStateFlow(true)
         override val selectedGroceryListId = MutableStateFlow<String?>(null)
+        var shared: SharedVisit? = null
 
         override suspend fun setSelectedGroceryListId(listId: String?) {
             selectedGroceryListId.value = listId
+        }
+
+        override suspend fun sharedVisit() = shared
+
+        override suspend fun setSharedVisit(visit: SharedVisit?) {
+            shared = visit
         }
 
         override suspend fun storeMemory() = memory
@@ -299,6 +311,100 @@ class StoreModeTrackerTest {
         tracker.onResume()
         fixAt(store.lat)
         assertEquals("c", stay?.listId)
+    }
+
+    @Test
+    fun `the household is told once on entering, every hour, and on leaving`() = tracking {
+        tracker.onResume()
+        assertTrue(told.isEmpty())
+        fixAt(store.lat)
+        fixAt(store.lat)
+        assertEquals(listOf(listOf("h1", "sam", "g")), households.visits)
+        pass(Duration.ofMinutes(59))
+        assertEquals(1, told.size)
+        pass(Duration.ofMinutes(2))
+        assertEquals(listOf("g", "g"), told)
+
+        fixAt(away)
+        pass(Duration.ofSeconds(30))
+        fixAt(away)
+        assertNull(stay)
+        assertEquals(listOf("g", "g", null), told)
+    }
+
+    @Test
+    fun `off screen nothing is told, and coming back within the hour neither`() = tracking {
+        tracker.onResume()
+        fixAt(store.lat)
+        tracker.onPause()
+        pass(Duration.ofMinutes(70))
+        assertEquals(listOf<String?>("g"), told)
+        tracker.onResume()
+        assertEquals(listOf<String?>("g", "g"), told)
+        tracker.onPause()
+        pass(Duration.ofMinutes(3))
+        tracker.onResume()
+        assertEquals(2, told.size)
+    }
+
+    @Test
+    fun `either switch clears it at once, and with sharing off nothing is told`() {
+        val switches: List<Fixture.() -> Unit> =
+            listOf({ settings.autoGeofence.value = false }, { settings.shareStorePresence.value = false })
+        switches.forEach { off ->
+            tracking {
+                tracker.onResume()
+                fixAt(store.lat)
+                off()
+                test.runCurrent()
+                assertEquals(listOf("g", null), told)
+            }
+        }
+        tracking {
+            settings.shareStorePresence.value = false
+            tracker.onResume()
+            fixAt(store.lat)
+            assertEquals("g", stay?.listId)
+            assertTrue(told.isEmpty())
+        }
+    }
+
+    /** Offline a write waits for the server; what comes after it must still be written, in that order. */
+    @Test
+    fun `leaving while the first write still waits clears it all the same`() = tracking {
+        households.visitGate = CompletableDeferred()
+        tracker.onResume()
+        fixAt(store.lat)
+        assertTrue(told.isEmpty())
+        households.visitGate = null
+        settings.shareStorePresence.value = false
+        test.runCurrent()
+        assertEquals(listOf<String?>(null), told)
+    }
+
+    @Test
+    fun `left while the app was closed is cleared at the next open`() {
+        val entered = Instant.parse("2026-12-23T14:00:00Z")
+        tracking(StoreMemory("h1", StoreStay("g", "Corner Market", entered, entered))) {
+            settings.shared = SharedVisit("h1", "g", entered.plusSeconds(1800))
+            tracker.onResume()
+            assertTrue(told.isEmpty())
+            fixAt(away)
+            assertEquals(listOf<String?>(null), told)
+            assertNull(settings.shared)
+        }
+    }
+
+    @Test
+    fun `a refused write stops nothing`() = tracking {
+        households.visitError = IllegalStateException("refused")
+        tracker.onResume()
+        fixAt(store.lat)
+        assertEquals("g", stay?.listId)
+        assertEquals(1, notices.size)
+        households.visitError = null
+        pass(Duration.ofMinutes(61))
+        assertEquals(listOf<String?>("g"), told)
     }
 
     @Test

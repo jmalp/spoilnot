@@ -80,6 +80,7 @@ class SettingsViewModel @Inject constructor(
     /** Settings > Smart automations (all $0 on-device). */
     data class Automations(
         val autoGeofence: Boolean = true,
+        val shareStorePresence: Boolean = true,
         val autoExitUnpack: Boolean = true,
         val autoRouteStore: Boolean = true,
         val autoFreezeThawExpiry: Boolean = true,
@@ -89,7 +90,7 @@ class SettingsViewModel @Inject constructor(
 
     val automations: StateFlow<Automations> = combine(
         combine(
-            preferences.autoGeofence,
+            combine(preferences.autoGeofence, preferences.shareStorePresence, ::Pair),
             preferences.autoExitUnpack,
             preferences.autoRouteStore,
         ) { geo, exit, route -> Triple(geo, exit, route) },
@@ -99,10 +100,12 @@ class SettingsViewModel @Inject constructor(
             preferences.actionableNotifications,
         ) { freeze, quiet, actions -> Triple(freeze, quiet, actions) },
     ) { (geo, exit, route), (freeze, quiet, actions) ->
-        Automations(geo, exit, route, freeze, quiet, actions)
+        Automations(geo.first, geo.second, exit, route, freeze, quiet, actions)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Automations())
 
     fun setAutoGeofence(enabled: Boolean) = viewModelScope.launch { preferences.setAutoGeofence(enabled) }
+
+    fun setShareStorePresence(enabled: Boolean) = viewModelScope.launch { preferences.setShareStorePresence(enabled) }
 
     fun setAutoExitUnpack(enabled: Boolean) = viewModelScope.launch { preferences.setAutoExitUnpack(enabled) }
 

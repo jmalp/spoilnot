@@ -13,6 +13,10 @@ import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
+import com.parcha.spoilnot.feature.grocery.domain.Shoppers
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
+import com.parcha.spoilnot.feature.grocery.domain.StoreVisitors
+import com.parcha.spoilnot.feature.grocery.ui.StoreNow
 import com.parcha.spoilnot.feature.home.domain.ActivityEvent
 import com.parcha.spoilnot.feature.home.domain.ActivityFeed
 import com.parcha.spoilnot.feature.home.domain.ActivityRepository
@@ -86,6 +90,7 @@ class HomeViewModel @Inject constructor(
     private val pantryService: PantryService,
     households: HouseholdRepository,
     private val preferences: AppPreferences,
+    storeMode: StoreModeTracker,
     private val clock: Clock,
 ) : ViewModel() {
     data class UiState(
@@ -218,6 +223,33 @@ class HomeViewModel @Inject constructor(
         // The dashboard and Use it up are built off the main thread (after v1, PERF-02).
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
+
+    /**
+     * The stores someone is at now, yours first (DESIGN 20.16). A list's items are read only while someone shops it.
+     */
+    val stores: StateFlow<List<StoreNow>> = me
+        .map { it?.let { s -> s.householdId to s.user.uid } }
+        .distinctUntilChanged()
+        .flatMapLatest { ids ->
+            val (hid, uid) = ids ?: return@flatMapLatest flowOf(emptyList())
+            Shoppers.watch(households.observeMembers(hid), grocery.observeLists(hid), uid, storeMode.stay, clock)
+                .flatMapLatest { visits -> withCounts(grocery, hid, visits) }
+        }
+        .retryLoading(fallback = emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private fun withCounts(grocery: GroceryRepository, hid: String, visits: List<StoreVisitors>) =
+        if (visits.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            combine(
+                visits.map { at ->
+                    grocery.observeItems(hid, at.listId)
+                        .map<_, StoreNow> { items -> StoreNow(at, items.count { !it.checked }) }
+                        .onStart { emit(StoreNow(at, null)) }
+                },
+            ) { it.toList() }
+        }
 
     /** Retry on "Couldn't load": listens again at once. */
     fun retryLoad() = load.retry()

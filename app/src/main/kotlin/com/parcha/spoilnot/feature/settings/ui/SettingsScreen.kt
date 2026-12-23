@@ -159,6 +159,7 @@ fun SettingsScreen(
             onUnits = viewModel::setUnits,
             onWeekStart = { viewModel.setWeekStart(it) },
             onAutoGeofence = { viewModel.setAutoGeofence(it) },
+            onShareStore = { viewModel.setShareStorePresence(it) },
             onAutoExitUnpack = { viewModel.setAutoExitUnpack(it) },
             onAutoRouteStore = { viewModel.setAutoRouteStore(it) },
             onAutoFreezeThaw = { viewModel.setAutoFreezeThawExpiry(it) },
@@ -247,6 +248,7 @@ internal class SettingsActions(
     val onUnits: (Units) -> Unit = {},
     val onWeekStart: (WeekStart) -> Unit = {},
     val onAutoGeofence: (Boolean) -> Unit = {},
+    val onShareStore: (Boolean) -> Unit = {},
     val onAutoExitUnpack: (Boolean) -> Unit = {},
     val onAutoRouteStore: (Boolean) -> Unit = {},
     val onAutoFreezeThaw: (Boolean) -> Unit = {},
@@ -348,6 +350,7 @@ internal fun SettingsPage(
             SmartAutomationsSection(
                 automations = automations,
                 onAutoGeofence = actions.onAutoGeofence,
+                onShareStore = actions.onShareStore,
                 onAutoExitUnpack = actions.onAutoExitUnpack,
                 onAutoRouteStore = actions.onAutoRouteStore,
                 onAutoFreezeThaw = actions.onAutoFreezeThaw,

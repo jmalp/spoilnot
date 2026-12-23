@@ -2,6 +2,7 @@ package com.parcha.spoilnot.feature.grocery.domain
 
 import com.parcha.spoilnot.core.coroutines.ApplicationScope
 import com.parcha.spoilnot.core.coroutines.retryLoading
+import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import java.time.Clock
@@ -9,11 +10,13 @@ import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,13 +50,14 @@ data class StoreNotice(
  * Runs [StoreModeRules] while the app is on screen (DESIGN 20.15). It asks the phone where it is every 30 seconds, and
  * only when *Store geofence In-Store Mode* is on, a list has a store with its switch on, and the precise location is
  * allowed; it stops when the app leaves the screen (D8). It reads the lists from the phone's cache, so it works without
- * signal and adds no server listener.
+ * signal and adds no server listener. It also tells the household which store this phone is at (20.16).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class StoreModeTracker @Inject constructor(
     private val session: SessionManager,
     private val grocery: GroceryRepository,
+    private val households: HouseholdRepository,
     private val source: StoreLocationSource,
     private val settings: StoreModeSettings,
     @param:ApplicationScope private val scope: CoroutineScope,
@@ -147,6 +151,58 @@ class StoreModeTracker @Inject constructor(
                 source.fixes(StoreModeRules.CHECK_EVERY).collect(::judge)
             }
         }
+        launch {
+            combine(
+                householdId,
+                // Until the lists are known, whether it is still at the last store isn't either.
+                places,
+                stay,
+                settings.shareStorePresence,
+                onScreen,
+            ) { hid, stores, at, share, shown ->
+                if (hid == null || stores == null) null else Presence(hid, at?.listId.takeIf { share }, shown)
+            }.distinctUntilChanged().collectLatest { it?.let { now -> tell(now) } }
+        }
+    }
+
+    /** What the household [householdId] should see: this phone at the store of [listId], or at none. */
+    private data class Presence(val householdId: String, val listId: String?, val shown: Boolean)
+
+    /**
+     * Writes a change, and the same store again every hour while the app shows, so it doesn't get too old (DESIGN
+     * 20.16). [SharedVisit] is saved before each write: a write that waits for signal reaches the server even after
+     * this stops waiting, so leaving has to clear it, also after the app was closed.
+     */
+    private suspend fun tell(now: Presence) {
+        val last = settings.sharedVisit()?.takeIf { it.householdId == now.householdId }
+        if (now.listId == null) {
+            if (last == null) return
+            settings.setSharedVisit(null)
+            write(now)
+            return
+        }
+        if (!now.shown) return
+        if (last?.listId == now.listId) waitUntil(last.at.plus(SHARE_AGAIN_AFTER))
+        while (true) {
+            val at = clock.instant()
+            settings.setSharedVisit(SharedVisit(now.householdId, now.listId, at))
+            write(now)
+            waitUntil(at.plus(SHARE_AGAIN_AFTER))
+        }
+    }
+
+    private suspend fun waitUntil(time: Instant) = delay(Duration.between(clock.instant(), time).toMillis())
+
+    /** Never shown and never in the way when it fails: others just don't see the store. */
+    private suspend fun write(presence: Presence) {
+        val me = session.session.value as? Session.InHousehold ?: return
+        if (me.householdId != presence.householdId) return
+        try {
+            households.setAtStore(presence.householdId, me.user.uid, presence.listId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     /** The household; empty when there is none, null while it isn't known, as during sign-out. */
@@ -164,6 +220,7 @@ class StoreModeTracker @Inject constructor(
             lock.withLock {
                 modeState.value = StoreModeState(openedAt = modeState.value.openedAt)
                 settings.setStoreMemory(null)
+                settings.setSharedVisit(null)
                 // What nobody has shown yet isn't for the next person who signs in.
                 do {
                     val more = _notices.tryReceive().isSuccess
@@ -247,5 +304,6 @@ class StoreModeTracker @Inject constructor(
     private companion object {
         val OPEN_SHOP_WITHIN: Duration = Duration.ofSeconds(8)
         const val COUNT_WAIT_MS = 1_500L
+        val SHARE_AGAIN_AFTER: Duration = Duration.ofHours(1)
     }
 }
