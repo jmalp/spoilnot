@@ -139,10 +139,12 @@ import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
 import com.parcha.spoilnot.core.ui.remoteHighlight
+import com.parcha.spoilnot.feature.grocery.domain.AddMany
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRules
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
+import com.parcha.spoilnot.feature.grocery.domain.ManyLine
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
 import com.parcha.spoilnot.feature.pantry.ui.amountText
@@ -168,6 +170,7 @@ fun GroceriesScreen(
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var shopping by rememberSaveable { mutableStateOf(false) }
+    var many by rememberSaveable { mutableStateOf<ArrayList<ManyLine>?>(null) }
     var editingStoreLocation by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var movingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -208,9 +211,26 @@ fun GroceriesScreen(
             onListDialog = { listDialog = it },
             onShop = { viewModel.unpack { shopping = true } },
             onCheckUnpack = { shopping = true },
+            onAddMany = { many = ArrayList() },
+            onSpoken = { said ->
+                val lines = AddMany.spoken(said, state.pantry.products.map { it.name })
+                // One certain item goes in the field, to look at before it is added.
+                if (lines.size > 1 || lines.any { it.unsure }) {
+                    many = ArrayList(lines)
+                } else {
+                    viewModel.setQuickAddText(lines.firstOrNull()?.text ?: said.take(GroceryRules.MAX_NAME_LENGTH))
+                }
+            },
             onRetry = viewModel::retryLoad,
             onText = viewModel::setQuickAddText,
-            onAdd = { value -> if (value.isNotBlank()) viewModel.quickAdd(value, onAdded = clearText) },
+            onAdd = { value ->
+                if (AddMany.isMany(value)) {
+                    many = ArrayList(AddMany.typed(value, state.pantry.products.map { it.name }))
+                    clearText()
+                } else if (value.isNotBlank()) {
+                    viewModel.quickAdd(value.take(GroceryRules.MAX_NAME_LENGTH), onAdded = clearText)
+                }
+            },
             onClearCart = viewModel::clearChecked,
             onDismissHint = viewModel::dismissAisleHint,
             onToggle = viewModel::toggle,
@@ -303,6 +323,15 @@ fun GroceriesScreen(
             customLocations = state.customLocations,
         )
     }
+    many?.let { lines ->
+        AddManySheet(
+            initial = lines,
+            products = state.pantry.products.map { it.name },
+            onAdd = { texts -> viewModel.addMany(texts) { many = null } },
+            onDismiss = { many = null },
+            onList = remember(state.items) { state.items.filter { !it.checked }.mapTo(HashSet()) { it.nameKey } },
+        )
+    }
     editing?.let { item ->
         EditItemSheet(
             item,
@@ -388,6 +417,8 @@ internal data class GroceriesHandlers(
     val onMove: (GroceryItem) -> Unit = {},
     val onResetAisles: () -> Unit = {},
     val onCheckUnpack: () -> Unit = {},
+    val onAddMany: () -> Unit = {},
+    val onSpoken: (String) -> Unit = {},
     val onTurnOnLocation: () -> Unit = {},
     val onOpenStoreLocation: () -> Unit = {},
     val onListMenu: (Boolean) -> Unit = {},
@@ -440,6 +471,7 @@ internal fun GroceriesTab(
             onDialog = handlers.onListDialog,
             onResetAisles = handlers.onResetAisles,
             onCheckUnpack = handlers.onCheckUnpack.takeIf { checkedCount > 0 && !state.cartIsTheirs },
+            onAddMany = handlers.onAddMany,
             onStoreLocation = handlers.onOpenStoreLocation,
             onOpenChange = handlers.onListMenu,
         )
@@ -450,6 +482,7 @@ internal fun GroceriesTab(
             onText = handlers.onText,
             suggestions = suggestions,
             onAdd = handlers.onAdd,
+            onSpoken = handlers.onSpoken,
             focusRequester = quickAddFocus,
             onFocusChange = { quickAddFocused = it },
         )
@@ -769,6 +802,7 @@ private fun QuickAddField(
     onText: (String) -> Unit,
     suggestions: List<String>,
     onAdd: (String) -> Unit,
+    onSpoken: (String) -> Unit,
     focusRequester: FocusRequester = remember { FocusRequester() },
     onFocusChange: (Boolean) -> Unit = {},
 ) {
@@ -777,12 +811,13 @@ private fun QuickAddField(
         PillField(
             value = text,
             onValueChange = {
-                onText(it.take(GroceryRules.MAX_NAME_LENGTH))
+                onText(it.take(AddMany.MAX_TEXT_LENGTH))
                 open = true
             },
             placeholder = stringResource(R.string.grocery_quick_add),
             leadingIcon = Icons.Rounded.Add,
             voice = true,
+            onSpoken = onSpoken,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
                 imeAction = ImeAction.Done,

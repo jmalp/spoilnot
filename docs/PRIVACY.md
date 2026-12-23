@@ -93,6 +93,9 @@ connection it is deleted the next time the app opens online, before anyone signs
   website's host does); the app adds no analytics.
 - **Apple's web push service** delivers the iPhone web app's reminders, as Google's delivers Android's.
 - **GitHub** runs the reminder job and the nightly backup, and keeps the encrypted backups for 14 days.
+- **Speech**: when you tap a microphone, your phone's own speech service (usually Google's on Android and Apple's on
+  iPhone) turns what you say into text. Spoil Not never gets or keeps the sound; it reads the text on the phone, and
+  only the items you add are saved.
 - **Recipe websites**: when you import a recipe or browse in the built-in browser, the phone contacts that website
   directly, as any browser would. The site sees an ordinary page request. The app reads only the page's recipe data,
   and only up to a limit. Saved recipes keep the link and the source name.

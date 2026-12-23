@@ -140,6 +140,7 @@ export function AddItemSheet({
   paneHost = null,
   onSave,
   onSaveAndAddAnother,
+  onAddMany,
   onDismiss,
 }: {
   products: Product[];
@@ -154,6 +155,8 @@ export function AddItemSheet({
   onSave: (draft: StockDraft) => void;
   /** Optional rapid-entry action: saves the item, resets the form, and keeps the sheet open. */
   onSaveAndAddAnother?: (draft: StockDraft) => void;
+  /** Opens "Add several items" instead. */
+  onAddMany?: () => void;
   onDismiss: () => void;
 }) {
   const [form, setForm] = useState<FormState>(() => {
@@ -244,6 +247,12 @@ export function AddItemSheet({
           </div>
         }
       >
+        {prefill === null && onAddMany && (
+          <Button variant="text" large className="t-button-medium" onClick={onAddMany} data-testid="button_add_many">
+            <Icon name="round/mic" />
+            {str('add_many_title')}
+          </Button>
+        )}
         <ItemFields
           form={form}
           setForm={setGuessing}

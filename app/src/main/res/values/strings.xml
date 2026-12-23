@@ -1092,7 +1092,18 @@
     <string name="store_location_turn_on">Turn on</string>
     <string name="grocery_auto_routed">Added %1$s · Auto-routed to %2$s</string>
     <string name="grocery_remembered_chip">Remembered</string>
-    <string name="grocery_shared_added">Added %1$d shared items to %2$s</string>
+    <string name="add_many_title">Add several items</string>
+    <string name="add_many_help">Say, type or paste them, then check the list.</string>
+    <string name="add_many_field">Milk, eggs, 2 lb chicken</string>
+    <string name="add_many_more">Add more</string>
+    <string name="add_many_read">Put on the list below</string>
+    <string name="add_many_not_sure">Not sure</string>
+    <string name="add_many_nothing">No items in that. Try again, or type them.</string>
+    <string name="add_many_change_title">Change item</string>
+    <plurals name="grocery_added_many">
+        <item quantity="one">Added %1$d item to %2$s</item>
+        <item quantity="other">Added %1$d items to %2$s</item>
+    </plurals>
 
     <string name="plan_rescue_week">Auto-fill</string>
     <plurals name="plan_rescue_filled">

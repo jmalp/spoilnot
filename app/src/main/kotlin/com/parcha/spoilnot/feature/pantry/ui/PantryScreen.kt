@@ -96,6 +96,8 @@ import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
 import com.parcha.spoilnot.core.ui.remoteHighlight
+import com.parcha.spoilnot.feature.grocery.domain.AddToPantryRules
+import com.parcha.spoilnot.feature.grocery.ui.AddManySheet
 import com.parcha.spoilnot.feature.pantry.domain.ExpiryStatus
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.NeedsAttention
@@ -122,6 +124,7 @@ fun PantryScreen(
     val searchText by viewModel.searchText.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var addingMany by rememberSaveable { mutableStateOf(false) }
     // IDs saved across rotation so dialogs and sheets stay open when the screen turns.
     var addingForId by rememberSaveable { mutableStateOf<String?>(null) }
     var throwingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -238,6 +241,10 @@ fun PantryScreen(
                 }
             },
             onSaveAndAddAnother = { draft -> viewModel.add(draft) {} },
+            onAddMany = {
+                adding = false
+                addingMany = true
+            },
             onDismiss = {
                 adding = false
                 addingForId = null
@@ -245,6 +252,35 @@ fun PantryScreen(
             prefill = addingFor,
             groceryLists = state.groceryLists,
             customLocations = state.customLocations,
+        )
+    }
+    if (addingMany) {
+        AddManySheet(
+            initial = emptyList(),
+            products = state.data.products.map { it.name },
+            onAdd = { texts -> viewModel.addMany(texts) { addingMany = false } },
+            onDismiss = { addingMany = false },
+            details = { text ->
+                val entry = remember(text, state.data, state.today) {
+                    AddToPantryRules.typed(text, state.data, state.today)
+                }
+                val date = entry.expiryDate?.let { formatDate(it, state.today) }
+                stringResource(
+                    R.string.grocery_entry_summary,
+                    amountText(entry.quantity, entry.unit),
+                    entry.location.displayName(),
+                    when {
+                        date == null -> stringResource(R.string.status_no_date)
+
+                        entry.estimated -> stringResource(
+                            R.string.grocery_entry_expires,
+                            stringResource(R.string.chip_estimated, date),
+                        )
+
+                        else -> stringResource(R.string.grocery_entry_expires, date)
+                    },
+                )
+            },
         )
     }
     if (bulkThrowing && selectedBatches.isNotEmpty()) {

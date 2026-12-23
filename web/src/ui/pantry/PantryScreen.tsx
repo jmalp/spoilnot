@@ -42,6 +42,9 @@ import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
 import { useWide } from '../wide';
 import { categoryLabel, locationLabel } from './labels';
+import { AddToPantryRules } from '../../domain/grocery/service';
+import { AddManySheet } from '../grocery/AddManySheet';
+import { pantryEntrySummary } from '../grocery/GroceryForms';
 import { AddItemSheet, EditItemSheet } from './ItemForm';
 import { OpenedSheet } from './OpenedSheet';
 import {
@@ -126,6 +129,7 @@ export function PantryScreen({
   // What the open Edit window compares with (after v1, DESIGN 9.2 and 9.4).
   const [editing, setEditing] = useState<ItemEditBase | null>(null);
   // An Out staple opens Add item for that product.
+  const [addingMany, setAddingMany] = useState(false);
   const [adding, setAdding] = useState<{ prefill: Product | null } | null>(null);
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const hid = me.householdId;
@@ -731,6 +735,10 @@ export function PantryScreen({
           customLocations={customLocations}
           paneHost={wide && !empty ? asideHost : null}
           onDismiss={() => setAdding(null)}
+          onAddMany={() => {
+            setAdding(null);
+            setAddingMany(true);
+          }}
           onSave={(draft) => {
             void pantryService.add(hid, actor, draft, data).then(
               (result) => {
@@ -744,6 +752,30 @@ export function PantryScreen({
             void pantryService.add(hid, actor, draft, data).then(
               (result) => {
                 snackbars.show(str(result.merged ? 'added_merged_message' : 'added_message', draft.name.trim()));
+              },
+              (e: unknown) => snackbars.show(str(messageId(e))),
+            );
+          }}
+        />
+      )}
+      {addingMany && data && (
+        <AddManySheet
+          initial={[]}
+          products={data.products.map((p) => p.name)}
+          details={(text) => pantryEntrySummary(AddToPantryRules.typed(text, data, today), today)}
+          onDismiss={() => setAddingMany(false)}
+          onAdd={(texts) => {
+            const entries = texts.map((text) => AddToPantryRules.typed(text, data, today));
+            void groceryService.addManyToPantry(hid, actor, entries, data).then(
+              (undo) => {
+                setAddingMany(false);
+                if (!undo) return;
+                const estimated = entries.some((e) => e.estimated);
+                snackbars.showUndo(
+                  plural(estimated ? 'grocery_added_estimates' : 'grocery_added_count', entries.length, entries.length),
+                  () =>
+                    void groceryService.undo(hid, actor, undo).catch((e: unknown) => snackbars.show(str(messageId(e)))),
+                );
               },
               (e: unknown) => snackbars.show(str(messageId(e))),
             );

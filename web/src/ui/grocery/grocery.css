@@ -420,3 +420,32 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* "Add several items" (DESIGN 5.3) */
+.sn-add-many__field {
+  background: var(--sn-surface-field);
+}
+.sn-many-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 0 8px 0 4px;
+  cursor: pointer;
+}
+.sn-many-line__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.sn-many-line__name::first-letter {
+  text-transform: uppercase;
+}
+.sn-add-many__nothing:empty {
+  position: absolute;
+}

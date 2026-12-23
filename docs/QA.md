@@ -913,3 +913,13 @@ before the first deploy to https://spoilnot-prod.web.app.
     switch tabs; leave with it open; drive past with it open; with the app closed, see whether the arrival and leaving
     notifications come, and that the battery page shows no location use by the app. iPhone, after a web deploy: *Turn on*
     asks for the location, then try the same steps with the web app open.
+105. Add several items (after v1, 2026-12-23, DESIGN 5.2 and 5.3), on a real Android phone and, after a web deploy, on
+    an iPhone in Safari and from the Home Screen:
+    - **Shop, by voice:** tap the microphone and say "so I would like to add to the list eggs, two breads, and, well, I'm
+      not sure, maybe oil". The sheet has Eggs and 2 breads ticked and Oil unticked with *Not sure*. Tap its microphone
+      and say "and a pound of chicken": it joins the list. *Change* a line, add them, then Undo.
+    - Say a long list without pausing between items, then one with "no, make that three". Write down anything heard
+      right but read wrong: it goes in `spoken-items.txt`.
+    - Say only "milk": it fills the field. Type "milk, rice": the sheet opens, and Milk says *Already on the list* if it is.
+    - **Pantry:** *Add item* > *Add several items*: each line shows its place and date before it is added.
+    - Paste a list copied from a message, one item on each line.

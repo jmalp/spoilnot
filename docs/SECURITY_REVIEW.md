@@ -160,3 +160,8 @@ Added 2026-11-25 (review batch S6), in this order:
 | --- | --- | --- |
 | Reviewed by | Claude Code | 2026-10-18 |
 | Owner actions done and accepted by | The owner | 2026-10-18 |
+
+**Microphone on the web (2026-12-23).** The web's `Permissions-Policy` went from `microphone=()` to `microphone=(self)`
+for voice input: only the app's own pages may ask, and the browser still asks the person. The app uses the browser's
+speech recognition and never handles the sound. Spoken, typed and pasted text is cut to 2,000 characters and 25 to 40
+items, each name to the length the rules allow, and is shown as text only.

@@ -177,6 +177,31 @@ object AddToPantryRules {
         )
     }
 
+    /** What a line such as "2 lb chicken" adds to the pantry (DESIGN 5.2): the usual or typical place and date. */
+    fun typed(text: String, data: PantryData, today: LocalDate): PantryEntry {
+        val request = QuickAddParser.parse(text)
+        val name = request.name.take(GroceryRules.MAX_NAME_LENGTH).trim()
+        val product = data.products.firstOrNull { it.nameKey == NameKey.of(name) }
+        val item = GroceryItem(
+            id = "",
+            name = name,
+            nameKey = NameKey.of(name),
+            quantity = request.quantity,
+            unit = request.unit,
+            note = null,
+            category = product?.category ?: AisleGuess.of(name, data.products),
+            checked = true,
+            checkedBy = null,
+            source = ItemSource.Manual,
+            productId = product?.id,
+            recipeId = null,
+            createdBy = null,
+            createdAt = null,
+        )
+        val d = defaults(item, data, today)
+        return PantryEntry(item, d.quantity ?: 1.0, d.unit, d.expiry, d.location, estimated = d.estimated)
+    }
+
     /**
      * Unpacking in one tap (DESIGN 5.3): what the sheet would add as it opens, and what it would skip
      * ([skippedKeys], the names skipped before on this phone). Null when something needs a look first.
@@ -247,9 +272,41 @@ class GroceryService @Inject constructor(
                 !it.checked && it.nameKey == key
             }?.let { return QuickAddResult.AlreadyOnList(it, request) }
         }
+        val item = typedItem(writer.newId(), request, pantryData, actor.uid)
+        writer.apply(
+            householdId,
+            actor,
+            listOf(
+                GroceryChange.CreateItem(listId, item),
+                GroceryChange.LogEvent(writer.newId(), GroceryEventType.Added, item.name, listName),
+            ),
+        )
+        return QuickAddResult.Added
+    }
+
+    /** Several items in one write (DESIGN 5.3), each as if typed in the quick-add field, on this list. */
+    suspend fun addMany(
+        householdId: String,
+        actor: Actor,
+        list: GroceryList,
+        texts: List<String>,
+        pantryData: PantryData,
+    ): Undo? {
+        val items = texts.map(QuickAddParser::parse).filter { it.name.isNotEmpty() }.map { request ->
+            val name = request.name.take(GroceryRules.MAX_NAME_LENGTH).trim()
+            typedItem(writer.newId(), request.copy(name = name), pantryData, actor.uid)
+        }
+        if (items.isEmpty()) return null
+        val events = items.map { GroceryChange.LogEvent(writer.newId(), GroceryEventType.Added, it.name, list.name) }
+        writer.apply(householdId, actor, items.map { GroceryChange.CreateItem(list.id, it) } + events)
+        return Undo(items.map { GroceryChange.DeleteItem(list.id, it.id) })
+    }
+
+    private fun typedItem(id: String, request: QuickAdd, pantryData: PantryData, uid: String): GroceryItem {
+        val key = NameKey.of(request.name)
         val product = pantryData.products.firstOrNull { it.nameKey == key }
-        val item = GroceryItem(
-            id = writer.newId(),
+        return GroceryItem(
+            id = id,
             name = NameCase.title(product?.name ?: request.name),
             nameKey = key,
             quantity = request.quantity,
@@ -262,18 +319,9 @@ class GroceryService @Inject constructor(
             source = ItemSource.Manual,
             productId = product?.id,
             recipeId = null,
-            createdBy = actor.uid,
+            createdBy = uid,
             createdAt = null,
         )
-        writer.apply(
-            householdId,
-            actor,
-            listOf(
-                GroceryChange.CreateItem(listId, item),
-                GroceryChange.LogEvent(writer.newId(), GroceryEventType.Added, item.name, listName),
-            ),
-        )
-        return QuickAddResult.Added
     }
 
     /** "Increase quantity" from the Already on the list prompt, offered only when [QuickAdd.canIncrease]. */
@@ -439,6 +487,33 @@ class GroceryService @Inject constructor(
         skipped: List<GroceryItem>,
         pantryData: PantryData,
     ): Undo? {
+        val changes = pantryChanges(entries, pantryData) { GroceryChange.DeleteItem(listId, it.id) } +
+            skipped.map { GroceryChange.DeleteItem(listId, it.id) }
+        if (changes.isEmpty()) return null
+        writer.apply(householdId, actor, changes)
+        val removed = entries.map { it.item } + skipped
+        return Undo(pantry.undoAdditions(changes) + removed.map { GroceryChange.RestoreItem(listId, it) })
+    }
+
+    /** Several items straight into the pantry (DESIGN 5.2); [entries] come from [AddToPantryRules.typed]. */
+    suspend fun addManyToPantry(
+        householdId: String,
+        actor: Actor,
+        entries: List<PantryEntry>,
+        pantryData: PantryData,
+    ): Undo? {
+        val changes = pantryChanges(entries, pantryData) { null }
+        if (changes.isEmpty()) return null
+        writer.apply(householdId, actor, changes)
+        return Undo(pantry.undoAdditions(changes))
+    }
+
+    /** Adds each entry on top of the ones before it, with what [also] says for its item. */
+    private fun pantryChanges(
+        entries: List<PantryEntry>,
+        pantryData: PantryData,
+        also: (GroceryItem) -> HouseholdChange?,
+    ): List<HouseholdChange> {
         var data = pantryData
         val changes = mutableListOf<HouseholdChange>()
         for (entry in entries) {
@@ -461,14 +536,10 @@ class GroceryService @Inject constructor(
             )
             val learned = learnAlias(entry.item.aliasOf, plan)
             changes += learned.changes
-            changes += GroceryChange.DeleteItem(listId, entry.item.id)
+            also(entry.item)?.let { changes += it }
             data = learned.after
         }
-        changes += skipped.map { GroceryChange.DeleteItem(listId, it.id) }
-        if (changes.isEmpty()) return null
-        writer.apply(householdId, actor, changes)
-        val removed = entries.map { it.item } + skipped
-        return Undo(pantry.undoAdditions(changes) + removed.map { GroceryChange.RestoreItem(listId, it) })
+        return changes
     }
 
     /** Builds an atomic grocery-item creation + Undo for finishing or discarding a pantry batch. */

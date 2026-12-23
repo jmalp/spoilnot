@@ -79,6 +79,9 @@ put(
   ...'crisp cookie cracker chocolate candy nut popcorn pretzel'.split(' '),
 );
 
+/** Every food above, singular. */
+export const foodPhrases = (): string[] => [...PHRASES.keys()];
+
 const LONGEST_FIRST = [...PHRASES.keys()].sort(
   (a, b) => b.split(' ').length * 100 + b.length - (a.split(' ').length * 100 + a.length),
 );

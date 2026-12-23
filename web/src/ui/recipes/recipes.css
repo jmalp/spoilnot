@@ -296,9 +296,6 @@
   padding: 4px 8px 0;
 }
 /* Rows on a sheet take the field color. */
-.sn-group--field > .sn-segment {
-  background: var(--sn-surface-field);
-}
 .sn-checklist__row {
   display: flex;
   align-items: center;
@@ -318,7 +315,8 @@
 /* Square on a recipe's lines, as the app's; round is the grocery list's. */
 .sn-checklist__line .m3-checkbox::before,
 .sn-cook-row .m3-checkbox::before,
-.sn-candidate .m3-checkbox::before {
+.sn-candidate .m3-checkbox::before,
+.sn-many-line .m3-checkbox::before {
   border-radius: 4px;
 }
 .sn-checklist__words {

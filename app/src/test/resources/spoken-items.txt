@@ -1,0 +1,373 @@
+# How people say a grocery list, and what the app should hear (DESIGN 5.3). Both apps run every line:
+#   said => item | item        "?item" is one the person wasn't sure about: shown, but not ticked.
+# When something is misheard on a phone, add it here first.
+
+## The owner's example, with and without the commas a phone may leave out
+so i would like to add to the list eggs, 2 breads, and, well I am not sure, maybe oil => eggs | 2 breads | ?oil
+so i would like to add to the list eggs 2 breads and well i am not sure maybe oil => eggs | 2 breads | ?oil
+So I'd like to add to the list eggs, two breads and, well, I'm not sure, maybe oil. => eggs | 2 breads | ?oil
+
+## Plain lists
+milk => milk
+milk, eggs, bread => milk | eggs | bread
+milk eggs bread => milk | eggs | bread
+milk and eggs => milk | eggs
+milk and eggs and bread => milk | eggs | bread
+milk, eggs, and bread => milk | eggs | bread
+milk eggs and bread => milk | eggs | bread
+Milk. Eggs. Bread. => milk | eggs | bread
+milk; eggs; bread => milk | eggs | bread
+milk plus eggs plus bread => milk | eggs | bread
+milk then eggs then bread => milk | eggs | bread
+milk, also eggs, also bread => milk | eggs | bread
+bananas apples oranges and grapes => bananas | apples | oranges | grapes
+rice beans tortillas cheese salsa => rice | beans | tortillas | cheese | salsa
+
+## Asking for it
+add milk => milk
+add milk and eggs to the list => milk | eggs
+add milk to my shopping list => milk
+can you add milk and eggs please => milk | eggs
+could you please add some bread to the grocery list => bread
+please put eggs on the list => eggs
+hey can you put milk and bread on the shopping list => milk | bread
+i need milk => milk
+i need to buy milk and eggs => milk | eggs
+we need milk eggs and butter => milk | eggs | butter
+we need to get some chicken => chicken
+i want apples and bananas => apples | bananas
+i want to buy apples => apples
+i'd like some cheese => cheese
+let's get pizza and soda => pizza | soda
+let's add yogurt => yogurt
+get me some coffee => coffee
+grab some ice cream => ice cream
+pick up bread and milk => bread | milk
+don't forget the eggs => eggs
+don't forget to get eggs and milk => eggs | milk
+remember to buy sugar => sugar
+make sure to get garlic => garlic
+i have to buy onions => onions
+i gotta get onions => onions
+i'm gonna need onions and garlic => onions | garlic
+we should get some fruit => fruit
+the list is milk eggs and cheese => milk | eggs | cheese
+for the list milk and eggs => milk | eggs
+okay so the things i need are rice and beans => rice | beans
+
+## Running out
+we're out of milk => milk
+we are out of milk and eggs => milk | eggs
+we're running low on coffee => coffee
+we're almost out of rice => rice
+we ran out of sugar => sugar
+there's no milk => milk
+there is no more milk => milk
+we don't have any butter => butter
+we have no eggs left => eggs
+
+## Um, uh and other noise
+um milk uh eggs and um bread => milk | eggs | bread
+umm, milk, uhh, eggs => milk | eggs
+okay so milk and like eggs => milk | eggs
+well milk and you know eggs => milk | eggs
+hmm let me see milk eggs => milk | eggs
+let me think, milk, what else, eggs => milk | eggs
+milk, um, what else do we need, oh, eggs => milk | eggs
+milk and oh yeah eggs => milk | eggs
+milk oh and eggs => milk | eggs
+milk, eggs, that's it => milk | eggs
+milk, eggs, and that's all => milk | eggs
+milk and eggs i think that's it => milk | eggs
+milk and eggs that's everything thank you => milk | eggs
+milk and eggs please => milk | eggs
+milk, eggs, bread, thanks => milk | eggs | bread
+alright, we need, uh, milk => milk
+so basically just milk => milk
+i think we need milk => milk
+honestly just eggs => eggs
+milk eggs and stuff like that => milk | eggs
+milk eggs and things => milk | eggs
+hold on, milk, one second, eggs => milk | eggs
+one more thing, butter => butter
+oh and one more thing butter => butter
+milk milk and eggs => milk | eggs
+the the milk and eggs => milk | eggs
+milk, eggs, milk => milk | eggs
+
+## Not sure
+maybe milk => ?milk
+eggs and maybe milk => eggs | ?milk
+eggs maybe milk => eggs | ?milk
+eggs, perhaps some butter => eggs | ?butter
+eggs, possibly butter => eggs | ?butter
+eggs and i guess butter => eggs | ?butter
+eggs and butter maybe => eggs | ?butter
+eggs, butter, maybe => eggs | ?butter
+eggs and butter i'm not sure about that => eggs | ?butter
+eggs, butter, not sure about that one => eggs | ?butter
+eggs and i don't know maybe some chips => eggs | ?chips
+eggs and butter if we need it => eggs | ?butter
+we might need butter => ?butter
+eggs and we might need butter => eggs | ?butter
+maybe oil and definitely milk => ?oil | milk
+i'm not sure if we need butter but we need milk => ?butter | milk
+apples or oranges => apples | ?oranges
+milk, eggs, i don't know => milk | eggs
+
+## Changing your mind
+two breads no make that three => 3 breads
+two breads, no, make that three => 3 breads
+2 breads, actually 3 => 3 breads
+two no three breads => 3 breads
+two sorry three breads => 3 breads
+two breads i mean three => 3 breads
+eggs i mean milk => milk
+eggs, no wait, milk => milk
+two apples i mean oranges => 2 oranges
+milk, eggs, scratch that, bread => milk | bread
+milk eggs never mind => milk
+milk and eggs, forget the eggs => milk
+milk, eggs, bread, actually no eggs => milk | bread
+milk, eggs, actually we don't need milk => eggs
+milk, eggs, take off the milk => eggs
+milk, eggs, wait we already have eggs => milk
+milk, bread, oh wait, and eggs => milk | bread | eggs
+
+## Not needed
+milk but not eggs => milk
+we don't need milk but we need eggs => eggs
+we have rice but we need beans => beans
+we already have milk so just eggs => eggs
+no eggs just milk => milk
+
+## Numbers
+one onion => 1 onion
+an onion and a lemon => onion | lemon
+a lemon two onions three carrots => lemon | 2 onions | 3 carrots
+2 breads 3 apples => 2 breads | 3 apples
+a dozen eggs => 12 eggs
+two dozen eggs => 24 eggs
+half a dozen eggs => 6 eggs
+half dozen bagels => 6 bagels
+a couple of apples => 2 apples
+a couple apples => 2 apples
+a few apples => apples
+some apples => apples
+lots of apples => apples
+twenty four eggs => 24 eggs
+eggs a dozen => 12 eggs
+apples, three of them => 3 apples
+apples like three of them => 3 apples
+like 3 apples => 3 apples
+about five potatoes => 5 potatoes
+two or three apples => 3 apples
+another milk => milk
+more milk => milk
+half a watermelon => watermelon
+
+## Weights and volumes
+two pounds of chicken => 2 lb chicken
+2 pounds of ground beef and an onion => 2 lb ground beef | onion
+a pound of cheese => 1 lb cheese
+half a pound of ham => 0.5 lb ham
+a pound and a half of beef => 1.5 lb beef
+two and a half pounds of chicken => 2.5 lb chicken
+500 grams of rice => 500 g rice
+five hundred grams of rice => 500 g rice
+2 kilos of potatoes => 2 kg potatoes
+a liter of milk => 1 l milk
+two liters of soda => 2 l soda
+eight ounces of cream cheese => 8 oz cream cheese
+milk eggs two pounds of chicken bread => milk | eggs | 2 lb chicken | bread
+1.5 pounds of shrimp => 1.5 lb shrimp
+
+## What it comes in
+a gallon of milk => milk
+half a gallon of milk => milk
+two gallons of milk => 2 milk
+a loaf of bread => bread
+two loaves of bread => 2 bread
+a bag of chips => chips
+two bags of chips and a jar of salsa => 2 chips | salsa
+three cans of black beans => 3 black beans
+a carton of eggs => eggs
+a box of cereal and a bottle of olive oil => cereal | olive oil
+a bunch of bananas => bananas
+a head of lettuce => lettuce
+two packs of bacon => 2 bacon
+a six pack of beer => beer
+bread rolls => bread rolls
+two rolls of paper towels => 2 paper towels
+
+## Foods of more than one word
+peanut butter and jelly => peanut butter | jelly
+mac and cheese => mac and cheese
+macaroni and cheese and milk => macaroni and cheese | milk
+half and half => half and half
+eggs half and half and butter => eggs | half and half | butter
+salt and vinegar chips => salt and vinegar chips
+sweet and sour sauce => sweet and sour sauce
+cream cheese bagels orange juice => cream cheese | bagels | orange juice
+greek yogurt brown eggs whole milk => greek yogurt | brown eggs | whole milk
+chicken breast ground beef and bacon => chicken breast | ground beef | bacon
+chicken thighs rice broccoli => chicken thighs | rice | broccoli
+chicken noodle soup => chicken noodle soup
+chicken broth tomato sauce rice => chicken broth | tomato sauce | rice
+apple juice and apples => apple juice | apples
+almond milk oat milk eggs => almond milk | oat milk | eggs
+milk juice bread => milk | juice | bread
+sour cream green beans sweet potatoes => sour cream | green beans | sweet potatoes
+ice cream chocolate and cookies => ice cream | chocolate | cookies
+potato chips tortilla chips salsa => potato chips | tortilla chips | salsa
+eggs noodles => eggs | noodles
+egg noodles => egg noodles
+banana bread bananas => banana bread | bananas
+two percent milk => 2% milk
+2 percent milk and eggs => 2% milk | eggs
+frozen pizza frozen peas => frozen pizza | frozen peas
+extra virgin olive oil => extra virgin olive oil
+paper towels toilet paper dish soap => paper towels | toilet paper | dish soap
+dog food and cat food => dog food | cat food
+no sugar added yogurt => no sugar added yogurt
+sugar free gum => sugar free gum
+cream of mushroom soup => cream of mushroom soup
+
+## What it's for
+chicken for dinner => chicken
+milk for the kids and bread => milk | bread
+ground beef for tacos and cheese => ground beef | cheese
+eggs for tomorrow => eggs
+
+## Long and messy, as people really talk
+okay so um we need milk and eggs and uh two pounds of chicken and oh maybe some ice cream => milk | eggs | 2 lb chicken | ?ice cream
+hey so i'm at work and we're out of coffee => coffee
+can you add um like three avocados some cilantro a lime and tortilla chips please => 3 avocados | cilantro | lime | tortilla chips
+alright let me see we need bread, no wait, bagels, and cream cheese, and i think that's it => bagels | cream cheese
+so for the list i need a dozen eggs, a gallon of milk, two loaves of bread, and i'm not sure, maybe butter => 12 eggs | milk | 2 bread | ?butter
+um i want to buy apples like five of them and bananas and that's all thank you => 5 apples | bananas
+we need toilet paper and paper towels and, what else, oh yeah, dish soap => toilet paper | paper towels | dish soap
+milk, eggs, actually make that two milks, and bread => 2 milks | eggs | bread
+
+## Nothing to add
+um => 
+okay => 
+that's it thank you => 
+never mind => 
+i don't know => 
+
+## More ways of saying it
+hey google add milk to my list => milk
+let me get two avocados and a bag of tortilla chips => 2 avocados | tortilla chips
+i was thinking maybe some strawberries => ?strawberries
+we could use some paper towels => paper towels
+the kids want cereal and apple juice => cereal | apple juice
+oh shoot we're out of toilet paper => toilet paper
+eggs, milk, no not milk, almond milk => eggs | almond milk
+uh get like a pound of ground turkey => 1 lb ground turkey
+three bell peppers red ones => 3 bell peppers
+i also need shampoo => shampoo
+we also need dog food => dog food
+and also some garlic => garlic
+two boxes of pasta and pasta sauce => 2 pasta | pasta sauce
+some kind of cheese => cheese
+a bottle of red wine => red wine
+milk bread and if they have it some basil => milk | bread | ?basil
+tomatoes, onions, and, um, what's it called, cilantro => tomatoes | onions | cilantro
+chicken, actually no, beef => beef
+chicken, wait, no, beef => beef
+one gallon of milk and one loaf of bread => milk | bread
+bananas but only three => 3 bananas
+a small onion => small onion
+two large onions => 2 large onions
+fresh basil and dried oregano => fresh basil | dried oregano
+i'd love some ice cream => ice cream
+buy me a chocolate bar => chocolate bar
+i need stuff for tacos so ground beef tortillas and cheese => ground beef | tortillas | cheese
+yeah so um milk => milk
+can we get some orange juice => orange juice
+should we get butter => ?butter
+do we need butter => ?butter
+do we have eggs => ?eggs
+eggs for sure and maybe bacon => eggs | ?bacon
+probably some rice => ?rice
+rice i think => ?rice
+potatoes, carrots, celery for the soup => potatoes | carrots | celery
+bread the whole wheat kind => bread
+don't get milk => 
+don't buy any bread but get bagels => bagels
+instead of milk get oat milk => oat milk
+eggs instead of milk => eggs
+milk and eggs and uh that should be it => milk | eggs
+milk and eggs that's about it for now => milk | eggs
+milk and eggs and i think that's all we need => milk | eggs
+i need 2% milk => 2% milk
+2 lbs of chicken breasts => 2 lb chicken breasts
+one and a half pounds of salmon => 1.5 lb salmon
+1/2 lb of turkey => 0.5 lb turkey
+a hundred grams of almonds => 100 g almonds
+twelve eggs and twenty five napkins => 12 eggs | 25 napkins
+milk milk milk => milk
+black pepper and salt => black pepper | salt
+salt and pepper => salt | pepper
+rice and beans => rice | beans
+ketchup mustard mayo => ketchup | mustard | mayo
+lettuce tomato onion pickles => lettuce | tomato | onion | pickles
+Eggs and Milk => eggs | milk
+we're good on milk but we need eggs => eggs
+no wait => 
+
+## A third batch, from other people's sentences
+ok we need to restock eggs milk butter and cheese => eggs | milk | butter | cheese
+my wife said to get bread and milk => bread | milk
+she wants yogurt => yogurt
+for breakfast i need bacon and eggs => bacon | eggs
+get stuff to make tacos => 
+apples bananas and some of those little oranges => apples | bananas | little oranges
+can you remind me to buy batteries => batteries
+i was going to get chicken but let's do fish => fish
+um so three no four lemons => 4 lemons
+two cucumbers and one eggplant => 2 cucumbers | 1 eggplant
+a pack of gum and a coke => gum | coke
+twelve pack of coke => coke
+sparkling water and lemon juice => sparkling water | lemon juice
+tomato paste chicken stock and olive oil => tomato paste | chicken stock | olive oil
+ground turkey taco shells sour cream => ground turkey | taco shells | sour cream
+cheddar cheese swiss cheese and ham => cheddar cheese | swiss cheese | ham
+baby carrots baby spinach => baby carrots | baby spinach
+red onions yellow onions => red onions | yellow onions
+vanilla ice cream and chocolate syrup => vanilla ice cream | chocolate syrup
+milk maybe two => 2 milk
+i don't think we have eggs => eggs
+i don't think we need eggs => 
+we're all out of butter and almost out of milk => butter | milk
+there's only a little milk left => milk
+add eggs and take milk off the list => eggs
+remove milk from the list => 
+eggs please and thank you => eggs
+i need like uh what is it uh tortillas => tortillas
+Can you add bread, milk, and eggs to my grocery list, please? => bread | milk | eggs
+I need: apples, 2 lb of ground beef & a dozen eggs! => apples | 2 lb ground beef | 12 eggs
+
+## A fourth batch
+eggs maybe some butter => eggs | ?butter
+hi um could you add uh two things milk and cereal => milk | cereal
+milk eggs oh and don't forget the bananas => milk | eggs | bananas
+milk and bread oh wait we have bread => milk
+i would like to add milk two eggs and well maybe not the bread => milk | 2 eggs
+two milks a dozen eggs bread and chicken => 2 milks | 12 eggs | bread | chicken
+three apples no wait four => 4 apples
+three apples four => 3 apples
+yogurt the greek one => yogurt
+onions garlic ginger and i'm thinking maybe a pineapple => onions | garlic | ginger | ?pineapple
+we need more eggs and more milk => eggs | milk
+just get some snacks => snacks
+hot dogs hot dog buns ketchup => hot dogs | hot dog buns | ketchup
+a six pack of coke and two bags of ice => coke | 2 ice
+milk eggs and i want to say butter => milk | eggs | butter
+uh what was it oh right parsley => parsley
+get two of the big bags of rice => 2 rice
+cookies crackers popcorn and pretzels => cookies | crackers | popcorn | pretzels
+carrots like a pound => 1 lb carrots
+steak for two and potatoes => steak | potatoes
+bread eggs cheese not the cheddar just regular cheese => bread | eggs | cheese

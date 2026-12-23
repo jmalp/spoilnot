@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -132,6 +133,7 @@ fun AddItemSheet(
     onDismiss: () -> Unit,
     prefill: Product? = null,
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
+    onAddMany: (() -> Unit)? = null,
     initial: InitialItem? = null,
     groceryLists: List<GroceryList> = emptyList(),
     customLocations: List<String> = emptyList(),
@@ -147,6 +149,7 @@ fun AddItemSheet(
             groceryLists = groceryLists,
             customLocations = customLocations,
             onSaveAndAddAnother = onSaveAndAddAnother,
+            onAddMany = onAddMany,
             onSave = onSave,
         )
     }
@@ -274,6 +277,7 @@ fun AddItemForm(
     today: LocalDate,
     prefill: Product? = null,
     onSaveAndAddAnother: ((StockDraft) -> Unit)? = null,
+    onAddMany: (() -> Unit)? = null,
     initial: InitialItem? = null,
     groceryLists: List<GroceryList> = emptyList(),
     customLocations: List<String> = emptyList(),
@@ -354,6 +358,12 @@ fun AddItemForm(
             }
         },
     ) {
+        if (prefill == null && onAddMany != null) {
+            TextButton(onClick = onAddMany, modifier = Modifier.heightIn(min = 48.dp).testTag("button_add_many")) {
+                Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                Text(stringResource(R.string.add_many_title), style = SpoilNotText.ButtonMedium)
+            }
+        }
         ItemFields(
             form = form,
             products = products,

@@ -546,3 +546,8 @@
     animation: none;
   }
 }
+
+/* A group of rows on a sheet. */
+.sn-group--field > .sn-segment {
+  background: var(--sn-surface-field);
+}

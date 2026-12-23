@@ -122,7 +122,8 @@ fun Modifier.hardwareShortcuts(
 /**
  * The round field of a page (DESIGN 20.6), under the search field and the quick-add field: 56 dp, fully round, on the
  * `row` color without an outline, a 2 dp `primary` border while it has the keyboard, an optional [leadingIcon], and
- * [trailing] at the end; with [voice], a microphone too while the field is empty. [placeholder] names it for screen
+ * [trailing] at the end; with [voice], a microphone too while the field is empty, which gives [onSpoken] what was said.
+ * [keepLines] keeps the lines of pasted text. [placeholder] names it for screen
  * readers too, as Material's placeholder does.
  */
 @Composable
@@ -136,6 +137,8 @@ fun PillField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     voice: Boolean = false,
+    onSpoken: (String) -> Unit = onValueChange,
+    keepLines: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     val (state, syncInput) = rememberSyncedTextFieldState(value, onValueChange)
@@ -147,7 +150,7 @@ fun PillField(
         state = state,
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         inputTransformation = syncInput,
-        lineLimits = TextFieldLineLimits.SingleLine,
+        lineLimits = if (keepLines) TextFieldLineLimits.MultiLine(1, 4) else TextFieldLineLimits.SingleLine,
         textStyle = style.merge(TextStyle(color = colors.onSurface)),
         cursorBrush = SolidColor(colors.primary),
         keyboardOptions = keyboardOptions,
@@ -185,7 +188,7 @@ fun PillField(
                     }
                     inner()
                 }
-                if (voice && state.text.isEmpty()) VoiceButton(onValueChange)
+                if (voice && state.text.isEmpty()) VoiceButton(onSpoken)
                 trailing()
             }
         },

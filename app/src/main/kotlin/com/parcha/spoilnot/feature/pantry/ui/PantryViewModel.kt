@@ -13,6 +13,7 @@ import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
+import com.parcha.spoilnot.feature.grocery.domain.AddToPantryRules
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
 import com.parcha.spoilnot.feature.grocery.domain.GroceryService
@@ -323,6 +324,25 @@ class PantryViewModel @Inject constructor(
         onDone()
         val text = if (result.merged) R.string.added_merged_message else R.string.added_message
         _messages.send(UiMessage(text, draft.name.trim()))
+    }
+
+    /** The "Add several items" sheet (DESIGN 5.2): each with its usual or typical place and date, with one Undo. */
+    fun addMany(texts: List<String>, onDone: () -> Unit) = act { hid, actor ->
+        val data = currentData()
+        val entries = texts.map { AddToPantryRules.typed(it, data, state.value.today) }
+        val undo = groceryService.addManyToPantry(hid, actor, entries, data)
+        onDone()
+        if (undo != null) {
+            val text = if (entries.any {
+                    it.estimated
+                }
+            ) {
+                R.plurals.grocery_added_estimates
+            } else {
+                R.plurals.grocery_added_count
+            }
+            _messages.send(UiMessage.plural(text, entries.size, undo))
+        }
     }
 
     fun adjust(batch: StockBatch, delta: Double) = act { hid, actor ->

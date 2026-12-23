@@ -803,7 +803,14 @@ export const STRINGS = {
   "store_location_turn_on": "Turn on",
   "grocery_auto_routed": "Added %1$s · Auto-routed to %2$s",
   "grocery_remembered_chip": "Remembered",
-  "grocery_shared_added": "Added %1$d shared items to %2$s",
+  "add_many_title": "Add several items",
+  "add_many_help": "Say, type or paste them, then check the list.",
+  "add_many_field": "Milk, eggs, 2 lb chicken",
+  "add_many_more": "Add more",
+  "add_many_read": "Put on the list below",
+  "add_many_not_sure": "Not sure",
+  "add_many_nothing": "No items in that. Try again, or type them.",
+  "add_many_change_title": "Change item",
   "plan_rescue_week": "Auto-fill",
   "plan_rescue_none": "No open dinners or matching pantry recipes to fill.",
   "cook_save_leftovers_sub": "Adds to Fridge · expires in 3 days",
@@ -1146,6 +1153,10 @@ export const PLURALS = {
   "store_tab_left": {
     "one": "Shop, in store, %1$d left",
     "other": "Shop, in store, %1$d left"
+  },
+  "grocery_added_many": {
+    "one": "Added %1$d item to %2$s",
+    "other": "Added %1$d items to %2$s"
   },
   "plan_rescue_filled": {
     "one": "Auto-filled %1$d open night from expiring stock",

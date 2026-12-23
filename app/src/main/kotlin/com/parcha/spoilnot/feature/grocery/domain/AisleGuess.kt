@@ -77,6 +77,9 @@ object AisleGuess {
         "juice" to Category.Drinks,
     )
 
+    /** Every food above, singular. */
+    internal val phrases: Set<String> get() = PHRASES.keys
+
     private val LONGEST_FIRST = PHRASES.keys.sortedByDescending { it.split(' ').size * 100 + it.length }
     private val PHRASES_FIRST = LONGEST_FIRST.filter { ' ' in it }
     private val WORDS_LONGEST_FIRST = LONGEST_FIRST.filter { ' ' !in it }
