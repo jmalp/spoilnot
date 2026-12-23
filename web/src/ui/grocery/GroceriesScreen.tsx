@@ -540,6 +540,7 @@ export function GroceriesScreen({
         <IconButton
           icon="round/location_on"
           label={str('grocery_set_store')}
+          className="sn-set-store"
           data-testid="grocery_set_store"
           onClick={() => setEditingStore(true)}
         />
@@ -575,7 +576,7 @@ export function GroceriesScreen({
     <TabScaffold
       title={wide ? listMenu : str('tab_shop')}
       eyebrow={toBuy}
-      actions={wide ? setStore : undefined}
+      actions={setStore}
       onOpenSettings={onOpenSettings}
       joinRequests={joinRequests}
       innerScroll
@@ -679,7 +680,6 @@ export function GroceriesScreen({
               {toBuy}
             </span>
           )}
-          {setStore}
         </div>
       )}
       <div className="sn-grocery-toolbar">

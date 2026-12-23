@@ -282,6 +282,11 @@
 .sn-grocery-list-line .sn-list-switcher {
   margin-block: 0;
 }
+/* Set store at large text: the pin alone, on the tonal button's color. */
+.sn-set-store .m3-icon-button__layer {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
 .sn-instore-bar {
   display: flex;
   align-items: center;
