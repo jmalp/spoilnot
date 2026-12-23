@@ -397,3 +397,10 @@
     opacity: 0.6;
   }
 }
+
+/* "Did you cook this?" */
+.sn-home-cooked__actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}

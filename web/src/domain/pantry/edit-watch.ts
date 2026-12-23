@@ -24,6 +24,7 @@ export function itemEditOf({ batch, product }: ItemEditBase): ItemEdit {
     minQuantity: autoAdd ? (product?.minQuantity ?? null) : null,
     buyQuantity: autoAdd ? (product?.buyQuantity ?? null) : null,
     preferredListId: product?.preferredListId ?? null,
+    alwaysHave: product?.alwaysHave === true,
   };
 }
 
@@ -78,5 +79,6 @@ export function rebaseEdit(draft: ItemEdit, base: ItemEdit, live: ItemEdit): Ite
       (draft.preferredListId ?? null) === (base.preferredListId ?? null)
         ? (live.preferredListId ?? null)
         : (draft.preferredListId ?? null),
+    alwaysHave: (draft.alwaysHave ?? false) === (base.alwaysHave ?? false) ? live.alwaysHave : draft.alwaysHave,
   };
 }

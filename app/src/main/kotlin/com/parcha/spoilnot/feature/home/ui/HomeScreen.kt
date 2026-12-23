@@ -157,6 +157,9 @@ fun HomeScreen(
                         tonightRecipe = state.tonightRecipe,
                         onMoveToFridge = viewModel::moveToFridge,
                         onUsedUp = viewModel::usedUp,
+                        cookedQuestion = state.cooked?.meal?.title,
+                        onCooked = { state.cooked?.let(viewModel::cooked) },
+                        onNotCooked = { state.cooked?.let(viewModel::notCooked) },
                     )
                 }
             }
@@ -221,8 +224,12 @@ internal fun HomeCards(
     thawHints: List<ThawHint> = emptyList(),
     onMoveToFridge: (StockBatch) -> Unit = {},
     onUsedUp: (StockBatch) -> Unit = {},
+    cookedQuestion: String? = null,
+    onCooked: () -> Unit = {},
+    onNotCooked: () -> Unit = {},
 ) {
     if (summary.pantryEmpty && summary.groceryCount == 0 && recipesEmpty) StartHereCard(navigation)
+    if (cookedQuestion != null) CookedQuestionCard(cookedQuestion, onCooked, onNotCooked)
     val attention = @Composable { NeedsAttentionCard(summary, today, navigation, remindersOff, onUsedUp) }
     val tonight = @Composable {
         if (todayMeals != null) {

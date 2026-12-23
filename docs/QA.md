@@ -923,3 +923,8 @@ before the first deploy to https://spoilnot-prod.web.app.
     - Say only "milk": it fills the field. Type "milk, rice": the sheet opens, and Milk says *Already on the list* if it is.
     - **Pantry:** *Add item* > *Add several items*: each line shows its place and date before it is added.
     - Paste a list copied from a message, one item on each line.
+106. Helpful prompts (after v1, 2026-12-23, DESIGN 5.2, 5.3 and 5.9), on both apps:
+    - Plan tonight's dinner from a saved recipe. After 8 p.m. Home asks if you cooked it: *Yes*, check the pantry, Undo,
+      then *No*: it doesn't ask again on that phone. Leave another one unanswered: it is there until noon the next day.
+    - Quick-add something that is in the pantry: "You already have some at home", with Undo.
+    - Edit Salt and turn on *Always have this*: a recipe's *Add to grocery list* has it unticked with *Always have*.

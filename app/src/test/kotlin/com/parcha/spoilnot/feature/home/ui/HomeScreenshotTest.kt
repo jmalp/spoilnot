@@ -245,6 +245,31 @@ class HomeScreenshotTest(private val dark: Boolean, private val fontScale: Float
         compose.onRoot().captureRoboImage("home_new_household_$suffix.png")
     }
 
+    /** "Did you cook this?" (DESIGN 5.9), with a name long enough to wrap. */
+    @Test
+    fun cookedQuestion() {
+        val answers = mutableListOf<String>()
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                SpoilNotTheme(darkTheme = dark, colorTheme = ColorTheme.SpoilNot) {
+                    Surface(color = SpoilNotSurfaces.current.page) {
+                        Column(Modifier.padding(16.dp)) {
+                            CookedQuestionCard("Lemon and Herb Roast Chicken", {
+                                answers += "yes"
+                            }, { answers += "no" })
+                        }
+                    }
+                }
+            }
+        }
+        val suffix = "${if (dark) "dark" else "light"}_font${fontScale.toInt()}"
+        compose.onRoot().captureRoboImage("home_cooked_question_$suffix.png")
+        compose.onNodeWithTag("home_cooked_yes").performClick()
+        compose.onNodeWithTag("home_cooked_no").performClick()
+        assertEquals(listOf("yes", "no"), answers)
+    }
+
     /** Nothing needs doing: the empty cards are one compact row each (after v1). */
     @Test
     fun calmCards() {

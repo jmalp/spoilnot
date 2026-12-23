@@ -66,6 +66,7 @@ export type ItemEdit = {
   minQuantity: number | null;
   buyQuantity: number | null;
   preferredListId?: string | null;
+  alwaysHave?: boolean;
 };
 
 /** Changes to a product from its detail screen. */
@@ -514,8 +515,8 @@ export class PantryService {
       if (batch.productId) thrownPerProduct.set(batch.productId, (thrownPerProduct.get(batch.productId) ?? 0) + 1);
     }
     for (const [productId, delta] of thrownPerProduct) {
-      const bump: PantryChange = { type: 'pantry.countThrown', productId, delta };
-      const unbump: PantryChange = { type: 'pantry.countThrown', productId, delta: -delta };
+      const bump: PantryChange = { type: 'pantry.countThrown', productId, delta, on: today };
+      const unbump: PantryChange = { type: 'pantry.countThrown', productId, delta: -delta, on: today };
       changes.push(bump);
       undo.push(unbump);
     }
@@ -698,6 +699,9 @@ export class PantryService {
       if (categoryChanged) p = { ...p, category: edit.category };
       if (edit.preferredListId !== undefined && (edit.preferredListId ?? null) !== (was.preferredListId ?? null)) {
         p = { ...p, preferredListId: edit.preferredListId };
+      }
+      if (edit.alwaysHave !== undefined && edit.alwaysHave !== (was.alwaysHave ?? false)) {
+        p = { ...p, alwaysHave: edit.alwaysHave };
       }
       if (keepChanged) {
         // An older staple (Keep at least without automatic add, from before the beta) keeps its Keep at least while

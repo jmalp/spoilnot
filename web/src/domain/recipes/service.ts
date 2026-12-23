@@ -50,7 +50,7 @@ const TAP_WATER = new Set(
 );
 
 export const selectedByDefault = (c: GroceryCandidate) =>
-  c.inPantry === null && !c.onList && !TAP_WATER.has(c.shoppingKey);
+  c.inPantry === null && !c.onList && !c.product?.alwaysHave && !TAP_WATER.has(c.shoppingKey);
 
 const MAX_NOTE_LENGTH = 200;
 

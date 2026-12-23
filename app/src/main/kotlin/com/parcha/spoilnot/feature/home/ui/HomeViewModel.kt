@@ -36,26 +36,35 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.PantryService
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.ui.todayFlow
+import com.parcha.spoilnot.feature.plan.domain.CookedPrompt
+import com.parcha.spoilnot.feature.plan.domain.MealPlanGrocery
 import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
+import com.parcha.spoilnot.feature.plan.domain.MealPlanService
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.plan.domain.PlannedMeal
 import com.parcha.spoilnot.feature.plan.domain.ThawHint
 import com.parcha.spoilnot.feature.plan.domain.ThawHints
+import com.parcha.spoilnot.feature.recipes.domain.Cooking
+import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeBox
 import com.parcha.spoilnot.feature.recipes.domain.RecipeStore
+import com.parcha.spoilnot.feature.recipes.domain.RecipeWords
 import com.parcha.spoilnot.feature.recipes.domain.UseItUp
 import com.parcha.spoilnot.feature.recipes.domain.UseItUpSuggestion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +74,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -88,6 +98,8 @@ class HomeViewModel @Inject constructor(
     recipes: RecipeStore,
     mealPlan: MealPlanRepository,
     private val pantryService: PantryService,
+    private val mealPlanService: MealPlanService,
+    private val words: RecipeWords,
     households: HouseholdRepository,
     private val preferences: AppPreferences,
     storeMode: StoreModeTracker,
@@ -113,9 +125,14 @@ class HomeViewModel @Inject constructor(
         val recipesEmpty: Boolean = false,
         /** Tonight's recipe, when the planned meal has one. */
         val tonightRecipe: TonightRecipe? = null,
+        /** "Did you cook this?" (DESIGN 5.9). */
+        val cooked: CookedQuestion? = null,
         /** A card's data failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     )
+
+    /** The dinner Home asks about, with what Yes takes out of [pantry]. */
+    data class CookedQuestion(val meal: PlannedMeal, val recipe: Recipe, val pantry: PantryData)
 
     private val me = session.session.filterIsInstance<Session.InHousehold>()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -177,7 +194,8 @@ class HomeViewModel @Inject constructor(
                 }.flatMapLatest { (day, fd) ->
                     val start = MealWeek.start(day, fd)
                     val end = maxOf(MealWeek.end(start), day.plusDays(1))
-                    mealPlan.observe(hid, start, end)
+                    // Yesterday too, for "Did you cook this?" on the week's first morning.
+                    mealPlan.observe(hid, minOf(start, day.minusDays(1)), end)
                         .map { plan ->
                             PlanToday(
                                 meals = MealWeek.build(start, plan.meals, day).first { it.isToday }.meals,
@@ -189,14 +207,19 @@ class HomeViewModel @Inject constructor(
                         .onStart { emit(PlanToday(null, emptyList(), emptySet())) }
                 }
                 val members = households.observeMembers(hid).retryLoading().onStart { emit(emptyList()) }
-                combine(home, box, week, members) { (state, p), savedBox, plan, people ->
+                val asking = combine(hourFlow(clock), preferences.notCookedMeals, ::Pair)
+                combine(home, box, week, members, asking) { (state, p), savedBox, plan, people, (now, answeredNo) ->
                     val saved = savedBox?.recipes.orEmpty()
                     val names = people.associate { it.uid to it.displayName }
                     val featured = plan.meals?.let { m ->
                         m.firstOrNull { it.slot == MealSlot.Dinner } ?: m.lastOrNull()
                     }
                     val recipe = featured?.recipeId?.let { rid -> saved.firstOrNull { it.id == rid } }
+                    val ask = CookedPrompt.meal(plan.allMeals, saved.mapTo(HashSet()) { it.id }, answeredNo, now)
                     state.copy(
+                        cooked = ask?.let { m ->
+                            p?.let { CookedQuestion(m, saved.first { r -> r.id == m.recipeId }, it) }
+                        },
                         summary = state.summary?.let { it.copy(recent = ActivityFeed.named(it.recent, names)) },
                         useItUp = p?.let { UseItUp.suggestions(saved, it, state.today, plan.planned) }.orEmpty(),
                         todayMeals = plan.meals,
@@ -270,6 +293,31 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Yes to "Did you cook this?": marks it cooked and takes what the pantry can count out of it, with Undo. */
+    fun cooked(question: CookedQuestion) {
+        val current = me.value ?: return
+        val actor = Actor(current.user.uid, current.displayName)
+        val (meal, recipe, pantry) = question
+        viewModelScope.launch {
+            try {
+                val amounts = Cooking.lines(recipe, pantry, words, MealPlanGrocery.factor(meal, recipe))
+                    .filter { it.selectedByDefault }
+                    .associate { it.product.id to it.defaultAmount }
+                val undo = mealPlanService.cooked(current.householdId, actor, meal, recipe, amounts, pantry)
+                _messages.send(UiMessage(R.string.plan_cooked_done, meal.title, undo))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _messages.send(UiMessage(e.messageRes()))
+            }
+        }
+    }
+
+    /** No: this phone doesn't ask about that meal again. */
+    fun notCooked(question: CookedQuestion) {
+        viewModelScope.launch { preferences.addNotCookedMeal(question.meal.id) }
+    }
+
     /** Moves a freezer batch to the Fridge to thaw for tomorrow's meal (with +3d auto-expiry & Undo). */
     fun moveToFridge(batch: StockBatch) {
         val current = me.value ?: return
@@ -323,3 +371,11 @@ class HomeViewModel @Inject constructor(
         const val RECENT = 10
     }
 }
+
+/** The date and hour now, checked every minute. */
+private fun hourFlow(clock: Clock): Flow<LocalDateTime> = flow {
+    while (true) {
+        emit(LocalDateTime.now(clock).truncatedTo(ChronoUnit.HOURS))
+        delay(60_000)
+    }
+}.distinctUntilChanged()

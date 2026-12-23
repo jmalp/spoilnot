@@ -262,13 +262,13 @@ class PantryServiceTest {
             TODAY,
         )
         assertEquals(counted, repo.last[2])
-        assertEquals(PantryChange.CountThrown("milk", 1), repo.last[3])
+        assertEquals(PantryChange.CountThrown("milk", 1, TODAY), repo.last[3])
         assertEquals(
             listOf(
                 PantryChange.RestoreBatch(b),
                 PantryChange.DeleteEvent(event.eventId),
                 StatsChange.undo(counted),
-                PantryChange.CountThrown("milk", -1),
+                PantryChange.CountThrown("milk", -1, TODAY),
             ),
             undo.changes,
         )
@@ -299,7 +299,7 @@ class PantryServiceTest {
         )
         assertEquals(listOf(counted, counted), repo.last.filterIsInstance<StatsChange.CountThrownAway>())
         assertEquals(
-            listOf(PantryChange.CountThrown("milk", 1), PantryChange.CountThrown("yogurt", 1)),
+            listOf(PantryChange.CountThrown("milk", 1, TODAY), PantryChange.CountThrown("yogurt", 1, TODAY)),
             repo.last.filterIsInstance<PantryChange.CountThrown>(),
         )
         assertEquals(
@@ -473,6 +473,18 @@ class PantryServiceTest {
         repo.last = emptyList()
         service.editItem("h", actor, base, base.edit, now)
         assertTrue(repo.last.isEmpty())
+    }
+
+    @Test
+    fun `Always have this is saved on the product, and a review keeps the person's own choice`() = runTest {
+        val salt = product("salt")
+        val base = ItemEditBase(batch("s1", "salt"), salt)
+        val on = base.edit.copy(alwaysHave = true)
+        assertNull(service.editItem("h", actor, base, on, data(listOf(salt), listOf(base.batch))))
+        assertEquals(listOf(PantryChange.UpdateProduct(salt.copy(alwaysHave = true), salt)), repo.last)
+
+        assertTrue(ItemEditWatch.rebase(on, base.edit, base.edit).alwaysHave)
+        assertTrue(ItemEditWatch.rebase(base.edit, base.edit, on).alwaysHave)
     }
 
     @Test

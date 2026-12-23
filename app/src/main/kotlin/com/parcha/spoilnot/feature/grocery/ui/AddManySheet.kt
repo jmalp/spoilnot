@@ -60,8 +60,10 @@ import com.parcha.spoilnot.core.designsystem.component.segmentShape
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.grocery.domain.AddMany
+import com.parcha.spoilnot.feature.grocery.domain.BuyHint
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRules
 import com.parcha.spoilnot.feature.grocery.domain.ManyLine
+import com.parcha.spoilnot.feature.pantry.ui.amountText
 
 /**
  * "Add several items" (DESIGN 5.3): say, type or paste them, check the list, and add them in one tap. Ones the
@@ -268,3 +270,10 @@ private fun ChangeLineDialog(line: ManyLine, onSave: (String) -> Unit, onDismiss
         },
     )
 }
+
+/** "You have 2 at home. Thrown away 3 times lately. Buy less?" */
+@Composable
+internal fun buyHintText(hint: BuyHint): String = listOfNotNull(
+    hint.have?.let { stringResource(R.string.grocery_hint_have, amountText(it, hint.unit)) },
+    hint.thrown?.let { stringResource(R.string.grocery_hint_thrown, it.toString()) },
+).joinToString(" ")

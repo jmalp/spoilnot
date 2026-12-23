@@ -131,6 +131,10 @@ export type Product = {
   thrownCount?: number;
   /** How many batches of this product were rescued within 3 days of expiring (for top-rescued insights). */
   rescuedCount?: number;
+  /** The days some of it was thrown away (DESIGN 5.3, "Buy less?"). */
+  thrownOn?: LocalDate[];
+  /** Always at home, such as salt: recipes leave it unticked (DESIGN 5.5). Missing counts as false. */
+  alwaysHave?: boolean;
   /** Who wrote it last (DESIGN 8.1); the Edit window names them (after v1, 9.2). Missing counts as null. */
   updatedBy?: string | null;
 };
@@ -217,7 +221,8 @@ export type PantryChange =
   | { type: 'pantry.setRestockArmed'; productId: string; armed: boolean }
   | { type: 'pantry.markOpened'; batchId: string; openedOn: LocalDate | null; expiryDate: LocalDate | null }
   | { type: 'pantry.setOpenedShelfLife'; productId: string; days: number }
-  | { type: 'pantry.countThrown'; productId: string; delta: number }
+  /** Also adds `on` to the product's days it was thrown away, or takes it off. */
+  | { type: 'pantry.countThrown'; productId: string; delta: number; on: LocalDate }
   | { type: 'pantry.countRescued'; productId: string; delta: number }
   | { type: 'pantry.addAlias'; productId: string; alias: string }
   | { type: 'pantry.createBatch'; batch: StockBatch }

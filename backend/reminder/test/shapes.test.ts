@@ -51,6 +51,7 @@ describe('the shapes a restore checks (DESIGN 13.4)', () => {
       autoAddToGrocery: true, buyQuantity: 2, restockArmed: false, typicalShelfLifeDays: 7, recentShelfLifeDays: [7, 6],
       shelfLifeByLocation: { fridge: [7, 6], freezer: [90] },
       lastAddedQuantity: 1, openedShelfLifeDays: 4, aliases: ['whole milk'], preferredListId: 'costco', thrownCount: 2,
+      thrownOn: ['2026-11-20'], alwaysHave: true,
       createdAt: at, createdBy: 'u1', updatedAt: at, updatedBy: 'u1', deletedAt: null,
     }), null);
     assert.equal(refusal('stock', {

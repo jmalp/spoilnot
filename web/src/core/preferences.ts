@@ -24,6 +24,8 @@ export type Preferences = {
   keyboardShortcuts: boolean;
   /** Normalized grocery nameKeys previously skipped in Add to pantry (non-food items remembered on this device). */
   skippedGroceryKeys: readonly string[];
+  /** Planned meals answered with No in "Did you cook this?" on this device (DESIGN 5.9). */
+  notCookedMeals: readonly string[];
   /** Last selected grocery list ID on this device (persisted across reloads). */
   selectedGroceryListId: string | null;
   /** Smart automations (all $0 on-device, toggleable in Settings). */
@@ -47,6 +49,7 @@ export const PREFERENCE_KEYS = {
   aisleHintDone: 'spoilnot.aisleHintDone',
   keyboardShortcuts: 'spoilnot.keyboardShortcuts',
   skippedGroceryKeys: 'spoilnot.skippedGroceryKeys',
+  notCookedMeals: 'spoilnot.notCookedMeals',
   selectedGroceryListId: 'spoilnot.selectedGroceryListId',
   autoGeofence: 'spoilnot.autoGeofence',
   shareStorePresence: 'spoilnot.shareStorePresence',
@@ -131,6 +134,7 @@ export class AppPreferences {
       aisleHintDone: read(PREFERENCE_KEYS.aisleHintDone) === 'true',
       keyboardShortcuts: read(PREFERENCE_KEYS.keyboardShortcuts) !== 'false',
       skippedGroceryKeys: parseStringList(read(PREFERENCE_KEYS.skippedGroceryKeys)),
+      notCookedMeals: parseStringList(read(PREFERENCE_KEYS.notCookedMeals)),
       selectedGroceryListId: read(PREFERENCE_KEYS.selectedGroceryListId) || null,
       autoGeofence: read(PREFERENCE_KEYS.autoGeofence) !== 'false',
       shareStorePresence: read(PREFERENCE_KEYS.shareStorePresence) !== 'false',

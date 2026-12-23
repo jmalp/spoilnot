@@ -370,6 +370,8 @@
     <string name="field_keep_at_least">Keep at least</string>
     <string name="field_auto_add">Keep some in stock</string>
     <string name="field_auto_add_help">Puts it on the grocery list when it runs low</string>
+    <string name="field_always_have">Always have this</string>
+    <string name="field_always_have_help">Recipes leave it out when you add them to a list</string>
     <string name="field_buy_quantity">Buy</string>
     <string name="error_name_required">Enter a name.</string>
     <string name="error_name_80">Use 80 characters or fewer.</string>
@@ -561,6 +563,7 @@
     <string name="recipe_add_to_list">Add to grocery list</string>
     <string name="recipe_pantry_hint">Items that look like they\'re in your pantry start unchecked.</string>
     <string name="recipe_probably_in_pantry">Probably in pantry</string>
+    <string name="recipe_always_have">Always have</string>
     <string name="recipe_adds_as">Adds as %1$s</string>
     <string name="recipe_cooked_this">I cooked this</string>
     <string name="recipe_cooked_title">What did you use?</string>
@@ -855,6 +858,10 @@
     <string name="plan_cooked">Cooked</string>
     <string name="plan_cooked_by">Cooked by %1$s</string>
     <string name="plan_cooked_done">Cooked %1$s</string>
+    <string name="home_cooked_question">Did you cook %1$s?</string>
+    <string name="home_cooked_help">Yes takes what it used out of the pantry.</string>
+    <string name="home_cooked_yes">Yes</string>
+    <string name="home_cooked_no">No</string>
     <string name="plan_not_cooked">Not cooked yet</string>
     <string name="plan_mark_cooked">Mark as cooked</string>
     <string name="plan_use_it_up">Use it up</string>
@@ -1100,6 +1107,10 @@
     <string name="add_many_not_sure">Not sure</string>
     <string name="add_many_nothing">No items in that. Try again, or type them.</string>
     <string name="add_many_change_title">Change item</string>
+    <string name="grocery_hint_have">You have %1$s at home.</string>
+    <string name="grocery_hint_thrown">Thrown away %1$s times lately. Buy less?</string>
+    <string name="grocery_added_have">%1$s added. You already have some at home.</string>
+    <string name="grocery_added_thrown">%1$s added. Thrown away %2$s times lately. Buy less?</string>
     <plurals name="grocery_added_many">
         <item quantity="one">Added %1$d item to %2$s</item>
         <item quantity="other">Added %1$d items to %2$s</item>

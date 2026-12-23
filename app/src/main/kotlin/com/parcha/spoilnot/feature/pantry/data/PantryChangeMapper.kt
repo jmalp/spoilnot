@@ -54,7 +54,8 @@ class PantryChangeMapper @Inject constructor() : FirestoreChangeMapper {
             is PantryChange.CreateProduct ->
                 batch.set(
                     db.document("${products(hid)}/${change.product.id}"),
-                    productFields(change.product) + mapOf("aliases" to change.product.aliases) + created + stamp,
+                    productFields(change.product) + mapOf("aliases" to change.product.aliases) + created + stamp +
+                        if (change.product.alwaysHave) mapOf("alwaysHave" to true) else emptyMap(),
                 )
 
             is PantryChange.AddAlias ->
@@ -65,7 +66,10 @@ class PantryChangeMapper @Inject constructor() : FirestoreChangeMapper {
 
             // Only what changed, so an edit never puts back what another member changed meanwhile (DESIGN 9.4).
             is PantryChange.UpdateProduct -> {
-                val changed = changedFields(productFields(change.before), productFields(change.product))
+                val changed = changedFields(
+                    productFields(change.before) + mapOf("alwaysHave" to change.before.alwaysHave),
+                    productFields(change.product) + mapOf("alwaysHave" to change.product.alwaysHave),
+                )
                 if (changed.isNotEmpty()) {
                     batch.set(
                         db.document("${products(hid)}/${change.product.id}"),
@@ -113,7 +117,12 @@ class PantryChangeMapper @Inject constructor() : FirestoreChangeMapper {
 
             is PantryChange.CountThrown -> batch.update(
                 db.document("${products(hid)}/${change.productId}"),
-                mapOf("thrownCount" to FieldValue.increment(change.delta.toLong())) + stamp,
+                mapOf(
+                    "thrownCount" to FieldValue.increment(change.delta.toLong()),
+                    "thrownOn" to change.on.toString().let {
+                        if (change.delta > 0) FieldValue.arrayUnion(it) else FieldValue.arrayRemove(it)
+                    },
+                ) + stamp,
             )
 
             is PantryChange.CountRescued -> batch.update(

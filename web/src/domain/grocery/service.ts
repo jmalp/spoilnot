@@ -93,7 +93,8 @@ export function parseQuickAdd(text: string): QuickAdd {
 }
 
 /** Outcome of the quick-add field: added, or already on the list unchecked (ask to increase it or add anyway). */
-export type QuickAddResult = { kind: 'added' } | { kind: 'alreadyOnList'; existing: GroceryItem; request: QuickAdd };
+export type QuickAddResult =
+  { kind: 'added'; undo: Undo } | { kind: 'alreadyOnList'; existing: GroceryItem; request: QuickAdd };
 
 /** One checked item in the Add to pantry sheet. */
 export type PantryEntry = {
@@ -308,7 +309,8 @@ export class GroceryService {
       { type: 'grocery.createItem', listId, item },
       this.addedEvent(item.name, listName),
     ]);
-    return { kind: 'added' };
+    const remove: Change = { type: 'grocery.deleteItem', listId, itemId: item.id, tombstone: true };
+    return { kind: 'added', undo: { changes: [remove] } };
   }
 
   /** Several items in one write (DESIGN 5.3), each as if typed in the quick-add field, on this list. */

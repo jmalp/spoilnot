@@ -111,6 +111,7 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
     }
 
     private val skippedGroceryKeysKey = stringSetPreferencesKey("skipped_grocery_keys")
+    private val notCookedMealsKey = stringSetPreferencesKey("not_cooked_meals")
     private val weekStartKey = stringPreferencesKey("week_start")
     private val selectedGroceryListIdKey = stringPreferencesKey("selected_grocery_list_id")
     private val autoGeofenceKey = booleanPreferencesKey("auto_geofence")
@@ -270,7 +271,19 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
         }
     }
 
+    /** Planned meals answered with No in "Did you cook this?" on this phone (DESIGN 5.9). */
+    val notCookedMeals: Flow<Set<String>> = context.dataStore.data.map { it[notCookedMealsKey].orEmpty() }
+
+    /** Only the last dinners can be asked about, so a few are kept. */
+    suspend fun addNotCookedMeal(mealId: String) {
+        context.dataStore.edit { prefs ->
+            val kept = prefs[notCookedMealsKey].orEmpty().toList().takeLast(MAX_NOT_COOKED - 1)
+            prefs[notCookedMealsKey] = kept.toSet() + mealId
+        }
+    }
+
     private companion object {
         const val MAX_SKIPPED_KEYS = 200
+        const val MAX_NOT_COOKED = 10
     }
 }

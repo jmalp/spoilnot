@@ -198,6 +198,8 @@ Saving writes a batch. If a batch for the same product, date and location alread
 
 **Add several items (after v1, 2026-12-23).** Add item has a button for it, and so has the grocery list's menu (5.3, where the sheet is described). In the pantry each item gets its usual place, amount unit and date, or a typical one, shown under it before it is added.
 
+**Always have this (after v1, 2026-12-23).** A switch in the Edit window for food that is always at home, such as salt (`products.alwaysHave`, 8.2). Recipes and the week's ingredients leave it unticked, with *Always have*, whether it is in stock or not (5.5, 5.9). It doesn't restock anything; that is *Keep some in stock*.
+
 **Opened (after v1).** A sealed batch's ⋮ menu has *Mark opened*: "Use within" 1 day, 3 days, 5 days, 1 week, 2 weeks or 1 month (and the product's remembered number if it is another), starting from what was chosen for that product last time (`openedShelfLifeDays`), else 1 week. The batch's date becomes today plus that, but never later than the date it has, and the sheet shows the result. For a batch kept in pieces with more than one, it asks how many were opened (default 1) and moves those to their own batch. Opened batches say "Opened" (in their second line since the 2026-11 look, with an icon before it; ", opened" to screen readers), no longer offer Mark opened, and new stock is not added to them. Undo puts the batch back.
 
 **Status rules.** With `days = expiryDate - today` in the user's local calendar:
@@ -230,6 +232,8 @@ Saving writes a batch. If a batch for the same product, date and location alread
 - **Not sure:** what someone said "maybe" about starts unticked with *Not sure*, and what is already on the list starts unticked with *Already on the list*. *Change* fixes a line. The field and its microphone add more to the same list.
 - **Typed or pasted text** is one item for each comma or line, and "and" between two items splits them too, unless it is a product's name.
 - The items go on the open list, without quick add's move to a product's preferred list.
+
+**Before you buy (after v1, 2026-12-23).** Quick add says when the food is already at home ("Milk added. You already have some at home.") or was thrown away on 3 or more of the last 60 days ("Thrown away 3 times lately. Buy less?"), with Undo; nothing is said otherwise. *Add several items* shows the same under each line, with the amount (`BuyHints`). Expired food doesn't count as at home. The days are in `products.thrownOn` (8.2), counted from the version that writes them.
 
 **Store order (after v1).** Aisles (item categories) on each list follow the order the household walks that store, learned from check-offs and saved on the list (`aisleOrder`), since lists are often for different stores. During a trip (check-offs on one list with no gap over 2 hours), when the first item of an aisle goes into the cart and the saved order puts that aisle before one already visited this trip, it moves to just after the last visited one; the first aisle of a trip changes nothing. A few trips settle the order; aisles never seen keep the default order after the learned ones. Items without a category stay in Other.
 
@@ -370,6 +374,8 @@ A fifth tab, **Plan** (Home, Pantry, Plan, Recipes, Groceries), shows one week o
 - **An empty week** (after v1, 2026-11-12, review UX-15) starts with "Nothing planned this week. Tap + on a meal, or copy last week's meals." and a *Copy last week* button, and opens there instead of on today; before, it was 21 empty slots with no words. The button shows on every empty week (knowing whether last week has meals would cost a read each time); with nothing to copy it says "Last week has no meals to copy".
 - **Copy a previous week, Saved week templates, and Clear this week** in the Plan tab's ⋮ menu. *Copy last week* (and after v1, 2026-12-18, *Copy a previous week…* picking 1–4 weeks back) puts that week's meals on the same weekdays and slots of the week shown (recipe, servings, cooks and note; not Cooked), after what is there, skipping a meal already in that slot with the same name, so copying twice adds nothing; after v1 (2026-11-13, review LOGIC-14) meals of the same name are counted, so two "Leftovers" in last Monday's lunch become two (as many as that week had, minus those already there); the source week is read from the server when it answers within 5 seconds. After v1 (2026-12-18), *Save week as template* stores the week's meals (day-of-week offset, slot, title, recipeId, servings, note) under `households/{hid}/mealTemplates/{id}`, and *Week templates* (observed only while open — zero standing listeners) lets members apply a template to the current week (skipping duplicates, with Undo) or delete it (with Undo). Clear removes the week's meals at once, with Undo (after v1, 2026-11-13, R13: it asked first, "Removes all 6 meals planned for Oct 25 – Oct 31", and then offered Undo too). Both have one Undo; Copy says "Copied 5 meals from last week".
 - **The daily reminder** names the meals the user cooks today (5.4, 10.3).
+
+**Did you cook this? (after v1, 2026-12-23).** From 8 p.m. until noon the next day, Home asks about the planned dinner if it is from a saved recipe and isn't marked cooked (`CookedPrompt`). *Yes* marks it cooked and takes out of the pantry what the Cooked sheet would have ticked, with Undo. *No* is remembered on that phone only. It is a card, not a notification. On the first day of the week Home reads yesterday's meals too, so its window differs from Plan's that day.
 
 ## 6. UX and visual design
 
@@ -629,6 +635,8 @@ households/{hid}/products/{productId}:
   lastAddedQuantity: number | null      # after v1: the amount added last time, in unit (5.5 recipe grocery amounts)
   aliases: [string]                     # after v1: recipe names taught by Change (5.5), name keys, at most 30
   openedShelfLifeDays: int | null       # after v1: days it keeps once opened, last chosen in Mark opened (5.2)
+  thrownOn: string[]                   # after v1: the days some was thrown away (5.3)
+  alwaysHave: bool                     # after v1: recipes leave it unticked (5.2); missing is false
   rescuedCount: int                   # after v1 (2026-12-18): batches of this product used within 0-3 days of expiry (5.7)
   createdAt, createdBy, updatedAt, updatedBy
 households/{hid}/stock/{stockId}:     # one batch
@@ -1674,6 +1682,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-23 | Recipe ingredients are added as something you can buy (both apps): counts are always whole, portion and container words leave the name, "juice of 1/2 lemon" is a lemon, spices and oils get no amount, and water starts unchecked | 5.5, DECISIONS |
 | 2026-12-23 | Unpack adds the cart in one tap and only asks about items it doesn't know; food without a date of its own gets an estimated one, marked "~" (both apps) | 5.2, 5.3, 8.2, DECISIONS |
 | 2026-12-23 | "Add several items" by voice, typing or pasting, for the list and the pantry, with a list to check first (both apps); the web may use the microphone | 5.2, 5.3, 18.6, PRIVACY, DECISIONS |
+| 2026-12-23 | Helpful prompts (both apps): Home asks if the planned dinner was cooked, Shop says when food is at home or often thrown away, and *Always have this* keeps food off recipe lists. The rules take two new product fields | 5.2, 5.3, 5.5, 5.9, 8.2, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 

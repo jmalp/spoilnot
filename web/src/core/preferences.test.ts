@@ -11,6 +11,7 @@ describe('AppPreferences', () => {
       installHelpDismissed: false,
       aisleHintDone: false,
       keyboardShortcuts: true,
+      notCookedMeals: [],
       skippedGroceryKeys: [],
       selectedGroceryListId: null,
       autoGeofence: true,
@@ -38,6 +39,7 @@ describe('AppPreferences', () => {
       weekStart: 'monday',
       aisleHintDone: true,
       keyboardShortcuts: false,
+      notCookedMeals: [],
       skippedGroceryKeys: ['paper towels', 'dish soap'],
       selectedGroceryListId: 'costco',
     });
@@ -53,6 +55,7 @@ describe('AppPreferences', () => {
       installHelpDismissed: false,
       aisleHintDone: true,
       keyboardShortcuts: false,
+      notCookedMeals: [],
       skippedGroceryKeys: ['paper towels', 'dish soap'],
       selectedGroceryListId: 'costco',
       autoGeofence: true,
