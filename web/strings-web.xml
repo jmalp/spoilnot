@@ -68,11 +68,9 @@
     <string name="web_action_view_list">View list</string>
     <string name="web_pantry_quick_add_placeholder">Quick add (e.g. 2 milk fridge +7d)</string>
     <string name="web_pantry_quick_add_label">Quick add to pantry</string>
-    <string name="web_pantry_select_items">Select</string>
     <string name="web_groceries_cart_pane_hint">Items you check off appear here, ready to add to your pantry.</string>
     <string name="web_plan_drag_recipe_drawer">Recipes</string>
     <string name="web_plan_drag_hint">Drag a recipe onto any day slot to plan it.</string>
-    <string name="web_plan_drop_here">Drop to plan in %1$s on %2$s</string>
     <string name="web_recipes_view_grid">Grid view</string>
     <string name="web_recipes_view_list">Compact list view</string>
     <string name="web_command_title">Quick jump</string>

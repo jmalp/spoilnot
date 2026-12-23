@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.core.designsystem.motion.Motion
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
-import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.LocalAppSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.STATUS_TINT_ALPHA
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
@@ -140,7 +139,7 @@ fun LeafBadge(
     contentColor: Color = MaterialTheme.colorScheme.tertiaryContainer,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier.size(size).background(color, LeafShape), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).background(color, CircleShape), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
     }
 }
