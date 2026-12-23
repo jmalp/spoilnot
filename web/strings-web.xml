@@ -13,7 +13,7 @@
     <!-- Keyboard shortcuts in a wide window (DESIGN 18.9): a control's tooltip with its key, and the list in Settings > About. %1$s is the control's name, %2$s the key. -->
     <string name="web_shortcut_tooltip">%1$s (%2$s)</string>
     <string name="web_shortcuts_title">Keyboard shortcuts</string>
-    <string name="web_shortcut_search">Search Pantry or Recipes, or add to Groceries</string>
+    <string name="web_shortcut_search">Search Pantry or Recipes, or add to Shop</string>
     <string name="web_shortcut_add">Add an item to Pantry</string>
     <string name="web_shortcut_cook_steps">Previous or next step in Cook mode</string>
     <string name="web_shortcuts_toggle">Single-key shortcuts</string>

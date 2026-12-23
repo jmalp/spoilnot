@@ -187,8 +187,9 @@ function CommandPaletteDialog({ handlers, onClose }: { handlers: CommandPaletteH
       {
         id: 'tab-groceries',
         section: str('web_command_title'),
-        label: str('tab_groceries'),
+        label: str('tab_shop'),
         icon: 'outlined/shopping_cart',
+        keywords: 'groceries grocery list',
         run: () => handlers.onSelectTab('groceries'),
       },
     ];

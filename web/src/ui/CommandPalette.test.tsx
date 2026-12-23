@@ -143,4 +143,20 @@ describe('CommandPalette', () => {
     expect(handlers.onOpenRecipe).toHaveBeenCalledWith('r-pasta');
     expect(screen.queryByTestId('command_palette')).toBeNull();
   });
+
+  it.each(['shop', 'groceries'])('finds the Shop tab by "%s"', (query) => {
+    const handlers = makeHandlers();
+    render(
+      <ServicesProvider services={makeServices()}>
+        <HouseholdSessionProvider value={SESSION}>
+          <CommandPalette enabled handlers={handlers} />
+        </HouseholdSessionProvider>
+      </ServicesProvider>,
+    );
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    fireEvent.change(screen.getByTestId('command_input'), { target: { value: query } });
+
+    fireEvent.click(screen.getByText('Shop'));
+    expect(handlers.onSelectTab).toHaveBeenCalledWith('groceries');
+  });
 });

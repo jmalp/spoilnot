@@ -67,7 +67,7 @@ export function StartHereCard({ navigation }: { navigation: HomeNavigation }) {
           {str('action_add_item')}
         </Button>
         <Button variant="tonal" icon="round/list_alt" onClick={navigation.openGroceries}>
-          {str('tab_groceries')}
+          {str('tab_shop')}
         </Button>
         <Button variant="tonal" icon="outlined/menu_book" onClick={navigation.openRecipes}>
           {str('tab_recipes')}

@@ -154,7 +154,7 @@ internal fun StartHereCard(navigation: HomeNavigation) {
                 icon = Icons.Rounded.Add,
             )
             TonalButton(
-                text = stringResource(R.string.tab_groceries),
+                text = stringResource(R.string.tab_shop),
                 onClick = navigation.openGroceries,
                 icon = Icons.AutoMirrored.Rounded.ListAlt,
             )
