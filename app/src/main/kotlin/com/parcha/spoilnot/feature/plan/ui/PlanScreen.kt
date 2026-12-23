@@ -844,13 +844,9 @@ private fun DayButton(day: PlanDay, chosen: Boolean, hasMeals: Boolean, onClick:
                     maxLines = 1,
                 )
                 Text(day.date.dayOfMonth.toString(), style = SpoilNotText.SectionTitle, maxLines = 1)
-                if (hasMeals) {
-                    Box(
-                        Modifier
-                            .size(5.dp)
-                            .background(if (active) colors.onPrimary else colors.primary, CircleShape),
-                    )
-                }
+                // Days without meals keep the dot's room, so the dates line up.
+                val dot = if (active) colors.onPrimary else colors.primary
+                Box(Modifier.size(5.dp).background(if (hasMeals) dot else Color.Transparent, CircleShape))
             }
         }
     }

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { plural, str } from '../../core/i18n';
 import type { GroceryList } from '../../domain/grocery/models';
 import type { Member } from '../../domain/household';
@@ -22,6 +22,7 @@ import { addDays, type LocalDate } from '../../domain/time';
 import {
   BottomSheet,
   Button,
+  ConnectedButtonGroup,
   CountStepper,
   Dialog,
   Icon,
@@ -77,14 +78,40 @@ function CookPicker({
   );
 }
 
+/** A week's days as chips in one row that scrolls to the chosen one; "Fri 30" is read as the whole date. */
+function DayChips({ days, day, onPick }: { days: LocalDate[]; day: LocalDate; onPick: (day: LocalDate) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = row.current;
+    const chosen = node?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (node && chosen) node.scrollLeft = chosen.offsetLeft - node.offsetLeft;
+    // Only as the sheet opens: a tapped chip is already in view.
+  }, []);
+  return (
+    <div className="sn-plan-day-chips" role="group" aria-label={str('plan_move_day')} ref={row}>
+      {days.map((d) => (
+        <SpoilNotChoiceChip
+          key={d}
+          label={shortDay(d)}
+          aria-label={dayTitle(d)}
+          selected={d === day}
+          data-testid={`plan_add_day_${d}`}
+          onClick={() => onPick(d)}
+        />
+      ))}
+    </div>
+  );
+}
+
 /**
- * Adding to a slot (DESIGN 5.9, 19.11): who cooks, then something else typed in ("Leftovers") and added with its +, or
+ * Adding to a slot (DESIGN 5.9, 19.11, 20.11): the day and meal, who cooks, then something else typed in ("Leftovers") and added with its +, or
  * a saved recipe (searchable) added with a tap. Recipes that use food expiring soon come first, under Use it up; the
  * recipes are rows of a group on the field color. The slot, cooks and typed meal are the screen's [draft], kept
  * through a reload (after v1, REL-09).
  */
 export function AddMealSheet({
   draft,
+  days,
   onDraft,
   recipes,
   useItUp,
@@ -95,6 +122,8 @@ export function AddMealSheet({
   onDismiss,
 }: {
   draft: AddMealDraft;
+  /** The draft's week, to pick another day from. */
+  days: LocalDate[];
   onDraft: (change: Partial<AddMealDraft>) => void;
   recipes: Recipe[];
   useItUp: UseItUpSuggestion[];
@@ -123,6 +152,17 @@ export function AddMealSheet({
       <div className="sn-form-sheet sn-form-sheet--look">
         <div className="sn-form-sheet__fields sn-plan-sheet">
           <h2 className="t-sheet-title">{title}</h2>
+          {/* The day and the meal it opened on can still be changed (DESIGN 20.11). */}
+          <DayChips days={days} day={date} onPick={(d) => onDraft({ date: d })} />
+          <ConnectedButtonGroup
+            label={str('plan_move_slot')}
+            options={MEAL_SLOTS}
+            selected={slot}
+            optionLabel={slotLabel}
+            optionKey={(s) => s}
+            optionTestId={(s) => `plan_add_slot_${s}`}
+            onPick={(s) => onDraft({ slot: s })}
+          />
           <CookPicker members={members} myUid={myUid} cooks={cooks} onChange={setCooks} />
           {/* Something else, with its own + at the end of the field (DESIGN 19.10). */}
           <TextField
@@ -162,10 +202,13 @@ export function AddMealSheet({
                     aria-description={str('plan_add')}
                     onClick={() => onAddRecipe(recipe, cooks)}
                   >
-                    <span className="t-row-title sn-plan-pick__title">{recipe.content.title}</span>
-                    <span className="t-row-supporting c-on-surface-variant">
-                      {str('home_use_it_up_uses', uses.map((u) => u.product.name).join(', '))}
+                    <span className="sn-plan-pick__text">
+                      <span className="t-row-title sn-plan-pick__title">{recipe.content.title}</span>
+                      <span className="t-row-supporting c-on-surface-variant">
+                        {str('home_use_it_up_uses', uses.map((u) => u.product.name).join(', '))}
+                      </span>
                     </span>
+                    <Icon name="round/add" />
                   </button>
                 ))}
               </ListGroup>
@@ -216,7 +259,10 @@ export function AddMealSheet({
                     data-testid={`plan_pick_${recipe.id}`}
                     onClick={() => onAddRecipe(recipe, cooks)}
                   >
-                    <span className="t-row-title sn-plan-pick__title">{recipe.content.title}</span>
+                    <span className="sn-plan-pick__text">
+                      <span className="t-row-title sn-plan-pick__title">{recipe.content.title}</span>
+                    </span>
+                    <Icon name="round/add" />
                   </button>
                 ))}
               </ListGroup>
@@ -315,22 +361,7 @@ export function MealSheet({
               enterKeyHint="done"
             />
             <div className="sn-plan-sheet__actions">
-              <Button primary data-testid="plan_save_meal" onClick={() => onSave(servings, cooks, note)}>
-                {str('plan_save')}
-              </Button>
-              {meal.cookedAt === null ? (
-                <Button
-                  variant="tonal"
-                  full
-                  large
-                  icon="round/check"
-                  className="t-button-medium"
-                  data-testid="plan_cook_meal"
-                  onClick={onCook}
-                >
-                  {str('plan_cooked')}
-                </Button>
-              ) : (
+              {meal.cookedAt !== null && (
                 <div className="sn-cooked-row">
                   <span className="c-primary">
                     <Icon name="round/check_circle" size={20} />
@@ -347,21 +378,43 @@ export function MealSheet({
                   </Button>
                 </div>
               )}
-              <Button
-                variant="tonal"
-                full
-                large
-                className="t-button-medium"
-                data-testid="plan_move_meal"
-                onClick={() => setMoving(true)}
-              >
-                {str('plan_move')}
-              </Button>
-              {recipeExists && (
-                <Button variant="tonal" full large className="t-button-medium" onClick={onOpenRecipe}>
-                  {str('plan_open_recipe')}
+              {/* Side by side; under each other from 1.5x text (plan.css). */}
+              <div className="sn-plan-sheet__tonal">
+                {meal.cookedAt === null && (
+                  <Button
+                    variant="tonal"
+                    large
+                    className="t-button-medium"
+                    data-testid="plan_cook_meal"
+                    onClick={onCook}
+                  >
+                    {str('plan_cooked')}
+                  </Button>
+                )}
+                <Button
+                  variant="tonal"
+                  large
+                  className="t-button-medium"
+                  data-testid="plan_move_meal"
+                  onClick={() => setMoving(true)}
+                >
+                  {str('plan_move')}
                 </Button>
-              )}
+                {recipeExists && (
+                  <Button
+                    variant="tonal"
+                    large
+                    className="t-button-medium"
+                    data-testid="plan_open_recipe"
+                    onClick={onOpenRecipe}
+                  >
+                    {str('plan_recipe')}
+                  </Button>
+                )}
+              </div>
+              <Button primary data-testid="plan_save_meal" onClick={() => onSave(servings, cooks, note)}>
+                {str('plan_save')}
+              </Button>
               <Button
                 variant="text"
                 full
@@ -840,7 +893,7 @@ export function WeekTemplatesSheet({
                       {plural('plan_template_meal_count', tpl.meals.length, tpl.meals.length)}
                     </span>
                   </div>
-                  <Button variant="text" className="t-button-medium" onClick={() => onApply(tpl)}>
+                  <Button variant="tonal" className="t-button-medium" onClick={() => onApply(tpl)}>
                     {str('plan_template_apply')}
                   </Button>
                   <IconButton

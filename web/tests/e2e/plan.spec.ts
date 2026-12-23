@@ -203,9 +203,69 @@ test('"This week" under the title, and the row of days names each day in full an
   await buttons.nth(2).click();
   await expect(page.getByTestId(`plan_day_${third}`)).toBeVisible();
 
-  // Another week: no line under the title, no today, and Go to this week.
+  // Another week keeps the weekday, says which it is, has no today, and offers This week (DESIGN 20.11).
   await page.getByTestId('plan_next_week').click();
-  await expect(thisWeek).toHaveCount(0);
-  await expect(page.getByTestId('plan_this_week')).toBeVisible();
+  await expect(thisWeek).toHaveText('Next week');
+  await expect(page.getByTestId('plan_this_week')).toHaveText('This week');
+  await expect(buttons.nth(2)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('plan_day_row').getByRole('button', { name: /, today$/ })).toHaveCount(0);
+  await page.getByTestId('plan_next_week').click();
+  await expect(thisWeek).toHaveText('In 2 weeks');
+
+  // Leaving the tab and coming back shows today again.
+  await tab(page, 'Shop');
+  await tab(page, 'Plan');
+  await expect(thisWeek).toHaveText('This week');
+  await expect(todayButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId(`plan_day_${today}`)).toBeVisible();
+});
+
+test('Add meal can change its day and meal, and Plan shows where it landed; open dinners count from today', async ({
+  page,
+}) => {
+  const email = uniqueEmail('Sam');
+  const household = `Landing ${Date.now()}`;
+  await openApp(page);
+  await signUp(page, 'Sam', email);
+  await createHousehold(page, household);
+  await seedRecipe(await householdId(household), await uidOf(email), {
+    id: 'tacos',
+    title: 'Tacos',
+    servings: 2,
+    ingredients: ['2 eggs'],
+    steps: ['Fry.'],
+  });
+  await tab(page, 'Plan');
+  // Next week, where every day is still to come.
+  await page.getByTestId('plan_next_week').click();
+  const days = page.getByTestId('plan_day_row').locator('[data-testid^="plan_day_button_"]');
+  const dates = await days.evaluateAll((all) =>
+    all.map((b) => b.getAttribute('data-testid')!.slice('plan_day_button_'.length)),
+  );
+  await days.nth(3).click();
+  await page.getByTestId('fab_add_meal').click();
+  const sheet = page.getByTestId('sheet_add_meal');
+  await expect(sheet.getByTestId(`plan_add_day_${dates[3]}`)).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByTestId(`plan_add_day_${dates[5]}`).click();
+  await sheet.getByTestId('plan_add_slot_breakfast').click();
+  await expect(sheet.getByRole('heading').first()).toContainText('Breakfast');
+  await sheet.getByTestId('plan_pick_tacos').click();
+  await expect(page.getByTestId(`plan_day_${dates[5]}`)).toContainText('Tacos');
+  await expect(days.nth(5)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('plan_open_dinners')).toContainText('7 open dinners');
+
+  // This week the days that are over don't count.
+  await page.getByTestId('plan_this_week').click();
+  const today = inDays(0);
+  await page.getByTestId(`plan_add_${today}_lunch`).click();
+  await page.getByTestId('plan_other_field').fill('Soup');
+  await page.getByTestId('plan_add_other').click();
+  const position = await days.evaluateAll(
+    (all, id) => all.findIndex((b) => b.getAttribute('data-testid') === id),
+    `plan_day_button_${today}`,
+  );
+  const left = 7 - position;
+  await expect(page.getByTestId('plan_open_dinners')).toContainText(
+    `${left} open ${left === 1 ? 'dinner' : 'dinners'} this week`,
+  );
 });

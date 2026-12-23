@@ -175,9 +175,7 @@ function EntryRow({
         <span className="sn-entry__text">
           <span className="sn-entry__name-row">
             <span className="t-row-title">{draft.item.name}</span>
-            {line.remembered && !draft.skip && (
-              <LabelChip text={str('grocery_remembered_chip')} icon="round/auto_awesome" kind="person" />
-            )}
+            {line.remembered && !draft.skip && <LabelChip text={str('grocery_remembered_chip')} kind="person" />}
           </span>
           <span className={`t-row-supporting ${valid(line) ? 'c-on-surface-variant' : 'c-error'}`}>
             {summary(draft, today)}

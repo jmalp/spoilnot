@@ -612,8 +612,7 @@ export const STRINGS = {
   "plan_week_range": "%1$s – %2$s",
   "plan_previous_week": "Previous week",
   "plan_next_week": "Next week",
-  "plan_this_week": "Go to this week",
-  "plan_eyebrow_this_week": "This week",
+  "plan_this_week": "This week",
   "plan_day_today": "%1$s, today",
   "plan_show_day": "Show this day",
   "plan_today": "Today",
@@ -638,7 +637,7 @@ export const STRINGS = {
   "plan_note": "Note",
   "plan_save": "Save",
   "plan_open_meal": "Change this meal",
-  "plan_open_recipe": "Open recipe",
+  "plan_recipe": "Recipe",
   "plan_remove": "Remove from plan",
   "plan_removed": "Removed %1$s from the plan",
   "plan_recipe_deleted": "Recipe deleted",
@@ -776,7 +775,6 @@ export const STRINGS = {
   "grocery_remembered_chip": "Remembered",
   "grocery_shared_added": "Added %1$d shared items to %2$s",
   "plan_rescue_week": "Auto-fill",
-  "plan_rescue_week_desc": "Fill open dinners with recipes using expiring pantry items",
   "plan_rescue_none": "No open dinners or matching pantry recipes to fill.",
   "cook_save_leftovers_sub": "Adds to Fridge · expires in 3 days",
   "cook_saved_leftovers": "Saved %1$s to Fridge (+3 days)",
@@ -810,12 +808,7 @@ export const STRINGS = {
   "rail_expand": "Expand navigation",
   "rail_collapse": "Compact navigation",
   "rail_your_kitchen": "Your Kitchen",
-  "plan_open_nights_hint": "Auto-fill rescues expiring stock",
-  "plan_fill_short": "Fill",
-  "plan_shop_short": "Shop",
-  "plan_templates_card_title": "Week templates & copy",
-  "plan_templates_card_sub": "Apply a saved week or copy a previous week",
-  "plan_browse_short": "Browse",
+  "plan_open_dinners_hint": "Filled with what's expiring",
   "pantry_select": "Select",
   "pantry_eyebrow_auto": "%1$s · %2$d auto-restock",
   "grocery_geofence_armed": "Geofence armed · %1$s",
@@ -839,7 +832,6 @@ export const STRINGS = {
   "home_groceries_compact_empty": "Groceries · All caught up",
   "pantry_badge_quiet": "Quiet",
   "pantry_bulk_freeze_short": "Freeze (+90d)",
-  "plan_nothing_planned": "Nothing planned",
   "recipe_filter_all": "All",
   "recipe_in_pantry_pill": "%1$d of %2$d in pantry",
   "recipe_auto_list_pill": "+ Auto-List",
@@ -1054,6 +1046,10 @@ export const PLURALS = {
     "one": "%1$s added %2$d ingredient from %3$s to %4$s",
     "other": "%1$s added %2$d ingredients from %3$s to %4$s"
   },
+  "plan_in_weeks": {
+    "one": "In %1$d week",
+    "other": "In %1$d weeks"
+  },
   "plan_servings": {
     "one": "%d serving",
     "other": "%d servings"
@@ -1130,8 +1126,12 @@ export const PLURALS = {
     "one": "Tap to unpack %1$d item to your pantry",
     "other": "Tap to unpack %1$d items to your pantry"
   },
-  "plan_open_nights": {
-    "one": "%1$d open night",
-    "other": "%1$d open nights"
+  "plan_open_dinners_this_week": {
+    "one": "%1$d open dinner this week",
+    "other": "%1$d open dinners this week"
+  },
+  "plan_open_dinners": {
+    "one": "%1$d open dinner",
+    "other": "%1$d open dinners"
   }
 } as const;

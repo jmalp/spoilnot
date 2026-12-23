@@ -5,7 +5,7 @@ import { UseItUp } from '../recipes/cooking';
 import type { Recipe } from '../recipes/models';
 import { compareStrings, type LocalDate } from '../time';
 import type { MealSlot } from './models';
-import { PlanDays, type PlanDay } from './week';
+import { MealWeek, PlanDays, type PlanDay } from './week';
 
 export type RescueAssignment = { date: LocalDate; slot: MealSlot; recipe: Recipe };
 
@@ -17,10 +17,7 @@ export function planRescueWeek(
   maxAssignments = 7,
 ): RescueAssignment[] {
   if (recipes.length === 0) return [];
-  const openDates = days
-    .filter((d) => d.date >= today && PlanDays.meals(d).every((m) => m.slot !== 'dinner'))
-    .map((d) => d.date)
-    .slice(0, maxAssignments);
+  const openDates = MealWeek.openDinners(days).slice(0, maxAssignments);
   if (openDates.length === 0) return [];
 
   const alreadyPlanned = new Set<string>();

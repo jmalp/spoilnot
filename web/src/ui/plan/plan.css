@@ -2,15 +2,6 @@
    PlanScreen measures it. Rows are segments of a group (look.css). */
 
 /* The week bar and the row of days: above the days, which scroll under them. */
-@media (max-width: 839px) {
-  .sn-plan-header-pill.m3-button {
-    min-height: 36px;
-    padding: 0 11px;
-    gap: 5px;
-    font-size: var(--sp-12);
-    white-space: nowrap;
-  }
-}
 .sn-plan-controls {
   display: flex;
   flex-direction: column;
@@ -44,15 +35,10 @@
   gap: 6px;
   min-height: 36px;
 }
-.sn-week-inline .m3-icon-button {
-  width: 36px;
-  height: 36px;
-}
 .sn-week-inline__range {
   flex: 1;
   text-align: center;
   font-weight: 800;
-  color: var(--md-sys-color-on-surface-variant);
 }
 .sn-week-inline__today {
   padding: 4px 10px;
@@ -65,7 +51,7 @@
   cursor: pointer;
 }
 
-/* Seven day buttons sharing the width; today's filled and fully round. From 1.5x text they keep their size and the
+/* Seven day buttons sharing the width; the chosen one filled and fully round, today outlined while another shows. From 1.5x text they keep their size and the
    row scrolls sideways. */
 .sn-day-row {
   display: flex;
@@ -74,7 +60,7 @@
 .sn-day-button {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 60px;
+  min-height: 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -93,57 +79,49 @@
   color: var(--md-sys-color-on-surface-variant);
   white-space: nowrap;
 }
-.sn-day-button--today {
+.sn-day-button--chosen {
   border-radius: 999px;
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
 }
-.sn-day-button--today-hint {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+.sn-day-button--today-outline {
+  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
 }
-.sn-day-button--today-hint .sn-day-button__weekday {
-  color: var(--md-sys-color-on-primary-container);
+/* A dot on days with meals; the others keep its room, so the dates line up. */
+.sn-day-button__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary);
 }
-.sn-plan-rescue-banner,
-.sn-plan-templates-card {
+.sn-day-button--chosen .sn-day-button__dot {
+  background: var(--md-sys-color-on-primary);
+}
+.sn-day-button .sn-day-button__dot--none {
+  background: transparent;
+}
+/* "4 open dinners this week" with Auto-fill; the button goes under the words from 1.5x text. */
+.sn-plan-open-dinners {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px 10px 14px;
+  padding: 8px 12px 8px 16px;
   border-radius: 16px;
   background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
 }
-.sn-plan-rescue-banner__text {
-  flex: 1;
-  min-width: 0;
-  color: var(--md-sys-color-on-surface-variant);
-}
-.sn-plan-rescue-banner__text strong {
-  color: var(--md-sys-color-on-surface);
-}
-.sn-plan-rescue-banner__btn {
-  flex: none;
-  min-height: 34px;
-  padding: 6px 14px;
-  border: none;
-  border-radius: 999px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-  font-size: var(--sp-12);
-  font-weight: 800;
-  cursor: pointer;
-}
-.sn-plan-templates-card__text {
+.sn-plan-open-dinners__text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.sn-day-button--today .sn-day-button__weekday {
+:root[data-large-text] .sn-plan-open-dinners {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px;
+}
+.sn-day-button--chosen .sn-day-button__weekday {
   color: var(--md-sys-color-on-primary);
 }
 :root[data-large-text] .sn-day-row {
@@ -216,40 +194,14 @@
 .sn-plan-slot {
   display: flex;
   align-items: center;
-  min-height: 58px;
-  padding: 8px 10px 8px 16px;
+  min-height: 56px;
+  padding: 4px 4px 4px 16px;
   gap: 8px;
 }
-.sn-plan-slot__text {
+.sn-plan-slot__name {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.sn-plan-slot__name {
-  font-weight: 700;
   color: var(--md-sys-color-on-surface-variant);
-}
-.sn-plan-slot__empty {
-  color: var(--md-sys-color-on-surface-variant);
-  font-style: italic;
-}
-.sn-plan-circle-btn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-primary);
-  cursor: pointer;
-}
-.sn-plan-meal--compact {
-  padding-right: 10px;
 }
 .sn-plan-slot .m3-icon-button,
 .sn-plan-meal .m3-icon-button {
@@ -283,12 +235,32 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.sn-plan-meal__details {
-  display: flex;
-  flex-wrap: wrap;
+/* On a phone the texts, Cooked and an arrow share the row; from 1.5x text Cooked goes under the texts. */
+.sn-plan-meal--compact {
+  padding-right: 0;
+}
+.sn-plan-meal--compact .sn-plan-meal__main {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  gap: 4px 6px;
-  margin-top: 4px;
+  gap: 2px 8px;
+}
+.sn-plan-meal__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sn-plan-meal--compact .sn-plan-meal__main > :last-child {
+  grid-column: 3;
+}
+:root[data-large-text] .sn-plan-meal--compact .sn-plan-meal__main > .sn-cooked-label {
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: start;
+}
+:root[data-large-text] .sn-plan-meal--compact .sn-plan-meal__main > :last-child {
+  grid-row: 1 / span 2;
 }
 .sn-cooked-label {
   display: inline-flex;
@@ -343,9 +315,8 @@
 /* A recipe to add: a row of a group on the sheet's field color. */
 .sn-group > .sn-plan-pick {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  align-items: center;
+  gap: 12px;
   min-height: 56px;
   padding: 8px 16px;
   border: none;
@@ -355,6 +326,16 @@
 }
 .sn-group > .sn-plan-pick--two {
   min-height: 72px;
+}
+.sn-plan-pick__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sn-plan-pick > :last-child {
+  color: var(--md-sys-color-primary);
 }
 .sn-plan-pick__title {
   overflow-wrap: anywhere;
@@ -367,6 +348,31 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.sn-plan-sheet__tonal {
+  display: flex;
+  gap: 8px;
+}
+.sn-plan-sheet__tonal > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+:root[data-large-text] .sn-plan-sheet__tonal {
+  flex-direction: column;
+}
+/* The week's days in one row that scrolls sideways. */
+.sn-plan-day-chips {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sn-plan-day-chips::-webkit-scrollbar {
+  display: none;
+}
+.sn-plan-day-chips > * {
+  flex: none;
 }
 .sn-cooked-row {
   display: flex;

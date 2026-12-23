@@ -198,6 +198,7 @@ test("Use it up leaves out recipes planned this week, on Home and in Plan's pick
   await page.getByTestId('plan_next_week').click();
   await expect(page.getByTestId('plan_week_empty')).toBeVisible();
   const nextFirst = (await dayButtons.first().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
+  await page.getByTestId(`plan_day_button_${nextFirst}`).click();
   await page.getByTestId(`plan_add_${nextFirst}_lunch`).click();
   await expect(picker.getByRole('button')).toHaveText([/Milkshake/, /Pancakes/]);
   await page.keyboard.press('Escape');

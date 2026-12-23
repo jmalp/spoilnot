@@ -106,6 +106,13 @@ export const MealWeek = {
     return new Set(meals.filter((m) => m.date >= today && m.recipeId !== null).map((m) => m.recipeId!));
   },
 
+  /**
+   * The [days] from today on without a dinner (DESIGN 20.11): what Auto-fill fills, and what its card counts, so the
+   * two always agree.
+   */
+  openDinners: (days: readonly PlanDay[]): LocalDate[] =>
+    days.filter((d) => !d.isPast && d.slots.dinner.length === 0).map((d) => d.date),
+
   /** Where a new meal goes in a slot: after the last one. */
   nextPosition: (slotMeals: PlannedMeal[]): number => Math.max(-1, ...slotMeals.map((m) => m.position)) + 1,
 
