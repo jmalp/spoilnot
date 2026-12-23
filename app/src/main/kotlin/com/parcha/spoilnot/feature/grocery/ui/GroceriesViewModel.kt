@@ -119,6 +119,8 @@ class GroceriesViewModel @Inject constructor(
         val autoTriggeredStore: String? = null,
         /** Store name when the shopper left a saved store with items in cart, prompting to unpack. */
         val exitPromptStore: String? = null,
+        /** What is left to buy on the other lists, by list id; read while the picker's menu is open (DESIGN 20.14). */
+        val otherCounts: Map<String, Int> = emptyMap(),
         /** A list failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     ) {
@@ -179,6 +181,31 @@ class GroceriesViewModel @Inject constructor(
             if (h == null || l == null) flowOf(null) else grocery.observeItems(h, l).map { l to it }
         }
         .retryLoading(load, fallback = null)
+
+    /**
+     * The other lists' counts for the picker's menu (DESIGN 20.14). Only while it is open, so a visit to Shop reads one
+     * list as before; the last counts stay, so the menu keeps its numbers while it closes.
+     */
+    private val listMenuOpen = MutableStateFlow(false)
+    private val otherCounts: Flow<Map<String, Int>> = combine(
+        listMenuOpen,
+        hid,
+        combine(lists, currentList) { all, open -> all.map { it.id } - setOfNotNull(open?.id) }.distinctUntilChanged(),
+    ) { open, h, others -> if (open && h != null) h to others else null }
+        .flatMapLatest { shown ->
+            val (h, others) = shown ?: return@flatMapLatest emptyFlow()
+            if (others.isEmpty()) return@flatMapLatest flowOf(emptyMap())
+            combine(others.map { id -> grocery.observeItems(h, id).map { list -> id to list.count { !it.checked } } }) {
+                it.toMap()
+            }
+        }
+        .retryLoading(fallback = emptyMap())
+        .onStart { emit(emptyMap()) }
+
+    fun setListMenuOpen(open: Boolean) {
+        listMenuOpen.value = open
+    }
+
     private val pantryData = hid.flatMapLatest { if (it == null) emptyFlow() else pantry.observe(it) }
         .retryLoading(load, fallback = PantryData(emptyList(), emptyList(), fromCache = true))
     private val members = hid.flatMapLatest { if (it == null) flowOf(emptyList()) else households.observeMembers(it) }
@@ -225,6 +252,7 @@ class GroceriesViewModel @Inject constructor(
         ) { s, (mode, auto, exit) ->
             s.copy(inStoreMode = mode, autoTriggeredStore = auto, exitPromptStore = exit)
         }
+        .combine(otherCounts) { s, counts -> s.copy(otherCounts = counts) }
         .onStart { known = null }
         .onEach(::announceOthersAdditions)
         .onEach(::flushPendingQuickAdd)
@@ -705,7 +733,7 @@ class GroceriesViewModel @Inject constructor(
     }
 }
 
-/** "added by Sam" for items someone else typed in, by item id; what the app added itself names no one. */
+/** "Added by Sam" for items someone else typed in, by item id; what the app added itself names no one. */
 internal fun addedBy(items: List<GroceryItem>, myUid: String, names: Map<String, String>): Map<String, String> =
     items.mapNotNull { item ->
         item.createdBy

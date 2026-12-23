@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { catchError, firstValueFrom, map, of, timeout } from 'rxjs';
+import { catchError, combineLatest, firstValueFrom, map, of, startWith, timeout } from 'rxjs';
 import { useSessionDraft } from '../../core/drafts';
 import { messageId } from '../../core/errors';
 import { useHeldWhileScrolling } from '../../core/holdWhileScrolling';
@@ -29,12 +29,12 @@ import {
   Dialog,
   Fab,
   Icon,
+  IconButton,
   Menu,
   MenuDivider,
   MenuItem,
   PillField,
   Progress,
-  SpoilNotFilterChip,
   TextField,
   VoiceButton,
   WavyProgress,
@@ -43,6 +43,7 @@ import {
 import { amountText, categoryLabel, unitLabel } from '../pantry/labels';
 import { EmptyState, LoadError, OfflineBanner, PaneHint, TabScaffold } from '../Scaffold';
 import { SHORTCUTS, shortcutProps } from '../shortcuts';
+import { isLargeText } from '../../theme/textScale';
 import { useWide } from '../wide';
 import { AddToPantryDrafts, type AddToPantryDraft } from './addToPantryDrafts';
 import { AddToPantrySheet, EditGroceryItemSheet } from './GroceryForms';
@@ -420,11 +421,7 @@ export function GroceriesScreen({
       ? (members.get(item.createdBy) ?? null)
       : null;
   const checkedBy = (item: GroceryItem) =>
-    item.checked && item.checkedBy
-      ? item.checkedBy === me.user.uid
-        ? str('activity_you')
-        : (members.get(item.checkedBy) ?? null)
-      : null;
+    item.checked && item.checkedBy && item.checkedBy !== me.user.uid ? (members.get(item.checkedBy) ?? null) : null;
   const hasOtherLists = (lists?.length ?? 0) > 1;
   // Each row gets only its own facts and the same handlers every time, so it redraws only when they change (WEB-13).
   const rowProps = (item: GroceryItem) => ({
@@ -504,11 +501,11 @@ export function GroceriesScreen({
               />
               <Button
                 full
-                icon="round/inventory_2"
+                icon="outlined/kitchen"
                 data-testid="button_add_to_pantry"
                 onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
               >
-                {plural('grocery_add_to_pantry', checkedCount, checkedCount)}
+                {plural('grocery_unpack', checkedCount, checkedCount)}
               </Button>
             </div>
             {cartOpen && (
@@ -530,15 +527,41 @@ export function GroceriesScreen({
         )}
       </div>
     ) : undefined;
+  const leftToBuy = shown.length - checkedCount;
   const toBuy =
-    items !== null
-      ? plural('grocery_eyebrow_to_buy', shown.length - checkedCount, shown.length - checkedCount)
-      : undefined;
+    items === null
+      ? undefined
+      : leftToBuy === 0
+        ? str('grocery_all_caught_up')
+        : plural('grocery_eyebrow_to_buy', leftToBuy, leftToBuy);
+  const setStore =
+    list && !list.storeLocation ? (
+      isLargeText() ? (
+        <IconButton
+          icon="round/location_on"
+          label={str('grocery_set_store')}
+          className="sn-set-store"
+          data-testid="grocery_set_store"
+          onClick={() => setEditingStore(true)}
+        />
+      ) : (
+        <Button
+          variant="tonal"
+          icon="round/location_on"
+          data-testid="grocery_set_store"
+          onClick={() => setEditingStore(true)}
+        >
+          {str('grocery_set_store')}
+        </Button>
+      )
+    ) : null;
   const listMenu = (
     <ListMenu
       lists={lists ?? []}
       current={list}
-      activeUncheckedCount={items !== null ? shown.length - checkedCount : null}
+      toBuy={items !== null ? leftToBuy : null}
+      inStoreMode={inStoreMode}
+      onToggleInStore={list ? toggleInStore : undefined}
       onSelect={(l) => onSelectList(l.id)}
       onDialog={setDialog}
       onStoreLocation={list ? () => setEditingStore(true) : undefined}
@@ -553,31 +576,7 @@ export function GroceriesScreen({
     <TabScaffold
       title={wide ? listMenu : str('tab_shop')}
       eyebrow={toBuy}
-      actions={
-        list && (
-          <>
-            <button
-              type="button"
-              className={`sn-geo-pin-btn m3-state ${list.storeLocation?.autoInStore ? 'sn-geo-pin-btn--armed' : ''}`}
-              aria-label={str('grocery_store_location')}
-              title={str('grocery_store_location')}
-              data-testid="grocery_store_location"
-              onClick={() => setEditingStore(true)}
-            >
-              <Icon name="round/location_on" size={18} />
-            </button>
-            <button
-              type="button"
-              className={`sn-instore-pill m3-state ${inStoreMode ? 'sn-instore-pill--on' : ''}`}
-              aria-pressed={inStoreMode}
-              data-testid="grocery_in_store_toggle"
-              onClick={toggleInStore}
-            >
-              {str(inStoreMode ? 'grocery_in_store_on' : 'grocery_instore_short')}
-            </button>
-          </>
-        )
-      }
+      actions={setStore}
       onOpenSettings={onOpenSettings}
       joinRequests={joinRequests}
       innerScroll
@@ -614,8 +613,8 @@ export function GroceriesScreen({
       fab={
         !wide && !inStoreMode && list && checkedCount > 0 ? (
           <Fab
-            icon="round/inventory_2"
-            label={plural('grocery_add_to_pantry', checkedCount, checkedCount)}
+            icon="outlined/kitchen"
+            label={plural('grocery_unpack', checkedCount, checkedCount)}
             data-testid="fab_add_to_pantry"
             onClick={() => setShopping(AddToPantryDrafts.open(list.id))}
           />
@@ -684,19 +683,6 @@ export function GroceriesScreen({
         </div>
       )}
       <div className="sn-grocery-toolbar">
-        {lists && lists.length > 1 && (
-          <div className="sn-filter-row sn-filter-row--look sn-grocery-toolbar__chips" data-testid="grocery_list_chips">
-            {lists.map((l) => (
-              <SpoilNotFilterChip
-                key={l.id}
-                label={l.name}
-                selected={l.id === list?.id}
-                data-testid={`grocery_list_chip_${l.id}`}
-                onClick={() => onSelectList(l.id)}
-              />
-            ))}
-          </div>
-        )}
         {(wide || !inStoreMode) && (
           <QuickAddField
             text={text}
@@ -707,33 +693,6 @@ export function GroceriesScreen({
           />
         )}
       </div>
-      {!inStoreMode && list?.storeLocation && (
-        <div className="sn-geo-status-row" data-testid="grocery_geofence_status">
-          <div className="sn-geo-status-line">
-            <Icon name="round/location_on" size={14} />
-            <span>
-              {str(
-                list.storeLocation.autoInStore ? 'grocery_geofence_armed' : 'grocery_geofence_off',
-                list.storeLocation.address || list.name,
-              )}
-            </span>
-          </div>
-          {!wide && (
-            <button
-              type="button"
-              className="sn-test-arrival-pill m3-state"
-              data-testid="grocery_test_arrival"
-              onClick={() => {
-                setAutoTriggeredStore(list.name);
-                setExitPromptStore(null);
-                setInStoreMode(true);
-              }}
-            >
-              {str('grocery_test_arrival')}
-            </button>
-          )}
-        </div>
-      )}
       {items === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
       ) : items.length === 0 ? (
@@ -1176,25 +1135,61 @@ function QuickAddField({
   );
 }
 
-/** The list's name is the switcher (after v1), with list management (DESIGN 5.3: add, rename and delete lists). */
+/** What is left to buy on each of the other lists, by id. Read only while [open]: each list is a listener (DESIGN 9.1). */
+function useOtherCounts(lists: GroceryList[], currentId: string | null, open: boolean): Map<string, number> {
+  const { grocery } = useServices();
+  const hid = useHouseholdSession().householdId;
+  return useObservable<Map<string, number>>(
+    useMemo(() => {
+      const others = open ? lists.filter((l) => l.id !== currentId) : [];
+      if (others.length === 0) return of(new Map<string, number>());
+      return combineLatest(
+        others.map((l) =>
+          grocery.observeItems(hid, l.id).pipe(
+            map((items): number | null => items.filter((i) => !i.checked).length),
+            retryLoading<number | null>(undefined, null),
+            startWith(null),
+          ),
+        ),
+      ).pipe(
+        map(
+          (counts) =>
+            new Map(others.flatMap((l, i) => (counts[i] === null ? [] : [[l.id, counts[i]!] as [string, number]]))),
+        ),
+      );
+    }, [lists, currentId, open, grocery, hid]),
+    new Map(),
+  );
+}
+
+/**
+ * The list picker (DESIGN 5.3, 20.14): every list with what is left to buy on it, then what can be done with the open
+ * one. In-Store Mode is an item of it until store mode starts and ends by the phone's location (20.15).
+ */
 function ListMenu({
   lists,
   current,
-  activeUncheckedCount,
+  toBuy,
+  inStoreMode,
   onSelect,
   onDialog,
   onStoreLocation,
+  onToggleInStore,
   onResetAisles,
 }: {
   lists: GroceryList[];
   current: GroceryList | null;
-  activeUncheckedCount: number | null;
+  /** What is left on the open list; null while it loads. */
+  toBuy: number | null;
+  inStoreMode: boolean;
   onSelect: (list: GroceryList) => void;
   onDialog: (dialog: ListDialog) => void;
   onStoreLocation?: () => void;
+  onToggleInStore?: () => void;
   onResetAisles?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const otherCounts = useOtherCounts(lists, current?.id ?? null, open);
   const name = current?.name ?? str('tab_groceries');
   const pick = (action: () => void) => () => {
     setOpen(false);
@@ -1216,26 +1211,58 @@ function ListMenu({
       </button>
       <Menu open={open} onDismiss={() => setOpen(false)} align="start">
         {lists.map((list) => {
-          const label =
-            list.id === current?.id && activeUncheckedCount !== null
-              ? `${list.name} (${activeUncheckedCount})`
-              : list.name;
+          const isCurrent = list.id === current?.id;
+          const count = isCurrent ? toBuy : (otherCounts.get(list.id) ?? null);
           return (
             <MenuItem
               key={list.id}
-              label={label}
-              leading={list.id === current?.id ? <Icon name="round/check" /> : <span className="sn-menu-spacer" />}
+              label={count === null ? list.name : str('grocery_list_count', list.name, count)}
+              leading={<Icon name={isCurrent ? 'round/check' : 'outlined/shopping_cart'} />}
               onClick={pick(() => onSelect(list))}
             />
           );
         })}
         <MenuDivider />
-        <MenuItem label={str('grocery_new_list')} onClick={pick(() => onDialog('create'))} />
-        <MenuItem label={str('grocery_rename_list')} onClick={pick(() => onDialog('rename'))} />
-        {onStoreLocation && <MenuItem label={str('grocery_store_location')} onClick={pick(onStoreLocation)} />}
-        {onResetAisles && <MenuItem label={str('grocery_reset_aisles')} onClick={pick(onResetAisles)} />}
+        <MenuItem
+          label={str('grocery_new_list')}
+          leading={<Icon name="round/add" />}
+          onClick={pick(() => onDialog('create'))}
+        />
+        <MenuItem
+          label={str('grocery_rename_list')}
+          leading={<Icon name="round/edit" />}
+          onClick={pick(() => onDialog('rename'))}
+        />
+        {onStoreLocation && (
+          <MenuItem
+            label={str('grocery_store_location')}
+            leading={<Icon name="round/location_on" />}
+            testId="grocery_store_location"
+            onClick={pick(onStoreLocation)}
+          />
+        )}
+        {onToggleInStore && (
+          <MenuItem
+            label={str(inStoreMode ? 'grocery_in_store_on' : 'grocery_in_store_mode')}
+            leading={<Icon name="round/storefront" />}
+            testId="grocery_in_store_toggle"
+            onClick={pick(onToggleInStore)}
+          />
+        )}
+        {onResetAisles && (
+          <MenuItem
+            label={str('grocery_reset_aisles')}
+            leading={<Icon name="round/swap_vert" />}
+            onClick={pick(onResetAisles)}
+          />
+        )}
         {current && !current.isDefault && (
-          <MenuItem label={str('grocery_delete_list')} onClick={pick(() => onDialog('delete'))} />
+          <MenuItem
+            label={str('grocery_delete_list')}
+            leading={<Icon name="round/delete_outline" />}
+            destructive
+            onClick={pick(() => onDialog('delete'))}
+          />
         )}
       </Menu>
     </span>

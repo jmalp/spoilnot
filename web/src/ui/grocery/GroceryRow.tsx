@@ -2,7 +2,8 @@ import { memo, useState } from 'react';
 import { str } from '../../core/i18n';
 import type { GroceryItem } from '../../domain/grocery/models';
 import { Checkbox, Icon, IconButton, LabelChip, Menu, MenuItem, type IconName } from '../kit';
-import { amountDescription, amountText } from '../pantry/labels';
+import type { QuantityUnit } from '../../domain/pantry/models';
+import { amountDescription, amountText, formatQuantity } from '../pantry/labels';
 import { useSwipe } from '../swipe';
 import { useWide } from '../wide';
 import './grocery.css';
@@ -11,8 +12,8 @@ import './grocery.css';
  * One item as a row of its aisle's group (GroceryRow in the app; DESIGN 19.5). A tap checks it off and it moves to In
  * cart, where its row is a step darker and struck through. After v1 (UX-10) a swipe right checks it off too (or puts
  * it back from the cart) and a swipe left deletes it with Undo, each shown under the row in its shape; the tap and the
- * ⋮ menu do the same (DESIGN 6.8). Each source is a label chip with its own icon, so Added automatically and Recipe
- * look different without relying on color.
+ * ⋮ menu do the same (DESIGN 6.8). Each source is a label chip with its own word, so the chips differ without relying
+ * on color.
  *
  * Memoized (review WEB-13): it takes only its own facts and handlers that keep their identity, so another phone's
  * change to some other item doesn't redraw it.
@@ -49,11 +50,11 @@ export const GroceryRow = memo(function GroceryRow({
   // What the app did by itself says so (after v1, UX-08); Back in stock replaces it: one line, "Back in stock · Remove".
   const source =
     item.source === 'low_stock' && !backInStock
-      ? (['grocery_source_low_stock', 'round/trending_down'] as const)
+      ? 'grocery_source_low_stock'
       : item.source === 'recipe'
-        ? (['grocery_source_recipe', 'round/restaurant_menu'] as const)
+        ? 'grocery_source_recipe'
         : item.source === 'meal_plan'
-          ? (['grocery_source_meal_plan', 'round/restaurant_menu'] as const)
+          ? 'grocery_source_meal_plan'
           : null;
   // One sentence for VoiceOver, as Pantry's rows (after v1, review A11Y-07): "Bananas, 6 pieces, Added automatically,
   // added by Sam, ripe ones", with the checkbox's state. Remove and ⋮ stay their own stops.
@@ -70,7 +71,7 @@ export const GroceryRow = memo(function GroceryRow({
           ? str('grocery_source_meal_plan_description')
           : null,
     backInStock ? str('grocery_back_in_stock') : null,
-    addedBy ? str('grocery_added_by', addedBy) : null,
+    addedBy ? str('grocery_added_by_description', addedBy) : null,
     checkedBy ? str('grocery_checked_by', checkedBy) : null,
     item.note,
     item.pendingSync ? str('pending_sync') : null,
@@ -100,7 +101,7 @@ export const GroceryRow = memo(function GroceryRow({
               <span className={`t-row-title ${item.checked ? 'sn-grocery-row__checked' : ''}`}>{item.name}</span>
               {item.quantity !== null && (
                 <span className="sn-grocery-row__amount c-on-surface-variant">
-                  × {amountText(item.quantity, item.unit)}
+                  {groceryAmount(item.quantity, item.unit)}
                 </span>
               )}
               {item.pendingSync && (
@@ -111,7 +112,7 @@ export const GroceryRow = memo(function GroceryRow({
             </span>
             {(source || backInStock || addedBy || checkedBy || item.note) && (
               <span className="sn-grocery-row__details">
-                {source && <Chip text={str(source[0])} icon={source[1]} />}
+                {source && <Chip text={str(source)} />}
                 {backInStock && (
                   <span className="sn-grocery-row__back">
                     <Chip text={str('grocery_back_in_stock')} icon="round/check_circle" person />
@@ -135,7 +136,7 @@ export const GroceryRow = memo(function GroceryRow({
                 )}
                 {checkedBy && (
                   <span className="t-row-supporting c-on-surface-variant" aria-hidden>
-                    {str('grocery_checked_by', checkedBy)}
+                    {str('grocery_got_it', checkedBy)}
                   </span>
                 )}
                 {item.note && (
@@ -165,6 +166,10 @@ export const GroceryRow = memo(function GroceryRow({
   );
 });
 
+/** "× 12" for pieces, "1 kg" for the rest (DESIGN 20.14): on a list one piece is counted too. */
+const groceryAmount = (quantity: number, unit: QuantityUnit | null): string =>
+  unit === null || unit === 'pcs' ? `× ${formatQuantity(quantity)}` : amountText(quantity, unit);
+
 /**
  * What a swipe does, under the row as it moves (after v1, UX-10): right checks off (or puts back), left deletes. Icon
  * and word, never color alone (DESIGN 6.1).
@@ -191,7 +196,7 @@ function GrocerySwipeBackground({ right, checked }: { right: boolean; checked: b
  * Where an item came from as a label chip (DESIGN 19.10), or Back in stock in the person chip's colors ([person]).
  * VoiceOver reads it in the row's sentence, on the checkbox, so it is hidden here.
  */
-function Chip({ text, icon, person = false }: { text: string; icon: IconName; person?: boolean }) {
+function Chip({ text, icon, person = false }: { text: string; icon?: IconName; person?: boolean }) {
   return (
     <span aria-hidden>
       <LabelChip text={text} icon={icon} kind={person ? 'person' : 'source'} />

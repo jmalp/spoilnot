@@ -164,12 +164,14 @@ class JoinAndSignOutUiTest {
         }
 
         button(R.string.action_sign_out).performScrollTo().performClick()
+        compose.onNodeWithTag("sign_out_confirm").performClick()
         compose.waitUntilAtLeastOneExists(hasText(str(R.string.sign_out_unsynced_body)), 15_000)
         compose.onNode(hasText(str(R.string.action_cancel)) and hasAnyAncestor(isDialog())).performClick()
         awaitTag("screen_settings")
         assertEquals(true, sessionManager.session.value is Session.InHousehold)
 
         button(R.string.action_sign_out).performScrollTo().performClick()
+        compose.onNodeWithTag("sign_out_confirm").performClick()
         awaitTag("sign_out_anyway", timeoutMs = 15_000).performClick()
         awaitTag("screen_welcome", timeoutMs = 30_000)
     }

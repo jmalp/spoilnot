@@ -6,11 +6,15 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
@@ -19,6 +23,7 @@ import com.parcha.spoilnot.feature.auth.domain.Units
 import com.parcha.spoilnot.feature.notifications.domain.NotificationPrefs
 import com.parcha.spoilnot.testing.Screenshots
 import com.parcha.spoilnot.testing.setThemed
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,8 +54,9 @@ class SettingsScreenshotTest(private val dark: Boolean, private val fontScale: F
 
     private fun role(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
 
-    @Test
-    fun settings() {
+    private var signedOut = 0
+
+    private fun show() {
         compose.setThemed(dark, fontScale) {
             SettingsPage(
                 content = SettingsViewModel.Content(
@@ -66,9 +72,18 @@ class SettingsScreenshotTest(private val dark: Boolean, private val fontScale: F
                 notifications = NotificationPrefs(),
                 notificationsAllowed = false,
                 error = null,
-                actions = SettingsActions(),
+                actions = SettingsActions(onSignOut = { signedOut++ }),
             )
         }
+    }
+
+    @Test
+    fun settings() {
+        show()
+        // The account says who you are here; the household is on its own row, which has the storage places too.
+        compose.onNodeWithTag("card_account").onChildren().filterToOne(hasText("Owner")).assertExists()
+        compose.onNodeWithTag("row_kitchen").assertHasClickAction().assert(role(Role.Button))
+        compose.onNodeWithTag("row_storage_locations").assertDoesNotExist()
         compose.onNodeWithTag("row_household")
             .assertHasClickAction()
             .assert(role(Role.Button))
@@ -87,5 +102,18 @@ class SettingsScreenshotTest(private val dark: Boolean, private val fontScale: F
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
         compose.onNodeWithTag("button_clear_household").performScrollTo()
         capture("settings_end")
+    }
+
+    /** Signing out asks first (DESIGN 20.17). */
+    @Test
+    fun signOutAsksFirst() {
+        show()
+        compose.onNode(hasText("Sign out") and role(Role.Button)).performScrollTo().performClick()
+        compose.onNodeWithText("Sign out?").assertExists()
+        assertEquals(0, signedOut)
+
+        compose.onNodeWithTag("sign_out_confirm").performClick()
+        assertEquals(1, signedOut)
+        compose.onNodeWithText("Sign out?").assertDoesNotExist()
     }
 }

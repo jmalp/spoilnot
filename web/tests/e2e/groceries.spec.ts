@@ -163,9 +163,16 @@ test('lists, edit, swipe and clear with Undo, low-stock restock, and another pho
   await page.getByTestId('button_save_list').click();
   await expect(page.getByTestId('grocery_list_switcher')).toHaveAccessibleName('List: Costco');
   await add(page, 'paper towels');
+  await expect(page.getByTestId('grocery_to_buy')).toHaveText('1 to buy');
   await page.getByTestId('grocery_list_switcher').click();
   await page.getByRole('menuitem', { name: 'Groceries' }).click();
   await expect(page.getByText('Your list is empty.', { exact: false })).toBeVisible();
+  // The picker says what is left to buy on every list (DESIGN 20.14).
+  await expect(page.getByTestId('grocery_to_buy')).toHaveText('All caught up');
+  await page.getByTestId('grocery_list_switcher').click();
+  await expect(page.getByRole('menuitem', { name: 'Costco · 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Groceries · 0', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Edit renames and sets a note; a left swipe deletes with Undo; Clear cart has Undo too.
   await add(page, 'beans');
@@ -325,6 +332,7 @@ test('an item added before the list has loaded is added once it has (after v1, 2
     .first()
     .click();
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByTestId('sign_out_confirm').click();
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
@@ -357,6 +365,7 @@ test('In-Store Mode wavy progress and Store location geofence sheet', async ({ p
   await expect(row(page, 'Milk')).toBeVisible();
 
   // Toggle In-Store Mode on, check off one item, verify wavy progress banner, then leave.
+  await page.getByTestId('grocery_list_switcher').click();
   await page.getByTestId('grocery_in_store_toggle').click();
   const banner = page.getByTestId('grocery_in_store_banner');
   await expect(banner).toBeVisible();
@@ -366,8 +375,8 @@ test('In-Store Mode wavy progress and Store location geofence sheet', async ({ p
   await page.getByTestId('grocery_in_store_leave').click();
   await expect(banner).toHaveCount(0);
 
-  // Store location & geofence sheet opens with address and radius controls.
-  await page.getByTestId('grocery_store_location').click();
+  // A list without a store offers Set store; its sheet has the address and radius controls.
+  await page.getByTestId('grocery_set_store').click();
   const sheet = page.getByTestId('sheet_store_location');
   await expect(sheet).toBeVisible();
   await expect(sheet.getByTestId('store_use_current_location')).toBeVisible();

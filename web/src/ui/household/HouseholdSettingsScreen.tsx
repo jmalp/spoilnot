@@ -211,8 +211,8 @@ function StorageLocationsCard({
   };
   return (
     <section className="sn-household__section">
-      <GroupHeading text={str('household_locations_title')} />
       <PlainCard className="sn-locations-card" data-testid="card_storage_locations">
+        <h2 className="t-card-title sn-locations-card__help">{str('household_locations_title')}</h2>
         <p className="t-body-medium c-on-surface-variant sn-locations-card__help">{str('household_locations_help')}</p>
         {customLocations.length > 0 && (
           <div className="sn-locations-card__chips">

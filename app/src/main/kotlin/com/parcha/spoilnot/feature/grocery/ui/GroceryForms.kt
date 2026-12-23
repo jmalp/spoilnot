@@ -171,7 +171,10 @@ internal fun AddToPantryContent(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SheetTitle(stringResource(R.string.grocery_add_to_pantry_title))
+            SheetTitle(
+                stringResource(R.string.grocery_add_to_pantry_title),
+                supporting = stringResource(R.string.grocery_add_to_pantry_help),
+            )
             // One group of rows on the field color (DESIGN 19.5, 19.11): each opens in place.
             Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
                 lines.forEachIndexed { index, line ->
@@ -218,13 +221,14 @@ internal fun AddToPantryContent(
     }
 }
 
-/** "2 · Fridge · Oct 26", "Skipped" or the problem, for one line of the sheet. */
+/** "2 · Fridge · expires Oct 26", "Skipped" or the problem, for one line of the sheet. */
 @Composable
 private fun entrySummary(line: EntryLine, today: LocalDate): String {
     val value = line.value
     if (value.skip) return stringResource(R.string.grocery_entry_skipped)
     val quantity = parseQuantity(value.quantity)?.takeIf { it > 0 } ?: return stringResource(R.string.error_quantity)
-    val date = value.expiry?.let { formatDate(it, today) } ?: stringResource(R.string.status_no_date)
+    val date = value.expiry?.let { stringResource(R.string.grocery_entry_expires, formatDate(it, today)) }
+        ?: stringResource(R.string.status_no_date)
     return stringResource(
         R.string.grocery_entry_summary,
         amountText(quantity, value.unit),
@@ -458,19 +462,32 @@ fun EditItemSheet(
                     imeAction = ImeAction.Next,
                 ),
             )
-            FormTextField(
-                value = quantity,
-                onValueChange = { quantity = it },
-                label = stringResource(R.string.field_quantity),
-                error = qtyError,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+            Halves(
+                { modifier ->
+                    FormTextField(
+                        value = quantity,
+                        onValueChange = { quantity = it },
+                        label = stringResource(R.string.field_quantity),
+                        modifier = modifier,
+                        error = qtyError,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next,
+                        ),
+                    )
+                },
+                { modifier ->
+                    Column(modifier) {
+                        EnumDropdown(
+                            stringResource(R.string.field_unit),
+                            unit,
+                            unitMenu(),
+                            { stringResource(it.label()) },
+                            { unit = it },
+                        )
+                    }
+                },
             )
-            EnumDropdown(stringResource(R.string.field_unit), unit, unitMenu(), {
-                stringResource(it.label())
-            }, {
-                unit =
-                    it
-            })
             EnumDropdown(stringResource(R.string.field_category), category, Category.entries, {
                 stringResource(it.label())
             }, {

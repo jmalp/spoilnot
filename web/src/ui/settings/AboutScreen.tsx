@@ -41,8 +41,13 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
         <ListGroup>
           <div className="sn-segment sn-about__version">
             <IconTile icon="round/info" />
-            <span className="t-row-title" data-testid="about_version">
-              {str(isIos() ? 'web_about_version' : 'web_about_version_web', `${WEB_BUILD} (${APP_BUILD})`)}
+            <span className="sn-row-lines">
+              <span className="t-row-title" data-testid="about_version">
+                {str(isIos() ? 'web_about_version' : 'web_about_version_web')}
+              </span>
+              <span className="t-row-supporting c-on-surface-variant" data-testid="about_build">
+                {str('web_about_build', `${WEB_BUILD} (${APP_BUILD})`)}
+              </span>
             </span>
           </div>
         </ListGroup>

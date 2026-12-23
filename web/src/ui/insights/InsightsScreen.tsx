@@ -7,7 +7,7 @@ import { Insights, MonthTotals, type InsightsSummary, type MonthStats } from '..
 import { retryLoading } from '../../domain/load';
 import { DISCARD_REASONS, type Product } from '../../domain/pantry/models';
 import { localDateOf, type LocalDate, type YearMonth } from '../../domain/time';
-import { AccentCard, Icon, LeafBadge, PlainCard, Progress, WavyProgress } from '../kit';
+import { AccentCard, GroupHeading, Icon, LeafBadge, ListGroup, PlainCard, Progress, WavyProgress } from '../kit';
 import { categoryLabel, reasonLabel } from '../pantry/labels';
 import { DetailScaffold } from '../Scaffold';
 import { LegendItem, MonthBars, ReasonBars, WasteComparisonLine } from './Charts';
@@ -165,26 +165,7 @@ export function InsightsContent({
           <ReasonBars reasons={summary.reasons.map(([reason, n]) => [reasonLabel(reason), n])} />
         )}
       </PlainCard>
-      {rescuedProducts.length > 0 && (
-        <PlainCard className="sn-insights-card" data-testid="card_insights_top_rescued">
-          <div className="sn-rescued-heading">
-            <span className="sn-rescued-trophy" aria-hidden>
-              <Icon name="round/emoji_events" size={16} />
-            </span>
-            <h2 className="t-section-title">{str('insights_section_top_rescued')}</h2>
-          </div>
-          <div className="sn-rescued-rows">
-            {rescuedProducts.map(([name, count]) => (
-              <div key={name} className="sn-rescued-row">
-                <span className="t-row-title">{name}</span>
-                <span className="t-row-supporting c-primary sn-rescued-row__count">
-                  {str('insights_rescued_times', count)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </PlainCard>
-      )}
+      {rescuedProducts.length > 0 && <TopRescued items={rescuedProducts} />}
       {(summary.thrownByCategory.length > 0 || repeatProducts.length > 0) && (
         <PlainCard className="sn-insights-card" data-testid="card_insights_repeat_waste">
           <h2 className="t-section-title">{str('insights_section_repeat_waste')}</h2>
@@ -210,49 +191,62 @@ export function InsightsContent({
 const MONTHLY_GOAL_PCT = 85;
 
 /**
- * Monthly goal progress card (spoilnot-tactile-mobile): replaces duplicating Home's deep-green % card with a crisp
- * white outlined card featuring an M3E wavy progress bar, goal ratio (XX% / 85%), and waste delta comparison.
+ * This month (DESIGN 20.17): the share used in the largest number, against the goal, and as a wavy bar, then a friendly
+ * line. The bar says the counts to VoiceOver.
  */
 function MonthCard({ summary }: { summary: InsightsSummary }) {
   const month = summary.current;
-  const thrown = MonthTotals.thrown(month);
   const share = MonthTotals.usedShare(month);
-  const pct = share !== null ? percent(share) : 0;
   const description =
-    share === null ? str('insights_ring_empty') : str('insights_ring_description', month.used, thrown, pct);
+    share === null
+      ? str('insights_ring_empty')
+      : str('insights_ring_description', month.used, MonthTotals.thrown(month), percent(share));
   return (
-    <PlainCard className="sn-insights-card sn-goal-card" data-testid="card_insights_month">
+    <PlainCard className="sn-insights-card" data-testid="card_insights_month">
       <div className="sn-goal-card__head">
-        <h2 className="t-section-title">{str('insights_goal_title')}</h2>
-        {share !== null && (
-          <span className="t-row-title c-primary sn-goal-card__ratio">
-            {str('insights_goal_ratio', pct, MONTHLY_GOAL_PCT)}
-          </span>
-        )}
+        <div className="sn-goal-card__title">
+          <h2 className="t-section-title">{str('insights_goal_title')}</h2>
+          <p className="t-row-supporting c-on-surface-variant">{str('insights_goal_help', MONTHLY_GOAL_PCT)}</p>
+        </div>
+        <span className="t-big-number c-primary">{share === null ? '—' : str('insights_percent', percent(share))}</span>
       </div>
       <div role="img" aria-label={description}>
         <WavyProgress
           progress={share ?? 0}
           label={description}
           color="var(--md-sys-color-primary)"
-          trackColor="var(--md-sys-color-surface-container-highest)"
+          trackColor="var(--md-sys-color-primary-container)"
           animate={false}
         />
       </div>
-      <p className="t-body-small c-on-surface-variant">
-        {share === null ? moodText(summary.mood) : str('insights_goal_home_hint')}
-      </p>
+      <p className="t-body-large">{moodText(summary.mood)}</p>
       {summary.wasteComparison && (
-        <div className="sn-goal-card__delta">
-          <WasteComparisonLine cmp={summary.wasteComparison} currentMonth={summary.current.month} />
-        </div>
+        <WasteComparisonLine cmp={summary.wasteComparison} currentMonth={summary.current.month} />
       )}
       {(month.usedRescued ?? 0) > 0 && (
-        <p className="t-row-supporting c-primary" data-testid="insights_rescued">
+        <p className="t-row-supporting c-primary sn-insights__rescued" data-testid="insights_rescued">
           {plural('insights_rescued_in_time', month.usedRescued!, month.usedRescued!)}
         </p>
       )}
     </PlainCard>
+  );
+}
+
+/** What was used up within 3 days of expiring most often: a group of rows under its heading (DESIGN 20.17). */
+function TopRescued({ items }: { items: [string, number][] }) {
+  return (
+    <section className="sn-rescued" data-testid="card_insights_top_rescued">
+      <GroupHeading text={str('insights_section_top_rescued')} />
+      <p className="t-row-supporting c-on-surface-variant sn-rescued__help">{str('insights_top_rescued_help')}</p>
+      <ListGroup>
+        {items.map(([name, count]) => (
+          <div key={name} className="sn-segment sn-rescued__row">
+            <span className="t-row-title">{name}</span>
+            <span className="t-row-supporting c-on-surface-variant">{str('insights_rescued_times', count)}</span>
+          </div>
+        ))}
+      </ListGroup>
+    </section>
   );
 }
 
@@ -300,31 +294,22 @@ function MonthDetails({
 }
 
 /**
- * The streak as an accent card (DESIGN 19.8): the fire in a leaf, "Streak", then the days large over what they mean,
- * read together. Before a streak can be counted, or on a day something was thrown away, a sentence says so instead.
+ * The streak as an accent card (DESIGN 20.17): the fire on a round badge, the days, then what they mean and the longest
+ * streak, read together. Before a streak can be counted, or on a day something was thrown away, a sentence says so.
  */
 function StreakCard({ summary }: { summary: InsightsSummary }) {
-  const streak = streakParts(summary);
+  const { days, sentence } = streakParts(summary);
+  const best = summary.bestStreak;
+  const meaning =
+    best !== null && best > 0 && best !== summary.daysWithoutWaste
+      ? `${sentence} · ${plural('insights_best_streak', best, best)}`
+      : sentence;
   return (
-    <AccentCard className="sn-streak" data-testid="card_insights_streak">
-      <LeafBadge icon="round/local_fire_department" size={56} iconSize={28} />
-      <div className="sn-streak__text">
-        <h2 className="t-row-supporting sn-streak__title">{str('insights_section_streak')}</h2>
-        {streak.days ? (
-          <p>
-            <span className="t-accent-number">{streak.days}</span>
-            <br />
-            <span className="t-body-medium sn-streak__sentence">{streak.sentence}</span>
-          </p>
-        ) : (
-          <p className="t-body-medium sn-streak__sentence">{streak.sentence}</p>
-        )}
-        {summary.bestStreak !== null && summary.bestStreak > 0 && summary.bestStreak !== summary.daysWithoutWaste && (
-          <p className="t-row-supporting sn-streak__best" data-testid="insights_best_streak">
-            {plural('insights_best_streak', summary.bestStreak, summary.bestStreak)}
-          </p>
-        )}
-      </div>
+    <AccentCard data-testid="card_insights_streak">
+      <LeafBadge icon="round/local_fire_department" size={48} iconSize={24} />
+      <h2 className="sn-streak__text">
+        {days && <span className="t-card-title">{days}</span>} <span className="t-row-supporting">{meaning}</span>
+      </h2>
     </AccentCard>
   );
 }

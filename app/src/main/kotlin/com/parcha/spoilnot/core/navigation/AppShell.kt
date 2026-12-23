@@ -333,6 +333,7 @@ fun AppShell(
                 onBack = { navigator.goBack() },
                 onOpenHousehold = { navigator.navigate(HouseholdSettingsRoute(navigator.currentTab)) },
                 onOpenNotifications = { navigator.navigate(NotificationSettingsRoute(navigator.currentTab)) },
+                onOpenKitchen = { navigator.navigate(InsightsRoute(navigator.currentTab)) },
                 onOpenAbout = { navigator.navigate(AboutRoute(navigator.currentTab)) },
             )
         }

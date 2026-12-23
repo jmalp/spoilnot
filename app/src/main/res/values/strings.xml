@@ -22,6 +22,8 @@
     <string name="action_no_date">No date</string>
     <string name="action_continue">Continue</string>
     <string name="action_sign_out">Sign out</string>
+    <string name="sign_out_title">Sign out?</string>
+    <string name="sign_out_body">You can sign in again at any time. Your household keeps everything.</string>
     <string name="action_sign_out_anyway">Sign out anyway</string>
     <string name="sign_out_unsynced_title">Sign out anyway?</string>
     <string name="sign_out_unsynced_body">Some changes haven\'t synced yet. They\'re only on this phone, and signing out deletes them.</string>
@@ -386,17 +388,25 @@
     <string name="grocery_list_name">List name</string>
     <string name="grocery_delete_list_title">Delete %1$s?</string>
     <string name="grocery_delete_list_body">The list and everything on it are deleted for everyone.</string>
-    <string name="grocery_empty">Your list is empty. Type above to add something, or set Keep at least on a pantry item to have it added when it runs low.</string>
+    <string name="grocery_empty">Your list is empty. Type above to add something, or turn on Keep some in stock for food you always want.</string>
     <plurals name="grocery_in_cart">
         <item quantity="one">In cart (%d)</item>
         <item quantity="other">In cart (%d)</item>
     </plurals>
-    <!-- The line above the list's name (DESIGN 19.7): items not in the cart yet. -->
+    <!-- Beside the list's name (DESIGN 20.14): items not in the cart yet. -->
     <plurals name="grocery_eyebrow_to_buy">
         <item quantity="one">%d to buy</item>
         <item quantity="other">%d to buy</item>
     </plurals>
+    <string name="grocery_all_caught_up">All caught up</string>
+    <string name="grocery_set_store">Set store</string>
+    <!-- A list in the picker's menu and what is left to buy on it: "Costco · 2". -->
+    <string name="grocery_list_count">%1$s · %2$d</string>
     <string name="grocery_clear_checked">Clear cart</string>
+    <plurals name="grocery_unpack">
+        <item quantity="one">Unpack %d to pantry</item>
+        <item quantity="other">Unpack %d to pantry</item>
+    </plurals>
     <plurals name="grocery_add_to_pantry">
         <item quantity="one">Add %d to pantry</item>
         <item quantity="other">Add %d to pantry</item>
@@ -404,7 +414,10 @@
     <string name="grocery_source_low_stock">Added automatically</string>
     <string name="grocery_source_recipe">Recipe</string>
     <string name="grocery_source_meal_plan">Meal plan</string>
-    <string name="grocery_added_by">added by %1$s</string>
+    <string name="grocery_added_by">Added by %1$s</string>
+    <!-- The same inside the row's sentence for screen readers. -->
+    <string name="grocery_added_by_description">added by %1$s</string>
+    <string name="grocery_got_it">%1$s got it</string>
     <string name="grocery_back_in_stock">Back in stock</string>
     <!-- One line for a restocked item (after v1, UX-08): "Back in stock · Remove". -->
     <string name="grocery_back_in_stock_remove">Remove %1$s from the list, it\'s back in stock</string>
@@ -427,6 +440,7 @@
     <string name="grocery_someone_added">%1$s added %2$s</string>
     <string name="grocery_edit_item">Edit %1$s</string>
     <string name="grocery_add_to_pantry_title">Add to pantry</string>
+    <string name="grocery_add_to_pantry_help">Dates and places are filled in from last time. Tap an item to change it.</string>
     <string name="grocery_skip">Skip</string>
     <string name="grocery_skip_help">Remove from the list without adding it</string>
     <string name="grocery_entry_summary">%1$s · %2$s · %3$s</string>
@@ -685,8 +699,7 @@
     <string name="insights_month_entry" tools:ignore="PluralsCandidate">%1$s: %2$d used, %3$d thrown away</string>
     <string name="insights_section_reasons">Why things were thrown away</string>
     <string name="insights_reasons_none">Nothing thrown away in the last 6 months.</string>
-    <string name="insights_section_streak">Streak</string>
-    <!-- The streak card of the 2026-11 look (DESIGN 19.8): the days large, then what they mean. -->
+    <!-- The streak card (DESIGN 20.17): the days, then what they mean and the longest streak. -->
     <plurals name="insights_streak_count">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
@@ -740,7 +753,8 @@
     <string name="settings_crash_reports_summary">Helps fix crashes. Reports contain no names, emails or household data.</string>
     <string name="settings_about">About</string>
     <string name="settings_about_summary">Version, privacy and licenses</string>
-    <string name="about_version">Spoil Not %1$s (build %2$d)</string>
+    <string name="about_version">Spoil Not %1$s</string>
+    <string name="about_build">Build %1$d</string>
     <string name="about_privacy_title">Privacy</string>
     <string name="about_privacy_body">Spoil Not keeps only what it needs: your email and display name, your household\'s pantry, lists and recipes, this phone\'s notification token and time zone. Only members of your household can see household data. There are no ads and no analytics. Crash reports are optional. You can export your data or delete your account at any time in Settings.</string>
     <string name="about_licenses">Open source licenses</string>
@@ -1018,7 +1032,7 @@
     </plurals>
     <string name="grocery_in_store_unpack">Unpack</string>
     <string name="grocery_in_store_progress">%1$d of %2$d in cart</string>
-    <string name="grocery_store_location">Store location &amp; geofence</string>
+    <string name="grocery_store_location">Store location</string>
     <string name="grocery_store_location_hint">Auto-start In-Store Mode when you enter this store (armed only when items are left to buy).</string>
     <string name="grocery_store_address_label">Store address or label</string>
     <string name="grocery_store_address_hint">e.g. 1240 Market Way</string>
@@ -1100,9 +1114,6 @@
     <string name="plan_open_dinners_hint">Filled with what\'s expiring</string>
     <string name="pantry_select">Select</string>
     <string name="pantry_eyebrow_auto">%1$s · %2$d auto-restock</string>
-    <string name="grocery_geofence_armed">Geofence armed · %1$s</string>
-    <string name="grocery_geofence_off">Geofence off · %1$s</string>
-    <string name="grocery_instore_short">In-Store</string>
     <string name="grocery_in_store_checkout">Checkout %1$d → Pantry</string>
 
     <!-- Tactile Mobile 100% parity -->
@@ -1125,14 +1136,10 @@
     <string name="recipe_in_pantry_pill">%1$d of %2$d in pantry</string>
     <string name="cook_timer_plus_1m">+1 min</string>
     <string name="cook_finish_short">Finish</string>
-    <string name="grocery_test_arrival">Test arrival</string>
-    <string name="insights_goal_title">Monthly goal progress</string>
-    <string name="insights_goal_ratio">%1$d%% / %2$d%%</string>
-    <string name="insights_goal_home_hint">Live score also appears right on your Home screen.</string>
+    <string name="insights_goal_title">This month</string>
+    <string name="insights_goal_help">Goal: %1$d%% used before expiring</string>
     <string name="insights_rescued_times">%1$d× rescued</string>
-    <string name="settings_eyebrow">Account &amp; Automations</string>
+    <string name="settings_kitchen_summary">What got used and what didn\'t</string>
     <string name="settings_role_owner">Owner</string>
     <string name="settings_role_member">Member</string>
-    <string name="settings_custom_places_count">%1$d / %2$d</string>
-    <string name="settings_add_place_chip">+ Add place</string>
 </resources>

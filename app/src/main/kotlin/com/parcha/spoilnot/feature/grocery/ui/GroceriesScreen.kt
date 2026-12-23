@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -52,6 +53,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -122,6 +124,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
+import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.WavyProgressBar
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
@@ -220,6 +223,7 @@ fun GroceriesScreen(
             onLeaveStore = viewModel::leaveStore,
             onDismissExitPrompt = viewModel::dismissExitPrompt,
             onOpenStoreLocation = { editingStoreLocation = true },
+            onListMenu = viewModel::setListMenuOpen,
         ),
     )
 
@@ -390,6 +394,7 @@ internal data class GroceriesHandlers(
     val onLeaveStore: () -> Unit = {},
     val onDismissExitPrompt: () -> Unit = {},
     val onOpenStoreLocation: () -> Unit = {},
+    val onListMenu: (Boolean) -> Unit = {},
 )
 
 /**
@@ -426,7 +431,11 @@ internal fun GroceriesTab(
             onStartedAdding()
         }
     }
-    val toBuy = pluralStringResource(R.plurals.grocery_eyebrow_to_buy, state.toBuy, state.toBuy)
+    val toBuy = if (state.toBuy == 0) {
+        stringResource(R.string.grocery_all_caught_up)
+    } else {
+        pluralStringResource(R.plurals.grocery_eyebrow_to_buy, state.toBuy, state.toBuy)
+    }
     val listMenu = @Composable {
         ListMenu(
             state = state,
@@ -435,6 +444,8 @@ internal fun GroceriesTab(
             onDialog = handlers.onListDialog,
             onResetAisles = handlers.onResetAisles,
             onStoreLocation = handlers.onOpenStoreLocation,
+            onToggleInStore = handlers.onToggleInStore,
+            onOpenChange = handlers.onListMenu,
         )
     }
     TabScaffold(
@@ -447,62 +458,9 @@ internal fun GroceriesTab(
         // A wide window's title is the list switcher; a phone has it in the row under the title (DESIGN 20.14, 20.19).
         titleContent = listMenu,
         actions = {
-            val colors = MaterialTheme.colorScheme
-            val large = isLargeText()
-            if (state.list != null) {
-                val armed = state.list.storeLocation?.autoInStore == true
-                IconButton(
-                    onClick = handlers.onOpenStoreLocation,
-                    modifier = Modifier.testTag("grocery_store_location"),
-                ) {
-                    Box(
-                        Modifier
-                            .size(36.dp)
-                            .background(
-                                if (armed) colors.primaryContainer else SpoilNotSurfaces.current.row,
-                                CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Rounded.LocationOn,
-                            contentDescription = stringResource(R.string.grocery_store_location),
-                            tint = if (armed) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-            if (large) {
-                IconButton(
-                    onClick = handlers.onToggleInStore,
-                    modifier = Modifier.testTag("grocery_in_store_toggle"),
-                ) {
-                    Icon(
-                        Icons.Rounded.Storefront,
-                        contentDescription = stringResource(
-                            if (state.inStoreMode) R.string.grocery_in_store_on else R.string.grocery_in_store_mode,
-                        ),
-                        tint = if (state.inStoreMode) colors.primary else colors.onSurfaceVariant,
-                    )
-                }
-            } else {
-                Surface(
-                    onClick = handlers.onToggleInStore,
-                    shape = CircleShape,
-                    color = if (state.inStoreMode) colors.primary else SpoilNotSurfaces.current.row,
-                    contentColor = if (state.inStoreMode) colors.onPrimary else colors.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 4.dp).testTag("grocery_in_store_toggle"),
-                ) {
-                    Text(
-                        stringResource(
-                            if (state.inStoreMode) R.string.grocery_in_store_on else R.string.grocery_instore_short,
-                        ),
-                        style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                }
+            // Only until the list has a store; then the list's menu has it (DESIGN 20.14).
+            if (state.list != null && state.list.storeLocation == null) {
+                SetStoreButton(onClick = handlers.onOpenStoreLocation)
             }
         },
         snackbarHost = {
@@ -525,8 +483,8 @@ internal fun GroceriesTab(
             // In the store a phone has Checkout in the dock.
             if (checkedCount > 0 && (expanded || !state.inStoreMode)) {
                 SpoilNotFab(
-                    text = pluralStringResource(R.plurals.grocery_add_to_pantry, checkedCount, checkedCount),
-                    icon = Icons.Rounded.Inventory2,
+                    text = pluralStringResource(R.plurals.grocery_unpack, checkedCount, checkedCount),
+                    icon = Icons.Outlined.Kitchen,
                     onClick = handlers.onShop,
                     modifier = Modifier.testTag("fab_add_to_pantry"),
                 )
@@ -567,83 +525,6 @@ internal fun GroceriesTab(
                             toBuy,
                             style = SpoilNotText.RowSupporting,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            if (state.lists.size > 1 && !state.inStoreMode) {
-                Row(
-                    Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 6.dp)
-                        .testTag("grocery_list_chips"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    state.lists.forEach { list ->
-                        SpoilNotFilterChip(
-                            text = list.name,
-                            selected = list.id == state.list?.id,
-                            onClick = { handlers.onSelectList(list) },
-                            modifier = Modifier.testTag("grocery_list_chip_${list.id}"),
-                        )
-                    }
-                }
-            }
-            if (!state.inStoreMode && state.list?.storeLocation != null) {
-                val loc = state.list.storeLocation
-                val placeLabel = loc.address.takeIf { it.isNotBlank() } ?: state.list.name
-                val colors = MaterialTheme.colorScheme
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        onClick = handlers.onOpenStoreLocation,
-                        shape = CircleShape,
-                        color = if (loc.autoInStore) {
-                            colors.primaryContainer.copy(alpha = 0.55f)
-                        } else {
-                            SpoilNotSurfaces.current.row
-                        },
-                        contentColor = if (loc.autoInStore) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .testTag("grocery_geofence_status"),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                            val geofenceRes = if (loc.autoInStore) {
-                                R.string.grocery_geofence_armed
-                            } else {
-                                R.string.grocery_geofence_off
-                            }
-                            Text(
-                                stringResource(geofenceRes, placeLabel),
-                                style = SpoilNotText.ChipLabel,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Surface(
-                        onClick = handlers.onToggleInStore,
-                        shape = CircleShape,
-                        color = colors.surfaceContainerHigh,
-                        contentColor = colors.onSurface,
-                        modifier = Modifier.testTag("grocery_test_arrival"),
-                    ) {
-                        Text(
-                            stringResource(R.string.grocery_test_arrival),
-                            style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         )
                     }
                 }
@@ -772,14 +653,10 @@ private fun GroceryList(
         content = { it.copy(pendingSync = false) },
     )
     val page = SpoilNotSurfaces.current.page
-    val youLabel = stringResource(R.string.activity_you)
     val row = @Composable { item: GroceryItem, index: Int, count: Int, modifier: Modifier ->
         val position = segmentPosition(index, count)
-        val checkedByName = if (item.checked && item.checkedBy != null) {
-            if (item.checkedBy == state.myUid) youLabel else state.memberNames[item.checkedBy]
-        } else {
-            null
-        }
+        // Who got it, when it was someone else (DESIGN 20.14).
+        val checkedByName = item.checkedBy?.takeIf { item.checked && it != state.myUid }?.let(state.memberNames::get)
         GroceryRow(
             item = item,
             backInStock = item.id in state.backInStock,
@@ -842,421 +719,22 @@ private fun GroceryList(
     }
 }
 
+/** "Set store" beside the person button; at large text the pin alone, with its name for screen readers. */
+@Composable
+private fun SetStoreButton(onClick: () -> Unit) {
+    val label = stringResource(R.string.grocery_set_store)
+    val tag = Modifier.padding(end = 8.dp).testTag("grocery_set_store")
+    if (isLargeText()) {
+        FilledTonalIconButton(onClick = onClick, modifier = tag.size(48.dp)) {
+            Icon(Icons.Rounded.LocationOn, contentDescription = label)
+        }
+    } else {
+        TonalButton(label, onClick = onClick, icon = Icons.Rounded.LocationOn, modifier = tag)
+    }
+}
+
 /** The space between two aisles, and above In cart. */
 private val AisleGap = 12.dp
-
-/** A row with a checkbox is at least 64 dp tall (DESIGN 19.5); 76 dp in In-Store Mode. */
-private val CheckboxRowHeight = 64.dp
-private val InStoreRowHeight = 76.dp
-
-/** Floating pill checkout toolbar + detached square + button during mobile In-Store Mode (Tactile Expressive). */
-@Composable
-private fun InStoreFloatingDock(
-    checkedCount: Int,
-    onCheckout: () -> Unit,
-    onLeave: () -> Unit,
-    onQuickAdd: (() -> Unit)? = null,
-) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.testTag("grocery_instore_dock"),
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = SpoilNotSurfaces.current.row,
-            contentColor = colors.onSurface,
-            shadowElevation = 8.dp,
-        ) {
-            Row(
-                Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Surface(
-                    onClick = onCheckout,
-                    enabled = checkedCount > 0,
-                    shape = CircleShape,
-                    color = if (checkedCount > 0) colors.primary else colors.surfaceContainerHigh,
-                    contentColor = if (checkedCount > 0) colors.onPrimary else colors.onSurfaceVariant,
-                    modifier = Modifier.testTag("fab_add_to_pantry"),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Rounded.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(
-                            stringResource(R.string.grocery_in_store_checkout, checkedCount),
-                            style = SpoilNotText.ButtonMedium,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = onLeave,
-                    shape = CircleShape,
-                    modifier = Modifier.testTag("grocery_in_store_leave"),
-                ) {
-                    Text(stringResource(R.string.grocery_in_store_leave), style = SpoilNotText.ButtonMedium)
-                }
-            }
-        }
-        if (onQuickAdd != null) {
-            Surface(
-                onClick = onQuickAdd,
-                shape = RoundedCornerShape(16.dp),
-                color = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-                shadowElevation = 6.dp,
-                modifier = Modifier.size(52.dp).testTag("grocery_instore_quick_add"),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.grocery_add_to_list),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun InStoreModeHeader(
-    storeName: String,
-    autoTriggered: Boolean,
-    checkedCount: Int,
-    totalCount: Int,
-    onLeave: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(SpoilNotCorners.Card),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testTag("grocery_in_store_banner"),
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    if (autoTriggered) Icons.Rounded.LocationOn else Icons.Rounded.Storefront,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = if (autoTriggered) {
-                        stringResource(R.string.grocery_in_store_arrived, storeName)
-                    } else {
-                        stringResource(R.string.grocery_in_store_on)
-                    },
-                    style = SpoilNotText.RowTitle,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                TextButton(onClick = onLeave, modifier = Modifier.testTag("grocery_in_store_leave")) {
-                    Text(
-                        stringResource(R.string.grocery_in_store_leave),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = SpoilNotText.ButtonMedium,
-                    )
-                }
-            }
-            if (totalCount > 0) {
-                WavyProgressBar(
-                    progress = checkedCount.toFloat() / totalCount.coerceAtLeast(1).toFloat(),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
-                )
-                Text(
-                    stringResource(R.string.grocery_in_store_progress, checkedCount, totalCount),
-                    style = SpoilNotText.RowSupporting,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ExitStoreUnpackBanner(storeName: String, checkedCount: Int, onUnpack: () -> Unit, onDismiss: () -> Unit) {
-    AccentCard(
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testTag("grocery_exit_unpack_banner"),
-    ) {
-        LeafBadge(size = 40.dp) {
-            Icon(Icons.Rounded.Inventory2, contentDescription = null, modifier = Modifier.size(20.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                pluralStringResource(R.plurals.grocery_in_store_exit_prompt, checkedCount, storeName, checkedCount),
-                style = SpoilNotText.RowTitle,
-            )
-            // In the card's own text color: the theme's primary only has to stand out on the page, and with the
-            // wallpaper's colors in the dark it is as light as this card (review UI-02).
-            val onCard = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    onClick = onUnpack,
-                    colors = onCard,
-                    modifier = Modifier.testTag("grocery_exit_unpack_action"),
-                ) {
-                    Text(stringResource(R.string.grocery_in_store_unpack), style = SpoilNotText.ButtonMedium)
-                }
-                TextButton(onClick = onDismiss, colors = onCard) {
-                    Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
-                }
-            }
-        }
-    }
-}
-
-/**
- * A tap checks the item off; it moves to the In cart section (DESIGN 5.3). After v1 (UX-10) a swipe right checks it
- * off too (or puts it back from the cart) and a swipe left deletes it with Undo, each shown under the row as it moves;
- * the tap and the ⋮ menu do the same (DESIGN 6.8). A row of its aisle's group (19.5), on a darker surface in the cart.
- * It takes only its own facts, [backInStock] and [addedBy], so it is drawn again only when they change (PERF-04).
- */
-@Composable
-internal fun GroceryRow(
-    item: GroceryItem,
-    backInStock: Boolean,
-    addedBy: String?,
-    onToggle: (GroceryItem) -> Unit,
-    onDelete: (GroceryItem) -> Unit,
-    onEdit: (GroceryItem) -> Unit,
-    modifier: Modifier = Modifier,
-    position: SegmentPosition = SegmentPosition.Only,
-    checkedBy: String? = null,
-    onMove: ((GroceryItem) -> Unit)? = null,
-    inStoreMode: Boolean = false,
-) {
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val swipe = rememberSwipeToDismissBoxState()
-    LaunchedEffect(item.id, item.checked) { swipe.reset() }
-    val toggle = {
-        // Light haptic on check-off (DESIGN 6.4).
-        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-        onToggle(item)
-    }
-    // One sentence for TalkBack, as Pantry's rows (review A11Y-07): "Bananas, 6 pieces, added automatically, added by
-    // Sam, ripe ones". The checkbox state is read with it; Remove and ⋮ stay their own stops.
-    val description = listOfNotNull(
-        item.name,
-        item.quantity?.let { amountDescription(it, item.unit) },
-        when (item.source) {
-            ItemSource.LowStock -> if (backInStock) null else stringResource(R.string.grocery_source_low_stock)
-            ItemSource.Recipe -> stringResource(R.string.grocery_source_recipe_description)
-            ItemSource.MealPlan -> stringResource(R.string.grocery_source_meal_plan_description)
-            ItemSource.Manual -> null
-        },
-        if (backInStock) stringResource(R.string.grocery_back_in_stock) else null,
-        addedBy?.let { stringResource(R.string.grocery_added_by, it) },
-        checkedBy?.let { stringResource(R.string.grocery_checked_by, it) },
-        item.note,
-    ).joinToString(", ")
-    val shape = segmentShape(position)
-    SwipeToDismissBox(
-        state = swipe,
-        modifier = modifier.testTag("grocery_item_${item.id}"),
-        backgroundContent = { GrocerySwipeBackground(swipe.dismissDirection, item.checked, shape) },
-        onDismiss = { direction ->
-            when (direction) {
-                SwipeToDismissBoxValue.StartToEnd -> toggle()
-
-                SwipeToDismissBoxValue.EndToStart -> {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onDelete(item)
-                }
-
-                SwipeToDismissBoxValue.Settled -> Unit
-            }
-            scope.launch { swipe.reset() }
-        },
-    ) {
-        ListSegment(
-            position = position,
-            modifier = Modifier
-                .clip(shape)
-                .toggleable(value = item.checked, role = Role.Checkbox, onValueChange = { toggle() })
-                .semantics { contentDescription = description },
-            // The cart is the shop's done pile: a step darker, its names struck through (DESIGN 19.5).
-            color = if (item.checked) MaterialTheme.colorScheme.surfaceContainerHigh else SpoilNotSurfaces.current.row,
-            minHeight = if (inStoreMode) InStoreRowHeight else CheckboxRowHeight,
-            contentPadding = PaddingValues(
-                start = if (inStoreMode) 12.dp else 8.dp,
-                end = 4.dp,
-                top = if (inStoreMode) 4.dp else 0.dp,
-                bottom = if (inStoreMode) 4.dp else 0.dp,
-            ),
-        ) {
-            CircularCheckbox(checked = item.checked, onCheckedChange = null, modifier = Modifier.padding(4.dp))
-            Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NameLine(item)
-                SecondLine(item, backInStock, addedBy, checkedBy, onRemove = { onDelete(item) })
-            }
-            ItemMenu(item, onEdit, onDelete, onMove)
-        }
-    }
-}
-
-/** "Eggs × 12" and the pending icon; the amount wraps under a long name instead of being squeezed out (A11Y-04). */
-@Composable
-private fun NameLine(item: GroceryItem) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            item.name,
-            style = SpoilNotText.RowTitle,
-            textDecoration = if (item.checked) TextDecoration.LineThrough else null,
-            color = nameColor(item.checked),
-        )
-        item.quantity?.let {
-            Text(
-                "× ${amountText(it, item.unit)}",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (item.pendingSync) {
-            Icon(
-                Icons.Rounded.CloudOff,
-                stringResource(R.string.pending_sync),
-                Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** Where the item came from as a label chip, Back in stock, who added it and its note (DESIGN 19.10). */
-@Composable
-private fun SecondLine(
-    item: GroceryItem,
-    backInStock: Boolean,
-    addedBy: String?,
-    checkedBy: String? = null,
-    onRemove: () -> Unit,
-) {
-    val source = when (item.source) {
-        // What the app did by itself says so (after v1, UX-08; it said "Low stock", which read as a status). Back
-        // in stock replaces it: one line, "Back in stock · Remove".
-        ItemSource.LowStock -> if (backInStock) {
-            null
-        } else {
-            stringResource(R.string.grocery_source_low_stock) to Icons.AutoMirrored.Rounded.TrendingDown
-        }
-
-        ItemSource.Recipe -> stringResource(R.string.grocery_source_recipe) to Icons.Rounded.RestaurantMenu
-
-        // The recipe icon with its own word (DESIGN 5.9): it comes from planned recipes.
-        ItemSource.MealPlan -> stringResource(R.string.grocery_source_meal_plan) to Icons.Rounded.RestaurantMenu
-
-        ItemSource.Manual -> null
-    }
-    if (source == null && !backInStock && addedBy == null && checkedBy == null && item.note == null) return
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Each source has its own icon and word, so the chips differ without relying on color.
-        source?.let { (text, icon) -> LabelChip(text, icon = icon) }
-        if (backInStock) BackInStockLine(item.name, onRemove)
-        addedBy?.let {
-            Text(
-                stringResource(R.string.grocery_added_by, it),
-                style = SpoilNotText.RowSupporting,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        checkedBy?.let {
-            Text(
-                stringResource(R.string.grocery_checked_by, it),
-                style = SpoilNotText.RowSupporting,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item.note?.let {
-            Text(it, style = SpoilNotText.RowSupporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** "Back in stock · Remove" (after v1, UX-08): one line instead of a Low stock badge beside a Back in stock one. */
-@Composable
-private fun BackInStockLine(name: String, onRemove: () -> Unit) {
-    // Wraps as whole words at large text sizes instead of breaking Remove mid-word.
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Good news in the person chip's colors, with its own icon.
-        LabelChip(
-            stringResource(R.string.grocery_back_in_stock),
-            icon = Icons.Rounded.CheckCircle,
-            kind = LabelChipKind.Person,
-        )
-        Text("·", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val description = stringResource(R.string.grocery_back_in_stock_remove, name)
-        Text(
-            stringResource(R.string.grocery_remove),
-            style = SpoilNotText.ButtonMedium,
-            color = MaterialTheme.colorScheme.primary,
-            softWrap = false,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button) { onRemove() }
-                .semantics { contentDescription = description }
-                .heightIn(min = 48.dp)
-                .wrapContentHeight()
-                .padding(horizontal = 8.dp),
-        )
-    }
-}
-
-/**
- * What a swipe does, under the row as it moves (after v1, UX-10): right checks off (or puts back), left deletes, in
- * the row's [shape]. Icon and word, never color alone (DESIGN 6.1).
- */
-@Composable
-private fun GrocerySwipeBackground(direction: SwipeToDismissBoxValue, checked: Boolean, shape: Shape) {
-    val colors = MaterialTheme.colorScheme
-    val (container, content) = when (direction) {
-        SwipeToDismissBoxValue.StartToEnd -> colors.primaryContainer to colors.onPrimaryContainer
-        SwipeToDismissBoxValue.EndToStart -> colors.errorContainer to colors.onErrorContainer
-        SwipeToDismissBoxValue.Settled -> return
-    }
-    val (icon, label) = when {
-        direction == SwipeToDismissBoxValue.EndToStart -> Icons.Rounded.DeleteOutline to R.string.action_delete
-        checked -> Icons.AutoMirrored.Rounded.Undo to R.string.grocery_swipe_uncheck
-        else -> Icons.Rounded.Check to R.string.grocery_swipe_check
-    }
-    Box(
-        Modifier.fillMaxSize().background(container, shape).padding(horizontal = 20.dp),
-        contentAlignment = swipeAlignment(direction),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, contentDescription = null, tint = content)
-            Text(
-                stringResource(label),
-                color = content,
-                style = SpoilNotText.ButtonMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-        }
-    }
-}
 
 /** "Aisles follow the order you shop in…" with Got it, shown once per phone (after v1, UX-08). */
 @Composable
@@ -1284,51 +762,9 @@ private fun AisleHint(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun nameColor(checked: Boolean) =
-    if (checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-
-private fun swipeAlignment(direction: SwipeToDismissBoxValue) =
-    if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
-
 /** "6", "500 g": what is on the list now; an item without an amount counts as 1. */
 @Composable
 private fun existingAmount(existing: GroceryItem): String = amountText(existing.quantity ?: 1.0, existing.unit)
-
-@Composable
-private fun ItemMenu(
-    item: GroceryItem,
-    onEdit: (GroceryItem) -> Unit,
-    onDelete: (GroceryItem) -> Unit,
-    onMove: ((GroceryItem) -> Unit)? = null,
-) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(
-                Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.grocery_item_options, item.name),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
-            SpoilNotMenuItem(text = { Text(stringResource(R.string.action_edit)) }, onClick = {
-                open = false
-                onEdit(item)
-            })
-            if (onMove != null) {
-                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_move_to_list)) }, onClick = {
-                    open = false
-                    onMove(item)
-                })
-            }
-            SpoilNotMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = {
-                open = false
-                onDelete(item)
-            })
-        }
-    }
-}
 
 /**
  * "In cart (1)" with Clear cart (DESIGN 5.3, 19.5): a heading in `onSurfaceVariant`, the cart being done; a tap
@@ -1435,171 +871,4 @@ private fun QuickAddField(
             }
         }
     }
-}
-
-internal enum class ListDialog { Create, Rename, Delete }
-
-/** The switcher's arrow, Material's icon size. */
-private val ArrowSize = 24.dp
-
-/** List switcher and list management (DESIGN 5.3: users can add, rename and delete lists). */
-@Composable
-private fun ListMenu(
-    state: GroceriesViewModel.UiState,
-    asTitle: Boolean,
-    onSelect: (GroceryList) -> Unit,
-    onDialog: (ListDialog) -> Unit,
-    onResetAisles: () -> Unit = {},
-    onStoreLocation: () -> Unit = {},
-) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val name = state.list?.name ?: stringResource(R.string.tab_groceries)
-    val description = stringResource(R.string.grocery_list_switcher, name)
-    // As a wide window's title, the switcher keeps its 48 dp touch target but takes only the title's line in the header, as every other tab's
-    // title does, so the title and the profile button sit where they do on the other tabs (owner, 2026-11-21: the
-    // taller row put the title 4 dp and the profile button 8 dp lower). The overflow is split above and below. The
-    // title's own height comes from its text layout, which runs while the row is measured: large text scales
-    // non-linearly, so the style's line height doesn't say how tall the line is.
-    val titleHeight = remember { IntArray(1) }
-    Box(
-        if (asTitle) {
-            Modifier.layout { measurable, constraints ->
-                val row = measurable.measure(constraints.copy(minHeight = 0))
-                val height = minOf(row.height, maxOf(titleHeight[0], ArrowSize.roundToPx()))
-                layout(row.width, height) { row.place(0, -(row.height - height) / 2) }
-            }
-        } else {
-            Modifier
-        },
-    ) {
-        Row(
-            Modifier
-                .clip(MaterialTheme.shapes.small)
-                .clickable(onClickLabel = stringResource(R.string.grocery_lists)) { open = true }
-                .heightIn(min = 48.dp)
-                .padding(end = 4.dp)
-                .semantics(mergeDescendants = true) { contentDescription = description }
-                .testTag("grocery_list_switcher"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                name,
-                style = if (asTitle) SpoilNotText.ScreenTitle else SpoilNotText.RowTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { titleHeight[0] = it.size.height },
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(ArrowSize))
-        }
-        SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
-            state.lists.forEach { list ->
-                val label = if (list.id == state.list?.id && !state.loading) {
-                    "${list.name} (${state.toBuy})"
-                } else {
-                    list.name
-                }
-                SpoilNotMenuItem(
-                    text = { Text(label) },
-                    leadingIcon = {
-                        if (list.id == state.list?.id) Icon(Icons.Rounded.Check, null) else Box(Modifier.size(24.dp))
-                    },
-                    onClick = {
-                        open = false
-                        onSelect(list)
-                    },
-                )
-            }
-            HorizontalDivider()
-            SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_new_list)) }, onClick = {
-                open = false
-                onDialog(ListDialog.Create)
-            })
-            SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_rename_list)) }, onClick = {
-                open = false
-                onDialog(ListDialog.Rename)
-            })
-            SpoilNotMenuItem(
-                text = { Text(stringResource(R.string.grocery_store_location)) },
-                leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
-                onClick = {
-                    open = false
-                    onStoreLocation()
-                },
-            )
-            if (state.list?.aisleOrder.orEmpty().isNotEmpty()) {
-                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_reset_aisles)) }, onClick = {
-                    open = false
-                    onResetAisles()
-                })
-            }
-            if (state.list?.isDefault == false) {
-                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_delete_list)) }, onClick = {
-                    open = false
-                    onDialog(ListDialog.Delete)
-                })
-            }
-        }
-    }
-}
-
-@Composable
-private fun ListDialogs(
-    dialog: ListDialog,
-    currentName: String,
-    onDismiss: () -> Unit,
-    onCreate: (String) -> Unit,
-    onRename: (String) -> Unit,
-    onDelete: () -> Unit,
-) {
-    if (dialog == ListDialog.Delete) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = {
-                Text(stringResource(R.string.grocery_delete_list_title, currentName), style = SpoilNotText.DialogTitle)
-            },
-            text = { Text(stringResource(R.string.grocery_delete_list_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete()
-                    onDismiss()
-                }) { Text(stringResource(R.string.action_delete)) }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-        )
-        return
-    }
-    var name by rememberSaveable { mutableStateOf(if (dialog == ListDialog.Rename) currentName else "") }
-    val valid = name.isNotBlank() && name.trim().length <= GroceryRules.MAX_LIST_NAME_LENGTH
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (dialog ==
-                        ListDialog.Create
-                    ) {
-                        R.string.grocery_new_list
-                    } else {
-                        R.string.grocery_rename_list
-                    },
-                ),
-                style = SpoilNotText.DialogTitle,
-            )
-        },
-        text = {
-            FormTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = stringResource(R.string.grocery_list_name),
-            )
-        },
-        confirmButton = {
-            TextButton(enabled = valid, onClick = {
-                if (dialog == ListDialog.Create) onCreate(name) else onRename(name)
-                onDismiss()
-            }) { Text(stringResource(R.string.action_save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }

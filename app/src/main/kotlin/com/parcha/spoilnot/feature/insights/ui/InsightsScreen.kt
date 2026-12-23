@@ -48,10 +48,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.AccentCard
+import com.parcha.spoilnot.core.designsystem.component.GroupHeading
 import com.parcha.spoilnot.core.designsystem.component.LeafBadge
+import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
+import com.parcha.spoilnot.core.designsystem.component.ListSegment
+import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
 import com.parcha.spoilnot.core.designsystem.component.PlainCard
 import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
 import com.parcha.spoilnot.core.designsystem.component.WavyProgressBar
+import com.parcha.spoilnot.core.designsystem.component.isLargeText
+import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.insights.domain.InsightsSummary
@@ -125,15 +131,7 @@ internal fun InsightsContent(
             }
         }
         if (rescuedProducts.isNotEmpty()) {
-            PlainCard(Modifier.testTag("card_insights_top_rescued")) {
-                CardHeading(stringResource(R.string.insights_section_top_rescued))
-                Text(
-                    stringResource(R.string.insights_top_rescued_help),
-                    style = SpoilNotText.RowSupporting,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TopRescuedList(rescuedProducts)
-            }
+            TopRescued(rescuedProducts)
         }
         if (summary.thrownByCategory.isNotEmpty() || repeatProducts.isNotEmpty()) {
             PlainCard(Modifier.testTag("card_insights_repeat_waste")) {
@@ -168,8 +166,8 @@ internal fun InsightsContent(
 }
 
 /**
- * Monthly goal progress (Tactile Mobile): crisp white outlined card with wavy goal progress toward 85%,
- * cross-referencing the live green score card on Home rather than duplicating it.
+ * This month (DESIGN 20.17): the share used in the largest number, against the goal, and as a wavy bar, then a friendly
+ * line. The bar says the counts to screen readers.
  */
 @Composable
 private fun MonthCard(summary: InsightsSummary) {
@@ -181,44 +179,45 @@ private fun MonthCard(summary: InsightsSummary) {
         stringResource(R.string.insights_ring_description, month.used, month.thrownTotal, percent(share))
     }
     val colors = MaterialTheme.colorScheme
-    val ratioLabel = if (share == null) {
-        "— / 85%"
-    } else {
-        stringResource(R.string.insights_goal_ratio, percent(share), 85)
-    }
-    PlainCard(Modifier.testTag("card_insights_month")) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    val title = @Composable { modifier: Modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            CardHeading(stringResource(R.string.insights_goal_title))
             Text(
-                stringResource(R.string.insights_goal_title),
-                style = SpoilNotText.SectionTitle,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            Text(
-                ratioLabel,
-                style = SpoilNotText.SectionTitle.copy(fontWeight = FontWeight.ExtraBold),
-                color = colors.primary,
+                stringResource(R.string.insights_goal_help, MONTHLY_GOAL),
+                style = SpoilNotText.RowSupporting,
+                color = colors.onSurfaceVariant,
             )
         }
+    }
+    val number = @Composable {
+        Text(
+            if (share == null) "—" else stringResource(R.string.insights_percent, percent(share)),
+            style = SpoilNotText.BigNumber,
+            color = colors.primary,
+            maxLines = 1,
+        )
+    }
+    PlainCard(Modifier.testTag("card_insights_month")) {
+        if (isLargeText()) {
+            title(Modifier)
+            number()
+        } else {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                title(Modifier.weight(1f))
+                number()
+            }
+        }
         WavyProgressBar(
-            progress = if (share == null) 0f else (share / 0.85f).coerceIn(0f, 1f),
+            progress = share ?: 0f,
             color = colors.primary,
             trackColor = colors.primaryContainer,
             modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         )
-        Text(
-            stringResource(R.string.insights_goal_home_hint),
-            style = SpoilNotText.RowSupporting,
-            color = colors.onSurfaceVariant,
-        )
-        Text(
-            moodText(summary.mood),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Text(moodText(summary.mood), style = MaterialTheme.typography.bodyLarge)
         summary.wasteComparison?.let { cmp ->
             WasteComparisonLine(cmp, summary.current.month)
         }
@@ -234,33 +233,32 @@ private fun MonthCard(summary: InsightsSummary) {
     }
 }
 
-/** Positive trophy rows for items rescued within 3 days of expiring (Tactile Mobile). */
+/** The share to use before it expires, in percent. */
+private const val MONTHLY_GOAL = 85
+
+/** What was used up within 3 days of expiring most often: a group of rows under its heading (DESIGN 20.17). */
 @Composable
-private fun TopRescuedList(items: List<Pair<String, Int>>) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.forEach { (name, count) ->
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+private fun TopRescued(items: List<Pair<String, Int>>) {
+    Column(Modifier.testTag("card_insights_top_rescued"), verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+        GroupHeading(stringResource(R.string.insights_section_top_rescued))
+        Text(
+            stringResource(R.string.insights_top_rescued_help),
+            style = SpoilNotText.RowSupporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+        )
+        items.forEachIndexed { index, (name, count) ->
+            ListSegment(
+                position = segmentPosition(index, items.size),
+                minHeight = ListSegmentMinHeightOneLine,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) { },
             ) {
-                Box(
-                    Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.EmojiEvents,
-                        contentDescription = null,
-                        tint = colors.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
                 Text(name, style = SpoilNotText.RowTitle, modifier = Modifier.weight(1f))
                 Text(
                     stringResource(R.string.insights_rescued_times, count),
-                    style = SpoilNotText.RowSupporting.copy(fontWeight = FontWeight.ExtraBold),
-                    color = colors.primary,
+                    style = SpoilNotText.RowSupporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -413,57 +411,42 @@ private fun MonthDetails(stats: MonthStats, thisMonth: YearMonth) {
 }
 
 /**
- * The streak as an accent card (DESIGN 19.8): the fire in a leaf, "Streak", then the days in
- * [SpoilNotText.AccentNumber] over what they mean, read together. Before a streak can be counted, or on a day something was thrown away, a
- * sentence says so instead.
+ * The streak as an accent card (DESIGN 20.17): the fire on a round badge, the days, then what they mean and the longest
+ * streak, read together. Before a streak can be counted, or on a day something was thrown away, a sentence says so.
  */
 @Composable
 private fun StreakCard(summary: InsightsSummary) {
     AccentCard(Modifier.testTag("card_insights_streak")) {
-        LeafBadge(size = 56.dp) {
-            Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, modifier = Modifier.size(28.dp))
+        LeafBadge(size = 48.dp) {
+            Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, modifier = Modifier.size(24.dp))
         }
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.insights_section_streak),
-                style = SpoilNotText.RowSupporting,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
             val days = summary.daysWithoutWaste
-            when {
-                days == null -> StreakSentence(stringResource(R.string.insights_streak_none))
+            val meaning = when {
+                days == null -> stringResource(R.string.insights_streak_none)
 
-                days == 0 && !summary.neverThrown -> StreakSentence(stringResource(R.string.insights_streak_today))
+                days == 0 && !summary.neverThrown -> stringResource(R.string.insights_streak_today)
 
-                else -> Column(Modifier.semantics(mergeDescendants = true) { }) {
+                else -> {
                     Text(
                         pluralStringResource(R.plurals.insights_streak_count, days, days),
-                        style = SpoilNotText.AccentNumber,
+                        style = SpoilNotText.CardTitle,
                     )
-                    val rest = if (summary.neverThrown) {
-                        R.string.insights_streak_never_rest
-                    } else {
-                        R.string.insights_streak_rest
-                    }
-                    StreakSentence(stringResource(rest))
+                    stringResource(
+                        if (summary.neverThrown) {
+                            R.string.insights_streak_never_rest
+                        } else {
+                            R.string.insights_streak_rest
+                        },
+                    )
                 }
             }
             val best = summary.bestStreak
-            if (best != null && best > 0 && best != summary.daysWithoutWaste) {
-                Text(
-                    pluralStringResource(R.plurals.insights_best_streak, best, best),
-                    style = SpoilNotText.RowSupporting,
-                    modifier = Modifier.padding(top = 4.dp).testTag("insights_best_streak"),
-                )
-            }
+                ?.takeIf { it > 0 && it != days }
+                ?.let { pluralStringResource(R.plurals.insights_best_streak, it, it) }
+            Text(listOfNotNull(meaning, best).joinToString(" · "), style = SpoilNotText.RowSupporting)
         }
     }
-}
-
-@Composable
-private fun StreakSentence(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
 }
 
 /** A plain card's title, a heading for screen readers. */

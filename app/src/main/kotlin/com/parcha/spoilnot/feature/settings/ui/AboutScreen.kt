@@ -119,14 +119,20 @@ internal fun AboutHeader(
     ) {
         ListSegment(
             position = SegmentPosition.Only,
-            minHeight = ListSegmentMinHeightOneLine,
             // No ripple and no label: the test crash is for the beta's testers, not something to discover.
             modifier = Modifier.clickable(interactionSource = null, indication = null, onClickLabel = null) {
                 onVersionTap()
             },
         ) {
             IconTile(Icons.Rounded.Info)
-            Text(stringResource(R.string.about_version, versionName, versionCode), style = SpoilNotText.RowTitle)
+            Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.about_version, versionName), style = SpoilNotText.RowTitle)
+                Text(
+                    stringResource(R.string.about_build, versionCode),
+                    style = SpoilNotText.RowSupporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         PlainCard {
             Text(

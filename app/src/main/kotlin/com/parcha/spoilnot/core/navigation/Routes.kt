@@ -79,7 +79,7 @@ data class RecipeBrowserRoute(
 @Serializable
 data class CookModeRoute(val recipeId: String, val servings: Int?, override val tab: TopLevelDestination) : PushedRoute
 
-/** Insights (DESIGN 5.7), opened from Home's "Your kitchen this month" card. */
+/** Insights (DESIGN 5.7), opened from Home's "Your kitchen this month" card and from Settings. */
 @Serializable
 data class InsightsRoute(override val tab: TopLevelDestination) : PushedRoute
 

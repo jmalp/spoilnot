@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
@@ -35,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,16 +46,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.ActionRow
 import com.parcha.spoilnot.core.designsystem.component.ErrorText
+import com.parcha.spoilnot.core.designsystem.component.HighlightCard
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.PasswordField
@@ -61,6 +68,7 @@ import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
 import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
+import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.userInitials
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -80,6 +88,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenHousehold: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenKitchen: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -143,6 +152,7 @@ fun SettingsScreen(
             onBack = onBack,
             onOpenHousehold = onOpenHousehold,
             onOpenNotifications = onOpenNotifications,
+            onOpenKitchen = onOpenKitchen,
             onOpenAbout = onOpenAbout,
             onThemeMode = { viewModel.setThemeMode(it) },
             onColorTheme = { viewModel.setColorTheme(it) },
@@ -230,6 +240,7 @@ internal class SettingsActions(
     val onBack: () -> Unit = {},
     val onOpenHousehold: () -> Unit = {},
     val onOpenNotifications: () -> Unit = {},
+    val onOpenKitchen: () -> Unit = {},
     val onOpenAbout: () -> Unit = {},
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onColorTheme: (ColorTheme) -> Unit = {},
@@ -250,8 +261,8 @@ internal class SettingsActions(
 )
 
 /**
- * Settings (DESIGN 5.6, 19.12) in the 2026-11 look: the account as the highlight card, Household and Notifications,
- * Appearance, Data, the tour and About as groups of rows, then Sign out as a full-width tonal button, Delete account
+ * Settings (DESIGN 5.6, 20.17): the account as the highlight card, then Household, Notifications and Your kitchen,
+ * Appearance, Smart automations, Data, the tour and About as groups of rows, then Sign out as a full-width tonal button, Delete account
  * and, for the owner, Clear household data.
  */
 @Composable
@@ -268,9 +279,18 @@ internal fun SettingsPage(
     automations: SettingsViewModel.Automations = SettingsViewModel.Automations(),
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    if (confirmSignOut) {
+        SignOutDialog(
+            onDismiss = { confirmSignOut = false },
+            onConfirm = {
+                confirmSignOut = false
+                actions.onSignOut()
+            },
+        )
+    }
     PushedScaffold(
         title = stringResource(R.string.settings),
-        eyebrow = stringResource(R.string.settings_eyebrow),
         onBack = actions.onBack,
         modifier = modifier.testTag("screen_settings"),
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
@@ -283,7 +303,7 @@ internal fun SettingsPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ErrorText(error)
-            AccountCard(content, onOpenHousehold = actions.onOpenHousehold)
+            AccountCard(content)
             Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
                 ActionRow(
                     position = SegmentPosition.First,
@@ -301,18 +321,30 @@ internal fun SettingsPage(
                     opensPage = true,
                     modifier = Modifier.testTag("row_household"),
                 )
-                StorageLocationsRow(
-                    customLocations = content?.customLocations.orEmpty(),
-                    onClick = actions.onOpenHousehold,
-                    position = SegmentPosition.Middle,
-                )
                 NotificationsRow(
                     notifications,
                     notificationsAllowed,
                     actions.onOpenNotifications,
+                    position = SegmentPosition.Middle,
+                )
+                ActionRow(
                     position = SegmentPosition.Last,
+                    icon = Icons.Rounded.CheckCircle,
+                    title = stringResource(R.string.insights_title),
+                    summary = stringResource(R.string.settings_kitchen_summary),
+                    onClick = actions.onOpenKitchen,
+                    opensPage = true,
+                    modifier = Modifier.testTag("row_kitchen"),
                 )
             }
+            AppearanceCard(
+                device = device,
+                units = units,
+                onThemeMode = actions.onThemeMode,
+                onColorTheme = actions.onColorTheme,
+                onUnits = actions.onUnits,
+                onWeekStart = actions.onWeekStart,
+            )
             SmartAutomationsSection(
                 automations = automations,
                 onAutoGeofence = actions.onAutoGeofence,
@@ -321,14 +353,6 @@ internal fun SettingsPage(
                 onAutoFreezeThaw = actions.onAutoFreezeThaw,
                 onQuietBestBefore = actions.onQuietBestBefore,
                 onActionableNotifications = actions.onActionableNotifications,
-            )
-            AppearanceCard(
-                device = device,
-                units = units,
-                onThemeMode = actions.onThemeMode,
-                onColorTheme = actions.onColorTheme,
-                onUnits = actions.onUnits,
-                onWeekStart = actions.onWeekStart,
             )
             DataSection(
                 busy = state.busy,
@@ -339,7 +363,7 @@ internal fun SettingsPage(
             TourAndAbout(onTakeTour = actions.onTakeTour, onOpenAbout = actions.onOpenAbout)
             TonalButton(
                 text = stringResource(R.string.action_sign_out),
-                onClick = actions.onSignOut,
+                onClick = { confirmSignOut = true },
                 icon = Icons.AutoMirrored.Rounded.Logout,
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(top = 4.dp),
@@ -361,150 +385,79 @@ internal fun SettingsPage(
     }
 }
 
-/**
- * Crisp white outlined account card (Tactile Mobile): deep-green circular initials, name, household/role, email,
- * and circular QR invite shortcut opening Household settings.
- */
+/** The account (DESIGN 20.17): your initials, name and email on the highlight card, and whether you own the household. */
 @Composable
-private fun AccountCard(content: SettingsViewModel.Content?, onOpenHousehold: () -> Unit) {
+private fun AccountCard(content: SettingsViewModel.Content?) {
     val colors = MaterialTheme.colorScheme
     val name = content?.displayName.orEmpty()
     val initials = userInitials(name)
-    val roleLabel = stringResource(
-        if (content?.isOwner == true) R.string.settings_role_owner else R.string.settings_role_member,
-    )
-    val householdLine = content?.householdName?.takeIf { it.isNotBlank() }?.let { "$it · $roleLabel" }
-    PlainCard(Modifier.testTag("card_account"), contentPadding = PaddingValues(16.dp)) {
+    HighlightCard(Modifier.testTag("card_account")) {
         Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                Modifier.size(48.dp).background(colors.primary, CircleShape),
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .size(48.dp)
+                    .background(colors.onPrimaryContainer, CircleShape)
+                    .clearAndSetSemantics { },
                 contentAlignment = Alignment.Center,
             ) {
                 if (initials == null) {
-                    Icon(Icons.Rounded.Person, contentDescription = null, tint = colors.onPrimary)
+                    Icon(Icons.Rounded.Person, contentDescription = null, tint = colors.primaryContainer)
                 } else {
-                    Text(
-                        initials,
-                        style = SpoilNotText.SectionTitle.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.onPrimary,
-                    )
+                    // Decoration in a circle that doesn't grow, so the letters don't either.
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                        Text(initials, style = SpoilNotText.RowTitle, color = colors.primaryContainer)
+                    }
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = SpoilNotText.CardTitle)
-                if (householdLine != null) {
-                    Text(
-                        householdLine,
-                        style = SpoilNotText.RowSupporting.copy(fontWeight = FontWeight.Bold),
-                        color = colors.primary,
-                    )
-                }
                 if (!content?.email.isNullOrBlank()) {
-                    Text(
-                        content.email.orEmpty(),
-                        style = SpoilNotText.RowSupporting,
-                        color = colors.onSurfaceVariant,
-                    )
+                    Text(content.email.orEmpty(), style = SpoilNotText.RowSupporting)
                 }
+                if (content != null && isLargeText()) RoleChip(content.isOwner)
             }
-            IconButton(onClick = onOpenHousehold, modifier = Modifier.testTag("account_invite_qr")) {
-                Box(
-                    Modifier.size(40.dp).background(colors.surfaceContainerHigh, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.QrCode2,
-                        contentDescription = stringResource(R.string.settings_household),
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+            if (content != null && !isLargeText()) RoleChip(content.isOwner)
         }
     }
 }
 
-/** Inline Storage locations segmented row showing default + custom places and "+ Add place" pill. */
-@OptIn(ExperimentalLayoutApi::class)
+/** "Owner" or "Member" on the account card. */
 @Composable
-private fun StorageLocationsRow(customLocations: List<String>, onClick: () -> Unit, position: SegmentPosition) {
+private fun RoleChip(isOwner: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val builtIns = listOf(
-        stringResource(R.string.location_fridge),
-        stringResource(R.string.location_freezer),
-        stringResource(R.string.location_pantry),
+    Text(
+        stringResource(if (isOwner) R.string.settings_role_owner else R.string.settings_role_member),
+        style = SpoilNotText.ChipLabel,
+        color = colors.primaryContainer,
+        modifier = Modifier
+            .background(colors.onPrimaryContainer, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
-    ListSegment(
-        position = position,
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier = Modifier.testTag("row_storage_locations"),
-    ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    Modifier.size(36.dp).background(colors.secondaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Place,
-                        contentDescription = null,
-                        tint = colors.onSecondaryContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Text(
-                    stringResource(R.string.household_locations_title),
-                    style = SpoilNotText.RowTitle,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(R.string.settings_custom_places_count, customLocations.size, 6),
-                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                    color = colors.onSurfaceVariant,
-                )
+}
+
+/** "Sign out?" (DESIGN 20.17): signing out asks first; unsynced changes ask again with what would be lost. */
+@Composable
+private fun SignOutDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.sign_out_title), style = SpoilNotText.DialogTitle) },
+        text = { Text(stringResource(R.string.sign_out_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("sign_out_confirm")) {
+                Text(stringResource(R.string.action_sign_out), style = SpoilNotText.ButtonMedium)
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                (builtIns + customLocations).forEach { place ->
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.surfaceContainerHigh,
-                        contentColor = colors.onSurface,
-                    ) {
-                        Text(
-                            place,
-                            style = SpoilNotText.ChipLabel,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-                if (customLocations.size < 6) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.primaryContainer,
-                        contentColor = colors.onPrimaryContainer,
-                    ) {
-                        Text(
-                            stringResource(R.string.settings_add_place_chip),
-                            style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
             }
-        }
-    }
+        },
+    )
 }
 
 /** Delete account and Clear household data: text buttons in the error color, 48 dp, the width of the page. */

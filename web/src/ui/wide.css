@@ -717,11 +717,6 @@
     max-width: 560px;
     padding: 0;
   }
-  .sn-grocery-toolbar > .sn-grocery-toolbar__chips {
-    order: 2;
-    flex: 1 1 auto;
-    padding: 0;
-  }
   .sn-pantry-list--look.sn-grocery-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

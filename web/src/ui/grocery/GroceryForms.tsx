@@ -94,6 +94,9 @@ export function AddToPantrySheet({
       <FormSheetColumn
         look
         title={str('grocery_add_to_pantry_title')}
+        supporting={
+          <p className="t-body-medium c-on-surface-variant sn-grocery-reason">{str('grocery_add_to_pantry_help')}</p>
+        }
         button={
           <Button primary onClick={confirm} data-testid="button_confirm_add_to_pantry">
             {label}
@@ -120,12 +123,12 @@ export function AddToPantrySheet({
   );
 }
 
-/** "2 · Fridge · Oct 26", "Skipped" or the problem, for one line of the sheet. */
+/** "2 · Fridge · expires Oct 26", "Skipped" or the problem, for one line of the sheet. */
 function summary(d: EntryEdit, today: LocalDate): string {
   if (d.skip) return str('grocery_entry_skipped');
   const quantity = parseQuantity(d.quantity);
   if (quantity === null || quantity <= 0) return str('error_quantity');
-  const date = d.expiry ? formatDate(d.expiry, today) : str('status_no_date');
+  const date = d.expiry ? str('grocery_entry_expires', formatDate(d.expiry, today)) : str('status_no_date');
   return str('grocery_entry_summary', amountText(quantity, d.unit), locationLabel(d.location), date);
 }
 
@@ -298,21 +301,23 @@ export function EditGroceryItemSheet({
           autoCapitalize="words"
           enterKeyHint="next"
         />
-        <TextField
-          label={str('field_quantity')}
-          value={quantity}
-          onValueChange={setQuantity}
-          error={qtyError}
-          inputMode="decimal"
-          enterKeyHint="next"
-        />
-        <SelectField
-          label={str('field_unit')}
-          value={unit}
-          options={unitMenu(imperialFirst)}
-          optionLabel={unitLabel}
-          onPick={setUnit}
-        />
+        <Halves>
+          <TextField
+            label={str('field_quantity')}
+            value={quantity}
+            onValueChange={setQuantity}
+            error={qtyError}
+            inputMode="decimal"
+            enterKeyHint="next"
+          />
+          <SelectField
+            label={str('field_unit')}
+            value={unit}
+            options={unitMenu(imperialFirst)}
+            optionLabel={unitLabel}
+            onPick={setUnit}
+          />
+        </Halves>
         <SelectField
           label={str('field_category')}
           value={category}
