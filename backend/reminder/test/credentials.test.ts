@@ -192,7 +192,8 @@ describe('the workload identity chain, against a stand-in for GitHub and Google'
 
 describe('the workflows', () => {
   const read = (file: string) => readFileSync(new URL(`../../../.github/workflows/${file}`, import.meta.url), 'utf8');
-  const jobs = { 'reminders.yml': 'GCP_SA_REMINDERS', 'nightly-export.yml': 'GCP_SA_EXPORT', 'restore.yml': 'GCP_SA_RESTORE' };
+  const jobs = { 'reminders.yml': 'GCP_SA_REMINDERS', 'nightly-export.yml': 'GCP_SA_EXPORT', 'restore.yml': 'GCP_SA_RESTORE',
+    'drop-pantry-notes.yml': 'GCP_SA_RESTORE' };
 
   for (const [file, variable] of Object.entries(jobs)) {
     it(`${file}: may ask for an OIDC token, installs without it, and gets a key only without workload identity`, () => {
@@ -211,4 +212,12 @@ describe('the workflows', () => {
       assert.match(keys[0], new RegExp(String.raw`\$\{\{ \(!vars\.GCP_WORKLOAD_IDENTITY_PROVIDER \|\| !${account}\) && `));
     });
   }
+
+  it('drop-pantry-notes.yml: only by hand, after the owner approves, in prod, and a dry run unless apply is ticked', () => {
+    const yml = read('drop-pantry-notes.yml');
+    assert.match(yml, /^on:\n  workflow_dispatch:\n    inputs:\n      apply:\n(?: {8}.*\n)* {8}default: false\n\n/m);
+    assert.match(yml, /^ {4}environment: restore$/m);
+    assert.match(yml, /EXPECTED_PROJECT: spoilnot-prod$/m);
+    assert.match(yml, /APPLY: \$\{\{ inputs\.apply && '--apply' \|\| '' \}\}$/m);
+  });
 });
