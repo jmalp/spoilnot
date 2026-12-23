@@ -123,7 +123,6 @@ round/my_location
 round/autorenew
 round/mic
 round/qr_code_2
-round/auto_awesome
 round/storefront
 round/mic
 round/menu

@@ -1,6 +1,8 @@
 package com.parcha.spoilnot.feature.plan.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,14 +29,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddShoppingCart
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,7 +53,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -67,8 +72,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,8 +84,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.HighlightCard
-import com.parcha.spoilnot.core.designsystem.component.LabelChip
-import com.parcha.spoilnot.core.designsystem.component.LabelChipKind
 import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.ListSegment
 import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
@@ -118,6 +121,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /** Where the Plan tab leads. */
@@ -138,6 +142,7 @@ internal class PlanHandlers(
     val onSaveTemplate: () -> Unit = {},
     val onOpenTemplates: () -> Unit = {},
     val onRescueWeek: () -> Unit = {},
+    val onPickDay: (LocalDate) -> Unit = {},
 )
 
 /** The Plan tab (DESIGN 5.9). */
@@ -145,11 +150,13 @@ internal class PlanHandlers(
 fun PlanScreen(
     navigation: PlanNavigation,
     modifier: Modifier = Modifier,
+    visit: Int = 0,
     startAdding: Boolean = false,
     onStartedAdding: () -> Unit = {},
     viewModel: PlanViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(visit) { viewModel.visited(visit) }
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
     // The day and slot of the add-meal sheet, saved so it stays open with what was typed (after v1, REL-09).
@@ -183,6 +190,7 @@ fun PlanScreen(
             onSaveTemplate = { savingTemplate = true },
             onOpenTemplates = { browsingTemplates = true },
             onRescueWeek = viewModel::autoFillRescueWeek,
+            onPickDay = viewModel::show,
         )
     }
 
@@ -215,16 +223,17 @@ fun PlanScreen(
         AddMealSheet(
             date = date,
             slot = slot,
+            days = MealWeek.days(MealWeek.start(date, state.weekStart.dayOfWeek)),
             recipes = state.recipes,
             useItUp = useItUp,
             members = state.members,
             myUid = state.myUid,
-            onAddRecipe = { recipe, cooks ->
-                viewModel.addRecipe(date, slot, recipe, cooks)
+            onAddRecipe = { day, meal, recipe, cooks ->
+                viewModel.addRecipe(day, meal, recipe, cooks)
                 stopAdding()
             },
-            onAddOther = { title, cooks ->
-                viewModel.addOther(date, slot, title, cooks)
+            onAddOther = { day, meal, title, cooks ->
+                viewModel.addOther(day, meal, title, cooks)
                 stopAdding()
             },
             onDismiss = stopAdding,
@@ -325,27 +334,8 @@ fun PlanScreen(
     }
 }
 
-/** The day a phone's Plan shows: the one tapped in the row of days, or today, or the week's first day. */
-internal class ChosenDay(private val iso: MutableState<String?>) {
-    fun choose(date: LocalDate) {
-        iso.value = date.toString()
-    }
-
-    fun date(state: PlanViewModel.UiState): LocalDate? {
-        val chosen = state.days.firstOrNull { it.date.toString() == iso.value }
-        return (chosen ?: state.days.firstOrNull { it.isToday } ?: state.days.firstOrNull())?.date
-    }
-}
-
-/** Forgets the day when another week shows. */
-@Composable
-internal fun rememberChosenDay(state: PlanViewModel.UiState): ChosenDay {
-    val iso = rememberSaveable(state.weekStart) { mutableStateOf<String?>(null) }
-    return remember(iso) { ChosenDay(iso) }
-}
-
 /**
- * The Plan tab (DESIGN 5.9, 20.11): "This week" under the title while this week shows, the week's ingredients and the
+ * The Plan tab (DESIGN 5.9, 20.11): which week it is under the title, the week's ingredients and the
  * ⋮ menu in the header, then the week, with Add meal floating over it for the day that shows.
  */
 @Composable
@@ -359,136 +349,63 @@ internal fun PlanTab(
     var menuOpen by remember { mutableStateOf(false) }
     val weekMeals = state.days.sumOf { it.meals.size }
     val expanded = LocalIsExpanded.current
-    val chosenDay = rememberChosenDay(state)
-    val thisWeek = if (state.isThisWeek) stringResource(R.string.plan_eyebrow_this_week) else null
+    val week = weekName(state.weeksAway)
     TabScaffold(
         title = stringResource(R.string.tab_plan),
-        subtitle = thisWeek.takeIf { !expanded },
-        eyebrow = thisWeek.takeIf { expanded },
+        subtitle = week.takeIf { !expanded },
+        eyebrow = week.takeIf { expanded },
         onOpenSettings = onOpenSettings,
         modifier = modifier.testTag("screen_plan"),
         actions = {
-            val large = isLargeText()
-            val colors = MaterialTheme.colorScheme
-            if (state.recipes.isNotEmpty()) {
-                if (large) {
-                    IconButton(onClick = handlers.onRescueWeek, modifier = Modifier.testTag("plan_rescue_week")) {
-                        Icon(
-                            Icons.Rounded.AutoAwesome,
-                            contentDescription = stringResource(R.string.plan_rescue_week),
-                        )
-                    }
-                } else {
-                    Surface(
-                        onClick = handlers.onRescueWeek,
-                        shape = CircleShape,
-                        color = colors.primary,
-                        contentColor = colors.onPrimary,
-                        modifier = Modifier.padding(end = 4.dp).testTag("plan_rescue_week"),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text(
-                                stringResource(R.string.plan_rescue_week),
-                                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
             if (state.canShop) {
-                val shopDesc = stringResource(R.string.plan_shop)
-                if (large) {
-                    IconButton(onClick = handlers.onShop, modifier = Modifier.testTag("plan_shop")) {
-                        Icon(Icons.Rounded.AddShoppingCart, contentDescription = shopDesc)
-                    }
-                } else {
-                    Surface(
-                        onClick = handlers.onShop,
-                        shape = CircleShape,
-                        color = colors.secondaryContainer,
-                        contentColor = colors.onSecondaryContainer,
-                        modifier = Modifier
-                            .semantics { contentDescription = shopDesc }
-                            .testTag("plan_shop"),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Rounded.AddShoppingCart,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                stringResource(R.string.plan_shop_short),
-                                style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                                maxLines = 1,
-                            )
-                        }
-                    }
+                IconButton(onClick = handlers.onShop, modifier = Modifier.testTag("plan_shop")) {
+                    Icon(Icons.Outlined.ShoppingCart, contentDescription = stringResource(R.string.plan_shop))
                 }
             }
             IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("plan_menu")) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.plan_more_actions))
             }
             SpoilNotMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                SpoilNotMenuItem(
-                    text = { Text(stringResource(R.string.plan_copy_last_week)) },
-                    onClick = {
-                        menuOpen = false
-                        handlers.onCopyLastWeek()
-                    },
-                    modifier = Modifier.testTag("plan_copy_last_week"),
-                )
-                SpoilNotMenuItem(
-                    text = { Text(stringResource(R.string.plan_copy_other_week)) },
-                    onClick = {
-                        menuOpen = false
-                        handlers.onCopyOtherWeek()
-                    },
-                    modifier = Modifier.testTag("plan_copy_other_week"),
-                )
-                SpoilNotMenuItem(
-                    text = { Text(stringResource(R.string.plan_templates)) },
-                    onClick = {
-                        menuOpen = false
-                        handlers.onOpenTemplates()
-                    },
-                    modifier = Modifier.testTag("plan_templates"),
-                )
-                SpoilNotMenuItem(
-                    text = { Text(stringResource(R.string.plan_save_template)) },
-                    onClick = {
-                        menuOpen = false
-                        handlers.onSaveTemplate()
-                    },
-                    enabled = weekMeals > 0,
-                    modifier = Modifier.testTag("plan_save_template"),
-                )
-                SpoilNotMenuItem(
-                    text = { Text(stringResource(R.string.plan_clear_week)) },
-                    // Undo, no dialog (after v1, R13 and DESIGN 6.1).
-                    onClick = {
-                        menuOpen = false
-                        handlers.onClearWeek()
-                    },
-                    enabled = weekMeals > 0,
-                    modifier = Modifier.testTag("plan_clear_week"),
-                )
+                PlanMenuItem(R.string.plan_copy_last_week, Icons.Rounded.ContentCopy, "plan_copy_last_week") {
+                    menuOpen = false
+                    handlers.onCopyLastWeek()
+                }
+                PlanMenuItem(R.string.plan_copy_other_week, Icons.Rounded.History, "plan_copy_other_week") {
+                    menuOpen = false
+                    handlers.onCopyOtherWeek()
+                }
+                PlanMenuItem(R.string.plan_templates, Icons.AutoMirrored.Rounded.List, "plan_templates") {
+                    menuOpen = false
+                    handlers.onOpenTemplates()
+                }
+                PlanMenuItem(
+                    R.string.plan_save_template,
+                    Icons.Rounded.StarBorder,
+                    "plan_save_template",
+                    enabled =
+                        weekMeals > 0,
+                ) {
+                    menuOpen = false
+                    handlers.onSaveTemplate()
+                }
+                // Undo, no dialog (after v1, R13 and DESIGN 6.1).
+                PlanMenuItem(
+                    R.string.plan_clear_week,
+                    Icons.Rounded.DeleteOutline,
+                    "plan_clear_week",
+                    enabled =
+                        weekMeals > 0,
+                    destructive = true,
+                ) {
+                    menuOpen = false
+                    handlers.onClearWeek()
+                }
             }
         },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         floatingActionButton = {
             // A wide window shows the whole week, with an add button on every day (DESIGN 20.19).
-            val day = chosenDay.date(state)
+            val day = state.shownDay
             if (!expanded && day != null) {
                 SpoilNotFab(
                     text = stringResource(R.string.plan_add_meal),
@@ -510,42 +427,77 @@ internal fun PlanTab(
                     if (!state.loadFailed) CircularProgressIndicator()
                 }
             } else {
-                PlanWeek(state = state, handlers = handlers, chosenDay = chosenDay)
+                PlanWeek(state = state, handlers = handlers)
             }
         }
     }
 }
 
+/** "This week", "Next week", "In 2 weeks", "Last week" or "2 weeks ago" (DESIGN 20.11). */
+@Composable
+private fun weekName(weeksAway: Long): String {
+    val weeks = abs(weeksAway).toInt()
+    return when {
+        weeksAway == 0L -> stringResource(R.string.plan_this_week)
+        weeksAway == 1L -> stringResource(R.string.plan_next_week)
+        weeksAway == -1L -> stringResource(R.string.plan_copy_week_ago_1)
+        weeksAway > 0 -> pluralStringResource(R.plurals.plan_in_weeks, weeks, weeks)
+        else -> pluralStringResource(R.plurals.plan_copy_weeks_ago, weeks, weeks)
+    }
+}
+
+/** A row of the plan's ⋮ menu; its [tag] is the string's name. */
+@Composable
+private fun PlanMenuItem(
+    @StringRes text: Int,
+    icon: ImageVector,
+    tag: String,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val color = if (destructive && enabled) MaterialTheme.colorScheme.error else Color.Unspecified
+    SpoilNotMenuItem(
+        text = { Text(stringResource(text), color = color) },
+        leadingIcon = {
+            Icon(icon, contentDescription = null, tint = color.takeOrElse { LocalContentColor.current })
+        },
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.testTag(tag),
+    )
+}
+
 /**
- * The week (DESIGN 5.9, 19.12): the switcher and the row of days stay above the days, which scroll; today is the
- * highlight card and every other day a heading over its group of rows.
+ * The week (DESIGN 5.9, 19.12, 20.11): the switcher and the row of days stay above the days, which scroll. A
+ * phone shows one day at a time; a wide window the whole week, today as the highlight card and every other day a
+ * heading over its group of rows.
  */
 @Composable
 internal fun PlanWeek(
     state: PlanViewModel.UiState,
     handlers: PlanHandlers,
     listState: LazyListState = rememberLazyListState(),
-    chosenDay: ChosenDay = rememberChosenDay(state),
 ) {
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
     val expanded = LocalIsExpanded.current
     // An empty week says how to fill it, with Copy last week out of the ⋮ menu too (after v1, UX-15).
     val empty = state.days.all { it.isEmpty }
-    val openDinnerCount = state.days.count { it.slots[MealSlot.Dinner].orEmpty().isEmpty() }
-    val selectedDate = chosenDay.date(state)
-    val shownDays = when {
-        !expanded && selectedDate != null -> state.days.filter { it.date == selectedDate }
-        else -> state.days
-    }
-    val showRescueBanner = !empty && state.recipes.isNotEmpty() && openDinnerCount > 0
-    // The days follow the empty week's sentence or rescue banner when it shows.
-    val firstDay = if (empty || showRescueBanner) 1 else 0
-    // On expanded screens this week opens on today; on compact mobile the focused day is already at index 0/1.
-    LaunchedEffect(state.weekStart, expanded) {
+    val openDinners = MealWeek.openDinners(state.days).size
+    val canFill = state.recipes.isNotEmpty() && openDinners > 0
+    val selectedDate = state.shownDay
+    val shownDays = if (expanded) state.days else state.days.filter { it.date == selectedDate }
+    val showOpenDinners = !empty && canFill
+    // The days follow the empty week's sentence or the open dinners when they show.
+    val firstDay = if (empty || showOpenDinners) 1 else 0
+    // A wide window opens this week on today; a phone starts each day at the top.
+    LaunchedEffect(state.weekStart, expanded, selectedDate.takeIf { !expanded }) {
         if (expanded) {
             val today = state.days.indexOfFirst { it.isToday }
             listState.scrollToItem(if (today >= 0 && !empty) firstDay + today else 0)
+        } else {
+            listState.scrollToItem(0)
         }
     }
     val recipeIds = remember(state.recipes) { state.recipes.mapTo(HashSet()) { it.id } }
@@ -580,8 +532,7 @@ internal fun PlanWeek(
             ) { index ->
                 val picked = state.days.getOrNull(index)
                 if (!expanded && picked != null) {
-                    chosenDay.choose(picked.date)
-                    scope.launch { listState.scrollToItem(0) }
+                    handlers.onPickDay(picked.date)
                 } else {
                     scope.launch {
                         if (reduceMotion) {
@@ -608,12 +559,12 @@ internal fun PlanWeek(
                 item(key = "empty", contentType = "empty") {
                     EmptyWeek(
                         onCopyLastWeek = handlers.onCopyLastWeek,
-                        onRescueWeek = if (state.recipes.isNotEmpty()) handlers.onRescueWeek else null,
+                        onRescueWeek = if (canFill) handlers.onRescueWeek else null,
                     )
                 }
-            } else if (showRescueBanner) {
-                item(key = "rescue-banner", contentType = "rescue-banner") {
-                    OpenNightsBanner(openDinnerCount, handlers.onRescueWeek)
+            } else if (showOpenDinners) {
+                item(key = "open-dinners", contentType = "open-dinners") {
+                    OpenDinnersCard(openDinners, state.isThisWeek, handlers.onRescueWeek)
                 }
             }
             if (expanded) {
@@ -650,94 +601,59 @@ internal fun PlanWeek(
                         onOpen = handlers.onOpen,
                     )
                 }
-                item(key = "templates-card", contentType = "templates-card") {
-                    TemplatesCard(handlers.onOpenTemplates)
-                }
             }
         }
     }
 }
 
+/** "4 open dinners this week" with Auto-fill, which fills them (DESIGN 20.11). From 1.5× text the button goes under. */
 @Composable
-private fun OpenNightsBanner(openNights: Int, onFill: () -> Unit) {
+private fun OpenDinnersCard(count: Int, thisWeek: Boolean, onFill: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val large = isLargeText()
+    val texts: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val title = if (thisWeek) R.plurals.plan_open_dinners_this_week else R.plurals.plan_open_dinners
+            Text(pluralStringResource(title, count, count), style = SpoilNotText.RowTitle)
+            Text(
+                stringResource(R.string.plan_open_dinners_hint),
+                style = SpoilNotText.RowSupporting,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+    val fill: @Composable () -> Unit = {
+        TonalButton(
+            text = stringResource(R.string.plan_rescue_week),
+            onClick = onFill,
+            modifier = Modifier.testTag("plan_rescue_week"),
+        )
+    }
     Surface(
         shape = RoundedCornerShape(SpoilNotCorners.GroupOuter),
         color = SpoilNotSurfaces.current.row,
         contentColor = colors.onSurface,
-        modifier = Modifier.fillMaxWidth().testTag("plan_open_nights_banner"),
+        modifier = Modifier.fillMaxWidth().testTag("plan_open_dinners"),
     ) {
-        Row(
-            Modifier.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    pluralStringResource(R.plurals.plan_open_nights, openNights, openNights),
-                    style = SpoilNotText.RowTitle,
-                )
-                Text(
-                    stringResource(R.string.plan_open_nights_hint),
-                    style = SpoilNotText.RowSupporting,
-                    color = colors.onSurfaceVariant,
-                )
+        if (large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                texts(Modifier)
+                fill()
             }
-            Surface(
-                onClick = onFill,
-                shape = CircleShape,
-                color = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
+        } else {
+            Row(
+                Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    stringResource(R.string.plan_fill_short),
-                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
+                texts(Modifier.weight(1f))
+                fill()
             }
         }
     }
 }
 
-@Composable
-private fun TemplatesCard(onBrowse: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(SpoilNotCorners.GroupOuter),
-        color = SpoilNotSurfaces.current.row,
-        contentColor = colors.onSurface,
-        modifier = Modifier.fillMaxWidth().testTag("plan_templates_card"),
-    ) {
-        Row(
-            Modifier.padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.plan_templates_card_title), style = SpoilNotText.RowTitle)
-                Text(
-                    stringResource(R.string.plan_templates_card_sub),
-                    style = SpoilNotText.RowSupporting,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            Surface(
-                onClick = onBrowse,
-                shape = CircleShape,
-                color = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-            ) {
-                Text(
-                    stringResource(R.string.plan_browse_short),
-                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-/** "Nothing planned this week…" with Rescue Week & Copy last week (after v1, UX-15), on a plain card. */
+/** "Nothing planned this week…" with Auto-fill and Copy last week (after v1, UX-15), on a plain card. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmptyWeek(onCopyLastWeek: () -> Unit, onRescueWeek: (() -> Unit)? = null) {
@@ -755,7 +671,6 @@ private fun EmptyWeek(onCopyLastWeek: () -> Unit, onRescueWeek: (() -> Unit)? = 
                 if (onRescueWeek != null) {
                     TonalButton(
                         text = stringResource(R.string.plan_rescue_week),
-                        icon = Icons.Rounded.AutoAwesome,
                         onClick = onRescueWeek,
                         modifier = Modifier.testTag("plan_empty_rescue"),
                     )
@@ -800,7 +715,6 @@ private fun CompactWeekBar(
             Text(
                 stringResource(R.string.plan_week_range, shortDate(start), shortDate(MealWeek.end(start))),
                 style = SpoilNotText.RowSupporting.copy(fontWeight = FontWeight.Bold),
-                color = colors.onSurfaceVariant,
                 modifier = Modifier.testTag("plan_week_range"),
             )
             if (!isThisWeek) {
@@ -866,7 +780,7 @@ private val DayButtonMinWidth = 64.dp
 
 /**
  * The week's days as buttons (DESIGN 19.12), in the week's order: the weekday's short name over the day of the month,
- * today's filled. [onPick] gets the day's index. From 1.5× text the row scrolls sideways instead of shrinking.
+ * the [selectedDate] filled and today outlined (a wide window fills today). [onPick] gets the day's index. From 1.5× text the row scrolls sideways instead of shrinking.
  */
 @Composable
 private fun DayRow(days: List<PlanDay>, selectedDate: LocalDate? = null, onPick: (Int) -> Unit) {
@@ -881,7 +795,7 @@ private fun DayRow(days: List<PlanDay>, selectedDate: LocalDate? = null, onPick:
         days.forEachIndexed { index, day ->
             DayButton(
                 day = day,
-                selected = selectedDate == day.date,
+                chosen = selectedDate == day.date,
                 hasMeals = !day.isEmpty,
                 onClick = { onPick(index) },
                 modifier = if (large) Modifier.widthIn(min = DayButtonMinWidth) else Modifier.weight(1f),
@@ -892,31 +806,28 @@ private fun DayRow(days: List<PlanDay>, selectedDate: LocalDate? = null, onPick:
 
 /** One day: a button named in full for screen readers, "Saturday, Nov 14, today", that shows the day's card. */
 @Composable
-private fun DayButton(day: PlanDay, selected: Boolean, hasMeals: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun DayButton(day: PlanDay, chosen: Boolean, hasMeals: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val today = day.isToday
-    val active = selected || (LocalIsExpanded.current && today)
-    val todayTint = !active && today
+    val active = chosen || (LocalIsExpanded.current && today)
     val title = dayTitle(day.date)
     val name = if (today) stringResource(R.string.plan_day_today, title) else title
     val shape = if (active) CircleShape else RoundedCornerShape(16.dp)
-    val bg = when {
-        active -> colors.primary
-        todayTint -> colors.primaryContainer
-        else -> SpoilNotSurfaces.current.row
-    }
-    val fg = when {
-        active -> colors.onPrimary
-        todayTint -> colors.onPrimaryContainer
-        else -> colors.onSurface
-    }
+    val bg = if (active) colors.primary else SpoilNotSurfaces.current.row
+    val fg = if (active) colors.onPrimary else colors.onSurface
+    // Today keeps an outline while another day shows (DESIGN 20.11).
+    val outline = if (today && !active) Modifier.border(2.dp, colors.primary, shape) else Modifier
     Box(
         modifier
             .heightIn(min = 64.dp)
             .clip(shape)
             .background(bg)
+            .then(outline)
             .clickable(onClickLabel = stringResource(R.string.plan_show_day), role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = name }
+            .semantics {
+                contentDescription = name
+                if (chosen) selected = true
+            }
             .testTag("plan_day_button_${day.date}"),
         contentAlignment = Alignment.Center,
     ) {
@@ -929,21 +840,13 @@ private fun DayButton(day: PlanDay, selected: Boolean, hasMeals: Boolean, onClic
                 Text(
                     shortWeekday(day.date),
                     style = SpoilNotText.ChipLabel,
-                    color = when {
-                        active -> colors.onPrimary.copy(alpha = 0.88f)
-                        todayTint -> colors.onPrimaryContainer
-                        else -> colors.onSurfaceVariant
-                    },
+                    color = if (active) colors.onPrimary.copy(alpha = 0.88f) else colors.onSurfaceVariant,
                     maxLines = 1,
                 )
                 Text(day.date.dayOfMonth.toString(), style = SpoilNotText.SectionTitle, maxLines = 1)
-                if (hasMeals) {
-                    Box(
-                        Modifier
-                            .size(5.dp)
-                            .background(if (active) colors.onPrimary else colors.primary, CircleShape),
-                    )
-                }
+                // Days without meals keep the dot's room, so the dates line up.
+                val dot = if (active) colors.onPrimary else colors.primary
+                Box(Modifier.size(5.dp).background(if (hasMeals) dot else Color.Transparent, CircleShape))
             }
         }
     }
@@ -1092,45 +995,29 @@ private fun SlotRows(
 /** The row color and outside corners of a day's group: nested rows inside today's card. */
 private class RowStyle(val color: Color, val outerCorner: Dp)
 
-/** A slot with nothing planned: its name, italic "Nothing planned" on mobile, and circular + button. */
+/** A slot with nothing planned: its name and +. */
 @Composable
 private fun EmptySlotRow(slot: MealSlot, position: SegmentPosition, style: RowStyle, add: @Composable () -> Unit) {
-    val compact = !LocalIsExpanded.current
     ListSegment(
         position = position,
         color = style.color,
         outerCorner = style.outerCorner,
         minHeight = ListSegmentMinHeightOneLine,
-        contentPadding = PaddingValues(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     ) {
-        if (compact) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    slotLabel(slot),
-                    style = SpoilNotText.ChipLabel.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    stringResource(R.string.plan_nothing_planned),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                )
-            }
-        } else {
-            Text(
-                slotLabel(slot),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        Text(
+            slotLabel(slot),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
         add()
     }
 }
 
 /**
- * A planned meal (DESIGN 5.9, 19.5): its slot over its title, then the servings, who cooks and Cooked. The row is one
+ * A planned meal (DESIGN 5.9, 19.5): its slot over its title, then the servings and who cooks, with Cooked at the end (under
+ * them from 1.5× text and in a wide window's columns). The row is one
  * control that opens the meal, read as one sentence ("Dinner: Tacos, 4 servings, cooking: Sam, Cooked"); + stays its
  * own stop.
  */
@@ -1150,6 +1037,7 @@ private fun MealRow(
         meal.servings?.let { pluralStringResource(R.plurals.plan_servings, it, it) },
     )
     val cooked = meal.cookedAt != null
+    val cookedUnder = isLargeText() || LocalIsExpanded.current
     val description = (
         listOf(stringResource(R.string.home_today_meal_description, slotLabel(meal.slot), meal.title)) +
             details +
@@ -1169,13 +1057,7 @@ private fun MealRow(
         modifier = Modifier.semantics { contentDescription = description }.testTag("plan_meal_${meal.id}"),
         contentPadding = PaddingValues(
             start = 16.dp,
-            end = if (add !=
-                null
-            ) {
-                4.dp
-            } else {
-                16.dp
-            },
+            end = if (add != null) 4.dp else 16.dp,
             top = 10.dp,
             bottom = 10.dp,
         ),
@@ -1187,42 +1069,25 @@ private fun MealRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(meal.title, style = SpoilNotText.RowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (details.isNotEmpty() || cooks.isNotEmpty() || cooked) {
-                FlowRow(
-                    Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (details.isNotEmpty()) {
-                        Text(
-                            details.joinToString(" · "),
-                            style = SpoilNotText.RowSupporting,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    cooks.forEach { LabelChip(it, icon = Icons.Rounded.Person, kind = LabelChipKind.Person) }
-                    if (cooked) CookedLabel()
-                }
+            val facts = details + listOfNotNull(cooks.takeIf { it.isNotEmpty() }?.joinToString())
+            if (facts.isNotEmpty()) {
+                Text(
+                    facts.joinToString(" · "),
+                    style = SpoilNotText.RowSupporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            if (cooked && cookedUnder) CookedLabel()
         }
+        if (cooked && !cookedUnder) CookedLabel()
         if (LocalIsExpanded.current) {
             add?.invoke()
         } else {
-            Box(
-                Modifier
-                    .padding(end = 6.dp)
-                    .size(34.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.padding(start = 8.dp, end = 12.dp),
+            )
         }
     }
 }
@@ -1231,19 +1096,11 @@ private fun MealRow(
 @Composable
 private fun AddButton(date: LocalDate, slot: MealSlot, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag("plan_add_${date}_${slot.wire}")) {
-        Box(
-            Modifier
-                .size(34.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.plan_add_to, slotLabel(slot), dayTitle(date)),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        Icon(
+            Icons.Rounded.Add,
+            contentDescription = stringResource(R.string.plan_add_to, slotLabel(slot), dayTitle(date)),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -1418,9 +1275,10 @@ private fun WeekTemplatesSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            TextButton(onClick = { onApply(tpl) }) {
-                                Text(stringResource(R.string.plan_template_apply), style = SpoilNotText.ButtonMedium)
-                            }
+                            TonalButton(
+                                text = stringResource(R.string.plan_template_apply),
+                                onClick = { onApply(tpl) },
+                            )
                             IconButton(onClick = { onDelete(tpl) }) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,

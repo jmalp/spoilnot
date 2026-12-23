@@ -220,7 +220,6 @@ function CookSteps({ recipe, servings, onBack }: { recipe: Recipe; servings: num
               dateType: 'use_by',
               location: 'fridge',
               category: 'cooked',
-              note: null,
               minQuantity: null,
               autoAddToGrocery: false,
               buyQuantity: null,

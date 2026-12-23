@@ -131,7 +131,7 @@ class AccessibilityChecksTest {
                 actor,
                 StockDraft(
                     name, 2.0, QuantityUnit.Pieces, today.plusDays(days), DateType.UseBy, Location.Fridge,
-                    Category.Dairy, null, if (name == "Rice") 5.0 else null, name == "Rice", null,
+                    Category.Dairy, if (name == "Rice") 5.0 else null, name == "Rice", null,
                 ),
                 data,
             )

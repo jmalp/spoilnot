@@ -39,7 +39,7 @@ class PantryServiceTest {
         inDays?.let {
             TODAY.plusDays(it)
         },
-        DateType.UseBy, location, Category.Dairy, " ", min, true, null,
+        DateType.UseBy, location, Category.Dairy, min, true, null,
     )
 
     private fun data(products: List<Product> = emptyList(), batches: List<StockBatch> = emptyList()) =
@@ -165,7 +165,6 @@ class PantryServiceTest {
         assertTrue(product.restockArmed)
         val created = (repo.last[1] as PantryChange.CreateBatch).batch
         assertEquals(product.id, created.productId)
-        assertNull("blank note is stored as null", created.note)
         assertTrue(repo.last[2] is PantryChange.LogEvent)
         assertFalse(result.merged)
     }
@@ -376,21 +375,20 @@ class PantryServiceTest {
         min: Double? = null,
         buy: Double? = null,
         location: Location = Location.Freezer,
-        note: String? = null,
-    ) = ItemEdit(name, quantity, unit, category, TODAY.plusDays(4), location, autoAdd, min, buy, note)
+    ) = ItemEdit(name, quantity, unit, category, TODAY.plusDays(4), location, autoAdd, min, buy)
 
     @Test
-    fun `the edit window changes the purchase and its product in one write, keeping date type and updating note`() {
+    fun `the edit window changes the purchase and its product in one write, keeping its date type`() {
         val milk = product("milk")
-        val b1 = batch("b1", "milk").copy(dateType = DateType.BestBefore, note = "Lactose free")
+        val b1 = batch("b1", "milk").copy(dateType = DateType.BestBefore)
         val data = PantryData(listOf(milk), listOf(b1), false)
         val changes = planEdit(
             b1,
-            itemEdit(name = "Oat milk", autoAdd = true, min = 2.0, buy = 4.0, note = "Lactose free"),
+            itemEdit(name = "Oat milk", autoAdd = true, min = 2.0, buy = 4.0),
             data,
         )
         val batch = changes.filterIsInstance<PantryChange.UpdateBatch>().single()
-        assertEquals(BatchEdit(TODAY.plusDays(4), DateType.BestBefore, Location.Freezer, "Lactose free"), batch.after)
+        assertEquals(BatchEdit(TODAY.plusDays(4), DateType.BestBefore, Location.Freezer), batch.after)
         assertEquals(PantryChange.AddToBatch("b1", 1.0), changes.filterIsInstance<PantryChange.AddToBatch>().single())
         val product = changes.filterIsInstance<PantryChange.UpdateProduct>().single().product
         assertEquals("Oat Milk", product.name)

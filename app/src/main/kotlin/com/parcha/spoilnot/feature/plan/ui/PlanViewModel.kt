@@ -47,6 +47,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +98,10 @@ class PlanViewModel @Inject constructor(
     data class UiState(
         val loading: Boolean = true,
         val weekStart: LocalDate = LocalDate.MIN,
-        val isThisWeek: Boolean = true,
+        /** How many weeks from this one are shown: 0 this week, 1 next week, -1 last week. */
+        val weeksAway: Long = 0,
+        /** The day picked, null for today; a phone shows [shownDay]. */
+        val chosenDay: LocalDate? = null,
         val days: List<PlanDay> = emptyList(),
         val members: List<Member> = emptyList(),
         val recipes: List<Recipe> = emptyList(),
@@ -108,6 +112,19 @@ class PlanViewModel @Inject constructor(
         /** The week failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     ) {
+        val isThisWeek: Boolean get() = weeksAway == 0L
+
+        /**
+         * The day a phone shows (DESIGN 20.11): the chosen one or today. While another week loads, the week still on
+         * screen shows the same weekday.
+         */
+        val shownDay: LocalDate?
+            get() = (
+                days.firstOrNull { if (chosenDay == null) it.isToday else it.date == chosenDay }
+                    ?: days.firstOrNull { it.date.dayOfWeek == chosenDay?.dayOfWeek }
+                    ?: days.firstOrNull()
+                )?.date
+
         fun meal(id: String): PlannedMeal? = days.firstNotNullOfOrNull { d ->
             d.slots.values.flatten().find {
                 it.id ==
@@ -122,8 +139,14 @@ class PlanViewModel @Inject constructor(
         .onStart { emit(WeekStart.Auto.firstDayOfWeek()) }
         .distinctUntilChanged()
 
-    /** How many weeks from this one are shown (0 = this week). */
-    private val weekOffset = MutableStateFlow(0L)
+    /**
+     * The day picked, or null for today, which then follows midnight (DESIGN 20.11). The week shown is the one with
+     * this day, so changing weeks keeps the weekday.
+     */
+    private val chosenDay = MutableStateFlow<LocalDate?>(null)
+
+    /** The last visit to the tab that [visited] heard of. */
+    private var visit = 0
 
     private val me = session.session.filterIsInstance<Session.InHousehold>()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -138,9 +161,9 @@ class PlanViewModel @Inject constructor(
         val firstDay: DayOfWeek,
     )
 
-    val state: StateFlow<UiState> = combine(me, weekOffset, todayFlow(clock), firstDayFlow) { me, offset, today, fd ->
-        WeekWindow(me, MealWeek.start(today, fd).plusWeeks(offset), today, fd)
-    }.flatMapLatest { (me, start, today, fd) ->
+    val state: StateFlow<UiState> = combine(me, chosenDay, todayFlow(clock), firstDayFlow) { me, day, today, fd ->
+        WeekWindow(me, MealWeek.start(day ?: today, fd), today, fd)
+    }.distinctUntilChanged().flatMapLatest { (me, start, today, fd) ->
         if (me == null) return@flatMapLatest flowOf(UiState())
         combine(
             // Null only when the first listen fails, so the screen can say "Couldn't load" (DESIGN 6.7).
@@ -152,7 +175,7 @@ class PlanViewModel @Inject constructor(
             UiState(
                 loading = false,
                 weekStart = start,
-                isThisWeek = start == MealWeek.start(today, fd),
+                weeksAway = ChronoUnit.WEEKS.between(MealWeek.start(today, fd), start),
                 days = MealWeek.build(start, plan.meals, today),
                 members = members.sortedWith(compareBy(NaturalOrder) { it.displayName }),
                 recipes = box,
@@ -160,7 +183,8 @@ class PlanViewModel @Inject constructor(
                 myUid = me.user.uid,
             ).let { it.copy(canShop = MealPlanGrocery.toShop(it.days, it.recipes).isNotEmpty()) }
         }
-    }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
+    }.combine(chosenDay) { s, day -> s.copy(chosenDay = day) }
+        .combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState())
 
@@ -279,18 +303,36 @@ class PlanViewModel @Inject constructor(
     /** Retry on "Couldn't load": listens again at once. */
     fun retryLoad() = load.retry()
 
-    fun previousWeek() = weekOffset.update { it - 1 }
+    /** Shows [date], in its week. */
+    fun show(date: LocalDate) {
+        chosenDay.value = date.takeIf { it != LocalDate.now(clock) }
+    }
 
-    fun nextWeek() = weekOffset.update { it + 1 }
+    fun previousWeek() = showWeeksOn(-1)
 
-    fun thisWeek() = weekOffset.update { 0 }
+    fun nextWeek() = showWeeksOn(1)
+
+    private fun showWeeksOn(weeks: Long) = show((chosenDay.value ?: LocalDate.now(clock)).plusWeeks(weeks))
+
+    fun thisWeek() {
+        chosenDay.value = null
+    }
+
+    /** The tab is on its [number]th visit: a new one shows today again, a rotation or Back from a recipe doesn't. */
+    fun visited(number: Int) {
+        if (number == visit) return
+        visit = number
+        thisWeek()
+    }
 
     fun addRecipe(date: LocalDate, slot: MealSlot, recipe: Recipe, cooks: List<String>) = act { hid, actor ->
         service.addRecipe(hid, actor, date, slot, recipe, cooks, slotMeals(date, slot))
+        show(date)
     }
 
     fun addOther(date: LocalDate, slot: MealSlot, title: String, cooks: List<String>) = act { hid, actor ->
         service.addOther(hid, actor, date, slot, title, cooks, slotMeals(date, slot))
+        show(date)
     }
 
     fun update(meal: PlannedMeal, servings: Int?, cooks: List<String>, note: String?) = act { hid, actor ->
@@ -335,9 +377,10 @@ class PlanViewModel @Inject constructor(
 
     fun notCooked(meal: PlannedMeal) = act { hid, actor -> service.notCooked(hid, actor, meal) }
 
-    /** Moves [meal] to another day or slot of its week, with Undo. */
+    /** Moves [meal] to another day or slot and shows it there, with Undo. */
     fun move(meal: PlannedMeal, date: LocalDate, slot: MealSlot) = act { hid, actor ->
         val undo = service.move(hid, actor, meal, date, slot, slotMeals(date, slot)) ?: return@act
+        show(date)
         _messages.send(UiMessage(R.string.plan_moved, meal.title, undo))
     }
 

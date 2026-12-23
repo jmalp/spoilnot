@@ -163,6 +163,7 @@ enum class GroceryEventType(val wire: String) {
 object GroceryRules {
     const val MAX_NAME_LENGTH = 80
     const val MAX_LIST_NAME_LENGTH = 60
+    const val MAX_NOTE_LENGTH = 200
 
     /** DESIGN 8.2: low-stock items use a deterministic id, so two phones write the same document. */
     fun lowStockItemId(productId: String) = "low_$productId"

@@ -31,7 +31,6 @@ import {
   HighlightCard,
   Icon,
   IconButton,
-  LabelChip,
   ListGroup,
   Menu,
   MenuItem,
@@ -74,17 +73,17 @@ type PlanDragPayload = { kind: 'meal'; mealId: string } | { kind: 'recipe'; reci
 export function PlanScreen({
   onOpenSettings,
   joinRequests,
-  weekOffset,
-  onWeekOffset,
+  chosenDay,
+  onChooseDay,
   onOpenRecipe,
   startAdding = false,
   onStartedAdding,
 }: {
   onOpenSettings: () => void;
   joinRequests: number;
-  /** Weeks from this one (0 = this week), kept by the shell as the app's view model keeps it. */
-  weekOffset: number;
-  onWeekOffset: (offset: number) => void;
+  /** The day picked, null for today, kept by the shell while the tab shows; the week shown is the one with it. */
+  chosenDay: LocalDate | null;
+  onChooseDay: (date: LocalDate | null) => void;
   onOpenRecipe: (id: string) => void;
   /** Opens with Add meal for today's dinner (Home's floating button). */
   startAdding?: boolean;
@@ -100,7 +99,10 @@ export function PlanScreen({
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const firstDay = useFirstDay();
   const thisWeek = MealWeek.start(today, firstDay);
-  const start = addDays(thisWeek, weekOffset * 7);
+  const selectedDate = chosenDay ?? today;
+  const start = MealWeek.start(selectedDate, firstDay);
+  const weeksAway = daysBetween(thisWeek, start) / 7;
+  const goTo = (date: LocalDate) => onChooseDay(date === today ? null : date);
 
   // "Couldn't load. Retry" (DESIGN 6.7): the week listens again instead of spinning (after v1, WEB-10).
   const { load, failed: loadFailed } = useLoadRetry();
@@ -135,7 +137,8 @@ export function PlanScreen({
   const days = plan ? MealWeek.build(start, plan.meals, today) : [];
   const canShop = MealPlanGrocery.toShop(days, recipeList).length > 0;
   const weekMeals = days.flatMap(PlanDays.meals);
-  const openDinnerCount = days.filter((d) => d.slots.dinner.length === 0).length;
+  const openDinners = MealWeek.openDinners(days).length;
+  const canFill = recipeList.length > 0 && openDinners > 0;
 
   // Add meal or a meal's sheet, with what was picked in it, kept through a reload (after v1, REL-09).
   const [sheet, setSheet] = useSessionDraft<PlanSheetDraft | null>(`plan.${hid}`, PlanDrafts.parse, null);
@@ -144,15 +147,13 @@ export function PlanScreen({
   const closeSheet = () => setSheet(null);
   const editSheet = <T extends PlanSheetDraft>(change: Partial<T>) =>
     setSheet((d) => (d === null ? d : ({ ...d, ...change } as PlanSheetDraft)));
-  // A sheet restored after a reload opens on its own week, which the shell does not keep.
+  // A sheet restored after a reload opens on its own day, which the shell does not keep.
   const restoring = useRef(sheet !== null);
   useEffect(() => {
     if (!restoring.current) return;
     restoring.current = false;
-    if (sheet === null) return;
-    const week = MealWeek.start(sheet.date, firstDay);
-    if (week !== start) onWeekOffset(daysBetween(thisWeek, week) / 7);
-  }, [sheet, firstDay, start, thisWeek, onWeekOffset]);
+    if (sheet !== null) onChooseDay(sheet.date === today ? null : sheet.date);
+  }, [sheet, today, onChooseDay]);
   const [cookingId, setCookingId] = useState<string | null>(null);
   const daysList = useRef<HTMLDivElement>(null);
   const [shopping, setShopping] = useState(false);
@@ -161,21 +162,14 @@ export function PlanScreen({
   const [browsingTemplates, setBrowsingTemplates] = useState(false);
   const [recipeDrawerOpen, setRecipeDrawerOpen] = useState(false);
   const [drawerSearch, setDrawerSearch] = useState('');
-  const [selectedDateState, setSelectedDateState] = useState<LocalDate | null>(null);
   const weekDates = useMemo(() => MealWeek.days(start), [start]);
-  const defaultFocusDate = useMemo(
-    () => (weekDates.includes(today) ? today : (weekDates[0] ?? today)),
-    [weekDates, today],
-  );
-  const selectedDate =
-    selectedDateState && weekDates.includes(selectedDateState) ? selectedDateState : defaultFocusDate;
   const addMeal = () => setSheet(PlanDrafts.addMeal(selectedDate, 'dinner'));
   useEffect(() => {
     if (!startAdding) return;
-    onWeekOffset(0);
+    onChooseDay(null);
     setSheet(PlanDrafts.addMeal(today, 'dinner'));
     onStartedAdding?.();
-  }, [startAdding, onStartedAdding, onWeekOffset, setSheet, today]);
+  }, [startAdding, onStartedAdding, onChooseDay, setSheet, today]);
   const [dragging, setDragging] = useState<PlanDragPayload | null>(null);
   const [dropSlotKey, setDropSlotKey] = useState<string | null>(null);
   const templates = useObservable<MealTemplate[]>(
@@ -367,12 +361,12 @@ export function PlanScreen({
   };
 
   const rangeLabel = str('plan_week_range', shortDate(start), shortDate(MealWeek.end(start)));
-  const thisWeekLabel = weekOffset === 0 ? str('plan_eyebrow_this_week') : undefined;
+  const week = weekName(weeksAway);
   return (
     <TabScaffold
       title={str('tab_plan')}
-      subtitle={thisWeekLabel}
-      eyebrow={thisWeekLabel}
+      subtitle={week}
+      eyebrow={week}
       onOpenSettings={onOpenSettings}
       joinRequests={joinRequests}
       innerScroll
@@ -386,22 +380,10 @@ export function PlanScreen({
       aside={recipeAside}
       actions={
         <>
-          {recipeList.length > 0 && (
-            <Button
-              variant={wide ? 'tonal' : 'filled'}
-              icon="round/auto_awesome"
-              className="sn-plan-header-pill"
-              data-testid="plan_rescue_week"
-              onClick={autoFillRescueWeek}
-            >
-              {str('plan_rescue_week')}
-            </Button>
-          )}
           {wide && recipeList.length > 0 && (
             <Button
               variant={recipeDrawerOpen ? 'tonal' : 'outlined'}
               icon="outlined/menu_book"
-              className="sn-plan-header-pill"
               data-testid="plan_recipes_drawer_toggle"
               onClick={() => setRecipeDrawerOpen((o) => !o)}
             >
@@ -409,16 +391,12 @@ export function PlanScreen({
             </Button>
           )}
           {canShop && (
-            <Button
-              variant={wide ? 'filled' : 'tonal'}
-              icon="round/add_shopping_cart"
-              className="sn-plan-header-pill"
-              aria-label={str('plan_shop')}
+            <IconButton
+              icon="outlined/shopping_cart"
+              label={str('plan_shop')}
               data-testid="plan_shop"
               onClick={() => setShopping(true)}
-            >
-              {str('plan_shop_short')}
-            </Button>
+            />
           )}
           <PlanMenu
             canClear={weekMeals.length > 0}
@@ -439,16 +417,16 @@ export function PlanScreen({
           <>
             <WeekSwitcher
               start={start}
-              onPrevious={() => onWeekOffset(weekOffset - 1)}
-              onNext={() => onWeekOffset(weekOffset + 1)}
+              onPrevious={() => goTo(addDays(selectedDate, -7))}
+              onNext={() => goTo(addDays(selectedDate, 7))}
             />
-            {weekOffset !== 0 && (
+            {weeksAway !== 0 && (
               <Button
                 variant="text"
                 large
                 className="sn-week-this t-button-medium"
                 data-testid="plan_this_week"
-                onClick={() => onWeekOffset(0)}
+                onClick={() => onChooseDay(null)}
               >
                 {str('plan_this_week')}
               </Button>
@@ -460,48 +438,60 @@ export function PlanScreen({
               icon="round/keyboard_arrow_left"
               label={str('plan_previous_week')}
               data-testid="plan_previous_week"
-              onClick={() => onWeekOffset(weekOffset - 1)}
+              onClick={() => goTo(addDays(selectedDate, -7))}
             />
             <span className="t-chip-label sn-week-inline__range" data-testid="plan_week_range">
               {rangeLabel}
             </span>
-            {weekOffset !== 0 && (
+            {weeksAway !== 0 && (
               <button
                 type="button"
                 className="sn-week-inline__today m3-state"
                 data-testid="plan_this_week"
-                onClick={() => onWeekOffset(0)}
+                onClick={() => onChooseDay(null)}
               >
-                {str('plan_today')}
+                {str('plan_this_week')}
               </button>
             )}
             <IconButton
               icon="round/keyboard_arrow_right"
               label={str('plan_next_week')}
               data-testid="plan_next_week"
-              onClick={() => onWeekOffset(weekOffset + 1)}
+              onClick={() => goTo(addDays(selectedDate, 7))}
             />
           </div>
         )}
         <DayRow
           dates={weekDates}
           today={today}
+          withMeals={plan?.start === start ? new Set(weekMeals.map((m) => m.date)) : NO_DATES}
           selected={!wide ? selectedDate : null}
           onPick={(date) => {
-            if (!wide) setSelectedDateState(date);
+            if (!wide) goTo(date);
             else showDay(daysList.current, date);
           }}
         />
-        {!wide && plan !== null && openDinnerCount > 0 && recipeList.length > 0 && weekMeals.length > 0 && (
-          <div className="sn-plan-rescue-banner" data-testid="plan_open_nights_banner">
-            <span className="t-body-small sn-plan-rescue-banner__text">
-              <strong>{plural('plan_open_nights', openDinnerCount, openDinnerCount)}</strong>
-              {' · '}
-              {str('plan_open_nights_hint')}
-            </span>
-            <button type="button" className="sn-plan-rescue-banner__btn m3-state" onClick={autoFillRescueWeek}>
-              {str('plan_fill_short')}
-            </button>
+        {plan?.start === start && canFill && weekMeals.length > 0 && (
+          <div className="sn-plan-open-dinners" data-testid="plan_open_dinners">
+            <div className="sn-plan-open-dinners__text">
+              <span className="t-row-title">
+                {plural(
+                  weeksAway === 0 ? 'plan_open_dinners_this_week' : 'plan_open_dinners',
+                  openDinners,
+                  openDinners,
+                )}
+              </span>
+              <span className="t-row-supporting c-on-surface-variant">{str('plan_open_dinners_hint')}</span>
+            </div>
+            <Button
+              variant="tonal"
+              large
+              className="t-button-medium"
+              data-testid="plan_rescue_week"
+              onClick={autoFillRescueWeek}
+            >
+              {str('plan_rescue_week')}
+            </Button>
           </div>
         )}
       </div>
@@ -519,8 +509,7 @@ export function PlanScreen({
           loaded={plan.start === start}
           allEmpty={plan.start === start && days.every(PlanDays.isEmpty)}
           onCopyLastWeek={copyLastWeek}
-          onRescueWeek={recipeList.length > 0 ? autoFillRescueWeek : undefined}
-          onBrowseTemplates={!wide ? () => setBrowsingTemplates(true) : undefined}
+          onRescueWeek={canFill ? autoFillRescueWeek : undefined}
           listRef={daysList}
           draggable={wide}
           dragging={dragging}
@@ -538,6 +527,7 @@ export function PlanScreen({
         <AddMealSheetFor
           planned={MealWeek.plannedFrom(weekMeals, today)}
           draft={adding}
+          days={MealWeek.days(MealWeek.start(adding.date, firstDay))}
           onDraft={editSheet}
           recipes={recipeList}
           members={members}
@@ -545,6 +535,7 @@ export function PlanScreen({
           onDismiss={closeSheet}
           onAddRecipe={(recipe, cooks) => {
             closeSheet();
+            goTo(adding.date);
             act(() =>
               mealPlanService.addRecipe(
                 hid,
@@ -559,6 +550,7 @@ export function PlanScreen({
           }}
           onAddOther={(title, cooks) => {
             closeSheet();
+            goTo(adding.date);
             act(() =>
               mealPlanService.addOther(
                 hid,
@@ -599,6 +591,7 @@ export function PlanScreen({
           }}
           onMove={(date, slot) => {
             closeSheet();
+            goTo(date);
             withUndo(
               () => mealPlanService.move(hid, actor, openMeal, date, slot, slotMeals(date, slot)),
               str('plan_moved', openMeal.title),
@@ -678,6 +671,16 @@ export function PlanScreen({
   );
 }
 
+const NO_DATES: ReadonlySet<LocalDate> = new Set();
+
+/** "This week", "Next week", "In 2 weeks", "Last week" or "2 weeks ago" (DESIGN 20.11). */
+function weekName(weeksAway: number): string {
+  const weeks = Math.abs(weeksAway);
+  if (weeksAway === 0) return str('plan_this_week');
+  if (weeks === 1) return str(weeksAway > 0 ? 'plan_next_week' : 'plan_copy_week_ago_1');
+  return plural(weeksAway > 0 ? 'plan_in_weeks' : 'plan_copy_weeks_ago', weeks, weeks);
+}
+
 function PlanMenu({
   canClear,
   onCopy,
@@ -705,6 +708,7 @@ function PlanMenu({
       <Menu open={open} onDismiss={() => setOpen(false)}>
         <MenuItem
           label={str('plan_copy_last_week')}
+          leading={<Icon name="round/content_copy" />}
           testId="plan_copy_last_week"
           onClick={() => {
             setOpen(false);
@@ -713,6 +717,7 @@ function PlanMenu({
         />
         <MenuItem
           label={str('plan_copy_other_week')}
+          leading={<Icon name="round/history" />}
           testId="plan_copy_other_week"
           onClick={() => {
             setOpen(false);
@@ -721,6 +726,7 @@ function PlanMenu({
         />
         <MenuItem
           label={str('plan_templates')}
+          leading={<Icon name="round/list" />}
           testId="plan_templates"
           onClick={() => {
             setOpen(false);
@@ -729,6 +735,7 @@ function PlanMenu({
         />
         <MenuItem
           label={str('plan_save_template')}
+          leading={<Icon name="round/star_border" />}
           testId="plan_save_template"
           disabled={!canClear}
           onClick={() => {
@@ -738,6 +745,8 @@ function PlanMenu({
         />
         <MenuItem
           label={str('plan_clear_week')}
+          leading={<Icon name="round/delete_outline" />}
+          destructive={canClear}
           testId="plan_clear_week"
           disabled={!canClear}
           onClick={() => {
@@ -775,17 +784,20 @@ function WeekSwitcher({ start, onPrevious, onNext }: { start: LocalDate; onPrevi
 
 /**
  * The week's days as buttons (DESIGN 19.12; the row of days in the app), in the week's order: the weekday's short
- * name over the day of the month, today's filled. Each is named in full for VoiceOver ("Saturday, Nov 14, today")
- * and shows that day. From 1.5× text the row scrolls sideways instead of shrinking (plan.css).
+ * name over the day of the month, the chosen one filled, today outlined while another day shows, a dot on days with
+ * meals. Each is named in full for VoiceOver ("Saturday, Nov 14, today") and shows that day. From 1.5× text the row
+ * scrolls sideways instead of shrinking (plan.css).
  */
 function DayRow({
   dates,
   today,
+  withMeals,
   selected,
   onPick,
 }: {
   dates: LocalDate[];
   today: LocalDate;
+  withMeals: ReadonlySet<LocalDate>;
   selected: LocalDate | null;
   onPick: (date: LocalDate) => void;
 }) {
@@ -799,7 +811,7 @@ function DayRow({
           <button
             key={date}
             type="button"
-            className={`sn-day-button m3-state ${isSelected ? 'sn-day-button--today' : isToday ? 'sn-day-button--today-hint' : ''}`}
+            className={`sn-day-button m3-state ${isSelected ? 'sn-day-button--chosen' : isToday ? 'sn-day-button--today-outline' : ''}`}
             aria-label={isToday ? str('plan_day_today', title) : title}
             aria-description={str('plan_show_day')}
             aria-pressed={selected !== null ? isSelected : undefined}
@@ -812,6 +824,10 @@ function DayRow({
             <span className="t-section-title sn-day-button__number" aria-hidden>
               {Number(date.slice(8, 10))}
             </span>
+            <span
+              className={`sn-day-button__dot ${withMeals.has(date) ? '' : 'sn-day-button__dot--none'}`}
+              aria-hidden
+            />
           </button>
         );
       })}
@@ -831,7 +847,6 @@ function PlanDaysList({
   allEmpty,
   onCopyLastWeek,
   onRescueWeek,
-  onBrowseTemplates,
   listRef,
   draggable = false,
   dragging = null,
@@ -853,7 +868,6 @@ function PlanDaysList({
   allEmpty?: boolean;
   onCopyLastWeek: () => void;
   onRescueWeek?: () => void;
-  onBrowseTemplates?: () => void;
   listRef: RefObject<HTMLDivElement | null>;
   draggable?: boolean;
   dragging?: PlanDragPayload | null;
@@ -901,17 +915,6 @@ function PlanDaysList({
           onDropSlot={onDropSlot}
         />
       ))}
-      {onBrowseTemplates && (
-        <div className="sn-plan-templates-card" data-testid="plan_templates_card">
-          <div className="sn-plan-templates-card__text">
-            <span className="t-row-title">{str('plan_templates_card_title')}</span>
-            <span className="t-body-small c-on-surface-variant">{str('plan_templates_card_sub')}</span>
-          </div>
-          <button type="button" className="sn-plan-rescue-banner__btn m3-state" onClick={onBrowseTemplates}>
-            {str('plan_browse_short')}
-          </button>
-        </div>
-      )}
     </div>
   );
 }
@@ -927,7 +930,7 @@ function showDay(list: HTMLElement | null, date: LocalDate) {
   list.scrollTo({ top: dayTop(list, day), behavior: reduce ? 'auto' : 'smooth' });
 }
 
-/** "Nothing planned this week…" with Rescue Week & Copy last week (after v1, UX-15), on a plain card. */
+/** "Nothing planned this week…" with Auto-fill and Copy last week (after v1, UX-15), on a plain card. */
 function EmptyWeek({ onCopyLastWeek, onRescueWeek }: { onCopyLastWeek: () => void; onRescueWeek?: () => void }) {
   return (
     <PlainCard className="sn-plan-empty" data-testid="plan_week_empty">
@@ -937,7 +940,6 @@ function EmptyWeek({ onCopyLastWeek, onRescueWeek }: { onCopyLastWeek: () => voi
           <Button
             variant="tonal"
             large
-            icon="round/auto_awesome"
             className="t-button-medium"
             data-testid="plan_empty_rescue"
             onClick={onRescueWeek}
@@ -1035,17 +1037,7 @@ function DayCard({
   const rows = (
     <ListGroup nested={day.isToday || compact}>
       {MEAL_SLOTS.flatMap((slot) => {
-        const add = compact ? (
-          <button
-            type="button"
-            className="sn-plan-circle-btn m3-state"
-            aria-label={str('plan_add_to', slotLabel(slot), title)}
-            data-testid={`plan_add_${day.date}_${slot}`}
-            onClick={() => onAdd(slot)}
-          >
-            <Icon name="round/add" size={18} />
-          </button>
-        ) : (
+        const add = (
           <IconButton
             icon="round/add"
             label={str('plan_add_to', slotLabel(slot), title)}
@@ -1063,10 +1055,7 @@ function DayCard({
               data-testid={`plan_slot_${day.date}_${slot}`}
               {...drop.handlers}
             >
-              <div className="sn-plan-slot__text">
-                <span className="t-label-large sn-plan-slot__name">{slotLabel(slot)}</span>
-                {compact && <span className="t-body-small sn-plan-slot__empty">{str('plan_nothing_planned')}</span>}
-              </div>
+              <span className="t-body-medium sn-plan-slot__name">{slotLabel(slot)}</span>
               {add}
             </div>,
           ];
@@ -1078,20 +1067,7 @@ function DayCard({
             compact={compact}
             names={cookNames(meal.cooks, members, myUid)}
             deleted={meal.recipeId !== null && !recipeIds.has(meal.recipeId)}
-            add={
-              compact ? (
-                <button
-                  type="button"
-                  className="sn-plan-circle-btn m3-state"
-                  aria-label={str('plan_open_meal')}
-                  onClick={() => onOpen(meal)}
-                >
-                  <Icon name="round/chevron_right" size={18} />
-                </button>
-              ) : i === 0 ? (
-                add
-              ) : null
-            }
+            add={!compact && i === 0 ? add : null}
             onOpen={() => onOpen(meal)}
             draggable={draggable}
             dropTarget={i === 0 && drop.isDropTarget}
@@ -1133,8 +1109,9 @@ function DayCard({
 }
 
 /**
- * A planned meal (DESIGN 5.9, 19.5): its slot over its title, then the servings, who cooks and Cooked. The row is one
- * button read as one sentence ("Dinner: Tacos, 4 servings, cooking: Sam, Cooked"); [add], the slot's +, is its own.
+ * A planned meal (DESIGN 5.9, 19.5): its slot over its title, then the servings and who cooks, with Cooked at the end
+ * (under them from 1.5x text and in a wide window's columns). The row is one button read as one sentence ("Dinner:
+ * Tacos, 4 servings, cooking: Sam, Cooked"); [add], the slot's +, is its own.
  */
 function MealRow({
   meal,
@@ -1174,6 +1151,22 @@ function MealRow({
   ]
     .filter((p): p is string => p !== null)
     .join(', ');
+  const facts = [...details, ...(names.length > 0 ? [names.join(', ')] : [])].join(' · ');
+  const texts = (
+    <>
+      <span className="t-row-supporting c-on-surface-variant" aria-hidden>
+        {slotLabel(meal.slot)}
+      </span>
+      <span className="t-row-title sn-plan-meal__title" aria-hidden>
+        {meal.title}
+      </span>
+      {facts && (
+        <span className="t-row-supporting c-on-surface-variant" aria-hidden>
+          {facts}
+        </span>
+      )}
+    </>
+  );
   return (
     <div
       className={`sn-segment sn-plan-meal ${compact ? 'sn-plan-meal--compact' : ''} ${draggable ? 'sn-plan-meal--draggable' : ''} ${dropTarget ? 'sn-plan-drop-target' : ''}`}
@@ -1200,20 +1193,19 @@ function MealRow({
         data-testid={`plan_meal_${meal.id}`}
         onClick={onOpen}
       >
-        <span className="t-row-supporting c-on-surface-variant" aria-hidden>
-          {slotLabel(meal.slot)}
-        </span>
-        <span className="t-row-title sn-plan-meal__title" aria-hidden>
-          {meal.title}
-        </span>
-        {(details.length > 0 || names.length > 0 || cooked) && (
-          <span className="sn-plan-meal__details" aria-hidden>
-            {details.length > 0 && <span className="t-row-supporting c-on-surface-variant">{details.join(' · ')}</span>}
-            {names.map((name) => (
-              <LabelChip key={name} text={name} icon="round/person" kind="person" />
-            ))}
+        {compact ? (
+          <>
+            <span className="sn-plan-meal__text" aria-hidden>
+              {texts}
+            </span>
             {cooked && <CookedLabel />}
-          </span>
+            <Icon name="round/chevron_right" size={24} />
+          </>
+        ) : (
+          <>
+            {texts}
+            {cooked && <CookedLabel />}
+          </>
         )}
       </button>
       {add}

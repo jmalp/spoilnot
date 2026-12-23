@@ -246,10 +246,12 @@ for (const dark of [false, true]) {
         page.getByTestId('plan_week_range'),
         page.locator('.sn-day-button__number'),
         page.locator('.sn-plan-day__title'),
+        page.getByTestId('plan_days').locator('h2'),
       ];
-      await shot(page, `plan_empty_week_${suffix}`, planDates);
-      // The days in the 7-day picker row above the focused day card.
+      // The week opens on today's weekday: its first day keeps the pictures the same on any day.
       const dayButtons = page.getByTestId('plan_day_row').locator('[data-testid^="plan_day_button_"]');
+      await dayButtons.first().click();
+      await shot(page, `plan_empty_week_${suffix}`, planDates);
       const first = (await dayButtons.first().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
       const second = (await dayButtons.nth(1).getAttribute('data-testid'))!.slice('plan_day_button_'.length);
       const meals = [
@@ -288,6 +290,7 @@ for (const dark of [false, true]) {
       await shot(page, `plan_add_meal_${suffix}`, [
         page.getByTestId('plan_week_range'),
         page.getByTestId('sheet_add_meal').locator('h2'),
+        page.getByTestId('sheet_add_meal').locator('[data-testid^="plan_add_day_"]'),
       ]);
     });
   }

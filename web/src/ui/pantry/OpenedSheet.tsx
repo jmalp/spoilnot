@@ -102,7 +102,7 @@ export function OpenedSheet({
             ))}
           </div>
         </div>
-        <p className="t-body-large">
+        <p className="t-row-title">
           {keepsDate
             ? str('opened_keeps_date', formatDate(batch.expiryDate!, today))
             : str('opened_new_date', formatDate(byDays, today))}

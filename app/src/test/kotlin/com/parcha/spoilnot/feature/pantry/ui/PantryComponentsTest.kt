@@ -1,13 +1,18 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onChildAt
@@ -19,8 +24,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotTheme
+import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DateType
 import com.parcha.spoilnot.feature.pantry.domain.Location
@@ -34,6 +41,7 @@ import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.domain.StockBatch
 import com.parcha.spoilnot.feature.pantry.domain.StockDraft
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -184,16 +192,6 @@ class PantryComponentsTest {
         assertEquals(listOf("minus", "plus", "used", "throw", "move"), calls)
     }
 
-    /** Item notes aren't shown anywhere (DESIGN 20.9). */
-    @Test
-    fun aRowDoesNotShowItsNote() {
-        val item = items(listOf(product("milk")), listOf(batch("m1", "milk").copy(note = "Top shelf"))).single()
-        compose.setContent {
-            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) { PantryItemRow(item, TODAY, noActions, {}) }
-        }
-        compose.onNodeWithText("Top shelf", useUnmergedTree = true).assertDoesNotExist()
-    }
-
     @Test
     fun theAmountIsPlainTextWithAFullTargetAndOpensTheStepper() {
         val item = items(listOf(product("milk")), listOf(batch("m1", "milk", quantity = 2.0))).single()
@@ -309,7 +307,125 @@ class PantryComponentsTest {
         assertEquals(6.0, saved!!.minQuantity!!, 0.0)
         assertTrue(saved.autoAddToGrocery)
         assertEquals(DateType.UseBy, saved.dateType)
-        assertNull(saved.note)
+    }
+
+    /** Quantity and Unit, Category and the list, Keep at least and Buy are equal halves 8 dp apart (DESIGN 20.10). */
+    @Test
+    fun theFormsPairsAreEqualHalvesWithEachLabelOverItsStepper() {
+        val eggs = product("eggs", min = 6.0).copy(buyQuantity = 12.0)
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                AddItemForm(listOf(eggs), emptySet(), TODAY, prefill = eggs) {}
+            }
+        }
+        val keep = compose.onNodeWithTag("field_keep_at_least").performScrollTo().getBoundsInRoot()
+        val buy = compose.onNodeWithTag("field_buy_quantity").getBoundsInRoot()
+        assertEquals(keep.width.value, buy.width.value, 1f)
+        assertEquals(8f, (buy.left - keep.right).value, 1f)
+        mapOf("Keep at least" to keep, "Buy" to buy).forEach { (label, stepper) ->
+            val bounds = compose.onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot()
+            assertEquals(label, (stepper.left + stepper.right).value / 2, (bounds.left + bounds.right).value / 2, 1f)
+        }
+    }
+
+    /** The list always shows, also with one list; the default list is saved as null (DESIGN 20.10). */
+    @Test
+    fun theDefaultListAlwaysShowsAndIsSavedAsNull() {
+        val lists = listOf(
+            GroceryList("g1", "Groceries", isDefault = true),
+            GroceryList("g2", "Costco", isDefault = false),
+        )
+        var saved: StockDraft? = null
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                AddItemForm(emptyList(), emptySet(), TODAY, groceryLists = lists) { saved = it }
+            }
+        }
+        compose.onNodeWithTag("field_name").performTextInput("Eggs")
+        compose.onNodeWithTag("button_save_item").performClick()
+        assertNull(saved!!.preferredListId)
+        compose.onNodeWithText("Groceries").performScrollTo().performClick()
+        compose.onNodeWithText("Costco").performClick()
+        compose.onNodeWithTag("button_save_item").performClick()
+        assertEquals("g2", saved.preferredListId)
+        assertFalse(saved.autoAddToGrocery)
+    }
+
+    /** Keep at least and Buy step like the quantity and take decimals; an empty Buy is "not set". */
+    @Test
+    fun keepAtLeastAndBuyAreSteppersAndAnEmptyBuyIsNotSet() {
+        var saved: StockDraft? = null
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) {
+                AddItemForm(emptyList(), emptySet(), TODAY) { saved = it }
+            }
+        }
+        fun step(tag: String, label: String) =
+            compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag(tag))).performClick()
+        compose.onNodeWithTag("field_name").performTextInput("Rice")
+        compose.onNodeWithTag("switch_auto_add").performScrollTo().performClick()
+        repeat(2) { step("field_keep_at_least", "Add 1") }
+        // It stops at the last amount above 0.
+        repeat(3) { step("field_keep_at_least", "Remove 1") }
+        step("field_buy_quantity", "Add 1")
+        step("field_buy_quantity", "Remove 1")
+        compose.onNodeWithTag("button_save_item").performClick()
+        assertEquals(1.0, saved!!.minQuantity!!, 0.0)
+        assertNull(saved.buyQuantity)
+
+        compose.onNodeWithTag("field_buy_quantity").performTextInput("0,5")
+        compose.onNodeWithTag("button_save_item").performClick()
+        assertEquals(0.5, saved.buyQuantity!!, 0.0)
+    }
+
+    /** On a short screen the two steppers come into view above the button without a scroll (DESIGN 20.10). */
+    @Test
+    @Config(qualifiers = "w411dp-h600dp")
+    fun turningKeepSomeInStockOnShowsBothSteppers() {
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) { AddItemForm(emptyList(), emptySet(), TODAY) {} }
+        }
+        compose.onNodeWithTag("switch_auto_add").performScrollTo().performClick()
+        compose.waitForIdle()
+        val button = compose.onNodeWithTag("button_save_item").getBoundsInRoot()
+        listOf("field_keep_at_least", "field_buy_quantity").forEach { tag ->
+            val stepper = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$tag is above the button", stepper.bottom <= button.top)
+        }
+    }
+
+    /** What an app from before this form kept (15 values by position, a note among them) is dropped, not misread. */
+    @Test
+    fun aDraftFromAnOlderVersionStartsAfresh() {
+        val old = listOf(
+            "Milk", "2", "Pieces", "Dairy", null, "fridge", false, "", "", false, true, true, "Top shelf", false, null,
+        )
+        assertNull(ItemFormState.Saver.restore(old))
+    }
+
+    @Test
+    fun aDraftIsKeptWithEverythingInIt() {
+        val form = ItemFormState(
+            "Milk", "2", QuantityUnit.Liters, Category.Dairy, TODAY, Location.Freezer, true, "1", "0.5", "g2",
+        ).also { it.expiryEdited = true }
+        val scope = SaverScope { true }
+        val saved = with(ItemFormState.Saver) { scope.save(form) }!!
+        val back = ItemFormState.Saver.restore(saved)!!
+        assertEquals(saved, with(ItemFormState.Saver) { scope.save(back) })
+        assertEquals("g2", back.preferredListId)
+        assertTrue(back.expiryEdited)
+    }
+
+    /** The date picker can take the date away again (DESIGN 20.10, the datePick picture). */
+    @Test
+    fun theDatePickerClearsTheDate() {
+        var date: java.time.LocalDate? = TODAY.plusDays(9)
+        compose.setContent {
+            SpoilNotTheme(colorTheme = ColorTheme.SpoilNot) { ExpiryField(date, TODAY, { date = it }) }
+        }
+        compose.onNodeWithTag("field_expiry").performClick()
+        compose.onNodeWithTag("date_none").performClick()
+        assertNull(date)
     }
 
     @Test

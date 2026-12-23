@@ -13,6 +13,7 @@ export const STRINGS = {
   "empty_recipes": "Save recipes from any website, or write down your own.",
   "action_cancel": "Cancel",
   "action_ok": "OK",
+  "action_no_date": "No date",
   "action_continue": "Continue",
   "action_sign_out": "Sign out",
   "action_sign_out_anyway": "Sign out anyway",
@@ -253,8 +254,6 @@ export const STRINGS = {
   "move_keeps_expiry": "Keeps current date (%1$s)",
   "move_keeps_no_expiry": "Keeps no expiration date",
   "shelf_life_typical": "Typical: ~%1$d days (%2$s)",
-  "action_add_note": "Add a note",
-  "error_note_200": "Use 200 characters or fewer.",
   "add_item_title": "Add item",
   "field_name": "Name",
   "field_quantity": "Quantity",
@@ -274,10 +273,9 @@ export const STRINGS = {
   "field_category": "Category",
   "field_notes": "Notes",
   "field_keep_at_least": "Keep at least",
-  "keep_at_least_help": "Adds it to the grocery list when you have fewer than this",
   "field_auto_add": "Keep some in stock",
   "field_auto_add_help": "Puts it on the grocery list when it runs low",
-  "field_buy_quantity": "Buy quantity",
+  "field_buy_quantity": "Buy",
   "error_name_required": "Enter a name.",
   "error_name_80": "Use 80 characters or fewer.",
   "error_quantity": "Enter a quantity above 0.",
@@ -572,7 +570,7 @@ export const STRINGS = {
   "update_title": "Please update Spoil Not",
   "update_body": "This version is too old to use with your household's data. Install the latest version from the App Tester app or the link you were sent.",
   "update_action": "Get the update",
-  "edit_item_title": "Edit item",
+  "edit_item_title": "Edit %1$s",
   "edit_changed_by": "%1$s changed this item.",
   "edit_changed": "Someone else changed this item.",
   "edit_removed_by": "%1$s removed this item",
@@ -614,8 +612,7 @@ export const STRINGS = {
   "plan_week_range": "%1$s – %2$s",
   "plan_previous_week": "Previous week",
   "plan_next_week": "Next week",
-  "plan_this_week": "Go to this week",
-  "plan_eyebrow_this_week": "This week",
+  "plan_this_week": "This week",
   "plan_day_today": "%1$s, today",
   "plan_show_day": "Show this day",
   "plan_today": "Today",
@@ -640,7 +637,7 @@ export const STRINGS = {
   "plan_note": "Note",
   "plan_save": "Save",
   "plan_open_meal": "Change this meal",
-  "plan_open_recipe": "Open recipe",
+  "plan_recipe": "Recipe",
   "plan_remove": "Remove from plan",
   "plan_removed": "Removed %1$s from the plan",
   "plan_recipe_deleted": "Recipe deleted",
@@ -684,8 +681,7 @@ export const STRINGS = {
   "grocery_moved_to_list": "Moved %1$s to %2$s.",
   "grocery_reset_aisles": "Reset aisle order",
   "grocery_aisles_reset": "Aisle order reset.",
-  "field_preferred_list": "Grocery list",
-  "preferred_list_default": "Default (%1$s)",
+  "field_preferred_list": "Default grocery list",
   "action_copy_link": "Copy link",
   "invite_link_copied": "Invite link copied.",
   "invite_qr_show": "Show QR code",
@@ -779,7 +775,6 @@ export const STRINGS = {
   "grocery_remembered_chip": "Remembered",
   "grocery_shared_added": "Added %1$d shared items to %2$s",
   "plan_rescue_week": "Auto-fill",
-  "plan_rescue_week_desc": "Fill open dinners with recipes using expiring pantry items",
   "plan_rescue_none": "No open dinners or matching pantry recipes to fill.",
   "cook_save_leftovers_sub": "Adds to Fridge · expires in 3 days",
   "cook_saved_leftovers": "Saved %1$s to Fridge (+3 days)",
@@ -813,12 +808,7 @@ export const STRINGS = {
   "rail_expand": "Expand navigation",
   "rail_collapse": "Compact navigation",
   "rail_your_kitchen": "Your Kitchen",
-  "plan_open_nights_hint": "Auto-fill rescues expiring stock",
-  "plan_fill_short": "Fill",
-  "plan_shop_short": "Shop",
-  "plan_templates_card_title": "Week templates & copy",
-  "plan_templates_card_sub": "Apply a saved week or copy a previous week",
-  "plan_browse_short": "Browse",
+  "plan_open_dinners_hint": "Filled with what's expiring",
   "pantry_select": "Select",
   "pantry_eyebrow_auto": "%1$s · %2$d auto-restock",
   "grocery_geofence_armed": "Geofence armed · %1$s",
@@ -842,7 +832,6 @@ export const STRINGS = {
   "home_groceries_compact_empty": "Groceries · All caught up",
   "pantry_badge_quiet": "Quiet",
   "pantry_bulk_freeze_short": "Freeze (+90d)",
-  "plan_nothing_planned": "Nothing planned",
   "recipe_filter_all": "All",
   "recipe_in_pantry_pill": "%1$d of %2$d in pantry",
   "recipe_auto_list_pill": "+ Auto-List",
@@ -1057,6 +1046,10 @@ export const PLURALS = {
     "one": "%1$s added %2$d ingredient from %3$s to %4$s",
     "other": "%1$s added %2$d ingredients from %3$s to %4$s"
   },
+  "plan_in_weeks": {
+    "one": "In %1$d week",
+    "other": "In %1$d weeks"
+  },
   "plan_servings": {
     "one": "%d serving",
     "other": "%d servings"
@@ -1133,8 +1126,12 @@ export const PLURALS = {
     "one": "Tap to unpack %1$d item to your pantry",
     "other": "Tap to unpack %1$d items to your pantry"
   },
-  "plan_open_nights": {
-    "one": "%1$d open night",
-    "other": "%1$d open nights"
+  "plan_open_dinners_this_week": {
+    "one": "%1$d open dinner this week",
+    "other": "%1$d open dinners this week"
+  },
+  "plan_open_dinners": {
+    "one": "%1$d open dinner",
+    "other": "%1$d open dinners"
   }
 } as const;

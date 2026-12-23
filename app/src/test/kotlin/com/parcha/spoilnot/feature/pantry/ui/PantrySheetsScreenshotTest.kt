@@ -1,10 +1,13 @@
 package com.parcha.spoilnot.feature.pantry.ui
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.batch
+import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.product
 import com.parcha.spoilnot.testing.Screenshots
 import com.parcha.spoilnot.testing.setThemed
 import org.junit.Rule
@@ -43,6 +46,23 @@ class PantrySheetsScreenshotTest(private val dark: Boolean, private val fontScal
             OpenedSheet(batch("m1", "milk", quantity = 2.0), rememberedDays = 5, today = TODAY, { _, _ -> }, {})
         }
         capture("pantry_mark_opened")
+    }
+
+    /** Edit item named after the item, with Keep some in stock on (DESIGN 20.10). */
+    @Test
+    fun editItem() {
+        val milk = product("milk", min = 1.0).copy(buyQuantity = 2.0)
+        compose.setThemed(dark, fontScale) {
+            EditItemSheet(batch("m1", "milk", quantity = 2.0), milk, canChangeUnit = true, TODAY, {}, {})
+        }
+        capture("pantry_edit_item")
+    }
+
+    @Test
+    fun datePicker() {
+        compose.setThemed(dark, fontScale) { ExpiryField(TODAY.plusDays(7), TODAY, {}) }
+        compose.onNodeWithTag("field_expiry").performClick()
+        capture("pantry_date_picker")
     }
 
     @Test

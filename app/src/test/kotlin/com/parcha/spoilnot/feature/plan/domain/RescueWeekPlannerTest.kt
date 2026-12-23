@@ -48,7 +48,6 @@ class RescueWeekPlannerTest {
                     expiryDate = today.plusDays(1),
                     dateType = DateType.UseBy,
                     location = Location.Fridge,
-                    note = null,
                     createdAt = null,
                 ),
             ),

@@ -565,7 +565,7 @@
     align-items: flex-start;
     gap: 4px;
   }
-  /* The week's arrows beside its dates, with Go to this week after them, instead of at the window's two edges. The
+  /* The week's arrows beside its dates, with This week and the open dinners after them, instead of at the window's two edges. The
      dates keep one width so the arrows stay put from week to week. */
   .sn-screen--wide .sn-plan-controls {
     flex-direction: row;
@@ -580,6 +580,14 @@
     min-width: 11em;
     padding-inline: 8px;
   }
+  .sn-screen--wide .sn-plan-open-dinners {
+    flex: 0 1 auto;
+    margin-left: auto;
+    /* No taller than the week bar, which stays put when a week has no open dinners. */
+    padding-block: 0;
+    padding-right: 0;
+    border-radius: 999px;
+  }
   /* An empty slot is quieter than a planned meal: an outline instead of a row, the slot's name lighter. */
   .sn-plan-days .sn-group > .sn-plan-slot {
     min-height: 44px;
@@ -589,9 +597,6 @@
   /* Today sits on primaryContainer, where outlineVariant blends in (~1:1): draw its dashed outline from onPrimaryContainer. */
   .sn-plan-days .sn-plan-today .sn-group > .sn-plan-slot {
     border-color: color-mix(in srgb, var(--md-sys-color-on-primary-container) 45%, transparent);
-  }
-  .sn-plan-days .sn-plan-slot__name {
-    font-weight: 500;
   }
   .sn-plan-days .sn-plan-slot .m3-icon-button {
     width: 40px;

@@ -74,7 +74,6 @@ export function batch(
     expiryDate: inDays === null ? null : addDays(TODAY, inDays),
     dateType,
     location,
-    note: null,
     createdAt: Date.parse('2026-10-12T12:00:00Z') - addedSecondsAgo * 1000,
     pendingSync: false,
     openedOn: null,

@@ -10,6 +10,7 @@ import { onUpdateReady, setUpdateRequired } from '../core/updates';
 import { WEB_BUILD } from '../core/version';
 import { DEFAULT_QUERY, type PantryQuery } from '../domain/pantry/items';
 import { DEFAULT_RECIPE_QUERY, type RecipeQuery } from '../domain/recipes/box';
+import type { LocalDate } from '../domain/time';
 import type { RecipeContent } from '../domain/recipes/models';
 import { nextPrompt, updateRequired, type UpdatePrompt as Prompt } from '../domain/updates';
 import { GroceriesScreen } from './grocery/GroceriesScreen';
@@ -448,7 +449,9 @@ function Screen({
   }, [railAddSignal]);
   const [recipeQuery, setRecipeQuery] = useState<RecipeQuery>(DEFAULT_RECIPE_QUERY);
   const [recipeDraft, setRecipeDraft] = useState<RecipeContent | null>(null);
-  const [planWeek, setPlanWeek] = useState(0);
+  // The day Plan shows, null for today; leaving the tab forgets it, so Plan opens on today again (DESIGN 20.11).
+  const [planDay, setPlanDay] = useState<LocalDate | null>(null);
+  if (planDay !== null && tab !== 'plan') setPlanDay(null);
   // What Home's floating button was asked to add on another tab, until that tab has opened its way to add it.
   const [adding, setAdding] = useState<'meal' | 'recipe' | 'groceryItem' | null>(null);
   const onStartedAdding = useCallback(() => setAdding(null), []);
@@ -643,8 +646,8 @@ function Screen({
       <PlanScreen
         onOpenSettings={openSettings}
         joinRequests={joinRequests}
-        weekOffset={planWeek}
-        onWeekOffset={setPlanWeek}
+        chosenDay={planDay}
+        onChooseDay={setPlanDay}
         onOpenRecipe={openRecipe}
         startAdding={adding === 'meal'}
         onStartedAdding={onStartedAdding}

@@ -99,7 +99,6 @@ describe('field limits match the rules', () => {
     expect(PantryLimits.MAX_ALIASES).toBe(list('products', 'aliases').count);
     expect(PantryLimits.MAX_ALIASES * PantryLimits.MAX_NAME_LENGTH).toBe(list('products', 'aliases').total);
     expect(PantryLimits.MAX_OPENED_DAYS).toBe(number('products', 'openedShelfLifeDays'));
-    expect(PantryLimits.MAX_NOTE_LENGTH).toBeLessThanOrEqual(text('stock', 'note'));
   });
 
   it('groceries', () => {

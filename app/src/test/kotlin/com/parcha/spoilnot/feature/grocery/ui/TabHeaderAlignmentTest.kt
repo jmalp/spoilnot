@@ -101,7 +101,7 @@ class TabHeaderAlignmentTest {
             )
 
             Tab.Plan -> PlanTab(
-                state = PlanViewModel.UiState(loading = false, isThisWeek = true),
+                state = PlanViewModel.UiState(loading = false),
                 snackbar = snackbar,
                 onOpenSettings = {},
                 handlers = PlanHandlers({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}),

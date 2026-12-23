@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -74,12 +77,14 @@ import com.parcha.spoilnot.core.designsystem.component.FormTextField
 import com.parcha.spoilnot.core.designsystem.component.MenuShape
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.QuantityStepper
+import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SheetMargin
 import com.parcha.spoilnot.core.designsystem.component.SheetTitle
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
+import com.parcha.spoilnot.core.designsystem.component.SwitchRow
 import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
@@ -147,7 +152,7 @@ fun AddItemSheet(
 }
 
 /** What the Add and Edit windows hold while typing. Saveable, so rotation keeps it. */
-private class ItemFormState(
+internal class ItemFormState(
     name: String,
     quantity: String,
     unit: QuantityUnit,
@@ -157,7 +162,6 @@ private class ItemFormState(
     autoAdd: Boolean,
     keepAtLeast: String,
     buyQuantity: String,
-    note: String = "",
     preferredListId: String? = null,
 ) {
     var name by mutableStateOf(name)
@@ -166,7 +170,6 @@ private class ItemFormState(
     var category by mutableStateOf(category)
     var expiry by mutableStateOf(expiry)
     var location by mutableStateOf(location)
-    var note by mutableStateOf(note)
     var autoAdd by mutableStateOf(autoAdd)
     var keepAtLeast by mutableStateOf(keepAtLeast)
     var buyQuantity by mutableStateOf(buyQuantity)
@@ -204,7 +207,6 @@ private class ItemFormState(
         category = Category.Other
         expiry = null
         location = Location.Fridge
-        note = ""
         autoAdd = false
         keepAtLeast = ""
         buyQuantity = ""
@@ -216,14 +218,11 @@ private class ItemFormState(
     }
 
     val cleanName get() = NameKey.clean(name)
-    val cleanNote get() = note.trim().takeIf { it.isNotEmpty() }
     val qty get() = parseQuantity(quantity)
     val min get() = keepAtLeast.takeIf { it.isNotBlank() }?.let(::parseQuantity)
     val buy get() = buyQuantity.takeIf { it.isNotBlank() }?.let(::parseQuantity)
 
     fun nameOk() = cleanName.isNotEmpty() && cleanName.length <= PantryLimits.MAX_NAME_LENGTH
-
-    fun noteOk() = note.trim().length <= PantryLimits.MAX_NOTE_LENGTH
 
     /** With auto-add on, Keep at least is required and above 0. */
     fun minOk() = !autoAdd || (min?.let { it > 0 } == true)
@@ -231,26 +230,35 @@ private class ItemFormState(
     fun buyOk() = !autoAdd || buyQuantity.isBlank() || (buy?.let { it > 0 } == true)
 
     companion object {
+        /** Which fields [Saver] keeps, and in what order. A draft kept by a version with others starts afresh. */
+        private const val SHAPE = 2
+
         val Saver = listSaver<ItemFormState, Any?>(
             save = {
                 listOf(
-                    it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(), it.location.wire,
-                    it.autoAdd, it.keepAtLeast, it.buyQuantity, it.submitted, it.categoryChosen, it.locationChosen,
-                    it.note, it.expiryEdited, it.preferredListId,
+                    SHAPE, it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(),
+                    it.location.wire, it.autoAdd, it.keepAtLeast, it.buyQuantity, it.preferredListId, it.submitted,
+                    it.categoryChosen, it.locationChosen, it.expiryEdited,
                 )
             },
             restore = { v ->
+                if (v.firstOrNull() != SHAPE) return@listSaver null
                 ItemFormState(
-                    v[0] as String, v[1] as String, QuantityUnit.valueOf(v[2] as String),
-                    Category.valueOf(v[3] as String), (v[4] as String?)?.let(LocalDate::parse),
-                    Location.fromWire(v[5] as String), v[6] as Boolean, v[7] as String, v[8] as String,
-                    note = v.getOrNull(12) as? String ?: "",
-                    preferredListId = v.getOrNull(14) as? String,
+                    name = v[1] as String,
+                    quantity = v[2] as String,
+                    unit = QuantityUnit.valueOf(v[3] as String),
+                    category = Category.valueOf(v[4] as String),
+                    expiry = (v[5] as String?)?.let(LocalDate::parse),
+                    location = Location.fromWire(v[6] as String),
+                    autoAdd = v[7] as Boolean,
+                    keepAtLeast = v[8] as String,
+                    buyQuantity = v[9] as String,
+                    preferredListId = v[10] as String?,
                 ).also {
-                    it.submitted = v[9] as Boolean
-                    it.categoryChosen = v[10] as Boolean
-                    it.locationChosen = v.getOrNull(11) as? Boolean ?: false
-                    it.expiryEdited = v.getOrNull(13) as? Boolean ?: false
+                    it.submitted = v[11] as Boolean
+                    it.categoryChosen = v[12] as Boolean
+                    it.locationChosen = v[13] as Boolean
+                    it.expiryEdited = v[14] as Boolean
                 }
             },
         )
@@ -303,7 +311,7 @@ fun AddItemForm(
     fun buildDraft(): StockDraft? {
         form.submitted = true
         val qty = form.qty
-        if (!form.nameOk() || !form.noteOk() || qty == null || qty <= 0 || !form.minOk() || !form.buyOk()) return null
+        if (!form.nameOk() || qty == null || qty <= 0 || !form.minOk() || !form.buyOk()) return null
         return StockDraft(
             name = form.cleanName,
             quantity = qty,
@@ -312,7 +320,6 @@ fun AddItemForm(
             dateType = DateType.UseBy,
             location = form.location,
             category = form.category,
-            note = form.cleanNote,
             minQuantity = form.min.takeIf { form.autoAdd },
             autoAddToGrocery = form.autoAdd,
             buyQuantity = form.buy.takeIf { form.autoAdd },
@@ -400,7 +407,6 @@ fun EditItemSheet(
             autoAdd = product?.autoAddToGrocery == true,
             keepAtLeast = product?.minQuantity?.let(::formatQuantity).orEmpty(),
             buyQuantity = product?.buyQuantity?.let(::formatQuantity).orEmpty(),
-            note = batch.note.orEmpty(),
             preferredListId = product?.preferredListId,
         ).also {
             it.categoryChosen = true
@@ -409,14 +415,14 @@ fun EditItemSheet(
     }
     SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_edit_item")) {
         FormSheetColumn(
-            title = stringResource(R.string.edit_item_title),
+            title = stringResource(R.string.edit_item_title, product?.name ?: batch.productName),
             button = {
                 PrimaryButton(
                     stringResource(R.string.action_save),
                     onClick = {
                         form.submitted = true
                         val qty = form.qty
-                        if (form.nameOk() && form.noteOk() && qty != null && qty >= 0 && form.minOk() && form.buyOk()) {
+                        if (form.nameOk() && qty != null && qty >= 0 && form.minOk() && form.buyOk()) {
                             onSave(
                                 ItemEdit(
                                     name = form.cleanName,
@@ -425,7 +431,6 @@ fun EditItemSheet(
                                     category = form.category,
                                     expiryDate = form.expiry,
                                     location = form.location,
-                                    note = form.cleanNote,
                                     autoAddToGrocery = form.autoAdd,
                                     minQuantity = form.min.takeIf { form.autoAdd },
                                     buyQuantity = form.buy.takeIf { form.autoAdd },
@@ -497,7 +502,6 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
         category = category,
         expiryDate = expiry,
         location = location,
-        note = cleanNote,
         autoAddToGrocery = autoAdd,
         minQuantity = min.takeIf { autoAdd },
         buyQuantity = buy.takeIf { autoAdd },
@@ -510,7 +514,6 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
     category = rebased.category
     expiry = rebased.expiryDate
     location = rebased.location
-    note = rebased.note.orEmpty()
     preferredListId = rebased.preferredListId
     val keepUntouched = draft.autoAddToGrocery == base.autoAddToGrocery && draft.minQuantity == base.minQuantity &&
         draft.buyQuantity == base.buyQuantity
@@ -537,14 +540,12 @@ private fun ItemFields(
     groceryLists: List<GroceryList> = emptyList(),
     customLocations: List<String> = emptyList(),
 ) {
-    var noteOpen by rememberSaveable { mutableStateOf(form.note.isNotEmpty()) }
     val nameError = when {
         !form.submitted -> null
         form.cleanName.isEmpty() -> stringResource(R.string.error_name_required)
         form.cleanName.length > PantryLimits.MAX_NAME_LENGTH -> stringResource(R.string.error_name_80)
         else -> null
     }
-    val noteError = if (form.submitted && !form.noteOk()) stringResource(R.string.error_note_200) else null
     val qty = form.qty
     val qtyBad = qty == null || if (allowZero) qty < 0 else qty <= 0
     val qtyError = if (form.submitted && qtyBad) stringResource(R.string.error_quantity) else null
@@ -563,29 +564,31 @@ private fun ItemFields(
         focus = focusName,
         focusTrigger = focusTrigger,
     )
-    // A compact stepper beside the unit (after v1): the amount needs a few digits, not the full width.
-    val unitField = @Composable { modifier: Modifier ->
-        Box(modifier) {
-            EnumDropdown(
-                label = stringResource(R.string.field_unit),
-                value = effectiveUnit,
-                options = unitMenu(),
-                optionLabel = { stringResource(it.label()) },
-                onPick = { form.unit = it },
-                enabled = unitLockedTo == null,
-                helper = if (unitLockedTo != null) stringResource(R.string.unit_locked_short) else null,
+    Halves(
+        { modifier ->
+            AmountStepper(
+                form.quantity,
+                { form.quantity = it },
+                qtyError,
+                modifier,
+                fill = true,
+                step = effectiveUnit.stepDelta(),
             )
-        }
-    }
-    if (isLargeText()) {
-        AmountStepper(form.quantity, { form.quantity = it }, qtyError, fill = true, step = effectiveUnit.stepDelta())
-        unitField(Modifier.fillMaxWidth())
-    } else {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AmountStepper(form.quantity, { form.quantity = it }, qtyError, step = effectiveUnit.stepDelta())
-            unitField(Modifier.weight(1f))
-        }
-    }
+        },
+        { modifier ->
+            Box(modifier) {
+                EnumDropdown(
+                    label = stringResource(R.string.field_unit),
+                    value = effectiveUnit,
+                    options = unitMenu(),
+                    optionLabel = { stringResource(it.label()) },
+                    onPick = { form.unit = it },
+                    enabled = unitLockedTo == null,
+                    helper = if (unitLockedTo != null) stringResource(R.string.unit_locked_short) else null,
+                )
+            }
+        },
+    )
     ExpiryField(
         value = form.expiry,
         today = today,
@@ -604,114 +607,136 @@ private fun ItemFields(
             ShelfLife.suggestDays(matchedProduct, it)?.let { days -> form.expiry = today.plusDays(days.toLong()) }
         }
     }
-    // Usually filled in from the product or the name, so it comes after what changes every time.
-    EnumDropdown(
-        label = stringResource(R.string.field_category),
-        value = form.category,
-        options = Category.entries,
-        optionLabel = { stringResource(it.label()) },
-        onPick = {
-            form.category = it
-            form.categoryChosen = true
-            if (smartLocation && !form.locationChosen) form.location = it.defaultLocation()
+    // Usually filled in from the product or the name, so they come after what changes every time.
+    Halves(
+        { modifier ->
+            Box(modifier) {
+                EnumDropdown(
+                    label = stringResource(R.string.field_category),
+                    value = form.category,
+                    options = Category.entries,
+                    optionLabel = { stringResource(it.label()) },
+                    onPick = {
+                        form.category = it
+                        form.categoryChosen = true
+                        if (smartLocation && !form.locationChosen) form.location = it.defaultLocation()
+                    },
+                )
+            }
+        },
+        { modifier ->
+            Box(modifier) { DefaultListField(form.preferredListId, groceryLists) { form.preferredListId = it } }
         },
     )
-    AutoAddFields(form, groceryLists)
-    if (noteOpen || form.note.isNotEmpty()) {
-        FormTextField(
-            value = form.note,
-            onValueChange = { form.note = it },
-            label = stringResource(R.string.field_notes),
-            helper = stringResource(R.string.optional),
-            error = noteError,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Done,
-            ),
-            modifier = Modifier.testTag("field_note"),
-        )
-    } else {
-        TextButton(
-            onClick = { noteOpen = true },
-            modifier = Modifier.testTag("button_add_note"),
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(
-                stringResource(R.string.action_add_note),
-                style = SpoilNotText.ButtonMedium,
-                modifier = Modifier.padding(start = 6.dp),
-            )
+    KeepInStockFields(form, step = effectiveUnit.stepDelta())
+}
+
+/**
+ * Two controls that belong together, each half of the row (DESIGN 20.10). Stacked from 1.5x text, and where half the
+ * row is too narrow for a stepper.
+ */
+@Composable
+internal fun Halves(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    val large = isLargeText()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (large || maxWidth < HalvesMinWidth) {
+            Column(verticalArrangement = Arrangement.spacedBy(FormFieldGap)) {
+                first(Modifier.fillMaxWidth())
+                second(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                first(Modifier.weight(1f))
+                second(Modifier.weight(1f))
+            }
         }
     }
 }
 
+/** Two steppers side by side, each with room for a few digits. */
+private val HalvesMinWidth = 312.dp
+
 /**
- * Keep some in stock (after v1, UX-07; "Add to grocery list automatically" before): the switch says what it does
- * while off, then Keep at least and Buy quantity while it is on.
+ * The list Keep some in stock and Low stock add the product to (DESIGN 20.10), shown also with one list. The
+ * household's default list is stored as null, so the product follows the default when it changes.
  */
 @Composable
-private fun AutoAddFields(form: ItemFormState, groceryLists: List<GroceryList> = emptyList()) {
-    // The whole row toggles, so the label is a touch target too (DESIGN 6.8).
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = form.autoAdd, role = Role.Switch, onValueChange = { form.autoAdd = it })
-            .testTag("switch_auto_add"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.field_auto_add), style = SpoilNotText.RowTitle)
-            if (!form.autoAdd) {
-                Text(
-                    stringResource(R.string.field_auto_add_help),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun DefaultListField(preferredListId: String?, groceryLists: List<GroceryList>, onPick: (String?) -> Unit) {
+    val default = groceryLists.firstOrNull { it.isDefault }
+    val others = groceryLists.filter { !it.isDefault }
+    EnumDropdown(
+        label = stringResource(R.string.field_preferred_list),
+        value = preferredListId?.takeIf { id -> others.any { it.id == id } },
+        options = listOf(null) + others.map { it.id },
+        optionLabel = { id ->
+            (if (id == null) default else others.firstOrNull { it.id == id })?.name
+                ?: stringResource(R.string.tab_groceries)
+        },
+        onPick = onPick,
+    )
+}
+
+/**
+ * Keep some in stock (DESIGN 20.10): a switch row, and while it is on Keep at least and Buy, which scroll into view
+ * when it is turned on. An empty Buy means "not set" (the restock rule then works the amount out).
+ */
+@Composable
+private fun KeepInStockFields(form: ItemFormState, step: Double) {
+    val steppers = remember { BringIntoViewRequester() }
+    var turnedOn by remember { mutableStateOf(false) }
+    Column {
+        SwitchRow(
+            position = SegmentPosition.Only,
+            icon = null,
+            title = stringResource(R.string.field_auto_add),
+            summary = stringResource(R.string.field_auto_add_help),
+            checked = form.autoAdd,
+            onCheckedChange = {
+                form.autoAdd = it
+                turnedOn = it
+            },
+            modifier = Modifier.testTag("switch_auto_add"),
+        )
+        AnimatedVisibility(form.autoAdd) {
+            Box(Modifier.padding(top = FormFieldGap).bringIntoViewRequester(steppers)) {
+                Halves(
+                    { modifier ->
+                        AmountStepper(
+                            form.keepAtLeast,
+                            { form.keepAtLeast = it },
+                            if (form.submitted && !form.minOk()) stringResource(R.string.error_keep_at_least) else null,
+                            modifier,
+                            fill = true,
+                            step = step,
+                            // It has to be above 0, so − stops at the last amount that is.
+                            belowStep = form.keepAtLeast,
+                            tag = "field_keep_at_least",
+                            name = stringResource(R.string.field_keep_at_least),
+                            showName = true,
+                        )
+                    },
+                    { modifier ->
+                        AmountStepper(
+                            form.buyQuantity,
+                            { form.buyQuantity = it },
+                            if (form.submitted && !form.buyOk()) stringResource(R.string.error_number) else null,
+                            modifier,
+                            fill = true,
+                            step = step,
+                            belowStep = "",
+                            tag = "field_buy_quantity",
+                            name = stringResource(R.string.field_buy_quantity),
+                            showName = true,
+                        )
+                    },
                 )
             }
-        }
-        Switch(checked = form.autoAdd, onCheckedChange = null)
-    }
-    AnimatedVisibility(form.autoAdd) {
-        Column(verticalArrangement = Arrangement.spacedBy(FormFieldGap)) {
-            FormTextField(
-                value = form.keepAtLeast,
-                onValueChange = { form.keepAtLeast = it },
-                label = stringResource(R.string.field_keep_at_least),
-                helper = stringResource(R.string.keep_at_least_help),
-                error = if (form.submitted && !form.minOk()) stringResource(R.string.error_keep_at_least) else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                modifier = Modifier.testTag("field_keep_at_least"),
-            )
-            FormTextField(
-                value = form.buyQuantity,
-                onValueChange = { form.buyQuantity = it },
-                label = stringResource(R.string.field_buy_quantity),
-                helper = stringResource(R.string.optional),
-                error = if (form.submitted && !form.buyOk()) stringResource(R.string.error_number) else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-            )
-            if (groceryLists.size > 1) {
-                val defaultList = groceryLists.firstOrNull { it.isDefault }
-                val options: List<String?> = listOf(null) + groceryLists.filter { !it.isDefault }.map { it.id }
-                val current = form.preferredListId?.takeIf { id -> groceryLists.any { it.id == id } }
-                EnumDropdown(
-                    label = stringResource(R.string.field_preferred_list),
-                    value = current,
-                    options = options,
-                    optionLabel = { id ->
-                        if (id == null) {
-                            stringResource(
-                                R.string.preferred_list_default,
-                                defaultList?.name ?: stringResource(R.string.tab_groceries),
-                            )
-                        } else {
-                            groceryLists.firstOrNull { it.id == id }?.name ?: id
-                        }
-                    },
-                    onPick = { form.preferredListId = it },
-                )
+            // Once they have their full height, or the sheet would scroll only part of the way.
+            if (turnedOn && transition.currentState == transition.targetState) {
+                LaunchedEffect(Unit) {
+                    steppers.bringIntoView()
+                    turnedOn = false
+                }
             }
         }
     }
@@ -809,27 +834,38 @@ private fun NameField(
 
 /**
  * A quantity as a stepper (DESIGN 20.6), one [step] at a time and never below 0; it can also be typed. [fill] stretches
- * the amount across the row, at large text sizes; Add to pantry gives each line's stepper its own [tag].
+ * the amount across the space it has; Add to pantry gives each line's stepper its own [tag]. [name] says what it is,
+ * and [showName] writes it above. [belowStep] is what − leaves when nothing would be left.
  */
 @Composable
 internal fun AmountStepper(
     value: String,
     onChange: (String) -> Unit,
     error: String?,
+    modifier: Modifier = Modifier,
     fill: Boolean = false,
     step: Double = 1.0,
+    belowStep: String = "0",
     tag: String = "field_quantity",
+    name: String = stringResource(R.string.field_quantity),
+    showName: Boolean = false,
 ) {
     fun roundStep(n: Double) = kotlin.math.round(n * 1000.0) / 1000.0
     QuantityStepper(
         value = value,
         onValueChange = onChange,
-        name = stringResource(R.string.field_quantity),
-        onMinus = { parseQuantity(value)?.let { onChange(formatQuantity(roundStep(it - step).coerceAtLeast(0.0))) } },
+        name = name,
+        onMinus = {
+            parseQuantity(value)?.let {
+                val less = roundStep(it - step)
+                onChange(if (less > 0) formatQuantity(less) else belowStep)
+            }
+        },
         onPlus = { onChange(formatQuantity(roundStep((parseQuantity(value) ?: 0.0) + step))) },
         error = error,
         fill = fill,
-        modifier = Modifier.testTag(tag),
+        showName = showName,
+        modifier = modifier.testTag(tag),
     )
 }
 
@@ -908,7 +944,17 @@ internal fun ExpiryField(
                 }) { Text(stringResource(R.string.action_ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) }
+                // One row: the dialog stacks what it gets here on the same spot.
+                Row {
+                    TextButton(
+                        onClick = {
+                            onChange(null)
+                            picking = false
+                        },
+                        modifier = Modifier.testTag("date_none"),
+                    ) { Text(stringResource(R.string.action_no_date)) }
+                    TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
             },
         ) { DatePicker(state = state) }
     }
@@ -971,9 +1017,8 @@ internal fun DateChips(
 }
 
 /**
- * Location as four equal tiles, icon over label, in one row (a 2 by 2 grid at large text sizes; after v1, replacing
- * chips that wrapped "Other" onto a line of its own). The chosen one is filled `primaryContainer`, rounder and
- * heavier (DESIGN 19.10), so it never depends on color alone.
+ * Location as a connected group of the four built-in places (DESIGN 20.10); the household's own places wrap under it as
+ * chips.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -984,67 +1029,31 @@ internal fun LocationChoice(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ControlLabel(stringResource(R.string.field_location))
-        val rows = if (isLargeText()) 2 else 1
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Location.entries.chunked(Location.entries.size / rows).forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    line.forEach { location ->
-                        LocationTile(location, location == selected, { onPick(location) }, Modifier.weight(1f))
-                    }
-                }
-            }
-            val extras = buildList {
-                customLocations.forEach { add(Location.custom(it)) }
-                if (!selected.isBuiltIn && selected.wire !in customLocations) add(selected)
-            }.distinct()
-            if (extras.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    extras.forEach { location ->
-                        SpoilNotChoiceChip(
-                            text = location.displayName(),
-                            selected = location == selected,
-                            onClick = { onPick(location) },
-                            modifier = Modifier.testTag("location_${location.name}"),
-                        )
-                    }
+        ConnectedButtonGroup(
+            options = Location.entries,
+            selected = selected,
+            optionLabel = { it.displayName() },
+            onPick = onPick,
+            optionTag = { "location_${it.name}" },
+        )
+        val extras = buildList {
+            customLocations.forEach { add(Location.custom(it)) }
+            if (!selected.isBuiltIn && selected.wire !in customLocations) add(selected)
+        }.distinct()
+        if (extras.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                extras.forEach { location ->
+                    SpoilNotChoiceChip(
+                        text = location.displayName(),
+                        selected = location == selected,
+                        onClick = { onPick(location) },
+                        modifier = Modifier.testTag("location_${location.name}"),
+                    )
                 }
             }
         }
     }
 }
-
-@Composable
-private fun LocationTile(location: Location, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(if (selected) SpoilNotCorners.Card else SpoilNotCorners.GroupOuter)
-    val colors = MaterialTheme.colorScheme
-    val content = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
-    Column(
-        modifier
-            .clip(shape)
-            .background(if (selected) colors.primaryContainer else SpoilNotSurfaces.current.field)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = LocationTileHeight)
-            .padding(vertical = 8.dp, horizontal = 4.dp)
-            .testTag("location_${location.name}"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-    ) {
-        Icon(location.icon(), contentDescription = null, tint = content)
-        Text(
-            location.displayName(),
-            style = SpoilNotText.ButtonMedium,
-            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-            color = content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** A location tile's height: icon over label. */
-private val LocationTileHeight = 76.dp
 
 /** A choice from a list, as a field that opens a menu (DESIGN 20.6). */
 @OptIn(ExperimentalMaterial3Api::class)

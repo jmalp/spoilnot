@@ -41,7 +41,6 @@ class FieldLimitsTest {
         same(PantryLimits.MAX_ALIASES, list("products", "aliases").count)
         same(PantryLimits.MAX_ALIASES * PantryLimits.MAX_NAME_LENGTH, list("products", "aliases").total!!)
         same(PantryLimits.MAX_OPENED_DAYS, number("products", "openedShelfLifeDays"))
-        within(PantryLimits.MAX_NOTE_LENGTH, text("stock", "note"))
     }
 
     @Test
@@ -51,6 +50,7 @@ class FieldLimitsTest {
         same(GroceryRules.MAX_LIST_NAME_LENGTH, text("activity", "listName"))
         same(GroceryRules.MAX_NAME_LENGTH, text("items", "name"))
         same(PantryLimits.MAX_NAME_LENGTH, text("items", "aliasOf"))
+        within(GroceryRules.MAX_NOTE_LENGTH, text("items", "note"))
         within(RecipeGrocery.MAX_NOTE_LENGTH, text("items", "note"))
     }
 

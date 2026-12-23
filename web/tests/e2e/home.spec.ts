@@ -45,13 +45,12 @@ test('Needs attention, the Groceries row, Insights and Recent activity, from a n
   );
   await expect(page.getByTestId('card_home_activity')).toContainText('Changes by anyone in the household');
 
-  // Add item's switch says what it does while off.
+  // Add item's switch says what it does.
   await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
   await page.getByRole('button', { name: 'Add your first item' }).click();
   const keep = page.getByRole('switch', { name: 'Keep some in stock' });
   await expect(keep).toHaveAccessibleDescription('Puts it on the grocery list when it runs low');
   await keep.click();
-  await expect(page.getByTestId('switch_auto_add')).not.toContainText('Puts it on the grocery list');
   await expect(page.getByTestId('field_keep_at_least')).toBeVisible();
   await page.keyboard.press('Escape');
   await goHome(page);
@@ -199,6 +198,7 @@ test("Use it up leaves out recipes planned this week, on Home and in Plan's pick
   await page.getByTestId('plan_next_week').click();
   await expect(page.getByTestId('plan_week_empty')).toBeVisible();
   const nextFirst = (await dayButtons.first().getAttribute('data-testid'))!.slice('plan_day_button_'.length);
+  await page.getByTestId(`plan_day_button_${nextFirst}`).click();
   await page.getByTestId(`plan_add_${nextFirst}_lunch`).click();
   await expect(picker.getByRole('button')).toHaveText([/Milkshake/, /Pancakes/]);
   await page.keyboard.press('Escape');

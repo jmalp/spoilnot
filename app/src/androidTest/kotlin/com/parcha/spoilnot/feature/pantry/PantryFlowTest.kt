@@ -77,7 +77,7 @@ class PantryFlowTest {
             inDays?.let {
                 today.plusDays(it)
             },
-            DateType.UseBy, location, Category.Other, null, null, false, null,
+            DateType.UseBy, location, Category.Other, null, false, null,
         )
 
     private suspend fun TestPhone.data(predicate: (PantryData) -> Boolean): PantryData =

@@ -45,7 +45,6 @@ export type StockDraft = {
   dateType: DateType;
   location: Location;
   category: Category;
-  note: string | null;
   minQuantity: number | null;
   autoAddToGrocery: boolean;
   buyQuantity: number | null;
@@ -60,7 +59,6 @@ export type ItemEdit = {
   category: Category;
   expiryDate: LocalDate | null;
   location: Location;
-  note?: string | null;
   autoAddToGrocery: boolean;
   minQuantity: number | null;
   buyQuantity: number | null;
@@ -91,8 +89,6 @@ type Change = PantryChange | StatsChange;
 const EPSILON = 1e-9;
 
 const undoOf = (...changes: Change[]): Undo => ({ changes });
-
-const cleanNote = (note: string | null) => note?.trim().slice(0, PantryLimits.MAX_NOTE_LENGTH).trim() || null;
 
 /** Used up within 0–3 days before expiry counts as "rescued in time". */
 function isRescued(expiryDate: LocalDate | null, today: LocalDate): boolean {
@@ -226,7 +222,6 @@ export class PantryService {
         expiryDate: draft.expiryDate,
         dateType: draft.dateType,
         location: draft.location,
-        note: cleanNote(draft.note),
         createdAt: null,
         pendingSync: false,
         openedOn: null,
@@ -672,14 +667,12 @@ export class PantryService {
     const delta = edit.quantity - was.quantity;
     if (delta !== 0) changes.push({ type: 'pantry.addToBatch', batchId: batch.id, delta });
     const before = batchEditOf(batch);
-    const nextNote = edit.note === undefined ? before.note : cleanNote(edit.note);
     const after: BatchEdit = {
       ...before,
       expiryDate: edit.expiryDate !== was.expiryDate ? edit.expiryDate : before.expiryDate,
       location: edit.location !== was.location ? edit.location : before.location,
-      note: (edit.note ?? null) !== (was.note ?? null) ? nextNote : before.note,
     };
-    if (after.expiryDate !== before.expiryDate || after.location !== before.location || after.note !== before.note)
+    if (after.expiryDate !== before.expiryDate || after.location !== before.location)
       changes.push({ type: 'pantry.updateBatch', batchId: batch.id, before, after });
 
     // The product as this phone has it now; only the fields the person changed are set on it.

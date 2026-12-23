@@ -23,4 +23,14 @@ class PantryReadTest {
         val event = fakeSnapshot("a1", mapOf("type" to "discarded", "actorName" to long)).toEvent()
         assertEquals("M".repeat(40), event?.actorName)
     }
+
+    /** An older version's note is ignored (DESIGN 20.10), so it can't differ between two copies of an item either. */
+    @Test
+    fun `a purchase with a note loads like one without`() {
+        val fields = mapOf("productId" to "milk", "productName" to "Milk", "quantity" to 2.0)
+        assertEquals(
+            fakeSnapshot("s1", fields).toBatch(),
+            fakeSnapshot("s1", fields + ("note" to "Top shelf")).toBatch(),
+        )
+    }
 }

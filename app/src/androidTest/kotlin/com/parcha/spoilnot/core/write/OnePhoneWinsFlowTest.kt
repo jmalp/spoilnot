@@ -300,6 +300,6 @@ class OnePhoneWinsFlowTest {
 
     private fun rice(quantity: Double) = StockDraft(
         "Rice", quantity, QuantityUnit.Pieces, today.plusDays(300), DateType.BestBefore, Location.Pantry,
-        Category.Other, note = null, minQuantity = null, autoAddToGrocery = false, buyQuantity = null,
+        Category.Other, minQuantity = null, autoAddToGrocery = false, buyQuantity = null,
     )
 }

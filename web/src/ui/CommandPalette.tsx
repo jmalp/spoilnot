@@ -201,7 +201,7 @@ function CommandPaletteDialog({ handlers, onClose }: { handlers: CommandPaletteH
     for (const batch of pantryData?.batches ?? []) {
       if (batch.quantity <= 0) continue;
       if (!q && pantryMatches.length >= 4) break;
-      if (matches(batch.productName, batch.location, batch.note ?? undefined)) {
+      if (matches(batch.productName, batch.location)) {
         pantryMatches.push({
           id: `pantry-${batch.id}`,
           section: str('web_command_group_pantry'),

@@ -50,7 +50,6 @@ object PantryFixtures {
         expiryDate = inDays?.let { TODAY.plusDays(it) },
         dateType = dateType,
         location = location,
-        note = null,
         createdAt = Instant.parse("2026-10-12T12:00:00Z").minusSeconds(addedSecondsAgo),
     )
 }

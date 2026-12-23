@@ -90,3 +90,56 @@ test('add an item, add the same again (merged), fill from a known product, pick 
   await expect(page.getByTestId('pantry_list')).toContainText('Frozen Peas');
   await expect(page.getByTestId('pantry_list')).toContainText('Spaghetti');
 });
+
+test('the pairs of Add item are equal halves, and Keep some in stock scrolls its two steppers into view', async ({
+  page,
+}) => {
+  await openApp(page);
+  await signUp(page, 'Sam', uniqueEmail('Sam'));
+  await createHousehold(page, `Halves ${Date.now()}`);
+  await page.getByRole('navigation').getByRole('button', { name: 'Pantry' }).click();
+  await page.getByTestId('button_add_first_item').click();
+  const sheet = page.getByTestId('sheet_add_item');
+  await sheet.getByLabel('Name').fill('Coffee');
+  await expect(sheet.getByTestId('field_preferred_list')).toHaveText('Groceries');
+
+  // A short window, so the two don't fit under the switch without a scroll.
+  await page.setViewportSize({ width: 390, height: 560 });
+  await sheet.getByRole('switch', { name: 'Keep some in stock' }).click();
+  const keep = sheet.getByLabel('Keep at least');
+  const buy = sheet.getByLabel('Buy', { exact: true });
+  await expect(keep).toBeInViewport({ ratio: 1 });
+  await expect(buy).toBeInViewport({ ratio: 1 });
+  const button = (await sheet.getByTestId('button_save_item').boundingBox())!;
+  const halves = await sheet.locator('.sn-stepper-field:has(.sn-stepper-field__label)').evaluateAll((fields) =>
+    fields.map((field) => {
+      const box = field.getBoundingClientRect();
+      const label = document.createRange();
+      label.selectNodeContents(field.querySelector('.sn-stepper-field__label')!);
+      const name = label.getBoundingClientRect();
+      const stepper = field.querySelector('.sn-joined-stepper')!.getBoundingClientRect();
+      return {
+        left: box.left,
+        right: box.right,
+        bottom: box.bottom,
+        offCenter: Math.abs((name.left + name.right) / 2 - (stepper.left + stepper.right) / 2),
+      };
+    }),
+  );
+  expect(halves).toHaveLength(2);
+  expect(Math.abs(halves[0]!.right - halves[0]!.left - (halves[1]!.right - halves[1]!.left))).toBeLessThanOrEqual(1);
+  expect(Math.abs(halves[1]!.left - halves[0]!.right - 8)).toBeLessThanOrEqual(1);
+  for (const half of halves) {
+    expect(half.offCenter).toBeLessThanOrEqual(1);
+    expect(half.bottom).toBeLessThanOrEqual(button.y);
+  }
+
+  // The amounts step like the quantity, and can be typed.
+  const step = (field: string, name: string) =>
+    sheet.locator('.sn-stepper-field', { has: page.getByTestId(field) }).getByRole('button', { name });
+  await step('field_keep_at_least', 'Add 1').click();
+  await expect(keep).toHaveValue('1');
+  await buy.fill('0.5');
+  await sheet.getByTestId('button_save_item').click();
+  await expect(page.getByTestId('pantry_list')).toContainText('Coffee');
+});

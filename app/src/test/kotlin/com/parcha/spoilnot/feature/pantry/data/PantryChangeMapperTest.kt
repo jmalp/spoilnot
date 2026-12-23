@@ -102,4 +102,22 @@ class PantryChangeMapperTest {
         write(alice, PantryChange.AddToBatch("m1", -1.0))
         assertFalse("deletedAt" in server.writes.last().third)
     }
+
+    /** The apps don't use notes any more (DESIGN 20.10); one stored by an older version stays as it was. */
+    @Test
+    fun `a stored note is neither written nor cleared by an edit, a deletion or Undo`() {
+        val milk = batch("m1", "milk", quantity = 3.0, inDays = 5)
+        write(bob, PantryChange.CreateBatch(milk))
+        assertFalse("note" in server.docs.getValue(path))
+        server.docs.getValue(path)["note"] = "Top shelf"
+
+        val opened = BatchEdit.of(server.snapshot(path).toBatch())
+        write(alice, PantryChange.UpdateBatch("m1", opened, opened.copy(location = Location.Freezer)))
+        write(alice, PantryChange.UpdateBatch("m1", opened.copy(location = Location.Freezer), opened))
+        write(alice, PantryChange.DeleteBatch("m1"))
+        write(alice, PantryChange.RestoreBatch(milk))
+
+        assertFalse(server.writes.any { "note" in it.third })
+        assertEquals("Top shelf", server.docs.getValue(path)["note"])
+    }
 }

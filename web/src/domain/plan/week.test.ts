@@ -146,4 +146,15 @@ describe('MealWeek', () => {
     // Copying twice adds nothing.
     expect(MealWeek.copy(previous, lastStart, thisStart, copies)).toEqual([]);
   });
+
+  // Open dinners are the ones Auto-fill can fill, from today on (redesign, DESIGN 20.11).
+  it('open dinners are counted from today on', () => {
+    const monday = '2026-10-26';
+    const dinners = [meal('mon', { date: monday }), meal('thu', { date: THURSDAY })];
+    const open = (today: string) => MealWeek.openDinners(MealWeek.build(monday, dinners, today));
+    // On Wednesday, Tuesday's empty dinner is past and Thursday's is planned.
+    expect(open('2026-10-28')).toEqual(['2026-10-28', '2026-10-30', '2026-10-31', '2026-11-01']);
+    expect(open('2026-11-01')).toEqual(['2026-11-01']);
+    expect(open('2026-11-02')).toEqual([]);
+  });
 });

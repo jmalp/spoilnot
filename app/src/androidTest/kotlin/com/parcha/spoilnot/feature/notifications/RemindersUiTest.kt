@@ -122,7 +122,7 @@ class RemindersUiTest {
 
     private fun draft(name: String, inDays: Long?) = StockDraft(
         name, 1.0, QuantityUnit.Pieces, inDays?.let { today.plusDays(it) }, DateType.UseBy, Location.Fridge,
-        Category.Other, null, null, false, null,
+        Category.Other, null, false, null,
     )
 
     private suspend fun PantryRepository.loaded(hid: String, batches: Int): PantryData =

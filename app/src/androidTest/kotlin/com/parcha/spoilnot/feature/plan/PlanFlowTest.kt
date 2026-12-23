@@ -222,7 +222,7 @@ class PlanFlowTest {
     fun cookingAPlannedRecipeUpdatesThePantryForBoth_andUndoPutsItBack() = runBlocking {
         val eggs = StockDraft(
             "Eggs", 6.0, QuantityUnit.Pieces, today.plusDays(10), DateType.UseBy, Location.Fridge, Category.Dairy,
-            null, null, false, null,
+            null, false, null,
         )
         val empty = withTimeout(20_000) { alice.pantryRepository.observe(householdId).first { !it.fromCache } }
         alice.pantry.add(householdId, alice.actor, eggs, empty)

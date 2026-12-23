@@ -172,7 +172,6 @@ class FirestorePantryRepository(
             "expiryDate" to b.expiryDate?.toString(),
             "dateType" to b.dateType.wire,
             "location" to b.location.wire,
-            "note" to b.note,
             "openedOn" to b.openedOn?.toString(),
         )
 
@@ -212,7 +211,6 @@ class FirestorePantryRepository(
             expiryDate = string("expiryDate")?.let { parseDate(it) },
             dateType = DateType.fromWire(string("dateType")),
             location = Location.fromWire(string("location")),
-            note = string("note"),
             createdAt = instant("createdAt"),
             pendingSync = metadata.hasPendingWrites(),
             openedOn = string("openedOn")?.let { parseDate(it) },

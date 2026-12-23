@@ -119,7 +119,7 @@ class AddToPantryUndoFlowTest {
             alice.actor,
             StockDraft(
                 "Milk", 1.0, QuantityUnit.Pieces, today.plusDays(3), DateType.UseBy, Location.Fridge,
-                Category.Dairy, null, null, false, null,
+                Category.Dairy, null, false, null,
             ),
             alice.pantryData(),
         ).productId

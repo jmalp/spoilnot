@@ -279,7 +279,7 @@ test('Pantry: Edit item opens beside the list, which stays usable', async ({ pag
   // The list is the same one once an item opens in the pane (its scroll and search stay).
   await page.locator('.sn-screen__content').evaluate((el) => (el.dataset.mark = 'kept'));
   await page.getByTestId('pantry_item_rice').click();
-  const pane = page.getByRole('region', { name: 'Edit item' });
+  const pane = page.getByRole('region', { name: /^Edit / });
   await expect(pane).toBeVisible();
   await expect(page.locator('.sn-screen__content[data-mark="kept"]')).toHaveCount(1);
   await expect(pane.getByLabel('Name')).toHaveValue('Rice');
@@ -366,7 +366,7 @@ for (const dark of [false, true]) {
     await expect(page.getByTestId('used_up_milk')).toBeVisible();
     await shot(page, `wide_pantry_hover_${suffix}`);
     await page.getByTestId('pantry_item_rice').click();
-    await expect(page.getByRole('region', { name: 'Edit item' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Edit Rice' })).toBeVisible();
     await page.mouse.move(0, 899); // no hover on the row
     await shot(page, `wide_pantry_edit_${suffix}`);
     await page.keyboard.press('Escape');
@@ -755,12 +755,12 @@ test('wide accessibility, sub-route URLs, Forward/Back, resize draft preservatio
   // Pantry Edit preserves unsaved draft across a window resize past 840 px.
   await tab(page, 'Pantry').click();
   await page.getByTestId('pantry_item_rice').click();
-  const pane = page.getByRole('region', { name: 'Edit item' });
+  const pane = page.getByRole('region', { name: 'Edit Rice' });
   await pane.getByLabel('Name').fill('Jasmine rice');
   await page.setViewportSize({ width: 600, height: 900 });
   await expect(page.getByTestId('sheet_edit_item').getByLabel('Name')).toHaveValue('Jasmine rice');
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.getByRole('region', { name: 'Edit item' }).getByLabel('Name')).toHaveValue('Jasmine rice');
+  await expect(page.getByRole('region', { name: 'Edit Rice' }).getByLabel('Name')).toHaveValue('Jasmine rice');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('pantry_item_rice').locator('.sn-pantry-row__main')).toBeFocused();
 

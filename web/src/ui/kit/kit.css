@@ -889,6 +889,9 @@
 .m3-date-picker p {
   margin: 0;
 }
+.m3-date-picker__clear {
+  margin-inline-end: auto;
+}
 .m3-date-picker__headline {
   margin: 16px 0 12px !important;
   color: var(--md-sys-color-on-surface);

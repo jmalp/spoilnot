@@ -88,7 +88,6 @@ class PlanScreenshotTest(private val dark: Boolean, private val fontScale: Float
     private fun weekState(meals: List<PlannedMeal>) = PlanViewModel.UiState(
         loading = false,
         weekStart = start,
-        isThisWeek = true,
         days = MealWeek.build(start, meals, today),
         members = listOf(Member("u1", "Sam", Role.Owner, null), Member("u2", "Alex", Role.Member, null)),
         recipes = listOf(recipe("r1", "Tacos"), recipe("r2", "Pancakes"), recipe("r3", "Curry")),

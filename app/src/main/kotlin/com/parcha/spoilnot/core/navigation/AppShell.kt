@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -140,8 +141,14 @@ fun AppShell(
     val deepLink by shellViewModel.deepLink.collectAsStateWithLifecycle()
     var currentTab by rememberSaveable { mutableStateOf(TabNavigator.START) }
     val backStacks = TopLevelDestination.entries.associateWith { tab -> key(tab) { rememberNavBackStack(tab.root) } }
+    // Counted when the Plan tab is left, so it shows today again on return (DESIGN 20.11).
+    var planVisits by rememberSaveable { mutableIntStateOf(0) }
     val navigator = remember(backStacks) {
-        TabNavigator(backStacks, { currentTab }, { currentTab = it }, closesOnLeave = ::isSettingsScreen)
+        val showTab = { tab: TopLevelDestination ->
+            if (currentTab == TopLevelDestination.Plan) planVisits++
+            currentTab = tab
+        }
+        TabNavigator(backStacks, { currentTab }, showTab, closesOnLeave = ::isSettingsScreen)
     }
 
     val openSettings = { navigator.navigate(SettingsRoute(navigator.currentTab)) }
@@ -227,6 +234,7 @@ fun AppShell(
         entry<PlanRoute>(metadata = onTab(TopLevelDestination.Plan)) {
             PlanScreen(
                 PlanNavigation(openSettings = openSettings, openRecipe = openRecipe),
+                visit = planVisits,
                 startAdding = homeAdd == HomeAdd.Meal,
                 onStartedAdding = startedAdding,
             )

@@ -20,7 +20,6 @@ export function itemEditOf({ batch, product }: ItemEditBase): ItemEdit {
     category: product?.category ?? batch.category,
     expiryDate: batch.expiryDate,
     location: batch.location,
-    note: batch.note ?? null,
     autoAddToGrocery: autoAdd,
     minQuantity: autoAdd ? (product?.minQuantity ?? null) : null,
     buyQuantity: autoAdd ? (product?.buyQuantity ?? null) : null,
@@ -51,10 +50,7 @@ export function checkEdit(base: ItemEditBase, data: PantryData, myUid: string): 
   const then = itemEditOf(base);
   if (sameEdit(now, then)) return { kind: 'unchanged' };
   const batchChanged =
-    now.quantity !== then.quantity ||
-    now.expiryDate !== then.expiryDate ||
-    now.location !== then.location ||
-    (now.note ?? null) !== (then.note ?? null);
+    now.quantity !== then.quantity || now.expiryDate !== then.expiryDate || now.location !== then.location;
   const by = (batchChanged ? batch.updatedBy : (product?.updatedBy ?? batch.updatedBy)) ?? null;
   return by !== null && by === myUid ? { kind: 'unchanged' } : { kind: 'changed', byUid: by, live };
 }
@@ -75,7 +71,6 @@ export function rebaseEdit(draft: ItemEdit, base: ItemEdit, live: ItemEdit): Ite
     category: draft.category === base.category ? live.category : draft.category,
     expiryDate: draft.expiryDate === base.expiryDate ? live.expiryDate : draft.expiryDate,
     location: draft.location === base.location ? live.location : draft.location,
-    note: (draft.note ?? null) === (base.note ?? null) ? (live.note ?? null) : (draft.note ?? null),
     autoAddToGrocery: keepTouched ? draft.autoAddToGrocery : live.autoAddToGrocery,
     minQuantity: keepTouched ? draft.minQuantity : live.minQuantity,
     buyQuantity: keepTouched ? draft.buyQuantity : live.buyQuantity,

@@ -148,7 +148,6 @@ export type StockBatch = {
   expiryDate: LocalDate | null;
   dateType: DateType;
   location: Location;
-  note: string | null;
   createdAt: number | null;
   /** True while a local change has not reached the server (DESIGN 6.7). */
   pendingSync: boolean;
@@ -179,14 +178,12 @@ export type BatchEdit = {
   expiryDate: LocalDate | null;
   dateType: DateType;
   location: Location;
-  note: string | null;
 };
 
 export const batchEditOf = (b: StockBatch): BatchEdit => ({
   expiryDate: b.expiryDate,
   dateType: b.dateType,
   location: b.location,
-  note: b.note,
 });
 
 /** A pantry event in the activity log, as product history shows it. */
@@ -196,7 +193,6 @@ export const PantryLimits = {
   MAX_OPENED_DAYS: 365,
   MAX_ALIASES: 30,
   MAX_NAME_LENGTH: 80,
-  MAX_NOTE_LENGTH: 200,
 } as const;
 
 /** One write in a pantry plan (PantryChange). */

@@ -79,6 +79,7 @@ export function parsePantryQuickAdd(
   if (!afterExpiry) return null;
 
   const { rest: afterLoc, location: parsedLocation } = parseLocationToken(afterExpiry, customLocations);
+  // "milk - organic" is still Milk: what follows the dash is a note, which pantry items no longer have.
   const parsed = parseQuickAdd(afterLoc);
   const cleanName = NameKey.clean(parsed.name).slice(0, PantryLimits.MAX_NAME_LENGTH).trim();
   if (!cleanName) return null;
@@ -106,7 +107,6 @@ export function parsePantryQuickAdd(
     dateType: 'use_by',
     location,
     category,
-    note: parsed.note ?? null,
     minQuantity: existing?.autoAddToGrocery ? existing.minQuantity : null,
     autoAddToGrocery: existing?.autoAddToGrocery ?? false,
     buyQuantity: existing?.autoAddToGrocery ? existing.buyQuantity : null,

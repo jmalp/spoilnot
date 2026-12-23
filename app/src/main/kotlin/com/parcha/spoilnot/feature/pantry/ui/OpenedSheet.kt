@@ -127,7 +127,7 @@ fun OpenedSheet(
                 } else {
                     stringResource(R.string.opened_new_date, formatDate(byDays, today))
                 },
-                style = MaterialTheme.typography.bodyLarge,
+                style = SpoilNotText.RowTitle,
             )
             Text(
                 stringResource(R.string.opened_remembered, batch.productName),

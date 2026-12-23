@@ -19,6 +19,7 @@
     <!-- Common actions -->
     <string name="action_cancel">Cancel</string>
     <string name="action_ok">OK</string>
+    <string name="action_no_date">No date</string>
     <string name="action_continue">Continue</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_sign_out_anyway">Sign out anyway</string>
@@ -342,8 +343,6 @@
     <string name="move_keeps_expiry">Keeps current date (%1$s)</string>
     <string name="move_keeps_no_expiry">Keeps no expiration date</string>
     <string name="shelf_life_typical">Typical: ~%1$d days (%2$s)</string>
-    <string name="action_add_note">Add a note</string>
-    <string name="error_note_200">Use 200 characters or fewer.</string>
 
     <!-- Add and edit -->
     <string name="add_item_title">Add item</string>
@@ -365,10 +364,9 @@
     <string name="field_category">Category</string>
     <string name="field_notes">Notes</string>
     <string name="field_keep_at_least">Keep at least</string>
-    <string name="keep_at_least_help">Adds it to the grocery list when you have fewer than this</string>
     <string name="field_auto_add">Keep some in stock</string>
     <string name="field_auto_add_help">Puts it on the grocery list when it runs low</string>
-    <string name="field_buy_quantity">Buy quantity</string>
+    <string name="field_buy_quantity">Buy</string>
     <string name="error_name_required">Enter a name.</string>
     <string name="error_name_80">Use 80 characters or fewer.</string>
     <string name="error_quantity">Enter a quantity above 0.</string>
@@ -754,7 +752,7 @@
     <string name="update_action">Get the update</string>
 
     <!-- Pantry edit window (beta feedback) -->
-    <string name="edit_item_title">Edit item</string>
+    <string name="edit_item_title">Edit %1$s</string>
     <!-- After v1 (DESIGN 9.2): the Edit window while someone else changes or removes its item. -->
     <string name="edit_changed_by">%1$s changed this item.</string>
     <string name="edit_changed">Someone else changed this item.</string>
@@ -800,9 +798,11 @@
     <string name="plan_week_range">%1$s – %2$s</string>
     <string name="plan_previous_week">Previous week</string>
     <string name="plan_next_week">Next week</string>
-    <string name="plan_this_week">Go to this week</string>
-    <!-- The line above the title while this week shows (2026-11 look, DESIGN 19.7). -->
-    <string name="plan_eyebrow_this_week">This week</string>
+    <string name="plan_this_week">This week</string>
+    <plurals name="plan_in_weeks">
+        <item quantity="one">In %1$d week</item>
+        <item quantity="other">In %1$d weeks</item>
+    </plurals>
     <!-- A day button's full name when it is today: "Saturday, Nov 14, today" (DESIGN 19.12). -->
     <string name="plan_day_today">%1$s, today</string>
     <string name="plan_show_day">Show this day</string>
@@ -832,7 +832,7 @@
     <string name="plan_note">Note</string>
     <string name="plan_save">Save</string>
     <string name="plan_open_meal">Change this meal</string>
-    <string name="plan_open_recipe">Open recipe</string>
+    <string name="plan_recipe">Recipe</string>
     <string name="plan_remove">Remove from plan</string>
     <string name="plan_removed">Removed %1$s from the plan</string>
     <string name="plan_recipe_deleted">Recipe deleted</string>
@@ -882,8 +882,7 @@
     <string name="grocery_moved_to_list">Moved %1$s to %2$s.</string>
     <string name="grocery_reset_aisles">Reset aisle order</string>
     <string name="grocery_aisles_reset">Aisle order reset.</string>
-    <string name="field_preferred_list">Grocery list</string>
-    <string name="preferred_list_default">Default (%1$s)</string>
+    <string name="field_preferred_list">Default grocery list</string>
     <string name="action_copy_link">Copy link</string>
     <string name="invite_link_copied">Invite link copied.</string>
     <string name="invite_qr_show">Show QR code</string>
@@ -1045,7 +1044,6 @@
     <string name="grocery_shared_added">Added %1$d shared items to %2$s</string>
 
     <string name="plan_rescue_week">Auto-fill</string>
-    <string name="plan_rescue_week_desc">Fill open dinners with recipes using expiring pantry items</string>
     <plurals name="plan_rescue_filled">
         <item quantity="one">Auto-filled %1$d open night from expiring stock</item>
         <item quantity="other">Auto-filled %1$d open nights from expiring stock</item>
@@ -1096,16 +1094,15 @@
     <string name="rail_expand">Expand navigation</string>
     <string name="rail_collapse">Compact navigation</string>
     <string name="rail_your_kitchen">Your Kitchen</string>
-    <plurals name="plan_open_nights">
-        <item quantity="one">%1$d open night</item>
-        <item quantity="other">%1$d open nights</item>
+    <plurals name="plan_open_dinners_this_week">
+        <item quantity="one">%1$d open dinner this week</item>
+        <item quantity="other">%1$d open dinners this week</item>
     </plurals>
-    <string name="plan_open_nights_hint">Auto-fill rescues expiring stock</string>
-    <string name="plan_fill_short">Fill</string>
-    <string name="plan_shop_short">Shop</string>
-    <string name="plan_templates_card_title">Week templates &amp; copy</string>
-    <string name="plan_templates_card_sub">Apply a saved week or copy a previous week</string>
-    <string name="plan_browse_short">Browse</string>
+    <plurals name="plan_open_dinners">
+        <item quantity="one">%1$d open dinner</item>
+        <item quantity="other">%1$d open dinners</item>
+    </plurals>
+    <string name="plan_open_dinners_hint">Filled with what\'s expiring</string>
     <string name="pantry_select">Select</string>
     <string name="pantry_eyebrow_auto">%1$s · %2$d auto-restock</string>
     <string name="grocery_geofence_armed">Geofence armed · %1$s</string>
@@ -1131,7 +1128,6 @@
     <string name="home_groceries_compact_empty">Groceries · All caught up</string>
     <string name="pantry_badge_quiet">Quiet</string>
     <string name="pantry_bulk_freeze_short">Freeze (+90d)</string>
-    <string name="plan_nothing_planned">Nothing planned</string>
     <string name="recipe_filter_all">All</string>
     <string name="recipe_in_pantry_pill">%1$d of %2$d in pantry</string>
     <string name="recipe_auto_list_pill">+ Auto-List</string>

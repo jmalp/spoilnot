@@ -142,4 +142,21 @@ class MealWeekTest {
         // Copying twice adds nothing.
         assertTrue(MealWeek.copy(previous, lastStart, thisStart, copies).isEmpty())
     }
+
+    // Open dinners are the ones Auto-fill can fill, from today on (redesign, DESIGN 20.11).
+    @Test
+    fun `open dinners are counted from today on`() {
+        val monday = LocalDate.of(2026, 10, 26)
+        val dinners = listOf(0L, 3L).map { day ->
+            PlannedMeal(
+                id = "m$day", date = monday.plusDays(day), slot = MealSlot.Dinner, position = 0, recipeId = null,
+                title = "Tacos", servings = null, cooks = emptyList(), note = null,
+            )
+        }
+        fun open(today: LocalDate) = MealWeek.openDinners(MealWeek.build(monday, dinners, today)).map { it.dayOfMonth }
+        // On Wednesday, Tuesday's empty dinner is past and Thursday's is planned.
+        assertEquals(listOf(28, 30, 31, 1), open(monday.plusDays(2)))
+        assertEquals(listOf(1), open(monday.plusDays(6)))
+        assertEquals(emptyList<Int>(), open(monday.plusDays(7)))
+    }
 }

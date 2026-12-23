@@ -218,7 +218,8 @@ fun QuantityStepper(
                                 },
                                 StepperValueShape,
                             )
-                            .padding(horizontal = 8.dp),
+                            // Room for four digits in half a row of a card (Add to pantry).
+                            .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) { inner() }
                     StepButton(

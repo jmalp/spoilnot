@@ -99,11 +99,11 @@ its Home Screen, and three accounts are ready.
     nothing; the right one clears it. On both phones: empty pantry, recipes and grocery list (named Groceries, no
     extra lists), Insights empty, Recent activity shows only "<owner> cleared the household's data". Members, the
     invite code and the household name are unchanged.
-25. Meal planner (part 1): the bottom bar shows Home, Pantry, Plan, Recipes, Groceries. Plan opens on this week at
-    today ("Today" label and border). Tap + on Thursday dinner: pick yourself and the other person as cooks, then a
+25. Meal planner (part 1): the bottom bar shows Home, Pantry, Plan, Recipes, Shop. Plan opens on today (a green
+    card with "Today"). Tap Thursday in the row of days, then + on Dinner: pick yourself and the other person as cooks, then a
     recipe; it shows with its servings and both names on both phones. Add "Leftovers" as something else at lunch.
     Tap the dinner: change servings to 8 and add a note; the other phone shows it. Remove it, then Undo. Previous and
-    next week work, and "Go to this week" returns. Delete the recipe: the meal says "Recipe deleted". At 200% text
+    next week work, and *This week* returns to today. Delete the recipe: the meal says "Recipe deleted". At 200% text
     the days stay readable. Change the phone's region to the UK: the week starts on Monday.
 26. Meal planner (part 2): with milk expiring tomorrow and a saved recipe using milk, + on a slot lists that recipe
     under Use it up ("Uses Milk"); tapping it plans it. Plan Tacos (4 servings) tonight and set it to 8: the cart
@@ -116,8 +116,8 @@ its Home Screen, and three accounts are ready.
     planned today there is no Today card.
 27. Meal planner (part 3): on a meal's sheet tap Move, pick Friday and Lunch: it moves on both phones; Undo puts it
     back. Plan last week's dinners, go to this week and choose ⋮ > Copy last week: they appear on the same weekdays
-    without Cooked; copying again says they are already here. ⋮ > Clear this week asks "Removes all N meals…", then
-    empties the week; Undo brings them back. As a cook of tonight's meal with nothing expiring, run the reminder job:
+    without Cooked; copying again says they are already here. ⋮ > Clear this week
+    empties the week at once; Undo brings them back. As a cook of tonight's meal with nothing expiring, run the reminder job:
     the notification says "You're cooking … for dinner" and opens Plan. With items expiring the meal is the last line.
     Settings > Notifications > Meals I'm cooking off: no meal line the next day.
 28. Web app W1 (iPhone, Safari, with `npm run dev` on the Mac and the emulators): Create account, create a household;
@@ -793,9 +793,27 @@ its Home Screen, and three accounts are ready.
       TalkBack says which rows are selected.
     - **Reach:** at 1× and 2× text the last row of both screens scrolls clear of the floating button.
 96. The redesign, group 2 on the iPhone (web, after v1, 2026-12-22, DESIGN 18.9, 20.8, 20.9): flow 95 in the Home Screen
-    app on an iPhone, with VoiceOver instead of TalkBack. On a computer (flow 87): Home's cards are in two columns, and
-    the Groceries card still checks items off and adds one. *Select* in Pantry's header starts selecting; the toolbar
+    app on an iPhone, with VoiceOver instead of TalkBack. On a computer (flow 87): Home's cards are in two columns.
+    *Select* in Pantry's header starts selecting; the toolbar
     floats over the list and × beside "2 selected" ends it.
+97. The redesign, group 3: the item form and Plan (Android, after v1, 2026-12-22, DESIGN 20.10, 20.11): where a flow
+    above describes them another way, this one counts.
+    - **Add item:** amount beside unit, category beside *Default grocery list*, and no note. Press *Add item* with no
+      name: the field says what is missing. Turn on *Keep some in stock*: *Keep at least* and *Buy* sit side by side,
+      and 0.5 can be typed. *Save and add another* empties the form. The date picker has *No date*.
+    - **Edit item:** the same form, filled in. An item with a note saved by an older version shows no note; change its
+      place, and a phone still on 1.6.2 shows the note unchanged.
+    - **Plan:** it opens on today. Tap Friday, then ›: next week's Friday, "Next week" under the title and *This week*
+      beside the dates. Go to another tab and back: today again. Dots mark the days with meals.
+    - **Add meal:** from Friday, change the day to Sunday and the meal to Lunch in the sheet, then pick a recipe: Plan
+      shows Sunday. Move it to Monday: Plan shows Monday. Undo works for both.
+    - **Open dinners:** on a Wednesday with no dinners planned the card says "5 open dinners this week" (weeks starting
+      on Monday). *Auto-fill* plans what your recipes can use up, and with every dinner planned the card is gone.
+    - **A recipe from Plan:** open Friday's meal, *Recipe*, then Back: still Friday.
+    - **2× text:** halves and buttons stack, the row of days scrolls sideways, and nothing is cut off.
+98. The redesign, group 3 on the iPhone (web, after v1, 2026-12-22, DESIGN 18.9, 20.10, 20.11): flow 97 in the Home
+    Screen app on an iPhone, with VoiceOver instead of TalkBack. On a computer (flow 87) Plan keeps the whole week, with
+    the open dinners card at the end of the row with the dates, and meals still drag between days.
 
 ## 3. Conditions
 
