@@ -45,14 +45,14 @@ export type GroceryCandidate = {
   recipeId: string | null;
 };
 
-export const selectedByDefault = (c: GroceryCandidate) => c.inPantry === null && !c.onList;
+const TAP_WATER = new Set(
+  ['water', 'warm water', 'cold water', 'hot water', 'boiling water', 'ice water'].map(NameKey.of),
+);
 
-/** Units counted as pieces: "2 cans tomatoes" is 2 of an item called tomatoes. */
-const COUNTED = new Set<string | null>(['can', 'package', null]);
+export const selectedByDefault = (c: GroceryCandidate) =>
+  c.inPantry === null && !c.onList && !TAP_WATER.has(c.shoppingKey);
+
 const MAX_NOTE_LENGTH = 200;
-
-const scaledCount = (count: number, factor: number) =>
-  Math.abs(factor - 1) < 1e-9 ? count : Math.ceil(count * factor - 1e-9);
 
 function note(title: string, raw: string): string {
   const text = `${title.trim()}: ${raw.trim()}`.trim();
@@ -67,7 +67,7 @@ const usualOf = (product: Product | null) => (product ? (product.buyQuantity ?? 
  * the note.
  */
 export const RecipeGrocery = {
-  /** [factor] scales the recipe: counts are rounded up to whole items ("1½ eggs" is 2). */
+  /** [factor] scales the recipe; counts are whole items (ShoppingName.count). */
   candidates(
     recipe: Recipe,
     pantry: PantryData,
@@ -92,7 +92,7 @@ export const RecipeGrocery = {
       const product = ProductLink.find(cleaned, pantry.products);
       const name = NameCase.title((product?.name ?? cleaned).slice(0, GroceryRules.MAX_NAME_LENGTH).trim());
       const usual = usualOf(product);
-      const recipeCount = parsed.qty !== null && COUNTED.has(parsed.unit) ? scaledCount(parsed.qty, factor) : null;
+      const recipeCount = ShoppingName.count(parsed, factor);
       const count = product === null || product.unit === 'pcs' ? recipeCount : null;
       let inPantry = PantryMatch.productFor(parsed.raw, pantry, today);
       if (inPantry !== null && parsed.qty !== null) {
