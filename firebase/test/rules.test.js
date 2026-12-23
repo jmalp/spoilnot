@@ -953,6 +953,177 @@ describe('store order', () => {
     await assertFails(updateDoc(ref, { storeLocation: { ...valid, extra: 1 }, updatedAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(as('carol'), `households/${HID}/groceryLists/g1`), { storeLocation: valid }));
   });
+
+  it('a store may have a name of up to 60 characters', async () => {
+    const ref = doc(as('bob'), `households/${HID}/groceryLists/g1`);
+    const save = (name) => updateDoc(ref, {
+      storeLocation: { name, address: '1240 Market Way', lat: 37.7749, lng: -122.4194, radiusMeters: 150, autoInStore: true, exitUnpack: true },
+      updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(save('Corner Market'));
+    await assertSucceeds(save('n'.repeat(60)));
+    await assertFails(save('n'.repeat(61)));
+    await assertFails(save(7));
+    await assertFails(save({ lat: 37.7749 }));
+  });
+});
+
+// Who is at a store (DESIGN 20.16): members/{uid}.atStore, the list and since when, never a position.
+describe('who is at a store', () => {
+  const member = (uid, by = uid) => doc(as(by), `households/${HID}/members/${uid}`);
+  const visit = (extra = {}) => ({ listId: 'g1', since: serverTimestamp(), ...extra });
+  const seedVisit = (uid) => env.withSecurityRulesDisabled((ctx) => updateDoc(
+    doc(ctx.firestore(), `households/${HID}/members/${uid}`),
+    { atStore: { listId: 'g1', since: new Date('2026-10-02T10:00:00Z') } },
+  ));
+
+  it('a member writes, renews and clears their own visit; so does the owner', async () => {
+    for (const uid of ['bob', 'alice']) {
+      await assertSucceeds(updateDoc(member(uid), { atStore: visit() }));
+      await assertSucceeds(updateDoc(member(uid), { atStore: visit() }));
+      await assertSucceeds(updateDoc(member(uid), { atStore: null }));
+      await assertSucceeds(updateDoc(member(uid), { atStore: null }));
+      await assertSucceeds(updateDoc(member(uid), { atStore: deleteField() }));
+    }
+  });
+
+  it("nobody writes or clears someone else's visit, not even the owner", async () => {
+    await seedVisit('bob');
+    await seedVisit('alice');
+    for (const [uid, by] of [['bob', 'alice'], ['alice', 'bob'], ['bob', 'carol'], ['bob', 'erin']]) {
+      await assertFails(updateDoc(member(uid, by), { atStore: visit() }));
+      await assertFails(updateDoc(member(uid, by), { atStore: null }));
+    }
+    await assertFails(updateDoc(doc(anon(), `households/${HID}/members/bob`), { atStore: null }));
+  });
+
+  it("since is the server's time", async () => {
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ since: new Date() }) }));
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ since: new Date('2030-01-01T00:00:00Z') }) }));
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ since: null }) }));
+    await assertFails(updateDoc(member('bob'), { atStore: { listId: 'g1' } }));
+    // An old visit can't be moved to another list while it keeps its time.
+    await seedVisit('bob');
+    await assertFails(updateDoc(member('bob'), { 'atStore.listId': 'g1b' }));
+  });
+
+  it('holds a list of this household and nothing else: no position, in any field', async () => {
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ lat: 37.7749 }) }));
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ lng: -122.4194 }) }));
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ name: 'Corner Market' }) }));
+    await assertFails(updateDoc(member('bob'), { 'atStore.lat': 37.7749 }));
+    // Not hidden in the list id either: it must name a list that exists here.
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ listId: '37.7749,-122.4194' }) }));
+    await assertFails(updateDoc(member('bob'), { atStore: visit({ listId: 'gone' }) }));
+    for (const listId of ['', 'x'.repeat(129), 'g1/items/i1', 7, null, { lat: 37.7749 }, ['g1']]) {
+      await assertFails(updateDoc(member('bob'), { atStore: visit({ listId }) }));
+    }
+    await assertFails(updateDoc(member('bob'), { atStore: { since: serverTimestamp() } }));
+    for (const atStore of ['g1', true, [37.7749, -122.4194]]) {
+      await assertFails(updateDoc(member('bob'), { atStore }));
+    }
+    await assertFails(updateDoc(member('bob'), { lat: 37.7749, lng: -122.4194 }));
+  });
+
+  it('changes alone: not with the name, the role or the join date', async () => {
+    await assertFails(updateDoc(member('bob'), { atStore: visit(), displayName: 'Robert' }));
+    await assertFails(updateDoc(member('bob'), { atStore: null, role: 'owner' }));
+    await assertFails(updateDoc(member('alice'), { atStore: visit(), role: 'member' }));
+    await assertFails(updateDoc(member('bob'), { atStore: visit(), joinedAt: serverTimestamp() }));
+    const db = as('bob');
+    const b = writeBatch(db);
+    const ref = doc(db, `households/${HID}/members/bob`);
+    b.update(ref, { atStore: visit() });
+    b.update(ref, { displayName: 'Robert' });
+    await assertFails(b.commit());
+  });
+
+  it('a new member does not arrive at a store, and nobody becomes a member with a visit', async () => {
+    await seedPendingRequest();
+    const db = as('alice');
+    const b = writeBatch(db);
+    b.update(doc(db, `households/${HID}/joinRequests/carol`), { status: 'approved' });
+    b.set(doc(db, `households/${HID}/members/carol`), {
+      role: 'member', displayName: 'Carol', joinedAt: serverTimestamp(), atStore: visit(),
+    });
+    await assertFails(b.commit());
+    await assertFails(setDoc(member('carol'), { atStore: visit() }));
+    await assertFails(setDoc(member('carol'), { atStore: visit() }, { merge: true }));
+  });
+
+  it('members read it; people outside the household, waiting, removed or signed out cannot', async () => {
+    await seedVisit('bob');
+    await assertSucceeds(getDoc(member('bob', 'alice')));
+    await assertSucceeds(getDocs(collection(as('alice'), `households/${HID}/members`)));
+    await seedPendingRequest('dave', 'Dave');
+    for (const db of [as('carol'), as('dave'), as('erin'), anon()]) {
+      await assertFails(getDoc(doc(db, `households/${HID}/members/bob`)));
+      await assertFails(getDocs(collection(db, `households/${HID}/members`)));
+      await assertFails(getDocs(query(collectionGroup(db, 'members'), where('atStore.listId', '==', 'g1'))));
+    }
+    await assertSucceeds(deleteDoc(member('bob', 'alice')));
+    await assertFails(getDocs(collection(as('bob'), `households/${HID}/members`)));
+    await assertFails(updateDoc(member('bob'), { atStore: visit() }));
+    await assertFails(setDoc(member('bob'), { atStore: visit() }, { merge: true }));
+  });
+
+  it('a visit is in the way of nothing else: rename, transfer, leave', async () => {
+    await seedVisit('bob');
+    await seedVisit('alice');
+    await assertSucceeds(updateDoc(member('bob'), { displayName: 'Robert' }));
+    const db = as('alice');
+    const b = writeBatch(db);
+    b.update(doc(db, `households/${HID}`), { ownerUid: 'bob', updatedAt: serverTimestamp() });
+    b.update(doc(db, `households/${HID}/members/bob`), { role: 'owner' });
+    b.update(doc(db, `households/${HID}/members/alice`), { role: 'member' });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(deleteDoc(member('alice')));
+  });
+});
+
+// What builds before store names write (tag v1.7.0-beta.1, both apps), field by field: they keep working under these
+// rules. Neither app writes a new display name to the member list; the rules have always allowed it.
+describe('writes of 1.7.0-beta.1', () => {
+  const list = () => doc(as('bob'), `households/${HID}/groceryLists/g1`);
+  const store = {
+    address: '1240 Market Way', lat: 37.7749, lng: -122.4194, radiusMeters: 120, autoInStore: true, exitUnpack: true,
+  };
+
+  it('saves, changes and removes a store, also one a newer build named', async () => {
+    const save = (storeLocation) => updateDoc(list(), { storeLocation, updatedAt: serverTimestamp() });
+    await assertSucceeds(save(store));
+    await assertSucceeds(save({ ...store, address: 'Groceries', radiusMeters: 250, autoInStore: false, exitUnpack: false }));
+    await assertSucceeds(save(null));
+    await assertSucceeds(save({ ...store, name: 'Corner Market' }));
+    await assertSucceeds(save({ ...store, radiusMeters: 100 }));
+    await assertSucceeds(save(null));
+  });
+
+  it('renames a member', async () => {
+    await assertSucceeds(updateDoc(doc(as('bob'), `households/${HID}/members/bob`), { displayName: 'Robert' }));
+  });
+
+  it('joins: the request, the approval and the finish', async () => {
+    const carol = env.authenticatedContext('carol', { email: 'carol@example.com' }).firestore();
+    const ask = writeBatch(carol);
+    ask.set(doc(carol, `households/${HID}/joinRequests/carol`), { ...joinRequest(), emailMasked: 'ca***@example.com' });
+    ask.update(doc(carol, 'users/carol'), {
+      pendingJoin: { householdId: HID, householdName: 'The Smiths', code: CODE }, updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(ask.commit());
+    await assertSucceeds(approveBatch(as('alice')));
+    const finish = writeBatch(carol);
+    finish.update(doc(carol, 'users/carol'), { householdId: HID, pendingJoin: null, updatedAt: serverTimestamp() });
+    finish.delete(doc(carol, `households/${HID}/joinRequests/carol`));
+    finish.set(doc(collection(carol, `households/${HID}/activity`)), {
+      type: 'member_joined', actorUid: 'carol', actorName: 'Carol', params: {}, createdAt: serverTimestamp(),
+    });
+    await assertSucceeds(finish.commit());
+  });
+
+  it('signs out: deletes its device', async () => {
+    await assertSucceeds(deleteDoc(doc(as('alice'), 'users/alice/devices/d1')));
+  });
 });
 
 // Meal planner (after v1, DESIGN 5.9).
