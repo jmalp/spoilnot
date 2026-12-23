@@ -74,6 +74,13 @@ describe('the shapes a restore checks (DESIGN 13.4)', () => {
       name: 'Groceries', isDefault: true, aisleOrder: ['Dairy'],
       storeLocation: { address: '1240 Market Way', lat: 37.7749, lng: -122.4194, radiusMeters: 150, autoInStore: true, exitUnpack: true },
     }), null);
+    const store = (name: unknown) => refusal('groceryLists', {
+      name: 'Groceries', isDefault: true, storeLocation: { name, lat: 37.7749, lng: -122.4194, radiusMeters: 150 },
+    });
+    assert.equal(store('Corner Market'), null);
+    assert.equal(store('n'.repeat(60)), null);
+    assert.equal(store('n'.repeat(61)), 'storeLocation');
+    assert.equal(store(7), 'storeLocation');
     assert.equal(idOk('stats', '2026-11'), true);
     assert.equal(idOk('products', 'aB3xYz'), true);
   });
