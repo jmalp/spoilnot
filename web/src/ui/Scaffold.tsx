@@ -24,12 +24,12 @@ export function TabScaffold({
   onOpenSettings,
   actions,
   fab,
-  bottomBar,
   joinRequests = 0,
   innerScroll = false,
   wide = false,
   aside,
   onClearSelection,
+  header,
   testId,
   children,
 }: {
@@ -42,8 +42,6 @@ export function TabScaffold({
   onOpenSettings: () => void;
   actions?: ReactNode;
   fab?: ReactNode;
-  /** Docked action bar under the scrolling content (never covers list rows). */
-  bottomBar?: ReactNode;
   joinRequests?: number;
   innerScroll?: boolean;
   /** In a wide window, the tabs' column (up to 1440 px) instead of 640 (Home, Plan, Groceries; DESIGN 18.9). */
@@ -55,6 +53,8 @@ export function TabScaffold({
    * button makes room (DESIGN 20.9).
    */
   onClearSelection?: () => void;
+  /** In place of the whole header, given the Settings button of a phone (store mode, DESIGN 20.15). */
+  header?: (settings: ReactNode) => ReactNode;
   testId?: string;
   children: ReactNode;
 }) {
@@ -63,7 +63,9 @@ export function TabScaffold({
   const wideWindow = useWide();
   const [scrolled, setScrolled] = useState(false);
   const [fabRef, fabSpace] = useFabSpace(Boolean(fab));
-  const bottomInset = fab ? FAB_INSET_PX : bottomBar ? BOTTOM_BAR_LOOK_PX : 0;
+  const settings =
+    wideWindow || onClearSelection ? null : <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />;
+  const bottomInset = fab ? FAB_INSET_PX : 0;
   useEffect(() => {
     if (!bottomInset) return;
     snackbars.setBottomInset(bottomInset);
@@ -71,49 +73,55 @@ export function TabScaffold({
   }, [bottomInset, snackbars]);
   return (
     <div
-      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || aside ? ' sn-screen--wide' : ''}${aside ? ' sn-screen--split' : ''}${bottomBar ? ' sn-screen--has-bottom-bar' : ''}`}
+      className={`sn-screen sn-screen--page ${innerScroll ? 'sn-screen--inner-scroll' : ''}${wide || aside ? ' sn-screen--wide' : ''}${aside ? ' sn-screen--split' : ''}`}
       data-testid={testId}
       style={fabSpace}
       onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
     >
-      <header className={`sn-screen-header ${scrolled ? 'sn-screen-header--scrolled' : ''}`}>
-        {onClearSelection && (
-          <span className="sn-screen-header__clear">
-            <IconButton
-              icon="round/close"
-              label={str('action_clear_selection')}
-              data-testid="selection_clear"
-              onClick={onClearSelection}
-            />
-          </span>
-        )}
-        <div className="sn-screen-header__titles">
-          {wideWindow && eyebrow && (
-            <p className="t-screen-eyebrow c-on-surface-variant sn-screen-header__eyebrow" data-testid="screen_eyebrow">
-              {eyebrow}
-            </p>
+      {header ? (
+        header(settings)
+      ) : (
+        <header className={`sn-screen-header ${scrolled ? 'sn-screen-header--scrolled' : ''}`}>
+          {onClearSelection && (
+            <span className="sn-screen-header__clear">
+              <IconButton
+                icon="round/close"
+                label={str('action_clear_selection')}
+                data-testid="selection_clear"
+                onClick={onClearSelection}
+              />
+            </span>
           )}
-          <h1 className="t-screen-title sn-screen-header__title">{title}</h1>
-          {!wideWindow && subtitle && (
-            <p
-              className="t-row-supporting c-on-surface-variant sn-screen-header__subtitle"
-              data-testid="screen_subtitle"
-            >
-              {subtitle}
-            </p>
-          )}
-        </div>
-        <div className="sn-screen-header__actions">
-          {actions}
-          {!wideWindow && !onClearSelection && <SettingsButton joinRequests={joinRequests} onClick={onOpenSettings} />}
-        </div>
-      </header>
+          <div className="sn-screen-header__titles">
+            {wideWindow && eyebrow && (
+              <p
+                className="t-screen-eyebrow c-on-surface-variant sn-screen-header__eyebrow"
+                data-testid="screen_eyebrow"
+              >
+                {eyebrow}
+              </p>
+            )}
+            <h1 className="t-screen-title sn-screen-header__title">{title}</h1>
+            {!wideWindow && subtitle && (
+              <p
+                className="t-row-supporting c-on-surface-variant sn-screen-header__subtitle"
+                data-testid="screen_subtitle"
+              >
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <div className="sn-screen-header__actions">
+            {actions}
+            {settings}
+          </div>
+        </header>
+      )}
       {/* Keep one stable wrapper div around <main> so toggling [aside] across 840 px never remounts screen children. */}
       <div className={aside ? 'sn-screen__split' : 'sn-screen__body'}>
         <main className="sn-screen__content">{children}</main>
         {aside && <aside className="sn-screen__aside">{aside}</aside>}
       </div>
-      {bottomBar && <div className="sn-tab-bottom-bar">{bottomBar}</div>}
       {fab && (
         <div className="sn-screen__fab" ref={fabRef}>
           {fab}

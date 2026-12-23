@@ -3,6 +3,7 @@ import type { AuthRepository, UserRepository } from '../domain/account';
 import type { GroceryRepository } from '../domain/grocery/models';
 import type { RestockRunner } from '../domain/grocery/restock';
 import type { GroceryService } from '../domain/grocery/service';
+import type { StoreModeTracker } from '../domain/grocery/storeModeTracker';
 import type { ActivityRepository } from '../domain/home/models';
 import type { HouseholdRepository } from '../domain/household';
 import type { StatsRepository } from '../domain/insights/insights';
@@ -33,6 +34,8 @@ export type Services = {
   groceryService: GroceryService;
   /** Adds low staples to the default list on every phone (DESIGN 9.6); started by the signed-in shell. */
   restock: RestockRunner;
+  /** Whether this phone is at a saved store (DESIGN 20.15); started by the signed-in shell. */
+  storeMode: StoreModeTracker;
   /** The recipe box, one listener shared by the recipe screens. */
   recipes: RecipeStore;
   recipeService: RecipeService;

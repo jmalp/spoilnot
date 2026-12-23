@@ -135,15 +135,6 @@
   background: var(--md-sys-color-surface-container);
   box-shadow: 0 -1px 3px rgb(0 0 0 / 0.12);
 }
-/* A bar at the foot of a tab (in-store mode). */
-.sn-tab-bottom-bar {
-  flex: none;
-  padding: 6px calc(16px + var(--sn-safe-right)) 8px calc(16px + var(--sn-safe-left));
-  background: var(--sn-surface-page);
-}
-.sn-screen--has-bottom-bar .sn-pantry-list {
-  padding-bottom: 24px;
-}
 .sn-screen__fab {
   position: absolute;
   right: calc(16px + var(--sn-safe-right));

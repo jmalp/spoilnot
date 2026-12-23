@@ -9,6 +9,7 @@ import { NameKey } from './pantry/rules';
 import { TEST_WORDS } from './recipes/fixtures';
 import { IngredientParser, Scaling } from './recipes/parser';
 import { ProductLink } from './recipes/shopping';
+import { currentStay, next, NO_STORE, opened, type StoreModeStep } from './grocery/storeMode';
 import cases from './parity-cases.json';
 
 const differ = <T>(rows: T[], wrong: (row: T) => string | null) => rows.map(wrong).filter((w) => w !== null);
@@ -87,4 +88,52 @@ describe('parity with Android', () => {
       }),
     ).toEqual([]);
   });
+
+  it('store mode', () => {
+    // North in meters and seconds from the start.
+    const START = Date.parse('2026-12-23T15:00:00Z');
+    const at = (seconds: number) => START + seconds * 1000;
+    const point = (north = 0) => ({ lat: 37.7749 + ((north / 6_371_000) * 180) / Math.PI, lng: -122.4194 });
+    expect(
+      differ(cases.storeMode as StoreModeCase[], (c) => {
+        const places = c.places.map((p) => ({
+          listId: p.id,
+          name: p.id,
+          location: { ...point(p.north), radiusMeters: p.radius ?? 150 },
+          isDefault: p.isDefault ?? false,
+          isOpen: p.isOpen ?? false,
+          toBuy: p.toBuy ?? 0,
+        }));
+        const end = c.steps.reduce<StoreModeStep>(
+          ({ state, events }, s) => {
+            if (s.open !== undefined) return { state: opened(state, at(s.open)), events };
+            const fix = { ...point(s.north), accuracyMeters: s.accuracy ?? 20, at: at(s.at!) };
+            const step = next(state, fix, places, at(s.now ?? s.at!));
+            return { state: step.state, events: [...events, ...step.events] };
+          },
+          { state: NO_STORE, events: [] },
+        );
+        const got = JSON.stringify([
+          end.events.map((e) => `${e.kind} ${e.listId}`),
+          currentStay(end.state)?.listId ?? null,
+        ]);
+        return got === JSON.stringify([c.events, c.in]) ? null : `${c.name} -> ${got}`;
+      }),
+    ).toEqual([]);
+  });
 });
+
+type StoreModeCase = {
+  name: string;
+  places: {
+    id: string;
+    north?: number;
+    radius?: number;
+    isDefault?: boolean;
+    isOpen?: boolean;
+    toBuy?: number;
+  }[];
+  steps: { open?: number; north?: number; at?: number; accuracy?: number; now?: number }[];
+  events: string[];
+  in: string | null;
+};

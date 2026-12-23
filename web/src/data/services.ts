@@ -1,9 +1,12 @@
 import { AppPreferences } from '../core/preferences';
 import type { Services } from '../core/services';
 import { APP_VERSION } from '../core/version';
-import { pageHidden$ } from '../core/visibility';
+import { BrowserLocation } from '../core/location';
+import { LocalStoreModeSettings } from '../core/storeModeSettings';
+import { pageHidden$, pageVisible$ } from '../core/visibility';
 import { RestockRunner } from '../domain/grocery/restock';
 import { GroceryService } from '../domain/grocery/service';
+import { StoreModeTracker } from '../domain/grocery/storeModeTracker';
 import { PantryService } from '../domain/pantry/service';
 import { MealPlanService } from '../domain/plan/service';
 import { RecipeService } from '../domain/recipes/service';
@@ -57,6 +60,7 @@ export function createServices(sdk: FirebaseSdk = firebase()): Services {
   const pantryService = new PantryService(writer, clock);
   const grocery = new FirestoreGroceryRepository(sdk, log, STOP_TIMEOUT_MS, pageHidden$);
   const recipeService = new RecipeService(writer);
+  const preferences = new AppPreferences();
   return {
     session,
     auth,
@@ -68,6 +72,13 @@ export function createServices(sdk: FirebaseSdk = firebase()): Services {
     grocery,
     groceryService: new GroceryService(writer, grocery, pantryService),
     restock: new RestockRunner(session, pantry, grocery, writer, clock),
+    storeMode: new StoreModeTracker(
+      grocery,
+      new BrowserLocation(),
+      new LocalStoreModeSettings(preferences),
+      pageVisible$,
+      clock,
+    ),
     recipes: new RecipeStore(session, new FirestoreRecipeRepository(sdk, log), pageHidden$),
     recipeService,
     mealPlan: new FirestoreMealPlanRepository(sdk, log),
@@ -78,7 +89,7 @@ export function createServices(sdk: FirebaseSdk = firebase()): Services {
     notificationPrefs: new FirestoreNotificationPrefsRepository(sdk),
     deviceSync: new DeviceSync(session.session$, devices, push, storedFlag(TOKEN_TO_DELETE_KEY)),
     appConfig: new FirestoreAppConfigRepository(sdk),
-    preferences: new AppPreferences(),
+    preferences,
     clock,
   };
 }

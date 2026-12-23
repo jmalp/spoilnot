@@ -525,5 +525,559 @@
       "value": 0,
       "text": "0"
     }
+  ],
+  "storeMode": [
+    {
+      "name": "the first good fix after opening enters",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 100,
+          "at": 2
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "one fix while open does not enter",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 5000,
+          "at": 1
+        },
+        {
+          "north": 0,
+          "at": 60
+        },
+        {
+          "north": 0,
+          "at": 70
+        }
+      ],
+      "events": [],
+      "in": null
+    },
+    {
+      "name": "two fixes 30 seconds apart enter",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 5000,
+          "at": 1
+        },
+        {
+          "north": 0,
+          "at": 60
+        },
+        {
+          "north": 10,
+          "at": 90
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "driving past starts over",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 5000,
+          "at": 1
+        },
+        {
+          "north": 0,
+          "at": 60
+        },
+        {
+          "north": 900,
+          "at": 80
+        },
+        {
+          "north": 0,
+          "at": 100
+        }
+      ],
+      "events": [],
+      "in": null
+    },
+    {
+      "name": "a last known fix 3 minutes old is ignored",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": -180,
+          "now": 0
+        }
+      ],
+      "events": [],
+      "in": null
+    },
+    {
+      "name": "a last known fix 2 minutes old counts",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": -120,
+          "now": 0
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "a last known fix outside does not use up the first look",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 700,
+          "at": -60,
+          "now": 0
+        },
+        {
+          "north": 0,
+          "at": 5
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "a rough fix is ignored and does not use up the first look",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 2,
+          "accuracy": 500
+        },
+        {
+          "north": 0,
+          "at": 9
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "a radius of 250 m allows a fix that rough",
+      "places": [
+        {
+          "id": "big",
+          "radius": 250
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 2,
+          "accuracy": 240
+        }
+      ],
+      "events": ["arrived big"],
+      "in": "big"
+    },
+    {
+      "name": "radius + 40 m stays",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "north": 190,
+          "at": 60
+        },
+        {
+          "north": 190,
+          "at": 90
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "radius + 60 m twice leaves",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "north": 210,
+          "at": 60
+        },
+        {
+          "north": 210,
+          "at": 90
+        }
+      ],
+      "events": ["arrived market", "left market"],
+      "in": null
+    },
+    {
+      "name": "the same fix twice is one fix",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "north": 900,
+          "at": 60
+        },
+        {
+          "north": 900,
+          "at": 60
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "the nearest store wins",
+      "places": [
+        {
+          "id": "market"
+        },
+        {
+          "id": "far",
+          "north": 120
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 100,
+          "at": 2
+        }
+      ],
+      "events": ["arrived far"],
+      "in": "far"
+    },
+    {
+      "name": "at the same place the list with things to buy wins",
+      "places": [
+        {
+          "id": "default",
+          "isDefault": true
+        },
+        {
+          "id": "open",
+          "north": 20,
+          "isOpen": true
+        },
+        {
+          "id": "full",
+          "north": 30,
+          "toBuy": 2
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 2
+        }
+      ],
+      "events": ["arrived full"],
+      "in": "full"
+    },
+    {
+      "name": "then the open list",
+      "places": [
+        {
+          "id": "default",
+          "isDefault": true
+        },
+        {
+          "id": "open",
+          "north": 20,
+          "isOpen": true
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 2
+        }
+      ],
+      "events": ["arrived open"],
+      "in": "open"
+    },
+    {
+      "name": "then the default list",
+      "places": [
+        {
+          "id": "other"
+        },
+        {
+          "id": "default",
+          "isDefault": true
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 2
+        }
+      ],
+      "events": ["arrived default"],
+      "in": "default"
+    },
+    {
+      "name": "from one store straight into the next",
+      "places": [
+        {
+          "id": "market"
+        },
+        {
+          "id": "bakery",
+          "north": 600
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "north": 600,
+          "at": 60
+        },
+        {
+          "north": 600,
+          "at": 90
+        }
+      ],
+      "events": ["arrived market", "left market", "arrived bakery"],
+      "in": "bakery"
+    },
+    {
+      "name": "opened again in the same store it goes on",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "open": 1200
+        },
+        {
+          "north": 0,
+          "at": 1205
+        }
+      ],
+      "events": ["arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "opened again somewhere else the first fix ends it",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "open": 1200
+        },
+        {
+          "north": 4000,
+          "at": 1205
+        }
+      ],
+      "events": ["arrived market", "left market"],
+      "in": null
+    },
+    {
+      "name": "after 2 hours it is doubted",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "open": 10800
+        }
+      ],
+      "events": ["arrived market"],
+      "in": null
+    },
+    {
+      "name": "until a fix confirms it",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "open": 10800
+        },
+        {
+          "north": 0,
+          "at": 10805
+        }
+      ],
+      "events": ["arrived market", "arrived market"],
+      "in": "market"
+    },
+    {
+      "name": "the next day nobody hears that they left",
+      "places": [
+        {
+          "id": "market"
+        }
+      ],
+      "steps": [
+        {
+          "open": 0
+        },
+        {
+          "north": 0,
+          "at": 1
+        },
+        {
+          "open": 46800
+        },
+        {
+          "north": 4000,
+          "at": 46805
+        }
+      ],
+      "events": ["arrived market"],
+      "in": null
+    }
   ]
 }

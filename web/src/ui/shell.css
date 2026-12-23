@@ -191,20 +191,3 @@
 .sn-shell--keyboard > .m3-navigation-bar {
   display: none;
 }
-
-/* The floating toolbar of Pantry's selection and in-store mode. */
-.sn-floating-pill-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px 6px 14px;
-  border-radius: 999px;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.2);
-}
-.sn-floating-pill-bar--surface {
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-  padding: 6px 8px;
-}

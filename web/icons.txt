@@ -125,6 +125,7 @@ round/autorenew
 round/mic
 round/qr_code_2
 round/storefront
+outlined/storefront
 round/mic
 round/menu
 round/menu_open
