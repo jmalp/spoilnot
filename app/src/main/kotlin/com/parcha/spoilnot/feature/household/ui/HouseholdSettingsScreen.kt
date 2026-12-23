@@ -313,8 +313,12 @@ private fun StorageLocationsCard(
     var errorRes by rememberSaveable { mutableStateOf<Int?>(null) }
     val atLimit = customLocations.size >= HouseholdRules.MAX_CUSTOM_LOCATIONS
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GroupHeading(stringResource(R.string.household_locations_title))
         PlainCard(Modifier.testTag("card_storage_locations")) {
+            Text(
+                stringResource(R.string.household_locations_title),
+                style = SpoilNotText.CardTitle,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(
                 stringResource(R.string.household_locations_help),
                 style = MaterialTheme.typography.bodyMedium,
@@ -668,7 +672,7 @@ private fun InitialTile(name: String) {
     Box(
         Modifier
             .size(IconTileSize)
-            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(percent = 35)),
+            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(

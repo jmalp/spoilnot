@@ -2,7 +2,10 @@ package com.parcha.spoilnot.feature.insights.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -48,13 +51,13 @@ class InsightsScreenshotTest(private val dark: Boolean, private val fontScale: F
     @get:Rule
     val compose = createComposeRule()
 
-    private fun capture(name: String, stats: List<MonthStats>) {
+    private fun capture(name: String, stats: List<MonthStats>, rescued: List<Pair<String, Int>> = emptyList()) {
         val summary = Insights.summary(stats, TODAY)
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 SpoilNotTheme(darkTheme = dark, colorTheme = ColorTheme.SpoilNot) {
-                    InsightsPage(summary, onBack = {})
+                    InsightsPage(summary, onBack = {}, rescuedProducts = rescued)
                 }
             }
         }
@@ -73,7 +76,14 @@ class InsightsScreenshotTest(private val dark: Boolean, private val fontScale: F
             month(9, used = 22, spoiled = 1, lastThrownDay = 28),
             month(10, used = 11, expired = 1, lastThrownDay = 3),
         ),
-    )
+        rescued = listOf("Milk" to 6, "Spinach" to 4),
+    ).also {
+        compose.onNodeWithText("92%").assertExists()
+        compose.onNodeWithText("Goal: 85% used before expiring").assertExists()
+        // The streak in two lines, the longest one after it.
+        compose.onNodeWithText("with nothing thrown away · Best streak: 49 days", substring = true).assertExists()
+        compose.onNode(hasText("Top rescued items") and isHeading()).assertExists()
+    }
 
     @Test
     fun nothingYet() = capture("insights_empty", emptyList())

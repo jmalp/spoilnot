@@ -169,6 +169,7 @@ class SettingsAccountUiTest {
         val caches = BrowserAndPhotos().apply { fill() }
 
         button(R.string.action_sign_out).performScrollTo().performClick()
+        compose.onNodeWithTag("sign_out_confirm").performClick()
         awaitTag("screen_welcome")
 
         eventually("device document deleted on the server") { !EmulatorAdmin.documentExists(devicePath(uid)) }
