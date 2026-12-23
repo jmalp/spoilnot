@@ -672,7 +672,7 @@ its Home Screen, and three accounts are ready.
     see it here."; click two recipes in turn: each opens in that card, its card turned green in the list; × in the
     recipe's top-right corner closes it and the dashed card comes back; Edit fills the window, with Back. Groceries:
     the aisles in two columns; check an item off and it moves to In cart without the
-    other aisles jumping, and Add 1 to pantry shows in In cart's header after Clear cart; point at an item: a bin
+    other aisles jumping, and Unpack 1 to pantry shows in In cart's header after Clear cart; point at an item: a bin
     deletes it, with Undo. Keys: on Pantry press / (the cursor goes to Search, no "/" typed), type "n" there (it
     types), click the page and press N (Add item opens); on Groceries / goes to Add an item, on Recipes to Search;
     hover each for its tooltip with the key; Settings > About lists both. Secondary text (a row's location, "added
@@ -718,7 +718,7 @@ its Home Screen, and three accounts are ready.
     - **Review 15 fixes (2026-12-21):** with the phone's date in late December, add an item expiring in early January:
       the row says the day ("Jan 4"), and Edit's date field says "Jan 4, 2027". Make a new household and throw an item
       away the same day: *Your kitchen* says "Best streak" 0 days, not the days since the 1st. With the Wallpaper
-      theme in the dark (Android 17), start In-Store Mode, check one item and leave: the prompt says "Unpack 1 item",
+      theme in the dark (Android 17), start In-Store Mode (in the list picker's menu), check one item and leave: the prompt says "Unpack 1 item",
       and Unpack and Cancel read clearly on the card. In Pantry's default view, use up the last *Use first* row: the
       rows below slide up once, with no row shown twice.
 91. The redesign, R01: shared pieces (Android, after v1, 2026-12-22, DESIGN 20.2 to 20.6). Screens keep their layout for
@@ -775,7 +775,7 @@ its Home Screen, and three accounts are ready.
       comes back after.
     - **Plan:** *This week* is under the title this week only. *Add meal* is for the day shown.
     - **Shop:** the list's name and "4 to buy" are under the title. Tap *Add an item*: the keyboard covers the bar, and
-      the list's last row scrolls clear of it. Check an item: *Add 1 to pantry* shows as the floating button.
+      the list's last row scrolls clear of it. Check an item: *Unpack 1 to pantry* shows as the floating button.
 94. The redesign, group 1 on the iPhone (web, after v1, 2026-12-22, DESIGN 20.6, 20.7): flow 93 in the Home Screen app
     on an iPhone, with VoiceOver instead of TalkBack, and × or a tap elsewhere to close a menu. Recipes' + has *Paste
     recipe text or JSON-LD* and *Create manually*. On a computer (flow 87) nothing has moved; the rail says *Shop*.
@@ -817,6 +817,24 @@ its Home Screen, and three accounts are ready.
 98. The redesign, group 3 on the iPhone (web, after v1, 2026-12-22, DESIGN 18.9, 20.10, 20.11): flow 97 in the Home
     Screen app on an iPhone, with VoiceOver instead of TalkBack. On a computer (flow 87) Plan keeps the whole week, with
     the open dinners card at the end of the row with the dates, and meals still drag between days.
+99. The redesign, group 5: Shop, Your kitchen and Settings (Android, after v1, 2026-12-22, DESIGN 20.14, 20.17): where
+    a flow above describes them another way, this one counts.
+    - **Lists:** with two lists, open the picker under *Shop*: each list has what is left to buy ("Costco · 2") and
+      the open one a check. Buy everything on a list: "All caught up". A list without a store has *Set store* beside
+      the person button; save a store and it goes, and *Store location* in the menu still opens it.
+    - **Rows:** "× 12" for pieces and "1 kg" for weights. Check an item off on the other phone: "Jordan got it" here.
+      Your own check-offs say nothing.
+    - **Unpack:** the button says *Unpack 2 to pantry*; the sheet says that dates and places are filled in from last
+      time, and each line ends with "expires" and its date.
+    - **In-Store Mode** starts from the picker's menu and ends with *Leave*, as before.
+    - **Your kitchen:** opens from Home and from Settings. The percentage and the wavy bar say the same share.
+    - **Settings:** your initials, name, email and *Owner* or *Member* at the top. *Sign out* asks first; Cancel keeps
+      you signed in. With a change made offline, "Sign out anyway?" follows. Delete account, Clear household data and
+      Leave household still ask too.
+    - **2× text:** nothing is cut off; *Set store* is a pin that TalkBack calls "Set store".
+100. The redesign, group 5 on the iPhone (web, after v1, 2026-12-22, DESIGN 18.9, 20.14, 20.17): flow 99 in the Home
+    Screen app on an iPhone, with VoiceOver instead of TalkBack. On a computer (flow 87) the picker is Shop's title,
+    and *Unpack* is in In cart's header.
 
 ## 3. Conditions
 
@@ -833,7 +851,7 @@ its Home Screen, and three accounts are ready.
 | TalkBack | Turn on TalkBack; go through Home, Pantry, a recipe and Groceries; on each, find the floating button (Add item, Add N to pantry after checking an item off, Add recipe, Cook) | Every control is announced with its name and state ("Milk, 2, expires tomorrow, fridge"); the floating buttons are read by their text ("Add item, button"), never just "Button"; every swipe action is also in a menu |
 | Small screen | The small-screen emulator | No horizontal cut-offs; sheets scroll; buttons reachable |
 | Rotation | Turn the phone sideways on each tab | Nothing breaks; content stays centered |
-| Web desktop & mobile UX | Desktop (`>= 840 px`) and iPhone PWA (`< 840 px`) | Mobile Shop shows `Add N to pantry` as a floating button above the tabs; mobile Pantry FAB collapses on scroll; Pantry qty pills (`× 1`, `500 g`) expand inline; desktop Pantry side-pane Add, inline quick-add (`2 milk fridge +7d`), `Select` + `Shift+Click`; desktop Groceries sticky `In cart` pane; Plan drag-and-drop + `Recipes` drawer; Recipes Grid/List toggle; Home hover actions + Grocery card check-off/quick-add; `Cmd/Ctrl+K` Quick Jump + `1–5` tabs; Cook Mode timer pill persists across tabs with `+1 min` snooze |
+| Web desktop & mobile UX | Desktop (`>= 840 px`) and iPhone PWA (`< 840 px`) | Mobile Shop shows `Unpack N to pantry` as a floating button above the tabs; mobile Pantry FAB collapses on scroll; Pantry qty pills (`× 1`, `500 g`) expand inline; desktop Pantry side-pane Add, inline quick-add (`2 milk fridge +7d`), `Select` + `Shift+Click`; desktop Groceries sticky `In cart` pane; Plan drag-and-drop + `Recipes` drawer; Recipes Grid/List toggle; Home hover actions + Grocery card check-off/quick-add; `Cmd/Ctrl+K` Quick Jump + `1–5` tabs; Cook Mode timer pill persists across tabs with `+1 min` snooze |
 
 ## 4. Budgets (DESIGN 13.1)
 
