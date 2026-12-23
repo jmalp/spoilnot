@@ -536,7 +536,8 @@ here; once R12 is merged, the new rules go first ("Releases wait").
    }
    ```
 
-   This is a draft: the tests decide. (They did: the list must also exist, DECISIONS 2026-12-23.) `create` on members doesn't change, so a new member can't arrive "at a store".
+   This is a draft: the tests decide. (They did: the list must also exist, DECISIONS 2026-12-23.) `create` on members
+   doesn't change, so a new member can't arrive "at a store".
 2. Rules tests: your own `atStore` works; another member's and the owner's attempt on yours fail; a `since` that isn't
    the server's time fails; extra keys (`lat`, `lng`) fail; null clears it; changing `atStore` and `displayName` or
    `role` in one write fails; someone outside the household can't read it. For `name`: 60 characters pass, 61 fail.
