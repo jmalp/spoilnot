@@ -18,12 +18,17 @@ interface GroceryDataModule {
     fun groceryRepository(impl: FirestoreGroceryRepository): GroceryRepository
 
     @Binds
-    fun storeLocationSource(impl: StoreGeofenceManager): StoreLocationSource
-
-    @Binds
     fun storeModeSettings(impl: AppPreferences): StoreModeSettings
 
     @Binds
     @IntoSet
     fun groceryChangeMapper(impl: GroceryChangeMapper): FirestoreChangeMapper
+}
+
+/** On its own, so device tests can say where the phone is. */
+@Module
+@InstallIn(SingletonComponent::class)
+interface StoreLocationModule {
+    @Binds
+    fun storeLocationSource(impl: StoreGeofenceManager): StoreLocationSource
 }
