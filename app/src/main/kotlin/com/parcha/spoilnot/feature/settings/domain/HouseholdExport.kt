@@ -57,7 +57,8 @@ object ExportFormat {
                 "appVersion" to JsonPrimitive(appVersion),
                 "exportedAt" to JsonPrimitive(exportedAt.toString()),
                 "household" to (data.household?.let(::doc) ?: JsonNull),
-                "members" to JsonArray(data.members.map(::doc)),
+                // Without the store someone is at: a moment, not data to keep (DESIGN 20.16).
+                "members" to JsonArray(data.members.map { doc(it.copy(fields = it.fields - "atStore")) }),
                 "products" to JsonArray(data.products.map(::doc)),
                 "stock" to JsonArray(data.stock.map(::doc)),
                 "groceryLists" to JsonArray(

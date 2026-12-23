@@ -6,6 +6,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.WriteBatch
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.feature.grocery.domain.GroceryChange
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import io.mockk.every
@@ -63,6 +64,34 @@ class GroceryChangeMapperTest {
         // Never createdBy: a second phone's identical write must pass the rules too.
         assertFalse(written.containsKey("createdBy"))
         assertTrue("brought back from a tombstone", written.containsKey("deletedAt"))
+    }
+
+    /** What saving [store] writes as `storeLocation`. */
+    private fun writeStore(store: StoreLocation?): Any? {
+        val written = slot<Map<String, Any?>>()
+        val updates = mockk<WriteBatch> {
+            every { update(any(), capture(written)) } answers { self as WriteBatch }
+        }
+        val change = GroceryChange.SetStoreLocation("g1", store)
+        assertTrue(GroceryChangeMapper().write(updates, db, "h1", Actor("u1", "Sam"), change))
+        assertEquals(setOf("storeLocation", "updatedAt"), written.captured.keys)
+        return written.captured["storeLocation"]
+    }
+
+    @Test
+    fun `a store is written with its name, and without the field when it has none`() {
+        val store = StoreLocation("Corner Market", "1240 Market Way", 40.0, -74.0)
+        val unnamed = mapOf(
+            "address" to "1240 Market Way",
+            "lat" to 40.0,
+            "lng" to -74.0,
+            "radiusMeters" to 150,
+            "autoInStore" to true,
+            "exitUnpack" to true,
+        )
+        assertEquals(unnamed + ("name" to "Corner Market"), writeStore(store))
+        assertEquals(unnamed, writeStore(store.copy(name = "")))
+        assertNull(writeStore(null))
     }
 
     @Test

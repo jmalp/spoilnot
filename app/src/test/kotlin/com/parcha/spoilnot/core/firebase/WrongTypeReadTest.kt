@@ -142,6 +142,25 @@ class WrongTypeReadTest {
     }
 
     @Test
+    fun `a store visit of another type reads as at no store, and the member stays`() {
+        val wrong = listOf(
+            "g1",
+            listOf("g1"),
+            emptyMap<String, Any>(),
+            mapOf("listId" to "g1"),
+            mapOf("since" to time),
+            mapOf("listId" to "g1", "since" to "2026-12-23T10:00:00Z"),
+            mapOf("listId" to 7, "since" to time),
+            mapOf("listId" to "", "since" to time),
+        )
+        for (value in wrong) {
+            val member = fakeSnapshot("u1", mapOf("displayName" to "Sam", "atStore" to value)).toMember()
+            assertNull("$value", member.atStore)
+            assertEquals("Sam", member.displayName)
+        }
+    }
+
+    @Test
     fun `numbers of another kind still read`() {
         // A double where the app writes an integer (servings 2.5 from review 05's round 2) is cut, as getLong did.
         val recipe = fakeSnapshot("r1", mapOf("servings" to 2.5, "totalMinutes" to 30L)).toRecipe()

@@ -4,6 +4,7 @@ import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.HouseholdChange
 import com.parcha.spoilnot.core.write.HouseholdWriter
 import com.parcha.spoilnot.core.write.Undo
+import com.parcha.spoilnot.core.write.capTo
 import com.parcha.spoilnot.feature.pantry.domain.AddPlan
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DateType
@@ -284,6 +285,7 @@ class GroceryService @Inject constructor(
         location: StoreLocation?,
     ): Undo? {
         val clean = location?.copy(
+            name = location.name.trim().capTo(StoreLocation.MAX_NAME_LENGTH),
             address = location.address.trim().take(120),
             radiusMeters = location.radiusMeters.coerceIn(
                 StoreLocation.MIN_RADIUS_METERS,

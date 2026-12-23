@@ -111,6 +111,7 @@ class FirestoreGroceryRepository(
                 ?.coerceIn(StoreLocation.MIN_RADIUS_METERS, StoreLocation.MAX_RADIUS_METERS)
                 ?: StoreLocation.DEFAULT_RADIUS_METERS
             return StoreLocation(
+                name = (map["name"] as? String).orEmpty().trim().capTo(StoreLocation.MAX_NAME_LENGTH),
                 address = (map["address"] as? String).orEmpty().take(120),
                 lat = lat,
                 lng = lng,

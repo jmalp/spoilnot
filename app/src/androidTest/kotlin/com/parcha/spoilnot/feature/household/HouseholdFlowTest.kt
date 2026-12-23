@@ -241,6 +241,35 @@ class HouseholdFlowTest {
         Unit
     }
 
+    /** DESIGN 20.16's data: the household sees which list's store someone is at, until they leave or sign out. */
+    @Test
+    fun theHouseholdSeesWhoIsAtAStore_untilTheyLeaveOrSignOut() = runBlocking {
+        val householdId = aliceAndBobInOneHousehold()
+        val lists = bob.groceryRepository.observeLists(householdId).first { it.isNotEmpty() }
+        val listId = lists.single().id
+        val bobUid = bob.uid
+        suspend fun aliceSeesBobAt(expected: String?) = withTimeout(10_000) {
+            alice.households.observeMembers(householdId).first { members ->
+                members.any { it.uid == bobUid && it.atStore?.listId == expected }
+            }.single { it.uid == bobUid }.atStore
+        }
+        val sessions = bob.history.size
+
+        bob.households.setAtStore(householdId, bobUid, listId)
+        val visit = checkNotNull(aliceSeesBobAt(listId))
+        assertTrue(visit.since.isAfter(Instant.now().minusSeconds(60)))
+        bob.households.setAtStore(householdId, bobUid, null)
+        aliceSeesBobAt(null)
+        // Bob's own membership document changed twice; his session stayed as it was.
+        assertEquals(sessions, bob.history.size)
+
+        bob.households.setAtStore(householdId, bobUid, listId)
+        aliceSeesBobAt(listId)
+        assertTrue(bob.sessionManager.signOut())
+        aliceSeesBobAt(null)
+        Unit
+    }
+
     @Test
     fun ownershipTransfer_thenFormerOwnerLeaves() = runBlocking {
         val householdId = aliceAndBobInOneHousehold()

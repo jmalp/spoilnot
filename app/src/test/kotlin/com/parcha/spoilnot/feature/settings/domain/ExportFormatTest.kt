@@ -97,6 +97,15 @@ class ExportFormatTest {
     }
 
     @Test
+    fun `the store someone is at is left out`() {
+        val visit = mapOf("listId" to "g1", "since" to created)
+        val member = ExportDoc("u1", mapOf("displayName" to "Sam", "role" to "owner", "atStore" to visit))
+        val data = ExportData(null, listOf(member), emptyList(), emptyList(), emptyList(), emptyList())
+        val json = Json.parseToJsonElement(ExportFormat.write(data, created, "1.0.0 (5)")).jsonObject
+        assertEquals(setOf("id", "displayName", "role"), json["members"]!!.jsonArray[0].jsonObject.keys)
+    }
+
+    @Test
     fun `file name carries the date`() {
         assertEquals("spoilnot-export-2026-10-17.json", ExportFormat.fileName(LocalDate.of(2026, 10, 17)))
     }
