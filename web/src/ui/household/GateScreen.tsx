@@ -250,6 +250,7 @@ function JoinCard({
         {/* Uppercases as you type and accepts pasted codes with or without the hyphen; shown with the hyphen. */}
         <TextField
           label={str('field_invite_code')}
+          placeholder={str('field_invite_code_hint')}
           value={InviteCodes.format(code)}
           onValueChange={(value) => setCode(InviteCodes.normalize(value))}
           autoCapitalize="characters"
@@ -263,7 +264,7 @@ function JoinCard({
           variant="tonal"
           full
           large
-          className="t-button-medium"
+          className="t-button-medium sn-gate-card__continue"
           disabled={busy || code.length !== InviteCodes.LENGTH}
         >
           {str('action_continue')}
@@ -298,11 +299,11 @@ function JoinStatusCard({
       </div>
       {join.kind === 'waiting' && (
         <div className="sn-gate-card__progress">
-          <Progress size={32} />
+          <Progress size={40} />
         </div>
       )}
       <ErrorText text={error} />
-      <Button variant="tonal" full large className="t-button-medium" disabled={busy} onClick={onAbandon}>
+      <Button large className="t-button-medium sn-join-status__action" disabled={busy} onClick={onAbandon}>
         {str(action)}
       </Button>
     </HighlightCard>

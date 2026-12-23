@@ -31,9 +31,9 @@ export function AuthFlow() {
 }
 
 /**
- * Welcome (WelcomeScreen in the app; DESIGN 19.12, step 8): the jar in a large leaf, the name in Fredoka and the
- * tagline in the middle of the page, Create account and Sign in as 60 px buttons at the bottom, then the line about
- * adding the app to the Home Screen. The page scrolls when the text is large.
+ * Welcome (WelcomeScreen in the app; DESIGN 20.18): the jar in a large leaf, the name in Fredoka and the
+ * tagline in the middle of the page, Create account and Sign in at the bottom, then the line about adding the app to
+ * the Home Screen. The page scrolls when the text is large.
  */
 function WelcomeScreen({ onCreateAccount, onSignIn }: { onCreateAccount: () => void; onSignIn: () => void }) {
   return (
@@ -52,10 +52,10 @@ function WelcomeScreen({ onCreateAccount, onSignIn }: { onCreateAccount: () => v
         </div>
       </div>
       <div className="sn-welcome__actions">
-        <Button primary className="sn-auth__tall" onClick={onCreateAccount}>
+        <Button primary onClick={onCreateAccount}>
           {str('action_create_account')}
         </Button>
-        <Button variant="tonal" full large className="sn-auth__tall t-button-large" onClick={onSignIn}>
+        <Button variant="tonal" full large className="sn-auth__second t-button-large" onClick={onSignIn}>
           {str('action_sign_in')}
         </Button>
         <WelcomeInstallLine />
@@ -123,7 +123,7 @@ function SignInScreen({ onForgotPassword, onBack }: { onForgotPassword: (email: 
           inputRef={passwordRef}
         />
         <ErrorText text={formError(error)} />
-        <Button type="submit" primary busy={action.busy} className="sn-auth__tall sn-auth__main">
+        <Button type="submit" primary busy={action.busy} className="sn-auth__main">
           {str('action_sign_in')}
         </Button>
         <Button variant="text" className="sn-auth__secondary t-button-medium" onClick={() => onForgotPassword(email)}>
