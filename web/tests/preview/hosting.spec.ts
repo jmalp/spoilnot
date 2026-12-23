@@ -19,6 +19,8 @@ test('the build runs under the CSP, installs its service worker and opens offlin
   const response = await page.request.get('/pantry');
   expect(response.headers()['content-security-policy']).toContain("script-src 'self'");
   expect(response.headers()['x-content-type-options']).toBe('nosniff');
+  // Store mode and Use my current location read it (DESIGN 20.15).
+  expect(response.headers()['permissions-policy']).toContain('geolocation=(self)');
 
   await openApp(page);
   await signUp(page, 'Sam');

@@ -50,13 +50,14 @@ fun ComposeContentTestRule.setTabShell(
     dark: Boolean,
     fontScale: Float,
     tab: TopLevelDestination,
+    leftAtStore: Int? = null,
     content: @Composable () -> Unit,
 ) {
     setThemed(dark, fontScale) {
         var barHidden by remember { mutableStateOf(false) }
         val hide = remember { { hidden: Boolean -> barHidden = hidden } }
         CompositionLocalProvider(LocalHideTabBar provides hide) {
-            ShellLayout(bar = { if (!barHidden) TabBar(tab, it) {} }) { content() }
+            ShellLayout(bar = { if (!barHidden) TabBar(tab, it, leftAtStore) {} }) { content() }
         }
     }
 }

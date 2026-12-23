@@ -22,26 +22,6 @@ object StoreGeofence {
     }
 
     /**
-     * Returns the nearest store-linked list whose geofence contains ([lat], [lng]), has [StoreLocation.autoInStore]
-     * enabled, and (when [uncheckedCounts] is provided) has at least 1 unchecked item to buy.
-     */
-    fun matchingStore(
-        lat: Double,
-        lng: Double,
-        lists: List<GroceryList>,
-        uncheckedCounts: Map<String, Int>? = null,
-    ): GroceryList? = lists
-        .mapNotNull { list ->
-            val loc = list.storeLocation ?: return@mapNotNull null
-            if (!loc.autoInStore) return@mapNotNull null
-            if (uncheckedCounts != null && (uncheckedCounts[list.id] ?: 0) <= 0) return@mapNotNull null
-            val distance = distanceMeters(lat, lng, loc.lat, loc.lng)
-            if (distance <= loc.radiusMeters) list to distance else null
-        }
-        .minByOrNull { it.second }
-        ?.first
-
-    /**
      * Lists eligible for active OS geofencing: have a saved [StoreLocation], [StoreLocation.autoInStore] is on, and
      * (when counts are known) have unchecked items waiting so empty lists never drain battery.
      */

@@ -31,12 +31,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -93,6 +95,12 @@ private val FloatingButtonGap = 24.dp
 /** How far the join-request badge's number grows with the phone's text size; the badge itself doesn't grow. */
 private const val BADGE_MAX_FONT_SCALE = 1.2f
 
+/**
+ * Tells the shell how much room a tab's floating button takes, so that the shell's own snackbar goes above it
+ * (DESIGN 20.6). Called with a key for the tab and 0 dp when it leaves.
+ */
+val LocalFloatingButtonRoom = staticCompositionLocalOf<(Any, Dp) -> Unit> { { _, _ -> } }
+
 /** The bottom padding a screen's list needs, provided by [TabScaffold]; see [listBottomPadding]. */
 val LocalListBottomPadding = compositionLocalOf { MinListBottomPadding }
 
@@ -113,6 +121,8 @@ fun listBottomPadding(): Dp = LocalListBottomPadding.current
  *
  * While items are selected pass [onClearSelection]: the header then starts with an X that calls it, the [title] says
  * how many, and the button that opens Settings makes room (DESIGN 20.9).
+ *
+ * [header] replaces the whole header, the status bar's room included, as store mode's does (DESIGN 20.15).
  */
 @Composable
 fun TabScaffold(
@@ -129,12 +139,20 @@ fun TabScaffold(
     snackbarHost: @Composable () -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
     onClearSelection: (() -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // The floating button grows with the text; lists leave room for what it measures (review UX-14).
     var fabHeight by remember { mutableIntStateOf(0) }
+    val reportRoomKey = remember { Any() }
     val density = LocalDensity.current
     val listPadding = max(MinListBottomPadding, with(density) { fabHeight.toDp() } + 16.dp + FloatingButtonGap)
+    val reportRoom = LocalFloatingButtonRoom.current
+    DisposableEffect(fabHeight, density) {
+        val room = if (fabHeight == 0) 0.dp else with(density) { fabHeight.toDp() } + 16.dp
+        reportRoom(reportRoomKey, room)
+        onDispose { reportRoom(reportRoomKey, 0.dp) }
+    }
     val page = SpoilNotSurfaces.current.page
     val expanded = LocalIsExpanded.current
     val headerColor by animateColorAsState(
@@ -154,7 +172,9 @@ fun TabScaffold(
             bottomBar = bottomBar,
             snackbarHost = snackbarHost,
             topBar = {
-                if (expanded) {
+                if (header != null) {
+                    header()
+                } else if (expanded) {
                     Box(
                         Modifier
                             .fillMaxWidth()

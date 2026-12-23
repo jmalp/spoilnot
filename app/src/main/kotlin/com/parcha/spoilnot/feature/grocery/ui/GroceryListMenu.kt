@@ -156,7 +156,7 @@ private val ArrowSize = 24.dp
 
 /**
  * The list picker (DESIGN 5.3, 20.14): every list with what is left to buy on it, then what can be done with the open
- * one. In-Store Mode is an item of it until store mode starts and ends by the phone's location (20.15).
+ * one.
  */
 @Composable
 internal fun ListMenu(
@@ -166,7 +166,6 @@ internal fun ListMenu(
     onDialog: (ListDialog) -> Unit,
     onResetAisles: () -> Unit = {},
     onStoreLocation: () -> Unit = {},
-    onToggleInStore: () -> Unit = {},
     onOpenChange: (Boolean) -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -220,7 +219,14 @@ internal fun ListMenu(
                 val count = if (current) state.toBuy.takeIf { !state.loading } else state.otherCounts[list.id]
                 SpoilNotMenuItem(
                     text = {
-                        Text(count?.let { stringResource(R.string.grocery_list_count, list.name, it) } ?: list.name)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(count?.let { stringResource(R.string.grocery_list_count, list.name, it) } ?: list.name)
+                            state.shoppers.firstOrNull { it.listId == list.id && it.others.isNotEmpty() }
+                                ?.let { LabelChip(shoppersTag(it.others)) }
+                        }
                     },
                     // The check mark says which list is open, so it is read too.
                     modifier = Modifier.semantics { selected = current },
@@ -243,18 +249,6 @@ internal fun ListMenu(
                 leadingIcon = { Icon(Icons.Rounded.LocationOn, null) },
                 onClick = { pick(onStoreLocation) },
                 modifier = Modifier.testTag("grocery_store_location"),
-            )
-            SpoilNotMenuItem(
-                text = {
-                    Text(
-                        stringResource(
-                            if (state.inStoreMode) R.string.grocery_in_store_on else R.string.grocery_in_store_mode,
-                        ),
-                    )
-                },
-                leadingIcon = { Icon(Icons.Rounded.Storefront, null) },
-                onClick = { pick(onToggleInStore) },
-                modifier = Modifier.testTag("grocery_in_store_toggle"),
             )
             if (state.list?.aisleOrder.orEmpty().isNotEmpty()) {
                 SpoilNotMenuItem(

@@ -105,6 +105,12 @@ household learns which of its lists' stores someone is at, which is the feature;
 checked by the rules: whether the person really is there, and how often they write. 13 tests ("who is at a store", store
 names, and the writes of 1.7.0-beta.1, which all still pass), 154 in total.
 
+**After v1:** store mode by location (2026-12-23, DESIGN 20.15, 20.16). No rule changed. The apps now write `atStore` and show
+it. Checked: positions are compared on the phone and are in no write, log or crash report; Android asks for no background
+location; a visit is cleared on leaving, on switching off and on sign-out, and hidden after 2 hours when a phone never
+reports leaving; store and member names are shown as text. The web's `Permissions-Policy` went from `geolocation=()` to
+`geolocation=(self)`: the site may ask, frames from other sites may not, and the browser still asks the person.
+
 Rules are deployed to both projects (spoilnot-dev since M3, spoilnot-prod on 2026-10-18). Rule changes after v1 are
 deployed with the release that needs them (`scripts/release-beta.sh` asks when `firestore.rules` changed). The
 2026-11-08 rules refuse two things the released builds (Android 1.0.0-beta.9, web 55edcc5) do, so they are deployed

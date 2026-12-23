@@ -9,6 +9,8 @@ export type NavigationItem<T extends string> = {
   icon: IconName;
   selectedIcon: IconName;
   badge?: number;
+  /** What VoiceOver reads instead of the label. */
+  description?: string;
 };
 
 /** The bottom NavigationBar (and expandable desktop rail): filled icon and pill when selected, labels always shown. */
@@ -41,6 +43,7 @@ export function NavigationBar<T extends string>({
             type="button"
             className="m3-navigation-bar__item"
             aria-current={isSelected ? 'page' : undefined}
+            aria-label={item.description}
             data-testid={`tab_${item.id}`}
             onClick={() => onSelect(item.id)}
             onPointerDown={ripple}
@@ -49,7 +52,8 @@ export function NavigationBar<T extends string>({
               <Icon name={isSelected ? item.selectedIcon : item.icon} />
             </span>
             <span className="m3-navigation-bar__label">{item.label}</span>
-            {item.badge !== undefined && item.badge > 0 && (
+            {/* The chosen tab's own screen says how many. */}
+            {!isSelected && item.badge !== undefined && item.badge > 0 && (
               <span className="m3-navigation-bar__badge" aria-hidden>
                 {item.badge}
               </span>

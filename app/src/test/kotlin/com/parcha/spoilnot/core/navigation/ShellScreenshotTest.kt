@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -109,5 +110,14 @@ class ShellScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         compose.onNodeWithText("Add item").assertHasClickAction()
         compose.onNodeWithText("Undo").assertHasClickAction()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("shell_look", dark, fontScale))
+    }
+
+    /** At a store the Shop tab is the storefront with what is left to get (DESIGN 20.7). */
+    @Test
+    fun theShopTabInStoreMode() {
+        compose.setThemed(dark, fontScale) { TabBar(TopLevelDestination.Pantry, leftAtStore = 4) {} }
+
+        compose.onNodeWithContentDescription("Shop, in store, 4 left").assertHasClickAction()
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("shell_store_tab", dark, fontScale))
     }
 }

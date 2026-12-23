@@ -632,9 +632,9 @@ in the browser console; it names the document ID. Fix the field in the console w
 
 ## Check quota usage (DESIGN 9.7)
 
-**Today's figure** (the one place for it; other docs link here): about **1,548 reads a household a day**, so about
-**22.6 households** fit under 70% of the free reads, with the default 120 reminder runs a day (quota-sim, 2026-12-16:
-6-day full sync + 7-day tombstones + conditional digest recipe reads). Reads run out first. DESIGN 9.7 gives the
+**Today's figure** (the one place for it; other docs link here): about **1,684 reads a household a day**, so about
+**20.8 households** fit under 70% of the free reads, with the default 120 reminder runs a day (quota-sim, 2026-12-23:
+the member list on every open, which was left out before, and two store visits a day; 1,548 and 22.6 until then). Reads run out first. DESIGN 9.7 gives the
 budget and the method, and DESIGN 17 how each change moved the figure.
 
 Firebase console → the project → **Usage and billing → Usage** (or Firestore → Usage) shows reads, writes and

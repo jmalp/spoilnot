@@ -7,27 +7,29 @@ import {
   type GroceryList,
   type StoreLocation,
 } from '../../domain/grocery/models';
-import { BottomSheet, Button, Icon, SpoilNotChoiceChip, Switch, TextField } from '../kit';
+import { BottomSheet, Button, ConnectedButtonGroup, Icon, ListGroup, Switch, TextField } from '../kit';
 import { FormSheetColumn } from '../pantry/ItemForm';
 import './grocery.css';
 
 const RADIUS_OPTIONS = [100, 150, 250] as const;
 
 /**
- * Configure a grocery list's store location & geofence ($0 on-device GPS only, no paid Places API).
- * Captures the user's current GPS coordinates via browser Geolocation so Spoil Not can automatically
- * open In-Store Mode when they arrive at the store.
+ * "Store for Groceries" (DESIGN 20.15; StoreLocationSheet in the app): the list's store, its place from the phone's
+ * location, and whether being there starts store mode.
  */
 export function StoreLocationDialog({
   list,
   onSave,
   onRemove,
   onDismiss,
+  onLocated,
 }: {
   list: GroceryList;
   onSave: (location: StoreLocation) => void;
   onRemove: () => void;
   onDismiss: () => void;
+  /** The browser gave the location: not every browser says so by itself. */
+  onLocated: () => void;
 }) {
   const existing = list.storeLocation ?? null;
   const [name, setName] = useState(existing ? storeNameOr(existing, list.name) : '');
@@ -39,6 +41,7 @@ export function StoreLocationDialog({
   );
   const [autoInStore, setAutoInStore] = useState<boolean>(existing?.autoInStore ?? true);
   const [exitUnpack, setExitUnpack] = useState<boolean>(existing?.exitUnpack ?? true);
+  const [found, setFound] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +56,8 @@ export function StoreLocationDialog({
       (pos) => {
         setLat(pos.coords.latitude);
         setLng(pos.coords.longitude);
+        setFound(true);
+        onLocated();
         setLocating(false);
       },
       (err) => {
@@ -82,10 +87,10 @@ export function StoreLocationDialog({
   };
 
   return (
-    <BottomSheet label={str('grocery_store_location')} onDismiss={onDismiss} testId="sheet_store_location">
+    <BottomSheet label={str('grocery_store_title', list.name)} onDismiss={onDismiss} testId="sheet_store_location">
       <FormSheetColumn
         look
-        title={str('grocery_store_location')}
+        title={str('grocery_store_title', list.name)}
         button={
           <Button primary disabled={!canSave} onClick={save} data-testid="store_location_save">
             {str('action_save')}
@@ -121,7 +126,7 @@ export function StoreLocationDialog({
           >
             {locating ? str('grocery_store_locating') : str('grocery_store_use_current')}
           </Button>
-          {lat !== null && lng !== null && (
+          {found && lat !== null && lng !== null && (
             <div className="sn-store-sheet__coords t-body-small" data-testid="store_location_coords">
               <Icon name="round/location_on" size={16} />
               <span>{str('grocery_store_coords_saved', lat, lng)}</span>
@@ -134,27 +139,32 @@ export function StoreLocationDialog({
           )}
           <div className="sn-store-sheet__group">
             <span className="sn-control-label t-button-medium">{str('grocery_store_radius')}</span>
-            <div className="sn-store-sheet__radii" role="radiogroup" aria-label={str('grocery_store_radius')}>
-              {RADIUS_OPTIONS.map((meters) => (
-                <SpoilNotChoiceChip
-                  key={meters}
-                  radio
-                  label={str('grocery_store_radius_m', meters)}
-                  selected={radiusMeters === meters}
-                  data-testid={`store_radius_${meters}`}
-                  onClick={() => setRadiusMeters(meters)}
-                />
-              ))}
-            </div>
+            <ConnectedButtonGroup
+              label={str('grocery_store_radius')}
+              options={RADIUS_OPTIONS}
+              selected={RADIUS_OPTIONS.find((m) => m === radiusMeters) ?? null}
+              optionKey={String}
+              optionLabel={(meters) => str('grocery_store_radius_m', meters)}
+              optionTestId={(meters) => `store_radius_${meters}`}
+              onPick={setRadiusMeters}
+            />
           </div>
-          <label className="sn-switch-row">
-            <span className="t-row-title">{str('grocery_store_auto_enter')}</span>
-            <Switch checked={autoInStore} onCheckedChange={setAutoInStore} data-testid="store_location_auto_enter" />
-          </label>
-          <label className="sn-switch-row">
-            <span className="t-row-title">{str('grocery_store_auto_exit')}</span>
-            <Switch checked={exitUnpack} onCheckedChange={setExitUnpack} data-testid="store_location_auto_exit" />
-          </label>
+          <ListGroup>
+            <StoreSwitch
+              title={str('grocery_store_auto_enter')}
+              summary={str('grocery_store_auto_enter_sub')}
+              checked={autoInStore}
+              onCheckedChange={setAutoInStore}
+              testId="store_location_auto_enter"
+            />
+            <StoreSwitch
+              title={str('grocery_store_auto_exit')}
+              summary={str('grocery_store_auto_exit_sub')}
+              checked={exitUnpack}
+              onCheckedChange={setExitUnpack}
+              testId="store_location_auto_exit"
+            />
+          </ListGroup>
           {existing && (
             <Button variant="text" danger full onClick={onRemove} data-testid="store_location_remove">
               {str('grocery_store_remove')}
@@ -163,5 +173,29 @@ export function StoreLocationDialog({
         </div>
       </FormSheetColumn>
     </BottomSheet>
+  );
+}
+
+function StoreSwitch({
+  title,
+  summary,
+  checked,
+  onCheckedChange,
+  testId,
+}: {
+  title: string;
+  summary: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  testId: string;
+}) {
+  return (
+    <label className="sn-segment sn-action-row sn-action-row--switch">
+      <span className="sn-row-lines">
+        <span className="t-row-title">{title}</span>
+        <span className="t-row-supporting c-on-surface-variant">{summary}</span>
+      </span>
+      <Switch checked={checked} onCheckedChange={onCheckedChange} data-testid={testId} />
+    </label>
   );
 }

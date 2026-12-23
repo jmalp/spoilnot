@@ -149,10 +149,10 @@ import com.parcha.spoilnot.feature.pantry.ui.label
 import com.parcha.spoilnot.feature.tutorial.domain.TourTarget
 import kotlinx.coroutines.launch
 
-/** A row to buy is at least 72 dp tall, one in the cart 56 dp (DESIGN 20.14); 76 dp in In-Store Mode. */
+/** A row to buy is at least 72 dp tall, 88 dp in store mode, and one in the cart 56 dp (DESIGN 20.14, 20.15). */
 private val RowHeight = 72.dp
 private val CartRowHeight = 56.dp
-private val InStoreRowHeight = 76.dp
+private val InStoreRowHeight = 88.dp
 
 /**
  * A tap checks the item off; it moves to the In cart section (DESIGN 5.3). After v1 (UX-10) a swipe right checks it
@@ -227,20 +227,22 @@ internal fun GroceryRow(
             // The cart is the shop's done pile: a step darker, its names struck through (DESIGN 19.5).
             color = if (item.checked) MaterialTheme.colorScheme.surfaceContainerHigh else SpoilNotSurfaces.current.row,
             minHeight = when {
-                inStoreMode -> InStoreRowHeight
                 item.checked -> CartRowHeight
+                inStoreMode -> InStoreRowHeight
                 else -> RowHeight
             },
-            contentPadding = PaddingValues(
-                start = if (inStoreMode) 12.dp else 8.dp,
-                end = 4.dp,
-                top = if (inStoreMode) 4.dp else 0.dp,
-                bottom = if (inStoreMode) 4.dp else 0.dp,
-            ),
+            contentPadding = PaddingValues(start = if (inStoreMode) 12.dp else 8.dp, end = 4.dp),
         ) {
-            CircularCheckbox(checked = item.checked, onCheckedChange = null, modifier = Modifier.padding(4.dp))
+            // What is still to get is larger in the store, to read and hit with a cart in the other hand.
+            val large = inStoreMode && !item.checked
+            CircularCheckbox(
+                checked = item.checked,
+                onCheckedChange = null,
+                modifier = Modifier.padding(4.dp),
+                size = if (large) 32.dp else 22.dp,
+            )
             Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NameLine(item)
+                NameLine(item, large)
                 SecondLine(item, backInStock, addedBy, checkedBy, onRemove = { onDelete(item) })
             }
             ItemMenu(item, onEdit, onDelete, onMove)
@@ -255,21 +257,21 @@ private fun groceryAmount(quantity: Double, unit: QuantityUnit?): String =
 
 /** "Eggs × 12" and the pending icon; the amount wraps under a long name instead of being squeezed out (A11Y-04). */
 @Composable
-private fun NameLine(item: GroceryItem) {
+private fun NameLine(item: GroceryItem, large: Boolean) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             item.name,
-            style = SpoilNotText.RowTitle,
+            style = if (large) SpoilNotText.StoreRowTitle else SpoilNotText.RowTitle,
             textDecoration = if (item.checked) TextDecoration.LineThrough else null,
             color = nameColor(item.checked),
         )
         item.quantity?.let {
             Text(
                 groceryAmount(it, item.unit),
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium,
                 textDecoration = if (item.checked) TextDecoration.LineThrough else null,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

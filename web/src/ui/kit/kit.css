@@ -969,3 +969,26 @@
     opacity: 0.6;
   }
 }
+
+/* What is left to get, on the Shop tab's storefront icon (DESIGN 20.7). */
+.m3-navigation-bar__item {
+  position: relative;
+}
+.m3-navigation-bar__badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 4px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: min(var(--sp-11), 13.2px);
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+.m3-navigation-bar--expanded .m3-navigation-bar__badge {
+  left: 28px;
+}

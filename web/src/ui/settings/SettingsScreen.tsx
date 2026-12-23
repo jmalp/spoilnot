@@ -59,6 +59,7 @@ export function SettingsScreen({
     weekStart,
     keyboardShortcuts,
     autoGeofence,
+    shareStorePresence,
     autoExitUnpack,
     autoRouteStore,
     autoFreezeThawExpiry,
@@ -146,11 +147,13 @@ export function SettingsScreen({
         />
         <SmartAutomationsSection
           autoGeofence={autoGeofence}
+          shareStorePresence={shareStorePresence}
           autoExitUnpack={autoExitUnpack}
           autoRouteStore={autoRouteStore}
           autoFreezeThawExpiry={autoFreezeThawExpiry}
           quietBestBefore={quietBestBefore}
           onAutoGeofence={(on) => preferences.set({ autoGeofence: on })}
+          onShareStorePresence={(on) => preferences.set({ shareStorePresence: on })}
           onAutoExitUnpack={(on) => preferences.set({ autoExitUnpack: on })}
           onAutoRouteStore={(on) => preferences.set({ autoRouteStore: on })}
           onAutoFreezeThawExpiry={(on) => preferences.set({ autoFreezeThawExpiry: on })}

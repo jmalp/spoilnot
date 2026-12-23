@@ -181,7 +181,12 @@ fun StatusPill(text: String, tone: StatusTone, modifier: Modifier = Modifier, ic
  * Recipe checklists). Pass [onCheckedChange] = null when the enclosing row already handles `toggleable`.
  */
 @Composable
-fun CircularCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
+fun CircularCheckbox(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    size: Dp = 22.dp,
+) {
     val colors = MaterialTheme.colorScheme
     val fill by animateColorAsState(
         targetValue = if (checked) colors.primary else Color.Transparent,
@@ -202,12 +207,12 @@ fun CircularCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, mo
             .clip(CircleShape)
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
     } else {
-        modifier.size(36.dp).clearAndSetSemantics { }
+        modifier.size(maxOf(36.dp, size)).clearAndSetSemantics { }
     }
     Box(boxMod, contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(22.dp)
+                .size(size)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -221,9 +226,12 @@ fun CircularCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, mo
                     Icons.Rounded.Check,
                     contentDescription = null,
                     tint = colors.onPrimary,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(size * CHECK_SHARE),
                 )
             }
         }
     }
 }
+
+/** A 15 dp check in the 22 dp circle. */
+private const val CHECK_SHARE = 15f / 22f

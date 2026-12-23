@@ -1,7 +1,6 @@
 package com.parcha.spoilnot.feature.grocery.domain
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,17 +39,14 @@ class StoreGeofenceTest {
         assertTrue("Expected ~100m, got $dist", dist in 90.0..110.0)
     }
 
+    /** Which stores the phone watches in the background; being in one is StoreModeRules'. */
     @Test
-    fun `matchingStore returns store inside radius only when autoInStore is on and items remain`() {
-        val counts = mapOf("costco" to 3, "tj" to 0)
-        assertEquals(costco, StoreGeofence.matchingStore(37.7750, -122.4194, listOf(costco, traderJoes), counts))
-        // Empty list is skipped
-        assertNull(StoreGeofence.matchingStore(37.7812, -122.4110, listOf(costco, traderJoes), counts))
-        // Outside radius
-        assertNull(StoreGeofence.matchingStore(37.7500, -122.4000, listOf(costco, traderJoes), counts))
-        // Disabled store
+    fun `armedLists are the ones that start by themselves and have something to buy`() {
+        val lists = listOf(costco, traderJoes)
+        assertEquals(listOf(costco), StoreGeofence.armedLists(lists, mapOf("costco" to 3, "tj" to 0)))
+        assertEquals(lists, StoreGeofence.armedLists(lists))
         val disabled = costco.copy(storeLocation = costco.storeLocation!!.copy(autoInStore = false))
-        assertNull(StoreGeofence.matchingStore(37.7749, -122.4194, listOf(disabled), counts))
+        assertEquals(emptyList<GroceryList>(), StoreGeofence.armedLists(listOf(disabled)))
     }
 
     @Test

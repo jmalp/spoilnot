@@ -1,13 +1,24 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { catchError, concatMap, firstValueFrom, map, of, timeout } from 'rxjs';
+import {
+  catchError,
+  concatMap,
+  distinctUntilChanged,
+  firstValueFrom,
+  map,
+  of,
+  switchMap,
+  timeout,
+  type Observable,
+} from 'rxjs';
 import { errorText } from '../core/errors';
 import { useObservable } from '../core/hooks';
-import { str, type StringId } from '../core/i18n';
+import { plural, str, type StringId } from '../core/i18n';
 import { useNav } from '../core/NavProvider';
 import { useHouseholdSession, usePreferences, useServices } from '../core/services';
 import { DeepLinks, OPEN_ROUTE_MESSAGE } from '../core/deepLinks';
 import { onUpdateReady, setUpdateRequired } from '../core/updates';
 import { WEB_BUILD } from '../core/version';
+import { shoppersAt } from '../domain/grocery/shoppers';
 import { DEFAULT_QUERY, type PantryQuery } from '../domain/pantry/items';
 import { DEFAULT_RECIPE_QUERY, type RecipeQuery } from '../domain/recipes/box';
 import type { LocalDate } from '../domain/time';
@@ -73,6 +84,45 @@ export const TAB_ITEMS: NavigationItem<Tab>[] = (
   selectedIcon: `round/${icon}` as IconName,
 }));
 
+/** The tabs, with Shop as the storefront and what is left to get while this phone is at a store (DESIGN 20.7). */
+function useTabItems(): NavigationItem<Tab>[] {
+  const { householdId } = useHouseholdSession();
+  const { grocery, storeMode } = useServices();
+  const left = useObservable(
+    useMemo(
+      () =>
+        storeMode.stay$.pipe(
+          map((stay) => stay?.listId ?? null),
+          distinctUntilChanged(),
+          switchMap((listId) =>
+            listId === null
+              ? of(null)
+              : grocery.observeItems(householdId, listId).pipe(map((all) => all.filter((i) => !i.checked).length)),
+          ),
+        ),
+      [grocery, storeMode, householdId],
+    ),
+    null,
+  );
+  return useMemo(
+    () =>
+      left === null
+        ? TAB_ITEMS
+        : TAB_ITEMS.map((item) =>
+            item.id === 'groceries'
+              ? {
+                  ...item,
+                  icon: 'outlined/storefront',
+                  selectedIcon: 'round/storefront',
+                  badge: left,
+                  description: left === 0 ? str('store_tab_done') : plural('store_tab_left', left, left),
+                }
+              : item,
+          ),
+    [left],
+  );
+}
+
 const RAIL_EXPANDED_KEY = 'spoilnot.railExpanded';
 const readRailExpanded = (): boolean => {
   try {
@@ -89,13 +139,29 @@ const readRailExpanded = (): boolean => {
 export function AppShell() {
   const nav = useNav();
   const route = top(nav.state);
-  const { restock } = useServices();
+  const { restock, storeMode } = useServices();
+  const { householdId, user } = useHouseholdSession();
+  const { uid } = user;
   // The restock engine runs on every phone while the household is on screen (DESIGN 9.6): it starts with the
   // session's shell, not at page load, and reads the cache only (after v1).
   useEffect(() => {
     restock.start();
     return () => restock.stop();
   }, [restock]);
+  // Store mode follows the phone's location while the page is on screen (DESIGN 20.15). Opened on Home, as from the
+  // Home Screen, Shop may open by itself at a store, until the first touch.
+  const [fromLink] = useState(() => !['/', '/home'].includes(location.pathname));
+  useEffect(() => {
+    const stop = storeMode.start(householdId, uid, fromLink);
+    const touched = () => storeMode.onUserInteraction();
+    window.addEventListener('pointerdown', touched, true);
+    window.addEventListener('keydown', touched, true);
+    return () => {
+      stop();
+      window.removeEventListener('pointerdown', touched, true);
+      window.removeEventListener('keydown', touched, true);
+    };
+  }, [storeMode, householdId, uid, fromLink]);
   // Ask the browser to keep IndexedDB persistent so iOS Safari / desktop browsers don't evict the offline cache.
   useEffect(() => {
     void navigator.storage?.persist?.().catch(() => undefined);
@@ -126,6 +192,7 @@ export function AppShell() {
   useShortcuts(wide && keyboardShortcuts, nav.selectTab);
   const joinRequests = useJoinRequests();
   const householdName = useHouseholdName();
+  const tabItems = useTabItems();
   const settingsOpen = closesOnLeave(route);
   const insightsOpen = route.name === 'insights';
   // In a wide window: expandable M3E rail with brand emblem, Add item button, Your Kitchen, and Settings profile.
@@ -194,7 +261,7 @@ export function AppShell() {
   ) : undefined;
   const tabs = (
     <NavigationBar
-      items={TAB_ITEMS}
+      items={tabItems}
       selected={wide && (settingsOpen || insightsOpen) ? null : nav.state.tab}
       onSelect={nav.selectTab}
       expanded={wide && railExpanded}
@@ -275,6 +342,81 @@ function WriteRefusals() {
   }, [writer, households, snackbars, me.householdId, me.user.uid]);
   return null;
 }
+
+type StoreMessageActions = {
+  onShop: boolean;
+  showList: (listId: string) => void;
+  selectList: (listId: string) => void;
+  unpack: (listId: string) => void;
+};
+
+/**
+ * Store mode started or ended (DESIGN 20.15), said on any tab. Shop opens by itself only when the app just opened at
+ * the store; otherwise the message has the button.
+ */
+function useStoreMessages(actions: StoreMessageActions) {
+  const snackbars = useSnackbars();
+  const { householdId, user } = useHouseholdSession();
+  const { uid } = user;
+  const { storeMode, grocery, households, preferences, clock } = useServices();
+  const latest = useRef(actions);
+  useEffect(() => {
+    latest.current = actions;
+  });
+  useEffect(() => {
+    const read = <T,>(source: Observable<T>) => firstValueFrom(source.pipe(timeout(CART_WAIT_MS)));
+    /** True once on this phone: others in the household see this arrival, and nobody has said so yet. */
+    const firstShared = async (): Promise<boolean> => {
+      const { storeShareTold, shareStorePresence } = preferences.get();
+      if (storeShareTold || !shareStorePresence) return false;
+      const members = await read(households.observeMembers(householdId)).catch(() => []);
+      if (!members.some((m) => m.uid !== uid)) return false;
+      preferences.set({ storeShareTold: true });
+      return true;
+    };
+    /** How many items the cart has, unless the store or the setting says not to ask or others still shop it. */
+    const toUnpack = async (listId: string): Promise<number> => {
+      if (!preferences.get().autoExitUnpack) return 0;
+      try {
+        const list = (await read(grocery.observeCachedLists(householdId))).find((l) => l.id === listId);
+        if (!list?.storeLocation?.exitUnpack) return 0;
+        const members = await read(households.observeMembers(householdId));
+        if (shoppersAt(members, [list], uid, null, clock.now()).length > 0) return 0;
+        return (await read(grocery.observeItems(householdId, listId))).filter((i) => i.checked).length;
+      } catch {
+        return 0;
+      }
+    };
+    const subscription = storeMode.notices$
+      .pipe(
+        concatMap(async (notice) => ({
+          notice,
+          unpack: notice.event.kind === 'left' ? await toUnpack(notice.event.listId) : 0,
+          shared: notice.event.kind === 'arrived' && !notice.quiet && (await firstShared()),
+        })),
+      )
+      .subscribe(({ notice: { event, opensShop, quiet }, unpack, shared }) => {
+        const { onShop, showList, selectList, unpack: openUnpack } = latest.current;
+        if (event.kind === 'left') {
+          const text = str('store_left', event.storeName);
+          if (unpack === 0) snackbars.show(text);
+          else snackbars.showAction(text, plural('store_unpack', unpack, unpack), () => openUnpack(event.listId));
+          return;
+        }
+        // Shop shows the store's list, now and after leaving.
+        if (opensShop) showList(event.listId);
+        else selectList(event.listId);
+        if (quiet) return;
+        const text = str(shared ? 'store_arrived_shared' : 'store_arrived', event.storeName);
+        if (opensShop || onShop) snackbars.show(text);
+        else snackbars.showAction(text, str('store_open_list'), () => showList(event.listId));
+      });
+    return () => subscription.unsubscribe();
+  }, [storeMode, grocery, households, preferences, clock, householdId, uid, snackbars]);
+}
+
+/** How long "You left …" waits to know what is in the cart. */
+const CART_WAIT_MS = 1_500;
 
 /** How long a refusal's message waits for the member list to name who won. */
 const MEMBER_NAME_WAIT_MS = 3_000;
@@ -378,20 +520,17 @@ function Screen({
     initialLink?.tab === 'pantry' ? { ...DEFAULT_QUERY, filter: initialLink.filter } : DEFAULT_QUERY,
   );
   const [groceryDeepLink, setGroceryDeepLink] = useState<{
-    inStore?: boolean;
     openCheckout?: boolean;
     quickAddItems?: string[];
   } | null>(() =>
-    initialLink?.tab === 'groceries' &&
-    (initialLink.inStore || initialLink.openCheckout || (initialLink.quickAddItems?.length ?? 0) > 0)
+    initialLink?.tab === 'groceries' && (initialLink.openCheckout || (initialLink.quickAddItems?.length ?? 0) > 0)
       ? {
-          inStore: initialLink.inStore,
           openCheckout: initialLink.openCheckout,
           quickAddItems: initialLink.quickAddItems,
         }
       : null,
   );
-  const { preferences } = useServices();
+  const { preferences, storeMode } = useServices();
   const [groceryListId, setGroceryListIdState] = useState<string | null>(() =>
     initialLink?.tab === 'groceries' && initialLink.listId
       ? initialLink.listId
@@ -423,19 +562,38 @@ function Screen({
       if (link.tab === 'pantry') setPantryQuery((q) => ({ ...q, filter: link.filter }));
       if (link.tab === 'groceries') {
         if (link.listId) setGroceryListId(link.listId);
-        if (link.inStore || link.openCheckout || (link.quickAddItems?.length ?? 0) > 0) {
+        if (link.inStore && link.listId) void storeMode.arrivedByNotification(link.listId);
+        if (link.openCheckout || (link.quickAddItems?.length ?? 0) > 0) {
           setGroceryDeepLink({
-            inStore: link.inStore,
             openCheckout: link.openCheckout,
             quickAddItems: link.quickAddItems,
           });
         }
       }
+      storeMode.onUserInteraction();
       showRoot(link.tab);
     };
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
-  }, [showRoot, setGroceryListId]);
+  }, [showRoot, setGroceryListId, storeMode]);
+  useEffect(() => {
+    if (initialLink?.tab === 'groceries' && initialLink.inStore && initialLink.listId) {
+      void storeMode.arrivedByNotification(initialLink.listId);
+    }
+  }, [storeMode, initialLink]);
+  useStoreMessages({
+    onShop: tab === 'groceries' && route.name === 'root',
+    showList: (listId) => {
+      setGroceryListId(listId);
+      showRoot('groceries');
+    },
+    selectList: setGroceryListId,
+    unpack: (listId) => {
+      setGroceryListId(listId);
+      setGroceryDeepLink({ openCheckout: true });
+      showRoot('groceries');
+    },
+  });
   const [pantryOpenBatchId, setPantryOpenBatchId] = useState<string | null>(null);
   const [pantryOpenAdd, setPantryOpenAdd] = useState<boolean>(
     () => initialLink?.tab === 'pantry' && Boolean(initialLink.openAdd),
@@ -619,6 +777,10 @@ function Screen({
           },
           openInsights: () => nav.navigate({ name: 'insights' }),
           openGroceries: () => nav.showRoot('groceries'),
+          openGroceryList: (listId) => {
+            setGroceryListId(listId);
+            nav.showRoot('groceries');
+          },
           openRecipe,
           openCookMode: (id) => nav.navigate({ name: 'cookMode', id, servings: null }),
           openRecipes: () => nav.showRoot('recipes'),

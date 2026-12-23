@@ -718,7 +718,7 @@ its Home Screen, and three accounts are ready.
     - **Review 15 fixes (2026-12-21):** with the phone's date in late December, add an item expiring in early January:
       the row says the day ("Jan 4"), and Edit's date field says "Jan 4, 2027". Make a new household and throw an item
       away the same day: *Your kitchen* says "Best streak" 0 days, not the days since the 1st. With the Wallpaper
-      theme in the dark (Android 17), start In-Store Mode (in the list picker's menu), check one item and leave: the prompt says "Unpack 1 item",
+      theme in the dark (Android 17), start store mode (flow 103), check one item and leave: the message offers *Unpack 1*,
       and Unpack and Cancel read clearly on the card. In Pantry's default view, use up the last *Use first* row: the
       rows below slide up once, with no row shown twice.
 91. The redesign, R01: shared pieces (Android, after v1, 2026-12-22, DESIGN 20.2 to 20.6). Screens keep their layout for
@@ -827,7 +827,6 @@ its Home Screen, and three accounts are ready.
       Your own check-offs say nothing.
     - **Unpack:** the button says *Unpack 2 to pantry*; the sheet says that dates and places are filled in from last
       time, and each line ends with "expires" and its date.
-    - **In-Store Mode** starts from the picker's menu and ends with *Leave*, as before.
     - **Your kitchen:** opens from Home and from Settings. The percentage and the wavy bar say the same share.
     - **Settings:** your initials, name, email and *Owner* or *Member* at the top. *Sign out* asks first; Cancel keeps
       you signed in. With a change made offline, "Sign out anyway?" follows. Delete account, Clear household data and
@@ -897,3 +896,20 @@ new report.
 
 Earlier results. Web app for iPhone (flows 28–36): passed on the owner's iPhone against https://spoilnot-dev.web.app on 2026-10-31,
 before the first deploy to https://spoilnot-prod.web.app.
+103. The redesign, group 8: store mode and who is shopping (Android, after v1, 2026-12-23, DESIGN 20.15, 20.16), with a
+    mock location app and a list whose store is saved as Corner Market:
+    - **Open at the store:** close the app for 5 minutes, set the location to the store and open it: Shop opens on that
+      list, "In store · Corner Market", with "You're at Corner Market". The other tabs work; Shop's icon says what is left.
+    - **Arrive with the app open:** on Pantry, move the location to the store: after two checks 30 s apart the message
+      has *Open list* and the tab stays.
+    - **Leave:** check something off, unpack (store mode stays on), check another off, then move the location 1 km away:
+      "You left Corner Market" with *Unpack 1*. No control anywhere starts or ends store mode.
+    - **Off:** take the location permission away: Shop says so with *Turn on*. Allow only the approximate one: it asks
+      for the precise one. Switch *Store geofence In-Store Mode* off in the store: it ends at once.
+    - **Two phones:** the other one shows "Jordan is at Corner Market" on Home within seconds, a card on Shop without
+      *Clear cart* and *Unpack*, and "Jordan is there" in the list menu. Go there too: "Jordan is here too". Leave: it
+      is gone. Switch *Show when I'm in store* off: the other phone never sees you.
+104. Store mode on real phones (owner; **not done yet**). Android: open the app at a saved store; walk in with it open;
+    switch tabs; leave with it open; drive past with it open; with the app closed, see whether the arrival and leaving
+    notifications come, and that the battery page shows no location use by the app. iPhone, after a web deploy: *Turn on*
+    asks for the location, then try the same steps with the web app open.

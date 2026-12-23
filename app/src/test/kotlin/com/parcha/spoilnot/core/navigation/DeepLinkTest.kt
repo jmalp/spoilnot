@@ -20,6 +20,11 @@ class DeepLinkTest {
             DeepLink.Groceries(listId = "costco", openCheckout = true),
             DeepLink.parse("/groceries?store=costco&checkout=1"),
         )
+        // What the arrival notification opens, which starts store mode there.
+        assertEquals(
+            DeepLink.Groceries(listId = "costco", inStore = true),
+            DeepLink.parse(DeepLink.groceriesRoute("costco", inStore = true)),
+        )
         assertEquals(
             DeepLink.Groceries(quickAddItems = listOf("milk", "eggs")),
             DeepLink.parse("/groceries?add=milk%2C+eggs"),

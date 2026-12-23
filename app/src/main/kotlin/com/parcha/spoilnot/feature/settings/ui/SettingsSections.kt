@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LocationOn
@@ -120,6 +121,7 @@ fun AppearanceCard(
 fun SmartAutomationsSection(
     automations: SettingsViewModel.Automations,
     onAutoGeofence: (Boolean) -> Unit,
+    onShareStore: (Boolean) -> Unit,
     onAutoExitUnpack: (Boolean) -> Unit,
     onAutoRouteStore: (Boolean) -> Unit,
     onAutoFreezeThaw: (Boolean) -> Unit,
@@ -137,6 +139,15 @@ fun SmartAutomationsSection(
                 checked = automations.autoGeofence,
                 onCheckedChange = onAutoGeofence,
                 modifier = Modifier.testTag("row_auto_geofence"),
+            )
+            SwitchRow(
+                position = SegmentPosition.Middle,
+                icon = Icons.Rounded.Group,
+                title = stringResource(R.string.settings_share_store),
+                summary = stringResource(R.string.settings_share_store_sub),
+                checked = automations.shareStorePresence,
+                onCheckedChange = onShareStore,
+                modifier = Modifier.testTag("row_share_store"),
             )
             SwitchRow(
                 position = SegmentPosition.Middle,

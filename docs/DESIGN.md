@@ -241,6 +241,8 @@ After v1 (2026-11-11):
 - After v1 (2026-11-09): an item that comes back after Add to pantry, Clear checked or a delete comes back **unchecked**, to buy, never in the In cart section; an item still on the list keeps its checked state.
 - After v1 (2026-11-09): a phone's first sync never adds staples. The engine waits until the phone has read both the products and the stock from the server (or read them in full before), so a staple whose stock has not arrived yet is not taken for empty.
 
+**Store mode (after v1, 2026-12-23).** The phone's location alone starts and ends it, and the household sees who is at which store: 20.15 and 20.16. The app reads the location only while it is on screen. The phone's own store alerts (geofences) work with the app closed and send the arrival and leaving notifications; whether they come on a real phone is still to be tried (QA flow 104).
+
 ### 5.4 Expiry reminders (behavior)
 
 The system design is in section 10. Behavior:
@@ -763,7 +765,7 @@ updatedBy: uidAnna
 | `joinRequests` | all requests (owner only); drives the badge, the Home card and the Join requests list | session, owner only |
 | household doc and `members` | name and member list; after v1 also the household's first day, for Your kitchen's streak (5.7), and which store each member is at (`atStore`, 20.16): one more read per phone each time someone's changes | session |
 | `products`, `stock` | whole collections, changes-only after v1 (9.8) | session (after v1: while a screen or sheet shows them, plus 5 s) |
-| `groceryLists`, items | list names always; items of the open list | while visible, plus 30 s; since R07 also the default list's items while a recipe is open (on the web also while cook mode's ingredients are), for 20.12's "On Groceries"; since R09 the other lists' items while the list picker's menu is open, for its counts |
+| `groceryLists`, items | list names always; items of the open list | while visible, plus 30 s; since R07 also the default list's items while a recipe is open (on the web also while cook mode's ingredients are), for 20.12's "On Groceries"; since R09 the other lists' items while the list picker's menu is open, for its counts; since R14 the items of a list someone is shopping, while Home shows, for what is left |
 | `recipes` | whole collection, changes-only (9.8) | while Home (every open, for Use it up, 5.6), Recipes or a sheet that lists recipes shows them; v1: from the first visit to the Recipes tab |
 | `activity` | newest 10 by `createdAt`, changes-only (`liveNewest`, 9.8) | while Home shows it; v1: newest 30, the whole session |
 | `meals` (after v1) | the dates on screen, changes-only with a window (9.8) | while Plan or Home's Today card shows them |
@@ -1652,6 +1654,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-22 | Redesign group 6 (R11), the last before release 1: Welcome, sign-in, the household gate, Update required (Android) and the tour (Android) in the new look, on both apps. The tour's texts name today's buttons, and its Add recipe step points at the empty recipe box's buttons, where it pointed at nothing in a new household | 5.8, 18.9, 19.9, 19.12, 20.18, QA, DECISIONS |
 | 2026-12-22 | The last places that called the *Shop* tab "Groceries" now say *Shop*: *Start here* on both apps, and the web's quick jump (which still finds it by "groceries") and its list of keyboard shortcuts. Seven web screenshots that had fallen behind within the comparison's 1% tolerance are current again | 5.6, 18.9, 20.7 |
 | 2026-12-23 | Redesign group 7 (R12), the data for store mode, on both apps: a grocery list's store has a name (required in the store sheet, where new stores now start at 150 m), and a member's document can say which list's store they are at. Only that member writes it, it never holds a position, sign-out clears it and no export has it. Nothing shows or writes a visit before store mode (R13, R14). The new rules go out before any build that has this | 8.2, 9.1, 12.3, 12.4, 13.4, 20.15, 20.16, RUNBOOK, QA, PRIVACY, SECURITY_REVIEW, DECISIONS |
+| 2026-12-23 | Redesign group 8 (R13 and R14), store mode, on both apps. The phone's location starts and ends it; every button for it is gone (the menu's item, *Leave* and the exit prompt's banner). Shop opens at a saved store, the other tabs keep working, and the Shop tab shows the store and what is left. The household sees who is at which store on Home, on Shop and in the list menu, unless *Show when I'm in store* is off. While someone else shops a list, only they can clear or unpack its cart. The web's hosting header lets the site ask for the location; it refused before, so *Use my current location* couldn't work there | 5.3, 9.1, 18, 20.14, 20.15, 20.16, RUNBOOK, QA, PRIVACY, SECURITY_REVIEW, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 
@@ -2077,6 +2080,8 @@ secondary text's sizes and colors against 839 px, and screenshots at 1440 by 900
 unchanged, which shows the phone layout is. Close, the side cards' words, the shortcuts' words and the row actions'
 names are web-only strings (`strings-web.xml`).
 
+**Location on the web (after v1, 2026-12-23).** The same rules as Android's (20.15; `ParityCasesTest`'s shared cases). The page reads the location only while it is visible, and the browser's question comes only from a tap on *Turn on* or *Use my current location*. A closed web app can't notice a store, so it has no arrival notification. The hosting headers allow the location for the site itself (`geolocation=(self)`).
+
 ## 19. Visual overhaul (after v1)
 
 **Section 20 replaces this section where the two differ** (2026-12-22). A screen stays as described here until its
@@ -2386,7 +2391,7 @@ There is no note field. From 1.5× text, and on very narrow windows, the halves 
 - Under it the list picker, "Groceries ▾", and at the right "4 to buy" or "All caught up".
 - The picker's menu: every list with its count, tagged "Jordan is there" or "2 people there"; then New list, Rename
   list, Store location, Reset aisle order, Delete list. The row of list chips goes away. The counts of the lists that
-  aren't open are read only while the menu is (9.1). Until R13 the menu also has *In-Store Mode*.
+  aren't open are read only while the menu is (9.1).
 - *Add an item* field with suggestions, as now. Aisle headings, 72 dp rows with a round check, name and amount, "Added
   by Jordan", and label chips (Meal plan, Recipe, Added automatically, Remembered).
 - An amount of pieces is "× 12", also for one; any other unit is "1 kg".
@@ -2394,7 +2399,8 @@ There is no note field. From 1.5× text, and on very narrow windows, the halves 
   "Jordan got it"; your own say nothing.
 - Extended FAB *Unpack 1 to pantry* when something is in the cart.
 - While someone else is shopping this list and you are not there, *Clear cart* and *Unpack* are hidden, so nobody
-  empties their cart from home.
+  empties their cart from home. When you leave a store where someone else still shops the list, the message doesn't
+  offer *Unpack*.
 
 **20.15 Store mode.** [store] [openStore] [both] [pantry-while-in-store] [leftStore] [storeLoc]
 
@@ -2419,7 +2425,7 @@ When it starts and ends:
 | You leave | "You left Corner Market" and *Unpack 1* when the cart has something and *Exit-store unpack prompt* is on. If the app was closed by then, the message shows once at the next open within 12 hours **(default)** |
 | *Store geofence In-Store Mode* is off, or the store's own switch is off | It never starts; switching off ends it at once |
 | Location permission or the phone's location is off | Shop shows "Location is off, so store mode can't start" and *Turn on*, only for a list with a store whose switch is on |
-| Only approximate location is allowed | The same notice: "Store mode needs your precise location" **(default)** |
+| Only approximate location is allowed | The same notice: "Store mode needs your precise location" **(default)**. A browser doesn't say so, so the web has only the first notice; its fixes are too inaccurate to start store mode |
 
 The rules (pure code, tested with a fixed clock):
 

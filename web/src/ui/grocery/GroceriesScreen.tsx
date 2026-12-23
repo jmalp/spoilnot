@@ -11,9 +11,9 @@ import { mergeSkippedGroceryKeys } from '../../core/preferences';
 import { useRemoteChanges } from '../../core/remoteChanges';
 import { useHouseholdSession, usePreferences, useServices } from '../../core/services';
 import { ShoppingTrip, StoreOrder } from '../../domain/grocery/aisles';
-import { matchingStore } from '../../domain/grocery/geofence';
 import { GroceryRules, type GroceryItem, type GroceryList } from '../../domain/grocery/models';
 import { RestockEngine } from '../../domain/grocery/restock';
+import { watchShoppers, type StoreVisitors } from '../../domain/grocery/shoppers';
 import {
   canIncrease,
   GroceryLayout,
@@ -30,6 +30,7 @@ import {
   Fab,
   Icon,
   IconButton,
+  LabelChip,
   Menu,
   MenuDivider,
   MenuItem,
@@ -48,8 +49,10 @@ import { useWide } from '../wide';
 import { AddToPantryDrafts, type AddToPantryDraft } from './addToPantryDrafts';
 import { AddToPantrySheet, EditGroceryItemSheet } from './GroceryForms';
 import { GroceryRow } from './GroceryRow';
+import { ShoppersCard, shoppersTag } from './ShoppersPieces';
 import { StoreLocationDialog } from './StoreLocationDialog';
 import '../pantry/pantry.css';
+import { LocationNotice, StoreHeader } from './StorePieces';
 import './grocery.css';
 
 const EMPTY_PANTRY: PantryData = { products: [], batches: [], fromCache: true };
@@ -82,11 +85,11 @@ export function GroceriesScreen({
   /** Opens with the cursor in Add an item (Home's floating button). */
   startAdding?: boolean;
   onStartedAdding?: () => void;
-  deepLink?: { inStore?: boolean; openCheckout?: boolean; quickAddItems?: string[] } | null;
+  deepLink?: { openCheckout?: boolean; quickAddItems?: string[] } | null;
   onDeepLinkConsumed?: () => void;
 }) {
   const me = useHouseholdSession();
-  const { grocery, groceryService, pantry, households, clock, preferences } = useServices();
+  const { grocery, groceryService, pantry, households, clock, preferences, storeMode } = useServices();
   const prefs = usePreferences();
   const rememberedSkipped = useMemo(() => new Set(prefs.skippedGroceryKeys), [prefs.skippedGroceryKeys]);
   const snackbars = useSnackbars();
@@ -147,14 +150,35 @@ export function GroceriesScreen({
     [],
   );
 
+  // Store mode (DESIGN 20.15) shows on the store's own list; only the phone's location starts and ends it.
+  const stay = useObservable(storeMode.stay$, null);
+  const store = stay !== null && stay.listId === list?.id ? stay : null;
+  // Who shops where (DESIGN 20.16). While someone else shops this list and you don't, the cart is theirs.
+  const myUid = me.user.uid;
+  const shoppers = useObservable<StoreVisitors[]>(
+    useMemo(
+      () =>
+        watchShoppers(households.observeMembers(hid), grocery.observeLists(hid), myUid, storeMode.stay$, clock).pipe(
+          retryLoading<StoreVisitors[]>(undefined, []),
+        ),
+      [households, grocery, storeMode, clock, hid, myUid],
+    ),
+    [],
+  );
+  const othersHere = shoppers.find((s) => s.listId === list?.id && s.others.length > 0) ?? null;
+  const cartIsTheirs = othersHere !== null && store === null;
+  const access = useObservable(storeMode.access$, null);
+  const locationOff = access === 'off' && prefs.autoGeofence && list?.storeLocation?.autoInStore === true;
+  const turnOnLocation = () =>
+    void storeMode.turnOnLocation().then((allowed) => {
+      if (!allowed) snackbars.show(str('grocery_store_location_denied'));
+    });
+
   const [text, setText] = useState('');
   const [cartOpen, setCartOpen] = useState(true);
-  const [inStoreMode, setInStoreMode] = useState(false);
   useEffect(() => {
     if (startAdding) onStartedAdding?.();
   }, [startAdding, onStartedAdding]);
-  const [autoTriggeredStore, setAutoTriggeredStore] = useState<string | null>(null);
-  const [exitPromptStore, setExitPromptStore] = useState<string | null>(null);
   const [editingStore, setEditingStore] = useState(false);
   // The open Add to pantry sheet's draft, kept through a reload (after v1, REL-08); null while it is closed.
   const [shopping, setShopping] = useSessionDraft<AddToPantryDraft | null>(
@@ -318,15 +342,14 @@ export function GroceriesScreen({
     latestQuickAdd.current(value);
   }, [ready]);
 
-  // Apply deep links (share-sheet quick-add items, In-Store Mode, or exit-store unpack checkout) once ready.
+  // Apply deep links (share-sheet quick-add items, or unpacking after leaving a store) once ready.
   useEffect(() => {
     if (!deepLink || !ready || !list) return;
     onDeepLinkConsumed?.();
-    const { inStore, openCheckout, quickAddItems } = deepLink;
+    const { openCheckout, quickAddItems } = deepLink;
     const targetList = list;
     const currentItems = shown;
     void Promise.resolve().then(async () => {
-      if (inStore) setInStoreMode(true);
       if (openCheckout) setShopping(AddToPantryDrafts.open(targetList.id));
       if (quickAddItems && quickAddItems.length > 0) {
         let added = 0;
@@ -357,38 +380,6 @@ export function GroceriesScreen({
     pantryData,
     snackbars,
   ]);
-
-  // Silent foreground geofence arrival check ($0 on-device GPS): only runs when permission is already granted so
-  // visiting Groceries never triggers an unrequested browser permission prompt.
-  const geofenceChecked = useRef(false);
-  useEffect(() => {
-    if (geofenceChecked.current || !prefs.autoGeofence || !lists) return;
-    if (!lists.some((l) => l.storeLocation?.autoInStore)) return;
-    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
-    geofenceChecked.current = true;
-    const checkPos = () => {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const match = matchingStore(pos.coords.latitude, pos.coords.longitude, lists);
-          if (match) {
-            onSelectList(match.id);
-            setInStoreMode(true);
-            setAutoTriggeredStore(match.name);
-          }
-        },
-        () => undefined,
-        { enableHighAccuracy: false, timeout: 6_000, maximumAge: 60_000 },
-      );
-    };
-    if (navigator.permissions?.query) {
-      void navigator.permissions
-        .query({ name: 'geolocation' })
-        .then((status) => {
-          if (status.state === 'granted') checkPos();
-        })
-        .catch(() => undefined);
-    }
-  }, [lists, prefs.autoGeofence, onSelectList]);
 
   const toggle = useCallback((item: GroceryItem) => {
     const { list, actor, hid, snackbars, groceryService, trip } = latest.current;
@@ -430,7 +421,7 @@ export function GroceriesScreen({
     addedBy: addedBy(item),
     checkedBy: checkedBy(item),
     highlight: remote.has(item.id),
-    inStoreMode,
+    inStoreMode: store !== null,
     onToggle: toggle,
     onDelete: remove,
     onEdit: setEditing,
@@ -441,18 +432,6 @@ export function GroceriesScreen({
 
   const checkedCount = view.inCart.length;
   const totalCount = shown.length;
-  const toggleInStore = () => {
-    const next = !inStoreMode;
-    setInStoreMode(next);
-    if (!next) {
-      setAutoTriggeredStore(null);
-      if (checkedCount > 0 && list?.storeLocation?.exitUnpack && prefs.autoExitUnpack) {
-        setExitPromptStore(list.name);
-      }
-    } else {
-      setExitPromptStore(null);
-    }
-  };
   // In a wide window In cart stays pinned in a right-hand pane beside the 2-column aisles (with wavy progress & Unpack).
   const wide = useWide();
   const clearChecked = () =>
@@ -491,22 +470,26 @@ export function GroceriesScreen({
                     </span>
                   </div>
                 </div>
-                <Button variant="text" onClick={clearChecked} data-testid="button_clear_checked">
-                  {str('grocery_clear_checked')}
-                </Button>
+                {!cartIsTheirs && (
+                  <Button variant="text" onClick={clearChecked} data-testid="button_clear_checked">
+                    {str('grocery_clear_checked')}
+                  </Button>
+                )}
               </div>
               <WavyProgress
                 progress={totalCount > 0 ? checkedCount / totalCount : 0}
                 label={str('grocery_in_store_progress', checkedCount, totalCount)}
               />
-              <Button
-                full
-                icon="outlined/kitchen"
-                data-testid="button_add_to_pantry"
-                onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
-              >
-                {plural('grocery_unpack', checkedCount, checkedCount)}
-              </Button>
+              {!cartIsTheirs && (
+                <Button
+                  full
+                  icon="outlined/kitchen"
+                  data-testid="button_add_to_pantry"
+                  onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
+                >
+                  {plural('grocery_unpack', checkedCount, checkedCount)}
+                </Button>
+              )}
             </div>
             {cartOpen && (
               <div className="sn-cart-pane__list">
@@ -560,8 +543,7 @@ export function GroceriesScreen({
       lists={lists ?? []}
       current={list}
       toBuy={items !== null ? leftToBuy : null}
-      inStoreMode={inStoreMode}
-      onToggleInStore={list ? toggleInStore : undefined}
+      shoppers={shoppers}
       onSelect={(l) => onSelectList(l.id)}
       onDialog={setDialog}
       onStoreLocation={list ? () => setEditingStore(true) : undefined}
@@ -572,8 +554,32 @@ export function GroceriesScreen({
       }
     />
   );
+  const quickAddField = (
+    <QuickAddField
+      text={text}
+      onText={setText}
+      suggestions={suggestions}
+      onAdd={(value) => quickAdd(value)}
+      startAdding={startAdding}
+    />
+  );
   return (
     <TabScaffold
+      header={
+        store && list
+          ? (settings) => (
+              <StoreHeader
+                storeName={store.storeName}
+                listName={list.name}
+                checkedCount={checkedCount}
+                totalCount={totalCount}
+                settings={settings}
+              >
+                {quickAddField}
+              </StoreHeader>
+            )
+          : undefined
+      }
       title={wide ? listMenu : str('tab_shop')}
       eyebrow={toBuy}
       actions={setStore}
@@ -583,35 +589,8 @@ export function GroceriesScreen({
       testId="screen_groceries"
       wide
       aside={cartAside}
-      bottomBar={
-        !wide && inStoreMode && list ? (
-          <div className="sn-instore-bar">
-            <div className="sn-floating-pill-bar sn-floating-pill-bar--surface">
-              <Button
-                icon="round/inventory_2"
-                disabled={checkedCount === 0}
-                data-testid="fab_add_to_pantry"
-                onClick={() => setShopping(AddToPantryDrafts.open(list.id))}
-              >
-                {str('grocery_in_store_checkout', checkedCount)}
-              </Button>
-              <Button variant="tonal" onClick={toggleInStore} data-testid="grocery_in_store_leave_dock">
-                {str('grocery_in_store_leave')}
-              </Button>
-            </div>
-            <button
-              type="button"
-              className="sn-instore-fab m3-state"
-              aria-label={str('grocery_add_to_list')}
-              onClick={toggleInStore}
-            >
-              <Icon name="round/add" />
-            </button>
-          </div>
-        ) : undefined
-      }
       fab={
-        !wide && !inStoreMode && list && checkedCount > 0 ? (
+        !wide && list && checkedCount > 0 && !cartIsTheirs ? (
           <Fab
             icon="outlined/kitchen"
             label={plural('grocery_unpack', checkedCount, checkedCount)}
@@ -626,53 +605,7 @@ export function GroceriesScreen({
       ) : (
         <OfflineBanner offline={pantryData.fromCache && items !== null} />
       )}
-      {inStoreMode && list && (
-        <section
-          className="sn-instore-banner"
-          data-testid="grocery_in_store_banner"
-          aria-label={str('grocery_in_store_mode')}
-        >
-          <div className="sn-instore-banner__top">
-            <span className="sn-instore-banner__title t-row-title">
-              <Icon name="round/storefront" size={20} />
-              <span>
-                {autoTriggeredStore
-                  ? str('grocery_in_store_arrived', autoTriggeredStore)
-                  : `${list.name} · ${str('grocery_in_store_on')}`}
-              </span>
-            </span>
-            <Button variant="text" onClick={toggleInStore} data-testid="grocery_in_store_leave">
-              {str('grocery_in_store_leave')}
-            </Button>
-          </div>
-          <WavyProgress
-            progress={totalCount > 0 ? checkedCount / totalCount : 0}
-            label={str('grocery_in_store_progress', checkedCount, totalCount)}
-          />
-          <div className="sn-instore-banner__meta t-body-small">
-            <span>{str('grocery_in_store_progress', checkedCount, totalCount)}</span>
-          </div>
-        </section>
-      )}
-      {!inStoreMode && exitPromptStore && checkedCount > 0 && list && (
-        <div className="sn-exit-unpack-banner" data-testid="grocery_exit_unpack_banner">
-          <Icon name="round/inventory_2" size={20} />
-          <span className="sn-exit-unpack-banner__text t-body-medium">
-            {plural('grocery_in_store_exit_prompt', checkedCount, exitPromptStore, checkedCount)}
-          </span>
-          <Button
-            variant="tonal"
-            onClick={() => {
-              setExitPromptStore(null);
-              setShopping(AddToPantryDrafts.open(list.id));
-            }}
-            data-testid="grocery_exit_unpack_button"
-          >
-            {str('grocery_in_store_unpack')}
-          </Button>
-        </div>
-      )}
-      {!wide && (
+      {!wide && !store && (
         <div className="sn-grocery-list-line">
           {listMenu}
           {toBuy && (
@@ -682,17 +615,11 @@ export function GroceriesScreen({
           )}
         </div>
       )}
-      <div className="sn-grocery-toolbar">
-        {(wide || !inStoreMode) && (
-          <QuickAddField
-            text={text}
-            onText={setText}
-            suggestions={suggestions}
-            onAdd={(value) => quickAdd(value)}
-            startAdding={startAdding}
-          />
-        )}
-      </div>
+      {!store && <div className="sn-grocery-toolbar">{quickAddField}</div>}
+      {locationOff && <LocationNotice onTurnOn={turnOnLocation} />}
+      {othersHere && (
+        <ShoppersCard visitors={othersHere} inStore={store !== null} got={checkedCount} total={totalCount} />
+      )}
       {items === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
       ) : items.length === 0 ? (
@@ -705,7 +632,7 @@ export function GroceriesScreen({
           cartOpen={cartOpen}
           showCart={!wide}
           onToggleCart={() => setCartOpen(!cartOpen)}
-          onClear={clearChecked}
+          onClear={cartIsTheirs ? undefined : clearChecked}
           row={rowProps}
           aisleHint={aisleHint}
           onAisleHintDone={() => preferences.set({ aisleHintDone: true })}
@@ -838,9 +765,6 @@ export function GroceriesScreen({
                   ),
                 });
                 setShopping(null);
-                setInStoreMode(false);
-                setAutoTriggeredStore(null);
-                setExitPromptStore(null);
                 if (undo) {
                   snackbars.showUndo(
                     summaryMsg,
@@ -905,6 +829,7 @@ export function GroceriesScreen({
       )}
       {editingStore && list && (
         <StoreLocationDialog
+          onLocated={() => void storeMode.turnOnLocation()}
           list={list}
           onDismiss={() => setEditingStore(false)}
           onSave={(location) => {
@@ -975,7 +900,8 @@ function GroceryListView({
   cartOpen: boolean;
   showCart?: boolean;
   onToggleCart: () => void;
-  onClear: () => void;
+  /** Absent while the cart is someone else's. */
+  onClear?: () => void;
   row: (item: GroceryItem) => Parameters<typeof GroceryRow>[0];
   /** In a wide window, Add to pantry after Clear cart (DESIGN 18.9). */
   addToPantry?: ReactNode;
@@ -1024,9 +950,11 @@ function GroceryListView({
                 <Icon name={cartOpen ? 'round/expand_less' : 'round/expand_more'} />
               </button>
             </h2>
-            <Button variant="text" onClick={onClear} data-testid="button_clear_checked">
-              {str('grocery_clear_checked')}
-            </Button>
+            {onClear && (
+              <Button variant="text" onClick={onClear} data-testid="button_clear_checked">
+                {str('grocery_clear_checked')}
+              </Button>
+            )}
             {addToPantry}
           </div>
           {cartOpen && (
@@ -1164,28 +1092,26 @@ function useOtherCounts(lists: GroceryList[], currentId: string | null, open: bo
 
 /**
  * The list picker (DESIGN 5.3, 20.14): every list with what is left to buy on it, then what can be done with the open
- * one. In-Store Mode is an item of it until store mode starts and ends by the phone's location (20.15).
+ * one.
  */
 function ListMenu({
   lists,
   current,
   toBuy,
-  inStoreMode,
+  shoppers,
   onSelect,
   onDialog,
   onStoreLocation,
-  onToggleInStore,
   onResetAisles,
 }: {
   lists: GroceryList[];
   current: GroceryList | null;
   /** What is left on the open list; null while it loads. */
   toBuy: number | null;
-  inStoreMode: boolean;
+  shoppers: StoreVisitors[];
   onSelect: (list: GroceryList) => void;
   onDialog: (dialog: ListDialog) => void;
   onStoreLocation?: () => void;
-  onToggleInStore?: () => void;
   onResetAisles?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -1212,11 +1138,13 @@ function ListMenu({
       <Menu open={open} onDismiss={() => setOpen(false)} align="start">
         {lists.map((list) => {
           const isCurrent = list.id === current?.id;
+          const others = shoppers.find((s) => s.listId === list.id)?.others ?? [];
           const count = isCurrent ? toBuy : (otherCounts.get(list.id) ?? null);
           return (
             <MenuItem
               key={list.id}
               label={count === null ? list.name : str('grocery_list_count', list.name, count)}
+              trailing={others.length > 0 && <LabelChip text={shoppersTag(others)} />}
               leading={<Icon name={isCurrent ? 'round/check' : 'outlined/shopping_cart'} />}
               onClick={pick(() => onSelect(list))}
             />
@@ -1239,14 +1167,6 @@ function ListMenu({
             leading={<Icon name="round/location_on" />}
             testId="grocery_store_location"
             onClick={pick(onStoreLocation)}
-          />
-        )}
-        {onToggleInStore && (
-          <MenuItem
-            label={str(inStoreMode ? 'grocery_in_store_on' : 'grocery_in_store_mode')}
-            leading={<Icon name="round/storefront" />}
-            testId="grocery_in_store_toggle"
-            onClick={pick(onToggleInStore)}
           />
         )}
         {onResetAisles && (

@@ -1,7 +1,13 @@
 package com.parcha.spoilnot.parity
 
 import com.parcha.spoilnot.feature.grocery.domain.AisleGuess
+import com.parcha.spoilnot.feature.grocery.domain.LocationFix
 import com.parcha.spoilnot.feature.grocery.domain.QuickAddParser
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeEvent
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeRules
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeState
+import com.parcha.spoilnot.feature.grocery.domain.StorePlace
 import com.parcha.spoilnot.feature.pantry.domain.Amounts
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures
@@ -10,6 +16,7 @@ import com.parcha.spoilnot.feature.recipes.domain.ProductLink
 import com.parcha.spoilnot.feature.recipes.domain.Scaling
 import com.parcha.spoilnot.feature.recipes.domain.TEST_WORDS
 import java.io.File
+import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -120,4 +127,44 @@ class ParityCasesTest {
             if (got == c.str("text")) null else "${c["value"]} -> $got"
         },
     )
+
+    /** North in meters and seconds from the start. */
+    @Test
+    fun `store mode`() {
+        val start = Instant.parse("2026-12-23T15:00:00Z")
+        fun at(seconds: Double) = start.plusSeconds(seconds.toLong())
+        fun latOf(north: Double?) = 37.7749 + Math.toDegrees((north ?: 0.0) / 6_371_000.0)
+        fun JsonObject.on(key: String) = (get(key) as? JsonPrimitive)?.booleanOrNull ?: false
+        check(
+            "storeMode",
+            section("storeMode").mapNotNull { c ->
+                val places = c.getValue("places").jsonArray.map { it.jsonObject }.map { p ->
+                    val id = p.str("id")!!
+                    val radius = p.num("radius")?.toInt() ?: 150
+                    StorePlace(
+                        id,
+                        id,
+                        StoreLocation(name = id, lat = latOf(p.num("north")), lng = -122.4194, radiusMeters = radius),
+                        p.on("isDefault"),
+                        p.on("isOpen"),
+                        p.num("toBuy")?.toInt() ?: 0,
+                    )
+                }
+                val events = mutableListOf<String>()
+                val end = c.getValue("steps").jsonArray.map { it.jsonObject }.fold(StoreModeState()) { state, s ->
+                    s.num("open")?.let { return@fold StoreModeRules.opened(state, at(it)) }
+                    val taken = s.num("at")!!
+                    val fix = LocationFix(latOf(s.num("north")), -122.4194, s.num("accuracy") ?: 20.0, at(taken))
+                    val step = StoreModeRules.next(state, fix, places, at(s.num("now") ?: taken))
+                    events += step.events.map {
+                        "${if (it is StoreModeEvent.Arrived) "arrived" else "left"} ${it.listId}"
+                    }
+                    step.state
+                }
+                val got = events to end.current?.listId
+                val wanted = c.getValue("events").jsonArray.map { it.jsonPrimitive.content } to c.str("in")
+                if (got == wanted) null else "${c["name"]} -> $got"
+            },
+        )
+    }
 }

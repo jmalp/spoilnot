@@ -21,14 +21,19 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
 import com.parcha.spoilnot.feature.grocery.domain.GroceryService
 import com.parcha.spoilnot.feature.grocery.domain.GroceryView
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
+import com.parcha.spoilnot.feature.grocery.domain.LocationAccess
 import com.parcha.spoilnot.feature.grocery.domain.PantryEntry
 import com.parcha.spoilnot.feature.grocery.domain.QuickAddParser
 import com.parcha.spoilnot.feature.grocery.domain.QuickAddResult
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
+import com.parcha.spoilnot.feature.grocery.domain.Shoppers
 import com.parcha.spoilnot.feature.grocery.domain.ShoppingTrip
 import com.parcha.spoilnot.feature.grocery.domain.StoreGeofence
 import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
 import com.parcha.spoilnot.feature.grocery.domain.StoreOrder
+import com.parcha.spoilnot.feature.grocery.domain.StoreStay
+import com.parcha.spoilnot.feature.grocery.domain.StoreVisitors
 import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
@@ -56,6 +61,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -84,6 +90,7 @@ class GroceriesViewModel @Inject constructor(
     private val preferences: AppPreferences,
     private val deepLinks: DeepLinkRouter,
     private val geofenceManager: StoreGeofenceManager,
+    private val tracker: StoreModeTracker,
 ) : ViewModel() {
     /** What was typed in the Add to pantry sheet, by item id (after v1, REL-08). */
     val pantryDrafts = AddToPantryDrafts(savedState)
@@ -113,14 +120,14 @@ class GroceriesViewModel @Inject constructor(
         val skippedKeys: Set<String> = emptySet(),
         /** Custom storage locations defined on the household doc (up to 6). */
         val customLocations: List<String> = emptyList(),
-        /** Large-target shopping trip mode, toggled manually or auto-started by a store geofence. */
-        val inStoreMode: Boolean = false,
-        /** Store name when In-Store Mode was automatically triggered by arrival at a saved store. */
-        val autoTriggeredStore: String? = null,
-        /** Store name when the shopper left a saved store with items in cart, prompting to unpack. */
-        val exitPromptStore: String? = null,
+        /** This phone is at the open list's store: the screen is store mode's (DESIGN 20.15). */
+        val store: StoreStay? = null,
+        /** Why store mode can't start for this list, when its store could: anything but Precise (DESIGN 20.15). */
+        val locationProblem: LocationAccess? = null,
         /** What is left to buy on the other lists, by list id; read while the picker's menu is open (DESIGN 20.14). */
         val otherCounts: Map<String, Int> = emptyMap(),
+        /** Who is at the lists' stores now, you included (DESIGN 20.16). */
+        val shoppers: List<StoreVisitors> = emptyList(),
         /** A list failed to load and is being listened to again (DESIGN 6.7). */
         val loadFailed: Boolean = false,
     ) {
@@ -129,6 +136,12 @@ class GroceriesViewModel @Inject constructor(
          * this tab always has, hasn't heard from the server, as on the web.
          */
         val offline: Boolean get() = !loading && pantry.fromCache
+
+        /** Someone else shops the open list now. */
+        val othersHere: StoreVisitors? get() = shoppers.firstOrNull { it.listId == list?.id && it.others.isNotEmpty() }
+
+        /** The cart belongs to who is there: no Clear cart and no Unpack from here (DESIGN 20.16). */
+        val cartIsTheirs: Boolean get() = othersHere != null && store == null
 
         /** Items still to buy, for the line above the title (DESIGN 19.7). */
         val toBuy: Int get() = items.count { !it.checked }
@@ -144,9 +157,6 @@ class GroceriesViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val hid = me.map { it?.householdId }.distinctUntilChanged()
     private val selectedListId = MutableStateFlow<String?>(null)
-    private val inStoreMode = MutableStateFlow(false)
-    private val autoTriggeredStore = MutableStateFlow<String?>(null)
-    private val exitPromptStore = MutableStateFlow<String?>(null)
     private val _openCheckoutRequests = Channel<Unit>(Channel.BUFFERED)
     val openCheckoutRequests: Flow<Unit> = _openCheckoutRequests.receiveAsFlow()
     private val pendingSharedItems = AtomicReference<List<String>>(emptyList())
@@ -211,6 +221,15 @@ class GroceriesViewModel @Inject constructor(
     private val members = hid.flatMapLatest { if (it == null) flowOf(emptyList()) else households.observeMembers(it) }
         .map { list -> list.associate { it.uid to it.displayName } }
         .retryLoading(fallback = emptyMap())
+    private val shoppers: Flow<List<StoreVisitors>> = me
+        .map { it?.let { s -> s.householdId to s.user.uid } }
+        .distinctUntilChanged()
+        .flatMapLatest { ids ->
+            val (h, uid) = ids ?: return@flatMapLatest flowOf(emptyList())
+            Shoppers.watch(households.observeMembers(h), lists, uid, tracker.stay, clock)
+        }
+        .retryLoading(fallback = emptyList())
+        .onStart { emit(emptyList()) }
     private val customLocations = hid.flatMapLatest {
         if (it ==
             null
@@ -247,12 +266,17 @@ class GroceriesViewModel @Inject constructor(
     }.combine(load.failed) { s, failed -> s.copy(loadFailed = failed) }
         .combine(preferences.skippedGroceryKeys) { s, skipped -> s.copy(skippedKeys = skipped) }
         .combine(customLocations) { s, locs -> s.copy(customLocations = locs) }
+        .combine(tracker.stay) { s, stay -> s.copy(store = stay?.takeIf { it.listId == s.list?.id }) }
         .combine(
-            combine(inStoreMode, autoTriggeredStore, exitPromptStore) { mode, auto, exit -> Triple(mode, auto, exit) },
-        ) { s, (mode, auto, exit) ->
-            s.copy(inStoreMode = mode, autoTriggeredStore = auto, exitPromptStore = exit)
+            combine(tracker.access, preferences.autoGeofence) { access, on ->
+                access.takeIf { on }
+            },
+        ) { s, access ->
+            val wanted = s.list?.storeLocation?.autoInStore == true
+            s.copy(locationProblem = access?.takeIf { wanted && it != LocationAccess.Precise })
         }
         .combine(otherCounts) { s, counts -> s.copy(otherCounts = counts) }
+        .combine(shoppers) { s, visits -> s.copy(shoppers = visits) }
         .onStart { known = null }
         .onEach(::announceOthersAdditions)
         .onEach(::flushPendingQuickAdd)
@@ -307,24 +331,19 @@ class GroceriesViewModel @Inject constructor(
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
 
     init {
+        // Arriving at a store shows its list, and leaving keeps it. Before the links, which may ask for another one.
+        tracker.stay.map { it?.listId }.distinctUntilChanged().filterNotNull()
+            .onEach { selectedListId.value = it }
+            .launchIn(viewModelScope)
         deepLinks.pending.onEach { link ->
             if (link is DeepLink.Groceries) {
                 link.listId?.let { id ->
                     selectedListId.value = id
                     viewModelScope.launch { preferences.setSelectedGroceryListId(id) }
                 }
-                if (link.inStore) {
-                    inStoreMode.value = true
-                    val name = state.value.lists.firstOrNull { it.id == link.listId }?.name
-                        ?: state.value.list?.name
-                    autoTriggeredStore.value = name
-                    exitPromptStore.value = null
-                }
-                if (link.openCheckout) {
-                    inStoreMode.value = false
-                    autoTriggeredStore.value = null
-                    _openCheckoutRequests.trySend(Unit)
-                }
+                // The arrival notification: its tap counts as being there (DESIGN 20.15).
+                if (link.inStore) link.listId?.let(tracker::arrivedByNotification)
+                if (link.openCheckout) _openCheckoutRequests.trySend(Unit)
                 if (link.quickAddItems.isNotEmpty()) {
                     pendingSharedItems.updateAndGet { it + link.quickAddItems }
                     flushPendingSharedItems(state.value)
@@ -338,33 +357,8 @@ class GroceriesViewModel @Inject constructor(
     fun retryLoad() = load.retry()
 
     fun selectList(list: GroceryList) {
-        selectedListId.update { list.id }
-        exitPromptStore.value = null
+        selectedListId.value = list.id
         viewModelScope.launch { preferences.setSelectedGroceryListId(list.id) }
-    }
-
-    fun toggleInStoreMode() {
-        val next = !inStoreMode.value
-        inStoreMode.value = next
-        if (!next) autoTriggeredStore.value = null
-        if (next) exitPromptStore.value = null
-    }
-
-    fun leaveStore() {
-        val name = autoTriggeredStore.value ?: state.value.list?.name
-        inStoreMode.value = false
-        autoTriggeredStore.value = null
-        if (state.value.view.inCart.isNotEmpty() && name != null) {
-            viewModelScope.launch {
-                if (preferences.autoExitUnpack.first()) {
-                    exitPromptStore.value = name
-                }
-            }
-        }
-    }
-
-    fun dismissExitPrompt() {
-        exitPromptStore.value = null
     }
 
     fun saveStoreLocation(location: StoreLocation?) = act { hid, actor ->
@@ -386,30 +380,6 @@ class GroceriesViewModel @Inject constructor(
     }
 
     suspend fun geocodeAddress(address: String): Pair<Double, Double>? = geofenceManager.geocodeAddress(address)
-
-    /**
-     * Checks foreground GPS against saved stores when Groceries opens; if inside a saved store's radius with unchecked
-     * items and Auto In-Store Mode is enabled, switches to that list and turns In-Store Mode on automatically.
-     */
-    fun checkForegroundStoreArrival() {
-        viewModelScope.launch {
-            if (!preferences.autoGeofence.first()) return@launch
-            if (!geofenceManager.hasLocationPermission()) return@launch
-            val coords = geofenceManager.lastKnownCoordinates() ?: return@launch
-            val s = state.value
-            val counts = s.lists.associate { list ->
-                val count = if (list.id == s.itemsListId) s.toBuy else 1
-                list.id to count
-            }
-            val matched = StoreGeofence.matchingStore(coords.first, coords.second, s.lists, counts) ?: return@launch
-            if (matched.id != s.list?.id) selectList(matched)
-            if (!inStoreMode.value) {
-                inStoreMode.value = true
-                autoTriggeredStore.value = matched.name
-                exitPromptStore.value = null
-            }
-        }
-    }
 
     private fun syncStoreGeofences(s: UiState) {
         if (s.lists.isEmpty()) return
@@ -655,9 +625,6 @@ class GroceriesViewModel @Inject constructor(
         val undo = service.addToPantry(hid, actor, id, entries, skipped, state.value.pantry)
         preferences.updateSkippedGroceryKeys(skipped.map { it.nameKey }, entries.map { it.item.nameKey })
         pantryDrafts.clear()
-        inStoreMode.value = false
-        autoTriggeredStore.value = null
-        exitPromptStore.value = null
         onDone()
         if (undo != null) {
             val addedCount = entries.size

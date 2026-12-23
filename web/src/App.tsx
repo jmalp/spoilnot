@@ -51,7 +51,7 @@ export function App() {
 }
 
 function RootScreen() {
-  const { session: manager } = useServices();
+  const { session: manager, storeMode } = useServices();
   const session = useObservable(
     useMemo(() => manager.session$, [manager]),
     manager.session,
@@ -63,6 +63,7 @@ function RootScreen() {
   useEffect(() => {
     if (!outside) return;
     drafts.clear();
+    storeMode.forget();
     const prev = history.state as { sn?: unknown; state?: { tab?: string } } | null;
     if (prev?.sn === true) {
       const tab = prev.state?.tab;
@@ -76,7 +77,7 @@ function RootScreen() {
             : location.pathname;
       history.replaceState(null, '', target);
     }
-  }, [outside]);
+  }, [outside, storeMode]);
   switch (session.kind) {
     case 'loading':
       return (

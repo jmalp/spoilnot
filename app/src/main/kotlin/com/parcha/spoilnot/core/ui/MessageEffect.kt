@@ -31,6 +31,19 @@ fun undoWindowMillis(accessibility: AccessibilityManager?): Long = accessibility
     ?.coerceAtLeast(UNDO_WINDOW_MS)
     ?: UNDO_WINDOW_MS
 
+/** Shows [text] with a button named [action] for [undoWindowMillis]; true when the button was tapped. */
+suspend fun SnackbarHostState.showWithAction(
+    text: String,
+    action: String,
+    accessibility: AccessibilityManager?,
+): Boolean {
+    val result = withTimeoutOrNull(undoWindowMillis(accessibility)) {
+        showSnackbar(text, action, duration = SnackbarDuration.Indefinite)
+    }
+    if (result == null) currentSnackbarData?.dismiss()
+    return result == SnackbarResult.ActionPerformed
+}
+
 /** Shows each message in [snackbar]; messages with an [Undo] offer it for [undoWindowMillis]. */
 @Composable
 fun MessageEffect(messages: Flow<UiMessage>, snackbar: SnackbarHostState, onUndo: (Undo) -> Unit) {
@@ -50,15 +63,9 @@ fun MessageEffect(messages: Flow<UiMessage>, snackbar: SnackbarHostState, onUndo
                 snackbar.showSnackbar(text)
             } else {
                 // Read for each message, so a setting changed while the screen is open applies to the next one.
-                val result = withTimeoutOrNull(undoWindowMillis(accessibility)) {
-                    snackbar.showSnackbar(
-                        text,
-                        resources.getString(R.string.action_undo),
-                        duration = SnackbarDuration.Indefinite,
-                    )
+                if (snackbar.showWithAction(text, resources.getString(R.string.action_undo), accessibility)) {
+                    onUndo(undo)
                 }
-                if (result == null) snackbar.currentSnackbarData?.dismiss()
-                if (result == SnackbarResult.ActionPerformed) onUndo(undo)
             }
         }
     }
