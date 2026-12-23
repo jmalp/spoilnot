@@ -784,8 +784,9 @@ function WeekSwitcher({ start, onPrevious, onNext }: { start: LocalDate; onPrevi
 
 /**
  * The week's days as buttons (DESIGN 19.12; the row of days in the app), in the week's order: the weekday's short
- * name over the day of the month, the chosen one filled, today outlined while another day shows, a dot on days with meals. Each is named in full for VoiceOver ("Saturday, Nov 14, today")
- * and shows that day. From 1.5× text the row scrolls sideways instead of shrinking (plan.css).
+ * name over the day of the month, the chosen one filled, today outlined while another day shows, a dot on days with
+ * meals. Each is named in full for VoiceOver ("Saturday, Nov 14, today") and shows that day. From 1.5× text the row
+ * scrolls sideways instead of shrinking (plan.css).
  */
 function DayRow({
   dates,
@@ -1108,8 +1109,9 @@ function DayCard({
 }
 
 /**
- * A planned meal (DESIGN 5.9, 19.5): its slot over its title, then the servings and who cooks, with Cooked at the end (under
- * them from 1.5x text and in a wide window's columns). The row is one button read as one sentence ("Dinner: Tacos, 4 servings, cooking: Sam, Cooked"); [add], the slot's +, is its own.
+ * A planned meal (DESIGN 5.9, 19.5): its slot over its title, then the servings and who cooks, with Cooked at the end
+ * (under them from 1.5x text and in a wide window's columns). The row is one button read as one sentence ("Dinner:
+ * Tacos, 4 servings, cooking: Sam, Cooked"); [add], the slot's +, is its own.
  */
 function MealRow({
   meal,
