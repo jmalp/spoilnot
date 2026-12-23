@@ -785,7 +785,21 @@ export const STRINGS = {
   "store_title": "In store · %1$s",
   "store_list": "%1$s list",
   "store_arrived": "You're at %1$s",
+  "store_arrived_shared": "You're at %1$s. Your household can see that.",
   "store_left": "You left %1$s",
+  "store_at_one": "%1$s is at %2$s",
+  "store_at_many": "%1$s are at %2$s",
+  "store_at_you": "You're at %1$s",
+  "names_two": "%1$s and %2$s",
+  "names_three": "%1$s, %2$s and %3$s",
+  "store_need_anything": "%1$s. Need anything?",
+  "store_all_in_cart": "Everything is in the cart",
+  "store_card_progress": "Got %1$d of %2$d so far. Add what you need.",
+  "store_here_too_one": "%1$s is here too",
+  "store_here_too_many": "%1$s are here too",
+  "store_both_see": "You both see what gets checked off.",
+  "store_all_see": "You all see what gets checked off.",
+  "store_tag_one": "%1$s is there",
   "store_open_list": "Open list",
   "store_tab_done": "Shop, in store, everything is in the cart",
   "store_location_off": "Location is off, so store mode can't start",
@@ -801,6 +815,8 @@ export const STRINGS = {
   "settings_automations": "Smart automations",
   "settings_auto_geofence": "Store geofence In-Store Mode",
   "settings_auto_geofence_sub": "Switch to a store's list & start In-Store Mode when you arrive",
+  "settings_share_store": "Show when I'm in store",
+  "settings_share_store_sub": "Your household sees the store's name, never your location",
   "settings_auto_exit_unpack": "Exit-store unpack prompt",
   "settings_auto_exit_unpack_sub": "Remind to unpack checked items when leaving a saved store",
   "settings_auto_route_store": "Smart store routing",
@@ -1112,6 +1128,18 @@ export const PLURALS = {
   "insights_waste_more_pct": {
     "one": "%1$d more item wasted than %2$s (+%3$d%%)",
     "other": "%1$d more items wasted than %2$s (+%3$d%%)"
+  },
+  "names_more": {
+    "one": "%1$s, %2$s and %3$d more",
+    "other": "%1$s, %2$s and %3$d more"
+  },
+  "store_left_to_get": {
+    "one": "%1$d left to get",
+    "other": "%1$d left to get"
+  },
+  "store_tag_many": {
+    "one": "%1$d person there",
+    "other": "%1$d people there"
   },
   "store_unpack": {
     "one": "Unpack %1$d",

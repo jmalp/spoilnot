@@ -18,6 +18,7 @@ import { useHouseholdSession, usePreferences, useServices } from '../core/servic
 import { DeepLinks, OPEN_ROUTE_MESSAGE } from '../core/deepLinks';
 import { onUpdateReady, setUpdateRequired } from '../core/updates';
 import { WEB_BUILD } from '../core/version';
+import { shoppersAt } from '../domain/grocery/shoppers';
 import { DEFAULT_QUERY, type PantryQuery } from '../domain/pantry/items';
 import { DEFAULT_RECIPE_QUERY, type RecipeQuery } from '../domain/recipes/box';
 import type { LocalDate } from '../domain/time';
@@ -139,7 +140,8 @@ export function AppShell() {
   const nav = useNav();
   const route = top(nav.state);
   const { restock, storeMode } = useServices();
-  const { householdId } = useHouseholdSession();
+  const { householdId, user } = useHouseholdSession();
+  const { uid } = user;
   // The restock engine runs on every phone while the household is on screen (DESIGN 9.6): it starts with the
   // session's shell, not at page load, and reads the cache only (after v1).
   useEffect(() => {
@@ -150,7 +152,7 @@ export function AppShell() {
   // Home Screen, Shop may open by itself at a store, until the first touch.
   const [fromLink] = useState(() => !['/', '/home'].includes(location.pathname));
   useEffect(() => {
-    const stop = storeMode.start(householdId, fromLink);
+    const stop = storeMode.start(householdId, uid, fromLink);
     const touched = () => storeMode.onUserInteraction();
     window.addEventListener('pointerdown', touched, true);
     window.addEventListener('keydown', touched, true);
@@ -159,7 +161,7 @@ export function AppShell() {
       window.removeEventListener('pointerdown', touched, true);
       window.removeEventListener('keydown', touched, true);
     };
-  }, [storeMode, householdId, fromLink]);
+  }, [storeMode, householdId, uid, fromLink]);
   // Ask the browser to keep IndexedDB persistent so iOS Safari / desktop browsers don't evict the offline cache.
   useEffect(() => {
     void navigator.storage?.persist?.().catch(() => undefined);
@@ -354,20 +356,32 @@ type StoreMessageActions = {
  */
 function useStoreMessages(actions: StoreMessageActions) {
   const snackbars = useSnackbars();
-  const { householdId } = useHouseholdSession();
-  const { storeMode, grocery, preferences } = useServices();
+  const { householdId, user } = useHouseholdSession();
+  const { uid } = user;
+  const { storeMode, grocery, households, preferences, clock } = useServices();
   const latest = useRef(actions);
   useEffect(() => {
     latest.current = actions;
   });
   useEffect(() => {
-    /** How many items the cart has, unless the store or the setting says not to ask. */
+    const read = <T,>(source: Observable<T>) => firstValueFrom(source.pipe(timeout(CART_WAIT_MS)));
+    /** True once on this phone: others in the household see this arrival, and nobody has said so yet. */
+    const firstShared = async (): Promise<boolean> => {
+      const { storeShareTold, shareStorePresence } = preferences.get();
+      if (storeShareTold || !shareStorePresence) return false;
+      const members = await read(households.observeMembers(householdId)).catch(() => []);
+      if (!members.some((m) => m.uid !== uid)) return false;
+      preferences.set({ storeShareTold: true });
+      return true;
+    };
+    /** How many items the cart has, unless the store or the setting says not to ask or others still shop it. */
     const toUnpack = async (listId: string): Promise<number> => {
       if (!preferences.get().autoExitUnpack) return 0;
-      const read = <T,>(source: Observable<T>) => firstValueFrom(source.pipe(timeout(CART_WAIT_MS)));
       try {
         const list = (await read(grocery.observeCachedLists(householdId))).find((l) => l.id === listId);
         if (!list?.storeLocation?.exitUnpack) return 0;
+        const members = await read(households.observeMembers(householdId));
+        if (shoppersAt(members, [list], uid, null, clock.now()).length > 0) return 0;
         return (await read(grocery.observeItems(householdId, listId))).filter((i) => i.checked).length;
       } catch {
         return 0;
@@ -378,9 +392,10 @@ function useStoreMessages(actions: StoreMessageActions) {
         concatMap(async (notice) => ({
           notice,
           unpack: notice.event.kind === 'left' ? await toUnpack(notice.event.listId) : 0,
+          shared: notice.event.kind === 'arrived' && !notice.quiet && (await firstShared()),
         })),
       )
-      .subscribe(({ notice: { event, opensShop, quiet }, unpack }) => {
+      .subscribe(({ notice: { event, opensShop, quiet }, unpack, shared }) => {
         const { onShop, showList, selectList, unpack: openUnpack } = latest.current;
         if (event.kind === 'left') {
           const text = str('store_left', event.storeName);
@@ -392,12 +407,12 @@ function useStoreMessages(actions: StoreMessageActions) {
         if (opensShop) showList(event.listId);
         else selectList(event.listId);
         if (quiet) return;
-        const text = str('store_arrived', event.storeName);
+        const text = str(shared ? 'store_arrived_shared' : 'store_arrived', event.storeName);
         if (opensShop || onShop) snackbars.show(text);
         else snackbars.showAction(text, str('store_open_list'), () => showList(event.listId));
       });
     return () => subscription.unsubscribe();
-  }, [storeMode, grocery, preferences, householdId, snackbars]);
+  }, [storeMode, grocery, households, preferences, clock, householdId, uid, snackbars]);
 }
 
 /** How long "You left …" waits to know what is in the cart. */
@@ -762,6 +777,10 @@ function Screen({
           },
           openInsights: () => nav.navigate({ name: 'insights' }),
           openGroceries: () => nav.showRoot('groceries'),
+          openGroceryList: (listId) => {
+            setGroceryListId(listId);
+            nav.showRoot('groceries');
+          },
           openRecipe,
           openCookMode: (id) => nav.navigate({ name: 'cookMode', id, servings: null }),
           openRecipes: () => nav.showRoot('recipes'),

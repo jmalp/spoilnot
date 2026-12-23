@@ -5,18 +5,23 @@ import {
   BehaviorSubject,
   catchError,
   combineLatest,
+  defer,
   distinctUntilChanged,
+  EMPTY,
   filter,
   firstValueFrom,
   map,
+  mergeMap,
   Observable,
   of,
   switchMap,
   timeout,
+  timer,
   type Subscription,
 } from 'rxjs';
 import { deepEqual } from '../../core/deepEqual';
 import { retryLoading } from '../load';
+import type { HouseholdRepository } from '../household';
 import type { Clock } from '../time';
 import type { GroceryRepository } from './models';
 import {
@@ -53,12 +58,20 @@ export interface StoreLocationSource {
 
 export type StoreMemory = { householdId: string; stay: StoreStay };
 
+/** This phone told the household at [at] that it is at the store of [listId]. */
+export type SharedVisit = { householdId: string; listId: string; at: number };
+
 /** What the tracker keeps on this phone (core/storeModeSettings.ts). */
 export interface StoreModeSettings {
   autoGeofence$: Observable<boolean>;
+  /** Settings > Show when I'm in store: the household sees the store's name (DESIGN 20.16). */
+  shareStorePresence$: Observable<boolean>;
   openListId$: Observable<string | null>;
   memory(): StoreMemory | null;
   setMemory(memory: StoreMemory | null): void;
+  /** The visit the household was told last and that hasn't been cleared. */
+  sharedVisit(): SharedVisit | null;
+  setSharedVisit(visit: SharedVisit | null): void;
 }
 
 /** Store mode started, ended or goes on after opening the app; the shell says so. */
@@ -72,6 +85,7 @@ export type StoreNotice = {
 
 const OPEN_SHOP_WITHIN = 8_000;
 const COUNT_WAIT_MS = 1_500;
+const SHARE_AGAIN_AFTER = 60 * 60_000;
 
 export class StoreModeTracker {
   private readonly state = new BehaviorSubject<StoreModeState>(NO_STORE);
@@ -88,6 +102,7 @@ export class StoreModeTracker {
 
   constructor(
     private readonly grocery: GroceryRepository,
+    private readonly households: Pick<HouseholdRepository, 'setAtStore'>,
     private readonly source: StoreLocationSource,
     private readonly settings: StoreModeSettings,
     private readonly visible$: Observable<boolean>,
@@ -113,10 +128,10 @@ export class StoreModeTracker {
   });
 
   /**
-   * Follows [householdId] until the returned function is called. [fromLink]: the page was opened by a notification, a
+   * Follows [householdId], as its member [uid], until the returned function is called. [fromLink]: the page was opened by a notification, a
    * share or on another screen than Home, which decides what shows.
    */
-  start(householdId: string, fromLink: boolean): () => void {
+  start(householdId: string, uid: string, fromLink: boolean): () => void {
     this.running?.unsubscribe();
     this.householdId = householdId;
     this.openedAt = this.clock.now();
@@ -164,6 +179,18 @@ export class StoreModeTracker {
         )
         .subscribe((fix) => void this.judge(fix)),
     );
+    running.add(
+      combineLatest([this.places, this.stay$, this.settings.shareStorePresence$, this.visible$])
+        .pipe(
+          // Until the lists are known, whether it is still at the last store isn't either.
+          map(([places, at, share, visible]) =>
+            places === null ? null : { listId: share ? (at?.listId ?? null) : null, visible },
+          ),
+          distinctUntilChanged(deepEqual),
+          switchMap((now) => (now ? this.tellHousehold(householdId, uid, now.listId, now.visible) : EMPTY)),
+        )
+        .subscribe(),
+    );
     return () => {
       if (this.running !== running) return;
       this.remember();
@@ -180,6 +207,7 @@ export class StoreModeTracker {
   /** Signed out: the next person starts without a store. */
   forget(): void {
     this.settings.setMemory(null);
+    this.settings.setSharedVisit(null);
   }
 
   /** A touch, a key, or a link that opened: from now on the screen is the person's choice. */
@@ -217,6 +245,30 @@ export class StoreModeTracker {
       this.change((s) => ({ state: opened(s, now), events: [] }));
     }
     this.hiddenAt = null;
+  }
+
+  /**
+   * Writes a change, and the same store again every hour while the page shows, so it doesn't get too old (DESIGN
+   * 20.16). The visit is saved before each write: a write that waits for signal reaches the server even after this
+   * stops waiting, so leaving has to clear it, also after the page was closed. A failed write is never shown.
+   */
+  private tellHousehold(hid: string, uid: string, listId: string | null, visible: boolean): Observable<void> {
+    const write = () => defer(() => this.households.setAtStore(hid, uid, listId)).pipe(catchError(() => EMPTY));
+    const saved = this.settings.sharedVisit();
+    const last = saved?.householdId === hid ? saved : null;
+    if (listId === null) {
+      if (last === null) return EMPTY;
+      this.settings.setSharedVisit(null);
+      return write();
+    }
+    if (!visible) return EMPTY;
+    const wait = last?.listId === listId ? Math.max(0, last.at + SHARE_AGAIN_AFTER - this.clock.now()) : 0;
+    return timer(wait, SHARE_AGAIN_AFTER).pipe(
+      mergeMap(() => {
+        this.settings.setSharedVisit({ householdId: hid, listId, at: this.clock.now() });
+        return write();
+      }),
+    );
   }
 
   private watch(): Observable<LocationFix> {

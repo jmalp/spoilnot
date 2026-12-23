@@ -54,22 +54,26 @@ function ChoiceLabel({ text, id }: { text: string; id?: string }) {
  */
 export function SmartAutomationsSection({
   autoGeofence,
+  shareStorePresence,
   autoExitUnpack,
   autoRouteStore,
   autoFreezeThawExpiry,
   quietBestBefore,
   onAutoGeofence,
+  onShareStorePresence,
   onAutoExitUnpack,
   onAutoRouteStore,
   onAutoFreezeThawExpiry,
   onQuietBestBefore,
 }: {
   autoGeofence: boolean;
+  shareStorePresence: boolean;
   autoExitUnpack: boolean;
   autoRouteStore: boolean;
   autoFreezeThawExpiry: boolean;
   quietBestBefore: boolean;
   onAutoGeofence: (on: boolean) => void;
+  onShareStorePresence: (on: boolean) => void;
   onAutoExitUnpack: (on: boolean) => void;
   onAutoRouteStore: (on: boolean) => void;
   onAutoFreezeThawExpiry: (on: boolean) => void;
@@ -86,6 +90,14 @@ export function SmartAutomationsSection({
           checked={autoGeofence}
           onCheckedChange={onAutoGeofence}
           testId="row_auto_geofence"
+        />
+        <SwitchRow
+          icon="round/group"
+          title={str('settings_share_store')}
+          summary={str('settings_share_store_sub')}
+          checked={shareStorePresence}
+          onCheckedChange={onShareStorePresence}
+          testId="row_share_store"
         />
         <SwitchRow
           icon="round/inventory_2"

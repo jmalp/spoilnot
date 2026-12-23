@@ -28,6 +28,10 @@ export type Preferences = {
   selectedGroceryListId: string | null;
   /** Smart automations (all $0 on-device, toggleable in Settings). */
   autoGeofence: boolean;
+  /** The household sees the store this phone is at (DESIGN 20.16). */
+  shareStorePresence: boolean;
+  /** "Your household can see that." was shown once on this phone. */
+  storeShareTold: boolean;
   autoExitUnpack: boolean;
   autoRouteStore: boolean;
   autoFreezeThawExpiry: boolean;
@@ -45,6 +49,8 @@ export const PREFERENCE_KEYS = {
   skippedGroceryKeys: 'spoilnot.skippedGroceryKeys',
   selectedGroceryListId: 'spoilnot.selectedGroceryListId',
   autoGeofence: 'spoilnot.autoGeofence',
+  shareStorePresence: 'spoilnot.shareStorePresence',
+  storeShareTold: 'spoilnot.storeShareTold',
   autoExitUnpack: 'spoilnot.autoExitUnpack',
   autoRouteStore: 'spoilnot.autoRouteStore',
   autoFreezeThawExpiry: 'spoilnot.autoFreezeThawExpiry',
@@ -127,6 +133,8 @@ export class AppPreferences {
       skippedGroceryKeys: parseStringList(read(PREFERENCE_KEYS.skippedGroceryKeys)),
       selectedGroceryListId: read(PREFERENCE_KEYS.selectedGroceryListId) || null,
       autoGeofence: read(PREFERENCE_KEYS.autoGeofence) !== 'false',
+      shareStorePresence: read(PREFERENCE_KEYS.shareStorePresence) !== 'false',
+      storeShareTold: read(PREFERENCE_KEYS.storeShareTold) === 'true',
       autoExitUnpack: read(PREFERENCE_KEYS.autoExitUnpack) !== 'false',
       autoRouteStore: read(PREFERENCE_KEYS.autoRouteStore) !== 'false',
       autoFreezeThawExpiry: read(PREFERENCE_KEYS.autoFreezeThawExpiry) !== 'false',

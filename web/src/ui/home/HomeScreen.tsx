@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { combineLatest, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useLoadRetry, useObservable, useToday } from '../../core/hooks';
 import { str } from '../../core/i18n';
 import { useHouseholdSession, usePreferences, useServices } from '../../core/services';
 import type { GroceryItem } from '../../domain/grocery/models';
+import { watchShoppers } from '../../domain/grocery/shoppers';
 import { ActivityFeed, HomeDashboard, type ActivityEvent, type HomeSummary } from '../../domain/home/models';
 import type { Member } from '../../domain/household';
 import { MonthTotals, type InsightsSummary } from '../../domain/insights/insights';
@@ -19,6 +20,7 @@ import { UseItUp, type UseItUpSuggestion } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { addDays, plusMonths, yearMonthOf, type LocalDate } from '../../domain/time';
 import { openCommandPalette } from '../CommandPalette';
+import { StoresNow, type StoreNow } from '../grocery/ShoppersPieces';
 import { insights$ } from '../insights/insightsStream';
 import { percent } from '../insights/labels';
 import { InstallCard } from '../install/InstallHelp';
@@ -49,6 +51,8 @@ export type HomeNavigation = {
   addRecipe: () => void;
   openInsights: () => void;
   openGroceries: () => void;
+  /** Shop, on this list. */
+  openGroceryList: (listId: string) => void;
   openRecipe: (id: string) => void;
   openCookMode: (id: string) => void;
   openRecipes: () => void;
@@ -76,7 +80,8 @@ export function HomeScreen({
   remindersOff?: boolean;
 }) {
   const me = useHouseholdSession();
-  const { pantry, pantryService, grocery, activity, stats, recipes, mealPlan, households, clock } = useServices();
+  const { pantry, pantryService, grocery, activity, stats, recipes, mealPlan, households, storeMode, clock } =
+    useServices();
   const snackbars = useSnackbars();
   const prefs = usePreferences();
   const wide = useWide();
@@ -138,6 +143,30 @@ export function HomeScreen({
   );
   const members = useObservable<Member[]>(
     useMemo(() => households.observeMembers(hid).pipe(retryLoading<Member[]>(undefined, [])), [households, hid]),
+    [],
+  );
+  // The stores someone is at now (DESIGN 20.16). A list's items are read only while someone shops it.
+  const myUid = me.user.uid;
+  const stores = useObservable<StoreNow[]>(
+    useMemo(
+      () =>
+        watchShoppers(households.observeMembers(hid), grocery.observeLists(hid), myUid, storeMode.stay$, clock).pipe(
+          switchMap((visits) =>
+            visits.length === 0
+              ? of([])
+              : combineLatest(
+                  visits.map((visitors) =>
+                    grocery.observeItems(hid, visitors.listId).pipe(
+                      map((items): StoreNow => ({ visitors, left: items.filter((i) => !i.checked).length })),
+                      startWith<StoreNow>({ visitors, left: null }),
+                    ),
+                  ),
+                ),
+          ),
+          retryLoading<StoreNow[]>(undefined, []),
+        ),
+      [households, grocery, storeMode, clock, hid, myUid],
+    ),
     [],
   );
   // Authors are named from the member list (by actorUid), not by the name stored with the event.
@@ -249,6 +278,7 @@ export function HomeScreen({
     >
       {loadFailed ? <LoadError onRetry={() => load.retry()} /> : <OfflineBanner offline={!!data?.fromCache} />}
       <div className={`sn-home ${wide ? 'sn-home--wide' : ''}`}>
+        {stores.length > 0 && <StoresNow stores={stores} onOpenList={navigation.openGroceryList} />}
         <InstallCard />
         {joinRequests > 0 && <JoinRequestsCard count={joinRequests} onReview={navigation.reviewJoinRequests} />}
         {summary === null ? (

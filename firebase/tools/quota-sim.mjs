@@ -41,6 +41,10 @@ const FINISHES_PER_HOUSEHOLD = 10;
 // Of the day's writes, this many create a grocery item (quick add, restock, a recipe's ingredients). Since 2026-11-09
 // the rules check that the item's list exists (DESIGN 8.5): one more lookup per batch that creates items.
 const ITEM_CREATES_PER_HOUSEHOLD = 10;
+// Store visits (R14, DESIGN 20.16): each is told on entering, once more an hour later, and cleared on leaving. Every
+// open of a phone lists the members already (names); a change is one more read on each phone that shows them.
+const STORE_VISITS_PER_DAY = 2;
+const WRITES_PER_VISIT = 3;
 const MONTH = '2026-10';
 // Deleted documents wait as tombstones for 7 days (DESIGN 9.8); phones run a full read every 6 days (1/6 of phones
 // on any given day, while the other 5/6 start the day with a changes-only listener from the previous day).
@@ -149,6 +153,7 @@ async function open(db, uid, hid, isOwner, since) {
     synced(`${h}/products`), // pantry, Home, restock engine (one listener each in the SDK)
     synced(`${h}/stock`),
     collection(db, `${h}/groceryLists`),
+    collection(db, `${h}/members`), // names, and who is at a store (left out until R14, though v1 already read them)
     synced(`${h}/groceryLists/default/items`), // Home's grocery card and the list
     // Home > Recent activity: the newest 10 on the first open of the day, then only new events (after v1).
     since
@@ -238,6 +243,17 @@ for (let h = 0; h < HOUSEHOLDS; h++) {
       if (HELD && o > 0 && o <= WARM) await heldResume(phones[p], hid, dayStart[p], web);
     }
   }
+  for (let v = 0; v < STORE_VISITS_PER_DAY; v++) {
+    const uid = `${hid}-u${v % PHONES}`;
+    for (const atStore of [{ listId: 'party', since: serverTimestamp() }, { listId: 'party', since: serverTimestamp() }, null]) {
+      await updateDoc(doc(phones[v % PHONES], `households/${hid}/members/${uid}`), { atStore });
+    }
+    // The worst case: every phone is open and showing Home the whole time, with the visited list's 5 items.
+    reads.listeners += PHONES * (WRITES_PER_VISIT + 5);
+    // isMember on each phone's listener for the items.
+    reads.ruleLookups += PHONES;
+  }
+  writes += STORE_VISITS_PER_DAY * WRITES_PER_VISIT;
   // The 40 actions, the 10 month counts and the 40 activity events; isMember on each action and each event, and the
   // list's existsAfter on each item create.
   writes += WRITES_PER_HOUSEHOLD + FINISHES_PER_HOUSEHOLD + EVENTS_PER_DAY;

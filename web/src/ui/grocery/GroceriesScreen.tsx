@@ -13,6 +13,7 @@ import { useHouseholdSession, usePreferences, useServices } from '../../core/ser
 import { ShoppingTrip, StoreOrder } from '../../domain/grocery/aisles';
 import { GroceryRules, type GroceryItem, type GroceryList } from '../../domain/grocery/models';
 import { RestockEngine } from '../../domain/grocery/restock';
+import { watchShoppers, type StoreVisitors } from '../../domain/grocery/shoppers';
 import {
   canIncrease,
   GroceryLayout,
@@ -29,6 +30,7 @@ import {
   Fab,
   Icon,
   IconButton,
+  LabelChip,
   Menu,
   MenuDivider,
   MenuItem,
@@ -47,6 +49,7 @@ import { useWide } from '../wide';
 import { AddToPantryDrafts, type AddToPantryDraft } from './addToPantryDrafts';
 import { AddToPantrySheet, EditGroceryItemSheet } from './GroceryForms';
 import { GroceryRow } from './GroceryRow';
+import { ShoppersCard, shoppersTag } from './ShoppersPieces';
 import { StoreLocationDialog } from './StoreLocationDialog';
 import '../pantry/pantry.css';
 import { LocationNotice, StoreHeader } from './StorePieces';
@@ -150,6 +153,20 @@ export function GroceriesScreen({
   // Store mode (DESIGN 20.15) shows on the store's own list; only the phone's location starts and ends it.
   const stay = useObservable(storeMode.stay$, null);
   const store = stay !== null && stay.listId === list?.id ? stay : null;
+  // Who shops where (DESIGN 20.16). While someone else shops this list and you don't, the cart is theirs.
+  const myUid = me.user.uid;
+  const shoppers = useObservable<StoreVisitors[]>(
+    useMemo(
+      () =>
+        watchShoppers(households.observeMembers(hid), grocery.observeLists(hid), myUid, storeMode.stay$, clock).pipe(
+          retryLoading<StoreVisitors[]>(undefined, []),
+        ),
+      [households, grocery, storeMode, clock, hid, myUid],
+    ),
+    [],
+  );
+  const othersHere = shoppers.find((s) => s.listId === list?.id && s.others.length > 0) ?? null;
+  const cartIsTheirs = othersHere !== null && store === null;
   const access = useObservable(storeMode.access$, null);
   const locationOff = access === 'off' && prefs.autoGeofence && list?.storeLocation?.autoInStore === true;
   const turnOnLocation = () =>
@@ -453,22 +470,26 @@ export function GroceriesScreen({
                     </span>
                   </div>
                 </div>
-                <Button variant="text" onClick={clearChecked} data-testid="button_clear_checked">
-                  {str('grocery_clear_checked')}
-                </Button>
+                {!cartIsTheirs && (
+                  <Button variant="text" onClick={clearChecked} data-testid="button_clear_checked">
+                    {str('grocery_clear_checked')}
+                  </Button>
+                )}
               </div>
               <WavyProgress
                 progress={totalCount > 0 ? checkedCount / totalCount : 0}
                 label={str('grocery_in_store_progress', checkedCount, totalCount)}
               />
-              <Button
-                full
-                icon="outlined/kitchen"
-                data-testid="button_add_to_pantry"
-                onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
-              >
-                {plural('grocery_unpack', checkedCount, checkedCount)}
-              </Button>
+              {!cartIsTheirs && (
+                <Button
+                  full
+                  icon="outlined/kitchen"
+                  data-testid="button_add_to_pantry"
+                  onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
+                >
+                  {plural('grocery_unpack', checkedCount, checkedCount)}
+                </Button>
+              )}
             </div>
             {cartOpen && (
               <div className="sn-cart-pane__list">
@@ -522,6 +543,7 @@ export function GroceriesScreen({
       lists={lists ?? []}
       current={list}
       toBuy={items !== null ? leftToBuy : null}
+      shoppers={shoppers}
       onSelect={(l) => onSelectList(l.id)}
       onDialog={setDialog}
       onStoreLocation={list ? () => setEditingStore(true) : undefined}
@@ -568,7 +590,7 @@ export function GroceriesScreen({
       wide
       aside={cartAside}
       fab={
-        !wide && list && checkedCount > 0 ? (
+        !wide && list && checkedCount > 0 && !cartIsTheirs ? (
           <Fab
             icon="outlined/kitchen"
             label={plural('grocery_unpack', checkedCount, checkedCount)}
@@ -595,6 +617,9 @@ export function GroceriesScreen({
       )}
       {!store && <div className="sn-grocery-toolbar">{quickAddField}</div>}
       {locationOff && <LocationNotice onTurnOn={turnOnLocation} />}
+      {othersHere && (
+        <ShoppersCard visitors={othersHere} inStore={store !== null} got={checkedCount} total={totalCount} />
+      )}
       {items === null ? (
         <div className="sn-centered">{!loadFailed && <Progress />}</div>
       ) : items.length === 0 ? (
@@ -607,7 +632,7 @@ export function GroceriesScreen({
           cartOpen={cartOpen}
           showCart={!wide}
           onToggleCart={() => setCartOpen(!cartOpen)}
-          onClear={clearChecked}
+          onClear={cartIsTheirs ? undefined : clearChecked}
           row={rowProps}
           aisleHint={aisleHint}
           onAisleHintDone={() => preferences.set({ aisleHintDone: true })}
@@ -875,7 +900,8 @@ function GroceryListView({
   cartOpen: boolean;
   showCart?: boolean;
   onToggleCart: () => void;
-  onClear: () => void;
+  /** Absent while the cart is someone else's. */
+  onClear?: () => void;
   row: (item: GroceryItem) => Parameters<typeof GroceryRow>[0];
   /** In a wide window, Add to pantry after Clear cart (DESIGN 18.9). */
   addToPantry?: ReactNode;
@@ -924,9 +950,11 @@ function GroceryListView({
                 <Icon name={cartOpen ? 'round/expand_less' : 'round/expand_more'} />
               </button>
             </h2>
-            <Button variant="text" onClick={onClear} data-testid="button_clear_checked">
-              {str('grocery_clear_checked')}
-            </Button>
+            {onClear && (
+              <Button variant="text" onClick={onClear} data-testid="button_clear_checked">
+                {str('grocery_clear_checked')}
+              </Button>
+            )}
             {addToPantry}
           </div>
           {cartOpen && (
@@ -1070,6 +1098,7 @@ function ListMenu({
   lists,
   current,
   toBuy,
+  shoppers,
   onSelect,
   onDialog,
   onStoreLocation,
@@ -1079,6 +1108,7 @@ function ListMenu({
   current: GroceryList | null;
   /** What is left on the open list; null while it loads. */
   toBuy: number | null;
+  shoppers: StoreVisitors[];
   onSelect: (list: GroceryList) => void;
   onDialog: (dialog: ListDialog) => void;
   onStoreLocation?: () => void;
@@ -1108,11 +1138,13 @@ function ListMenu({
       <Menu open={open} onDismiss={() => setOpen(false)} align="start">
         {lists.map((list) => {
           const isCurrent = list.id === current?.id;
+          const others = shoppers.find((s) => s.listId === list.id)?.others ?? [];
           const count = isCurrent ? toBuy : (otherCounts.get(list.id) ?? null);
           return (
             <MenuItem
               key={list.id}
               label={count === null ? list.name : str('grocery_list_count', list.name, count)}
+              trailing={others.length > 0 && <LabelChip text={shoppersTag(others)} />}
               leading={<Icon name={isCurrent ? 'round/check' : 'outlined/shopping_cart'} />}
               onClick={pick(() => onSelect(list))}
             />

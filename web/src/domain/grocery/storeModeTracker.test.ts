@@ -5,6 +5,7 @@ import type { LocationFix, StoreStay } from './storeMode';
 import {
   StoreModeTracker,
   type LocationAccess,
+  type SharedVisit,
   type StoreLocationSource,
   type StoreMemory,
   type StoreNotice,
@@ -38,6 +39,11 @@ describe('StoreModeTracker', () => {
   let on: BehaviorSubject<boolean>;
   let lists: BehaviorSubject<GroceryList[]>;
   let memory: StoreMemory | null;
+  let share: BehaviorSubject<boolean>;
+  let shared: SharedVisit | null;
+  /** The lists the household was told, in order; null is "at no store". */
+  let told: (string | null)[];
+  let write: () => Promise<void>;
   let stop: (() => void) | null;
 
   beforeEach(() => {
@@ -50,6 +56,10 @@ describe('StoreModeTracker', () => {
     on = new BehaviorSubject(true);
     lists = new BehaviorSubject([market]);
     memory = null;
+    share = new BehaviorSubject(true);
+    shared = null;
+    told = [];
+    write = () => Promise.resolve();
     stop = null;
   });
   afterEach(() => {
@@ -78,10 +88,21 @@ describe('StoreModeTracker', () => {
     } as unknown as GroceryRepository;
     const made = new StoreModeTracker(
       grocery,
+      {
+        setAtStore: (_hid, _uid, listId) => {
+          told.push(listId);
+          return write();
+        },
+      },
       source,
       {
         autoGeofence$: on,
+        shareStorePresence$: share,
         openListId$: of(null),
+        sharedVisit: () => shared,
+        setSharedVisit: (v) => {
+          shared = v;
+        },
         memory: () => memory,
         setMemory: (m) => {
           memory = m;
@@ -103,9 +124,81 @@ describe('StoreModeTracker', () => {
     await settle();
   };
 
+  it('tells the household on entering, every hour, and on leaving', async () => {
+    const t = tracker();
+    stop = t.made.start('h', 'sam', false);
+    await fixAt(HERE);
+    await fixAt(HERE);
+    expect(told).toEqual(['groceries']);
+    await vi.advanceTimersByTimeAsync(61 * 60_000);
+    expect(told).toEqual(['groceries', 'groceries']);
+    await fixAt(AWAY);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await fixAt(AWAY);
+    expect(t.stay()).toBeNull();
+    expect(told).toEqual(['groceries', 'groceries', null]);
+  });
+
+  it('tells nothing while hidden, nor again within the hour', async () => {
+    const t = tracker();
+    stop = t.made.start('h', 'sam', false);
+    await fixAt(HERE);
+    visible.next(false);
+    await vi.advanceTimersByTimeAsync(70 * 60_000);
+    expect(told).toEqual(['groceries']);
+    visible.next(true);
+    await settle();
+    expect(told).toEqual(['groceries', 'groceries']);
+    visible.next(false);
+    visible.next(true);
+    await settle();
+    expect(told).toHaveLength(2);
+  });
+
+  it('clears it when either switch goes off, also while the first write waits, and shares nothing when off', async () => {
+    for (const off of [on, share]) {
+      told = [];
+      shared = memory = null;
+      write = () => new Promise(() => undefined);
+      const t = tracker();
+      stop = t.made.start('h', 'sam', false);
+      await fixAt(HERE);
+      off.next(false);
+      await settle();
+      expect(told).toEqual(['groceries', null]);
+      stop();
+      off.next(true);
+    }
+    told = [];
+    share.next(false);
+    const t = tracker();
+    stop = t.made.start('h', 'sam', false);
+    await fixAt(HERE);
+    expect(t.stay()).not.toBeNull();
+    expect(told).toEqual([]);
+  });
+
+  it('clears what the last page shared once it has left, and a refused write stops nothing', async () => {
+    write = () => Promise.reject(new Error('refused'));
+    const enteredAt = START - 60 * 60_000;
+    memory = {
+      householdId: 'h',
+      stay: { listId: 'groceries', storeName: 'Corner Market', enteredAt, seenAt: enteredAt },
+    };
+    shared = { householdId: 'h', listId: 'groceries', at: START - 60_000 };
+    const t = tracker();
+    stop = t.made.start('h', 'sam', false);
+    await settle();
+    expect(told).toEqual([]);
+    await fixAt(AWAY);
+    expect(told).toEqual([null]);
+    expect(shared).toBeNull();
+    expect(t.said()).toEqual(['left']);
+  });
+
   it('opens Shop at the store, once', async () => {
     const t = tracker();
-    stop = t.made.start('h', false);
+    stop = t.made.start('h', 'sam', false);
     await fixAt(HERE);
     expect(t.said()).toEqual(['arrived shop']);
     expect(t.stay()).toMatchObject({ listId: 'groceries', storeName: 'Corner Market' });
@@ -114,14 +207,14 @@ describe('StoreModeTracker', () => {
 
   it('leaves the screen alone after a link, a touch, or 8 seconds', async () => {
     const link = tracker();
-    stop = link.made.start('h', true);
+    stop = link.made.start('h', 'sam', true);
     await fixAt(HERE);
     expect(link.said()).toEqual(['arrived']);
     stop();
 
     memory = null;
     const touched = tracker();
-    stop = touched.made.start('h', false);
+    stop = touched.made.start('h', 'sam', false);
     touched.made.onUserInteraction();
     await fixAt(HERE);
     expect(touched.said()).toEqual(['arrived']);
@@ -129,7 +222,7 @@ describe('StoreModeTracker', () => {
 
     memory = null;
     const late = tracker();
-    stop = late.made.start('h', false);
+    stop = late.made.start('h', 'sam', false);
     await vi.advanceTimersByTimeAsync(9_000);
     await fixAt(HERE);
     expect(late.said()).toEqual(['arrived']);
@@ -137,7 +230,7 @@ describe('StoreModeTracker', () => {
 
   it('reads no location while hidden, switched off, not allowed or without a store', async () => {
     const t = tracker();
-    stop = t.made.start('h', false);
+    stop = t.made.start('h', 'sam', false);
     expect(watching).toBe(1);
     visible.next(false);
     expect(watching).toBe(0);
@@ -158,7 +251,7 @@ describe('StoreModeTracker', () => {
 
   it('ends at once, without a word, when the setting or the location goes off', async () => {
     const t = tracker();
-    stop = t.made.start('h', true);
+    stop = t.made.start('h', 'sam', true);
     await fixAt(HERE);
     on.next(false);
     expect(t.stay()).toBeNull();
@@ -177,7 +270,7 @@ describe('StoreModeTracker', () => {
     const stay = { listId: 'groceries', storeName: 'Corner Market', enteredAt: START, seenAt: START };
     memory = { householdId: 'h', stay };
     const same = tracker();
-    stop = same.made.start('h', false);
+    stop = same.made.start('h', 'sam', false);
     expect(same.stay()).not.toBeNull();
     await fixAt(HERE);
     expect(same.said()).toEqual(['quiet arrived shop']);
@@ -185,7 +278,7 @@ describe('StoreModeTracker', () => {
 
     memory = { householdId: 'h', stay };
     const gone = tracker();
-    stop = gone.made.start('h', false);
+    stop = gone.made.start('h', 'sam', false);
     await fixAt(AWAY);
     expect(gone.said()).toEqual(['left']);
     expect(memory).toBeNull();
@@ -193,13 +286,13 @@ describe('StoreModeTracker', () => {
 
     memory = { householdId: 'other', stay };
     const other = tracker();
-    stop = other.made.start('h', false);
+    stop = other.made.start('h', 'sam', false);
     expect(other.stay()).toBeNull();
   });
 
   it('back within 5 minutes nothing changes; later it is a new opening', async () => {
     const t = tracker();
-    stop = t.made.start('h', true);
+    stop = t.made.start('h', 'sam', true);
     await fixAt(AWAY);
     visible.next(false);
     await vi.advanceTimersByTimeAsync(4 * 60_000);
@@ -216,7 +309,7 @@ describe('StoreModeTracker', () => {
   it('starts from a recent last known fix', async () => {
     known = { ...HERE, accuracyMeters: 20, at: START - 60_000 };
     const t = tracker();
-    stop = t.made.start('h', false);
+    stop = t.made.start('h', 'sam', false);
     await settle();
     expect(t.said()).toEqual(['arrived shop']);
   });
@@ -224,14 +317,14 @@ describe('StoreModeTracker', () => {
   it('at a shared place picks the list with things to buy', async () => {
     lists.next([market, { ...market, id: 'party', name: 'Party', isDefault: false }]);
     const t = tracker({ groceries: [{ checked: true }], party: [{ checked: false }] });
-    stop = t.made.start('h', true);
+    stop = t.made.start('h', 'sam', true);
     await fixAt(HERE);
     expect(t.stay()?.listId).toBe('party');
   });
 
   it('a tapped arrival notification counts only while the location is allowed', async () => {
     const t = tracker();
-    stop = t.made.start('h', true);
+    stop = t.made.start('h', 'sam', true);
     await t.made.arrivedByNotification('groceries');
     expect(t.stay()?.listId).toBe('groceries');
     stop();
@@ -239,7 +332,7 @@ describe('StoreModeTracker', () => {
     memory = null;
     access.next('off');
     const off = tracker();
-    stop = off.made.start('h', true);
+    stop = off.made.start('h', 'sam', true);
     await off.made.arrivedByNotification('groceries');
     expect(off.stay()).toBeNull();
   });

@@ -74,6 +74,7 @@ export function createServices(sdk: FirebaseSdk = firebase()): Services {
     restock: new RestockRunner(session, pantry, grocery, writer, clock),
     storeMode: new StoreModeTracker(
       grocery,
+      households,
       new BrowserLocation(),
       new LocalStoreModeSettings(preferences),
       pageVisible$,

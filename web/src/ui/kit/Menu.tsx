@@ -190,6 +190,7 @@ export function MenuItem({
   onClick,
   disabled,
   leading,
+  trailing,
   destructive = false,
   testId,
 }: {
@@ -198,6 +199,8 @@ export function MenuItem({
   disabled?: boolean;
   /** A leading icon, such as the check on the chosen sort. */
   leading?: React.ReactNode;
+  /** After the label, such as who is at a list's store. */
+  trailing?: React.ReactNode;
   /** Throw away: its icon and words in the error color (DESIGN 20.9). */
   destructive?: boolean;
   testId?: string;
@@ -214,6 +217,7 @@ export function MenuItem({
     >
       {leading}
       {label}
+      {trailing}
     </button>
   );
 }
