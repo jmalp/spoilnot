@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -302,7 +301,6 @@ private fun EntryRow(
                     if (line.defaults.product != null && !line.value.skip) {
                         LabelChip(
                             text = stringResource(R.string.grocery_remembered_chip),
-                            icon = Icons.Rounded.AutoAwesome,
                             kind = LabelChipKind.Person,
                         )
                     }

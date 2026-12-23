@@ -22,10 +22,7 @@ object RescueWeekPlanner {
         maxAssignments: Int = 7,
     ): List<RescueAssignment> {
         if (recipes.isEmpty()) return emptyList()
-        val openDates = days
-            .filter { !it.date.isBefore(today) && it.meals.none { m -> m.slot == MealSlot.Dinner } }
-            .map { it.date }
-            .take(maxAssignments)
+        val openDates = MealWeek.openDinners(days).take(maxAssignments)
         if (openDates.isEmpty()) return emptyList()
 
         val alreadyPlanned = days.flatMap { it.meals }.mapNotNull { it.recipeId }.toMutableSet()

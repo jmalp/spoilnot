@@ -54,6 +54,13 @@ object MealWeek {
     fun plannedFrom(meals: List<PlannedMeal>, today: LocalDate): Set<String> =
         meals.filter { !it.date.isBefore(today) }.mapNotNullTo(HashSet()) { it.recipeId }
 
+    /**
+     * The [days] from today on without a dinner (DESIGN 20.11): what Auto-fill fills, and what its card counts, so the
+     * two always agree.
+     */
+    fun openDinners(days: List<PlanDay>): List<LocalDate> =
+        days.filter { !it.isPast && it.slots[MealSlot.Dinner].isNullOrEmpty() }.map { it.date }
+
     /** Where a new meal goes in a slot: after the last one. */
     fun nextPosition(slotMeals: List<PlannedMeal>): Long = (slotMeals.maxOfOrNull { it.position } ?: -1L) + 1
 

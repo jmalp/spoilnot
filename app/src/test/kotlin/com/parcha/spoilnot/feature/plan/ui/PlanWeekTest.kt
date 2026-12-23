@@ -1,7 +1,10 @@
 package com.parcha.spoilnot.feature.plan.ui
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.household.domain.Role
@@ -41,7 +45,14 @@ class PlanWeekTest {
 
     private val today = LocalDate.of(2026, 10, 27)
     private val start = LocalDate.of(2026, 10, 26)
-    private val handlers = PlanHandlers({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+    private var chosen by mutableStateOf<LocalDate?>(null)
+    private val added = mutableListOf<Pair<LocalDate, MealSlot>>()
+    private var filled = 0
+    private val handlers = PlanHandlers(
+        {}, {}, {}, { day, slot -> added += day to slot }, {}, {}, {}, {}, {},
+        onRescueWeek = { filled++ },
+        onPickDay = { chosen = it },
+    )
 
     private val meals = listOf(
         planned("m1", 27, MealSlot.Dinner, "Curry", "r1", 4, listOf("u1", "u2")),
@@ -49,10 +60,10 @@ class PlanWeekTest {
         planned("m3", 31, MealSlot.Lunch, "Soup", null, 2, listOf("u2")),
     )
 
-    private fun state(isThisWeek: Boolean = true) = PlanViewModel.UiState(
+    private fun state(weeksAway: Long = 0) = PlanViewModel.UiState(
         loading = false,
         weekStart = start,
-        isThisWeek = isThisWeek,
+        weeksAway = weeksAway,
         days = MealWeek.build(start, meals, today),
         members = listOf(Member("u1", "Sam", Role.Owner, null), Member("u2", "Alex", Role.Member, null)),
         recipes = listOf(recipe("r1", "Curry")),
@@ -61,7 +72,14 @@ class PlanWeekTest {
 
     private fun show(state: PlanViewModel.UiState, fontScale: Float = 1f) {
         compose.setThemed(dark = false, fontScale = fontScale) {
-            PlanTab(state, remember { SnackbarHostState() }, onOpenSettings = {}, handlers = handlers)
+            PlanTab(
+                state.copy(chosenDay = chosen),
+                remember {
+                    SnackbarHostState()
+                },
+                onOpenSettings = {},
+                handlers = handlers,
+            )
         }
     }
 
@@ -92,15 +110,11 @@ class PlanWeekTest {
     /** Add meal starts on the day that shows (DESIGN 20.11): today, then whichever day was tapped. */
     @Test
     fun addMealIsForTheDayShown() {
-        val added = mutableListOf<LocalDate>()
-        val adding = PlanHandlers({}, {}, {}, { day, _ -> added += day }, {}, {}, {}, {}, {})
-        compose.setThemed(dark = false, fontScale = 1f) {
-            PlanTab(state(), remember { SnackbarHostState() }, onOpenSettings = {}, handlers = adding)
-        }
+        show(state())
         compose.onNodeWithTag("fab_add_meal").performClick()
         compose.onNodeWithTag("plan_day_button_2026-10-29").performClick()
         compose.onNodeWithTag("fab_add_meal").performClick()
-        assertEquals(listOf(today, LocalDate.of(2026, 10, 29)), added)
+        assertEquals(listOf(today, LocalDate.of(2026, 10, 29)), added.map { it.first })
     }
 
     @Test
@@ -116,17 +130,49 @@ class PlanWeekTest {
     }
 
     @Test
-    fun thisWeekIsSaidUnderTheTitle_otherWeeksOfferThisWeek() {
-        show(state())
-        compose.onNodeWithText("This week", substring = true).assertIsDisplayed()
+    fun theWeekIsNamedUnderTheTitle_andOtherWeeksGoBackToThisWeek() {
+        var weeksAway by mutableStateOf(0L)
+        compose.setThemed(dark = false, fontScale = 1f) {
+            PlanTab(state(weeksAway), remember { SnackbarHostState() }, onOpenSettings = {}, handlers = handlers)
+        }
+        compose.onNodeWithText("This week").assertIsDisplayed()
         compose.onNodeWithTag("plan_this_week").assertDoesNotExist()
+        val names = mapOf(1L to "Next week", 2L to "In 2 weeks", -1L to "Last week", -2L to "2 weeks ago")
+        names.forEach { (weeks, name) ->
+            weeksAway = weeks
+            compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNodeWithTag("plan_this_week").assertIsDisplayed()
+        }
     }
 
+    /** Wednesday to Sunday but Tuesday: today's dinner is planned, Monday's is past (DESIGN 20.11). */
     @Test
-    fun anotherWeekHasNoLineUnderTheTitle_andGoesBackToThisWeek() {
-        show(state(isThisWeek = false))
-        compose.onNodeWithText("This week", substring = true).assertDoesNotExist()
-        compose.onNodeWithTag("plan_this_week").assertIsDisplayed()
+    fun openDinnersAreCountedFromToday_andAutoFillIsOnTheirCard() {
+        show(state())
+        compose.onNodeWithText("5 open dinners this week").assertIsDisplayed()
+        compose.onNodeWithTag("plan_rescue_week").performClick()
+        assertEquals(1, filled)
+    }
+
+    /** The sheet starts on the day and meal it was opened for, and both can be changed (DESIGN 20.11). */
+    @Test
+    fun addMealCanChangeItsDayAndMeal() {
+        var landed: Pair<LocalDate, MealSlot>? = null
+        compose.setThemed(dark = false, fontScale = 1f) {
+            AddMealSheet(
+                today, MealSlot.Dinner, MealWeek.days(start), emptyList(), emptyList(), emptyList(), "u1",
+                onAddRecipe = { _, _, _, _ -> },
+                onAddOther = { day, slot, _, _ -> landed = day to slot },
+                onDismiss = {},
+            )
+        }
+        compose.onNodeWithText("Dinner · Tuesday, Oct 27").assertIsDisplayed()
+        compose.onNodeWithTag("plan_add_day_2026-10-28").performClick()
+        compose.onNodeWithTag("plan_add_slot_breakfast").performClick()
+        compose.onNodeWithText("Breakfast · Wednesday, Oct 28").assertIsDisplayed()
+        compose.onNodeWithTag("plan_other_field").performTextInput("Leftovers")
+        compose.onNodeWithTag("plan_add_other").performClick()
+        assertEquals(LocalDate.of(2026, 10, 28) to MealSlot.Breakfast, landed)
     }
 
     @Test

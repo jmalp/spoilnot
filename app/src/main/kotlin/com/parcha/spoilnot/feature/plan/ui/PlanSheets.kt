@@ -13,13 +13,15 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.ConnectedButtonGroup
 import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.CountStepper
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
@@ -68,6 +71,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
+import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
@@ -107,15 +111,18 @@ private val SheetPadding = PaddingValues(start = SheetMargin, end = SheetMargin,
 fun AddMealSheet(
     date: LocalDate,
     slot: MealSlot,
+    days: List<LocalDate>,
     recipes: List<Recipe>,
     useItUp: List<UseItUpSuggestion>,
     members: List<Member>,
     myUid: String,
-    onAddRecipe: (Recipe, List<String>) -> Unit,
-    onAddOther: (String, List<String>) -> Unit,
+    onAddRecipe: (LocalDate, MealSlot, Recipe, List<String>) -> Unit,
+    onAddOther: (LocalDate, MealSlot, String, List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheet = rememberFormSheet()
+    var toDay by rememberSaveable { mutableStateOf(date) }
+    var toSlot by rememberSaveable { mutableStateOf(slot) }
     val cooks = rememberSaveableList<String>()
     var search by rememberSaveable { mutableStateOf("") }
     var other by rememberSaveable { mutableStateOf("") }
@@ -129,7 +136,7 @@ fun AddMealSheet(
     }
     val tags = RecipeBox.tags(recipes)
     val shown = RecipeBox.list(recipes, RecipeQuery(search = search, filter = filter, sort = RecipeSort.AToZ))
-    val addOther = { if (other.isNotBlank()) onAddOther(other, cooks.toList()) }
+    val addOther = { if (other.isNotBlank()) onAddOther(toDay, toSlot, other, cooks.toList()) }
     SpoilNotSheet(sheet, onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_add_meal")) {
         Column(
             Modifier
@@ -140,7 +147,16 @@ fun AddMealSheet(
                 .padding(SheetPadding),
             verticalArrangement = Arrangement.spacedBy(SheetGap),
         ) {
-            SheetTitle(stringResource(R.string.plan_add_title, slotLabel(slot), dayTitle(date)))
+            SheetTitle(stringResource(R.string.plan_add_title, slotLabel(toSlot), dayTitle(toDay)))
+            // The day and the meal it opened on can still be changed (DESIGN 20.11).
+            DayChips(days, toDay, onPick = { toDay = it })
+            ConnectedButtonGroup(
+                options = MealSlot.entries,
+                selected = toSlot,
+                optionLabel = { slotLabel(it) },
+                onPick = { toSlot = it },
+                optionTag = { "plan_add_slot_${it.wire}" },
+            )
             CookPicker(members, myUid, cooks)
             // Something else, with its own + at the end of the field (DESIGN 19.10).
             SpoilNotTextField(
@@ -174,7 +190,7 @@ fun AddMealSheet(
                             PickerRow(
                                 position = segmentPosition(index, useItUp.size),
                                 minHeight = ListSegmentMinHeight,
-                                onClick = { onAddRecipe(suggestion.recipe, cooks.toList()) },
+                                onClick = { onAddRecipe(toDay, toSlot, suggestion.recipe, cooks.toList()) },
                             ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
@@ -242,7 +258,7 @@ fun AddMealSheet(
                         listed.forEachIndexed { index, recipe ->
                             PickerRow(
                                 position = segmentPosition(index, listed.size),
-                                onClick = { onAddRecipe(recipe, cooks.toList()) },
+                                onClick = { onAddRecipe(toDay, toSlot, recipe, cooks.toList()) },
                                 modifier = Modifier.testTag("plan_pick_${recipe.id}"),
                             ) {
                                 Text(
@@ -261,7 +277,25 @@ fun AddMealSheet(
     }
 }
 
-/** A recipe to add: a row of a group on the sheet's field color, added with a tap. */
+/** A week's days as chips in one row that scrolls to the chosen one; "Fri 30" is read as the whole date. */
+@Composable
+private fun DayChips(days: List<LocalDate>, day: LocalDate, onPick: (LocalDate) -> Unit) {
+    val list = rememberLazyListState(days.indexOf(day).coerceAtLeast(0))
+    LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(days) { date ->
+            val full = dayTitle(date)
+            SpoilNotChoiceChip(
+                text = shortDay(date),
+                selected = date == day,
+                onClick = { onPick(date) },
+                color = SpoilNotSurfaces.current.field,
+                modifier = Modifier.testTag("plan_add_day_$date").semantics { contentDescription = full },
+            )
+        }
+    }
+}
+
+/** A recipe to add: a row of a group on the sheet's field color with a +, added with a tap anywhere on it. */
 @Composable
 private fun PickerRow(
     position: SegmentPosition,
@@ -278,8 +312,10 @@ private fun PickerRow(
         minHeight = minHeight,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         modifier = modifier,
-        content = content,
-    )
+    ) {
+        content()
+        Icon(Icons.Rounded.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
 }
 
 /**
@@ -360,33 +396,17 @@ fun MealSheet(
                 ),
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (meal.cookedAt != null) CookedLine(cookedByName(meal, members, myUid), onNotCooked)
+                MealActions(
+                    onCook = onCook.takeIf { meal.cookedAt == null },
+                    onMove = { moving = true },
+                    onOpenRecipe = onOpenRecipe.takeIf { recipeExists },
+                )
                 PrimaryButton(
                     text = stringResource(R.string.plan_save),
                     onClick = { onSave(servings, cooks.toList(), note) },
                     modifier = Modifier.testTag("plan_save_meal"),
                 )
-                if (meal.cookedAt == null) {
-                    TonalButton(
-                        text = stringResource(R.string.plan_cooked),
-                        onClick = onCook,
-                        icon = Icons.Rounded.Check,
-                        modifier = Modifier.fillMaxWidth().testTag("plan_cook_meal"),
-                    )
-                } else {
-                    CookedLine(cookedByName(meal, members, myUid), onNotCooked)
-                }
-                TonalButton(
-                    text = stringResource(R.string.plan_move),
-                    onClick = { moving = true },
-                    modifier = Modifier.fillMaxWidth().testTag("plan_move_meal"),
-                )
-                if (recipeExists) {
-                    TonalButton(
-                        text = stringResource(R.string.plan_open_recipe),
-                        onClick = onOpenRecipe,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
                 TextButton(
                     onClick = onRemove,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -394,6 +414,25 @@ fun MealSheet(
                 ) { Text(stringResource(R.string.plan_remove), style = SpoilNotText.ButtonMedium) }
             }
         }
+    }
+}
+
+/** Cooked, Move and Recipe side by side; from 1.5× text under each other. */
+@Composable
+private fun MealActions(onCook: (() -> Unit)?, onMove: () -> Unit, onOpenRecipe: (() -> Unit)?) {
+    val actions: @Composable (Modifier) -> Unit = { modifier ->
+        if (onCook != null) {
+            TonalButton(stringResource(R.string.plan_cooked), onCook, modifier.testTag("plan_cook_meal"))
+        }
+        TonalButton(stringResource(R.string.plan_move), onMove, modifier.testTag("plan_move_meal"))
+        if (onOpenRecipe != null) {
+            TonalButton(stringResource(R.string.plan_recipe), onOpenRecipe, modifier.testTag("plan_open_recipe"))
+        }
+    }
+    if (isLargeText()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { actions(Modifier.fillMaxWidth()) }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions(Modifier.weight(1f)) }
     }
 }
 

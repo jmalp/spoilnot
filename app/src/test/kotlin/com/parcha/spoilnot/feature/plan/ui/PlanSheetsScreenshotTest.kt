@@ -65,12 +65,13 @@ class PlanSheetsScreenshotTest(private val dark: Boolean, private val fontScale:
             AddMealSheet(
                 TODAY,
                 MealSlot.Dinner,
+                week,
                 listOf(pancakes, recipe("r2", "Tomato soup")),
                 useItUp,
                 members,
                 "me",
-                onAddRecipe = { _, _ -> },
-                onAddOther = { _, _ -> },
+                onAddRecipe = { _, _, _, _ -> },
+                onAddOther = { _, _, _, _ -> },
                 onDismiss = {},
             )
         }
