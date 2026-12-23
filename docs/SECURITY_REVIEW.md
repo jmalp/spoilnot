@@ -97,8 +97,9 @@ in `backend/reminder/src/shapes.ts` matches `firestore.rules`. 140 rules tests i
 **After v1:** store names and who is at a store (2026-12-23, DESIGN 20.15, 20.16). A list's `storeLocation` accepts a `name`
 of up to 60 characters. A member's document accepts `atStore`, written only by that member (not by the owner either) and
 alone, so a visit can't carry a change of name or role. It is null or exactly `listId` and `since`: other keys are
-refused, `since` must be the time of the write, and the list must exist in the household, so its ID can't hold a position
-as text. A member can't be created with one. Reading it needs membership, like the rest of the document; people waiting to
+refused, `since` must be the time of the write, and the list must exist in the household, so text such as a position isn't
+accepted in place of its ID. (Someone who bypasses the apps could first create a list whose ID is that text; they could as
+well type it into a list's name. The apps' list IDs are random.) A member can't be created with one. Reading it needs membership, like the rest of the document; people waiting to
 join and removed members are refused. Sign-out clears it, and no export contains it. Re-reviewed against 12.1: the
 household learns which of its lists' stores someone is at, which is the feature; no position leaves the phone in it. Not
 checked by the rules: whether the person really is there, and how often they write. 13 tests ("who is at a store", store
