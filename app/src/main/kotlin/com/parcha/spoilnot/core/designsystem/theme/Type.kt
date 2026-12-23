@@ -53,6 +53,9 @@ object SpoilNotText {
     /** A row's name. */
     val RowTitle = text(FontWeight.Bold, size = 16, lineHeight = 24)
 
+    /** What is still to get, in store mode (DESIGN 20.15). */
+    val StoreRowTitle = text(FontWeight.Bold, size = 22, lineHeight = 28)
+
     /** A row's second line. */
     val RowSupporting = text(FontWeight.Medium, size = 14, lineHeight = 20)
 

@@ -3,14 +3,20 @@ package com.parcha.spoilnot.core.prefs
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.parcha.spoilnot.core.designsystem.theme.ColorTheme
+import com.parcha.spoilnot.feature.grocery.domain.StoreMemory
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeSettings
+import com.parcha.spoilnot.feature.grocery.domain.StoreStay
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "app_preferences")
@@ -38,7 +44,7 @@ enum class WeekStart(val wire: String) {
 
 /** Small on-device settings that are not household data (DESIGN 7.3: androidx.datastore). */
 @Singleton
-class AppPreferences @Inject constructor(@param:ApplicationContext private val context: Context) {
+class AppPreferences @Inject constructor(@param:ApplicationContext private val context: Context) : StoreModeSettings {
     private val explainerShown = booleanPreferencesKey("notification_explainer_shown")
     private val tourDoneKey = booleanPreferencesKey("tour_done")
     private val themeModeKey = stringPreferencesKey("theme_mode")
@@ -114,7 +120,7 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
     private val actionableNotificationsKey = booleanPreferencesKey("actionable_notifications")
 
     /** Smart automations on this phone (all $0 on-device, toggleable in Settings). */
-    val autoGeofence: Flow<Boolean> = context.dataStore.data.map { it[autoGeofenceKey] != false }
+    override val autoGeofence: Flow<Boolean> = context.dataStore.data.map { it[autoGeofenceKey] != false }
     val autoExitUnpack: Flow<Boolean> = context.dataStore.data.map { it[autoExitUnpackKey] != false }
     val autoRouteStore: Flow<Boolean> = context.dataStore.data.map { it[autoRouteStoreKey] != false }
     val autoFreezeThawExpiry: Flow<Boolean> = context.dataStore.data.map { it[autoFreezeThawExpiryKey] != false }
@@ -153,17 +159,51 @@ class AppPreferences @Inject constructor(@param:ApplicationContext private val c
     }
 
     /** Last selected grocery list ID on this phone (persisted across process death). */
-    val selectedGroceryListId: Flow<String?> = context.dataStore.data.map {
+    override val selectedGroceryListId: Flow<String?> = context.dataStore.data.map {
         it[selectedGroceryListIdKey]?.takeIf { id -> id.isNotBlank() }
     }
 
-    suspend fun setSelectedGroceryListId(listId: String?) {
+    override suspend fun setSelectedGroceryListId(listId: String?) {
         context.dataStore.edit { prefs ->
             if (listId.isNullOrBlank()) {
                 prefs.remove(selectedGroceryListIdKey)
             } else {
                 prefs[selectedGroceryListIdKey] =
                     listId
+            }
+        }
+    }
+
+    private val storeHouseholdKey = stringPreferencesKey("store_household")
+    private val storeListKey = stringPreferencesKey("store_list")
+    private val storeNameKey = stringPreferencesKey("store_name")
+    private val storeEnteredKey = longPreferencesKey("store_entered")
+    private val storeSeenKey = longPreferencesKey("store_seen")
+
+    override suspend fun storeMemory(): StoreMemory? {
+        val prefs = context.dataStore.data.first()
+        return StoreMemory(
+            prefs[storeHouseholdKey] ?: return null,
+            StoreStay(
+                prefs[storeListKey] ?: return null,
+                prefs[storeNameKey] ?: return null,
+                Instant.ofEpochMilli(prefs[storeEnteredKey] ?: return null),
+                Instant.ofEpochMilli(prefs[storeSeenKey] ?: return null),
+            ),
+        )
+    }
+
+    override suspend fun setStoreMemory(memory: StoreMemory?) {
+        context.dataStore.edit { prefs ->
+            if (memory == null) {
+                listOf(storeHouseholdKey, storeListKey, storeNameKey, storeEnteredKey, storeSeenKey)
+                    .forEach { prefs.remove(it) }
+            } else {
+                prefs[storeHouseholdKey] = memory.householdId
+                prefs[storeListKey] = memory.stay.listId
+                prefs[storeNameKey] = memory.stay.storeName
+                prefs[storeEnteredKey] = memory.stay.enteredAt.toEpochMilli()
+                prefs[storeSeenKey] = memory.stay.seenAt.toEpochMilli()
             }
         }
     }

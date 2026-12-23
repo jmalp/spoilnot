@@ -42,14 +42,18 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
+import com.parcha.spoilnot.core.designsystem.component.ConnectedButtonGroup
 import com.parcha.spoilnot.core.designsystem.component.ControlLabel
 import com.parcha.spoilnot.core.designsystem.component.ErrorText
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
+import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
+import com.parcha.spoilnot.core.designsystem.component.SegmentPosition
 import com.parcha.spoilnot.core.designsystem.component.SheetMargin
 import com.parcha.spoilnot.core.designsystem.component.SheetTitle
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotChoiceChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
+import com.parcha.spoilnot.core.designsystem.component.SwitchRow
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
@@ -58,10 +62,10 @@ import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import kotlinx.coroutines.launch
 
 /**
- * Configure a grocery list's store location & $0 on-device geofence so Spoil Not can automatically switch to this
- * list and start In-Store Mode when arriving, and prompt to unpack when leaving.
+ * The store of a list (DESIGN 20.15): its name and place, how near counts as being there, and whether store mode starts
+ * there by itself and leaving offers to unpack.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StoreLocationSheet(
     listName: String,
@@ -127,7 +131,7 @@ fun StoreLocationSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SheetTitle(
-                stringResource(R.string.grocery_store_location),
+                stringResource(R.string.grocery_store_title, listName),
                 supporting = stringResource(R.string.grocery_store_location_hint),
             )
 
@@ -149,7 +153,7 @@ fun StoreLocationSheet(
                     errorMsg = null
                 },
                 label = stringResource(R.string.grocery_store_address_label),
-                helper = stringResource(R.string.grocery_store_address_hint),
+                helper = if (address.isBlank()) stringResource(R.string.grocery_store_address_hint) else null,
                 modifier = Modifier.testTag("store_address_field"),
             )
 
@@ -174,7 +178,8 @@ fun StoreLocationSheet(
                 modifier = Modifier.fillMaxWidth().testTag("store_use_current_location"),
             )
 
-            if (lat != null && lng != null) {
+            // Said once a place was just found; a saved store has nothing new to confirm.
+            if (lat != null && lng != null && (lat != existing?.lat || lng != existing?.lng)) {
                 Text(
                     stringResource(R.string.grocery_store_coords_saved, lat!!, lng!!),
                     style = SpoilNotText.RowSupporting,
@@ -186,30 +191,35 @@ fun StoreLocationSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ControlLabel(stringResource(R.string.grocery_store_radius))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(100, 150, 250).forEach { meters ->
-                        SpoilNotChoiceChip(
-                            text = stringResource(R.string.grocery_store_radius_m, meters),
-                            selected = radius == meters,
-                            onClick = { radius = meters },
-                            modifier = Modifier.testTag("store_radius_$meters"),
-                        )
-                    }
-                }
+                ConnectedButtonGroup(
+                    options = listOf(100, 150, 250),
+                    selected = radius,
+                    optionLabel = { stringResource(R.string.grocery_store_radius_m, it) },
+                    onPick = { radius = it },
+                    optionTag = { "store_radius_$it" },
+                )
             }
 
-            StoreToggleRow(
-                label = stringResource(R.string.grocery_store_auto_enter),
-                checked = autoInStore,
-                onCheckedChange = { autoInStore = it },
-                tag = "store_toggle_auto_enter",
-            )
-            StoreToggleRow(
-                label = stringResource(R.string.grocery_store_auto_exit),
-                checked = exitUnpack,
-                onCheckedChange = { exitUnpack = it },
-                tag = "store_toggle_auto_exit",
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
+                SwitchRow(
+                    position = SegmentPosition.First,
+                    icon = null,
+                    title = stringResource(R.string.grocery_store_auto_enter),
+                    summary = stringResource(R.string.grocery_store_auto_enter_sub),
+                    checked = autoInStore,
+                    onCheckedChange = { autoInStore = it },
+                    modifier = Modifier.testTag("store_toggle_auto_enter"),
+                )
+                SwitchRow(
+                    position = SegmentPosition.Last,
+                    icon = null,
+                    title = stringResource(R.string.grocery_store_auto_exit),
+                    summary = stringResource(R.string.grocery_store_auto_exit_sub),
+                    checked = exitUnpack,
+                    onCheckedChange = { exitUnpack = it },
+                    modifier = Modifier.testTag("store_toggle_auto_exit"),
+                )
+            }
 
             PrimaryButton(
                 text = stringResource(R.string.action_save),
@@ -254,21 +264,5 @@ fun StoreLocationSheet(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StoreToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, tag: String) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(label, style = SpoilNotText.RowTitle, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
     }
 }

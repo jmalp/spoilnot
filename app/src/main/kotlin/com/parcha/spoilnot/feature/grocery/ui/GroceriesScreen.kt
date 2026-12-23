@@ -176,13 +176,11 @@ fun GroceriesScreen(
     val moving = movingId?.let { id -> state.items.firstOrNull { it.id == id } }
     val listState = rememberLazyListState()
     val clearText = { viewModel.setQuickAddText("") }
+    val turnOnLocation = rememberTurnOnLocation()
 
     MessageEffect(viewModel.messages, snackbar, viewModel::undo)
     LaunchedEffect(Unit) {
         viewModel.openCheckoutRequests.collect { shopping = true }
-    }
-    LaunchedEffect(state.ready) {
-        if (state.ready) viewModel.checkForegroundStoreArrival()
     }
     LaunchedEffect(snackbar.currentSnackbarData) {
         if (snackbar.currentSnackbarData == null && canViewInPantry) viewModel.clearViewInPantry()
@@ -219,9 +217,7 @@ fun GroceriesScreen(
             onEdit = { editingId = it.id },
             onMove = { movingId = it.id },
             onResetAisles = viewModel::resetAisleOrder,
-            onToggleInStore = viewModel::toggleInStoreMode,
-            onLeaveStore = viewModel::leaveStore,
-            onDismissExitPrompt = viewModel::dismissExitPrompt,
+            onTurnOnLocation = turnOnLocation,
             onOpenStoreLocation = { editingStoreLocation = true },
             onListMenu = viewModel::setListMenuOpen,
         ),
@@ -390,16 +386,15 @@ internal data class GroceriesHandlers(
     val onEdit: (GroceryItem) -> Unit,
     val onMove: (GroceryItem) -> Unit = {},
     val onResetAisles: () -> Unit = {},
-    val onToggleInStore: () -> Unit = {},
-    val onLeaveStore: () -> Unit = {},
-    val onDismissExitPrompt: () -> Unit = {},
+    val onTurnOnLocation: () -> Unit = {},
     val onOpenStoreLocation: () -> Unit = {},
     val onListMenu: (Boolean) -> Unit = {},
 )
 
 /**
  * The Shop tab (DESIGN 5.3, 20.14): the list's name, which switches lists, and what is left to buy; the quick-add
- * field; and the list in aisles, then In cart, with Add to pantry floating over it once something is there.
+ * field; and the list in aisles, then In cart, with Add to pantry floating over it once something is there. At the
+ * list's store its header is store mode's and the rows are larger (20.15).
  */
 @Composable
 internal fun GroceriesTab(
@@ -418,16 +413,15 @@ internal fun GroceriesTab(
     onStartedAdding: () -> Unit = {},
 ) {
     var cartOpen by rememberSaveable { mutableStateOf(true) }
-    var addingInStore by rememberSaveable { mutableStateOf(false) }
     val checkedCount = state.view.inCart.size
     val totalCount = state.items.size
     val expanded = LocalIsExpanded.current
     val quickAddFocus = remember { FocusRequester() }
     var quickAddFocused by remember { mutableStateOf(false) }
-    // Grocery item in Home's add menu puts the cursor in Add an item, or opens its dialog in the store (DESIGN 20.8).
+    // Grocery item in Home's add menu puts the cursor in Add an item (DESIGN 20.8).
     LaunchedEffect(startAdding) {
         if (startAdding) {
-            if (state.inStoreMode) addingInStore = true else quickAddFocus.requestFocus()
+            quickAddFocus.requestFocus()
             onStartedAdding()
         }
     }
@@ -444,10 +438,20 @@ internal fun GroceriesTab(
             onDialog = handlers.onListDialog,
             onResetAisles = handlers.onResetAisles,
             onStoreLocation = handlers.onOpenStoreLocation,
-            onToggleInStore = handlers.onToggleInStore,
             onOpenChange = handlers.onListMenu,
         )
     }
+    val quickAdd = @Composable {
+        QuickAddField(
+            text = text,
+            onText = handlers.onText,
+            suggestions = suggestions,
+            onAdd = handlers.onAdd,
+            focusRequester = quickAddFocus,
+            onFocusChange = { quickAddFocused = it },
+        )
+    }
+    val store = state.store
     TabScaffold(
         title = stringResource(R.string.tab_shop),
         eyebrow = toBuy.takeIf { !state.loading },
@@ -457,6 +461,18 @@ internal fun GroceriesTab(
             .testTag("screen_groceries"),
         // A wide window's title is the list switcher; a phone has it in the row under the title (DESIGN 20.14, 20.19).
         titleContent = listMenu,
+        header = store?.let {
+            {
+                StoreHeader(
+                    storeName = it.storeName,
+                    listName = state.list?.name.orEmpty(),
+                    checkedCount = checkedCount,
+                    totalCount = totalCount,
+                    onOpenSettings = onOpenSettings,
+                    field = quickAdd,
+                )
+            }
+        },
         actions = {
             // Only until the list has a store; then the list's menu has it (DESIGN 20.14).
             if (state.list != null && state.list.storeLocation == null) {
@@ -480,30 +496,13 @@ internal fun GroceriesTab(
             )
         },
         floatingActionButton = {
-            // In the store a phone has Checkout in the dock.
-            if (checkedCount > 0 && (expanded || !state.inStoreMode)) {
+            if (checkedCount > 0) {
                 SpoilNotFab(
                     text = pluralStringResource(R.plurals.grocery_unpack, checkedCount, checkedCount),
                     icon = Icons.Outlined.Kitchen,
                     onClick = handlers.onShop,
                     modifier = Modifier.testTag("fab_add_to_pantry"),
                 )
-            }
-        },
-        bottomBar = {
-            // Until store mode's own screen replaces it, the dock stands where the floating button does.
-            if (state.inStoreMode && !expanded) {
-                Box(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    InStoreFloatingDock(
-                        checkedCount = checkedCount,
-                        onCheckout = handlers.onShop,
-                        onLeave = handlers.onLeaveStore,
-                        onQuickAdd = { addingInStore = true },
-                    )
-                }
             }
         },
     ) { padding ->
@@ -513,7 +512,7 @@ internal fun GroceriesTab(
             } else {
                 OfflineBanner(offline = state.offline)
             }
-            if (!expanded) {
+            if (!expanded && store == null) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -529,32 +528,8 @@ internal fun GroceriesTab(
                     }
                 }
             }
-            if (state.inStoreMode) {
-                InStoreModeHeader(
-                    storeName = state.autoTriggeredStore ?: state.list?.name.orEmpty(),
-                    autoTriggered = state.autoTriggeredStore != null,
-                    checkedCount = checkedCount,
-                    totalCount = totalCount,
-                    onLeave = handlers.onLeaveStore,
-                )
-            } else if (state.exitPromptStore != null && checkedCount > 0) {
-                ExitStoreUnpackBanner(
-                    storeName = state.exitPromptStore,
-                    checkedCount = checkedCount,
-                    onUnpack = handlers.onShop,
-                    onDismiss = handlers.onDismissExitPrompt,
-                )
-            }
-            if (!state.inStoreMode) {
-                QuickAddField(
-                    text = text,
-                    onText = handlers.onText,
-                    suggestions = suggestions,
-                    onAdd = handlers.onAdd,
-                    focusRequester = quickAddFocus,
-                    onFocusChange = { quickAddFocused = it },
-                )
-            }
+            if (store == null) quickAdd()
+            state.locationProblem?.let { LocationNotice(it, onTurnOn = handlers.onTurnOnLocation) }
             when {
                 state.loading -> Box(
                     Modifier.fillMaxSize(),
@@ -578,45 +553,6 @@ internal fun GroceriesTab(
                 )
             }
         }
-    }
-    if (addingInStore) {
-        var draft by rememberSaveable { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { addingInStore = false },
-            title = { Text(stringResource(R.string.grocery_add_to_list), style = SpoilNotText.DialogTitle) },
-            text = {
-                FormTextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(GroceryRules.MAX_NAME_LENGTH) },
-                    label = stringResource(R.string.grocery_quick_add),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = {
-                        if (draft.isNotBlank()) {
-                            handlers.onAdd(draft)
-                            addingInStore = false
-                        }
-                    }),
-                    modifier = Modifier.testTag("grocery_instore_quick_add_field"),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = draft.isNotBlank(),
-                    onClick = {
-                        handlers.onAdd(draft)
-                        addingInStore = false
-                    },
-                ) { Text(stringResource(R.string.grocery_add_to_list), style = SpoilNotText.ButtonMedium) }
-            },
-            dismissButton = {
-                TextButton(onClick = { addingInStore = false }) {
-                    Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
-                }
-            },
-        )
     }
 }
 
@@ -666,7 +602,7 @@ private fun GroceryList(
             onDelete = onDelete,
             onEdit = onEdit,
             onMove = onMove,
-            inStoreMode = state.inStoreMode,
+            inStoreMode = state.store != null,
             modifier = modifier
                 .padding(top = if (index > 0) ListGroupGap else 0.dp)
                 .remoteHighlight(item.id in remote, segmentShape(position)),

@@ -9,11 +9,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,15 +39,25 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -60,7 +75,9 @@ import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.CoachMarks
 import com.parcha.spoilnot.core.designsystem.component.ExpandedMinWidth
 import com.parcha.spoilnot.core.designsystem.component.LocalCoachMarks
+import com.parcha.spoilnot.core.designsystem.component.LocalFloatingButtonRoom
 import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
+import com.parcha.spoilnot.core.designsystem.component.MaxContentWidth
 import com.parcha.spoilnot.core.designsystem.component.SettingsButton
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.coachMark
@@ -70,6 +87,8 @@ import com.parcha.spoilnot.core.designsystem.motion.StretchOverscrollWarmUp
 import com.parcha.spoilnot.core.designsystem.motion.rememberReduceMotion
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
+import com.parcha.spoilnot.core.ui.showWithAction
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeEvent
 import com.parcha.spoilnot.feature.grocery.ui.GroceriesScreen
 import com.parcha.spoilnot.feature.home.ui.HomeNavigation
 import com.parcha.spoilnot.feature.home.ui.HomeScreen
@@ -101,6 +120,7 @@ import com.parcha.spoilnot.feature.tutorial.domain.TourTab
 import com.parcha.spoilnot.feature.tutorial.domain.TourTarget
 import com.parcha.spoilnot.feature.tutorial.ui.TourOverlay
 import com.parcha.spoilnot.feature.tutorial.ui.TourViewModel
+import kotlinx.coroutines.launch
 
 /** Waiting join requests, shown as a badge on the Settings avatar for the owner (DESIGN 5.1). */
 val LocalJoinRequestCount = compositionLocalOf { 0 }
@@ -196,6 +216,46 @@ fun AppShell(
             null -> Unit
         }
     }
+    // Store mode started or ended (DESIGN 20.15): said on any tab. Shop opens by itself only when the app just opened
+    // at the store; otherwise the message has the button.
+    val resources = LocalResources.current
+    val accessibility = LocalAccessibilityManager.current
+    LaunchedEffect(shellViewModel) {
+        shellViewModel.storeMessages.collect { (notice, unpack) ->
+            val event = notice.event
+            val showList = { shellViewModel.open(DeepLink.Groceries(listId = event.listId)) }
+            val opens = notice.opensShop && tourViewModel.step.value == null
+            if (opens) showList()
+            if (notice.quiet) return@collect
+            val onShop = opens || navigator.currentTab == TopLevelDestination.Groceries
+            launch {
+                when (event) {
+                    is StoreModeEvent.Arrived -> {
+                        val text = resources.getString(R.string.store_arrived, event.storeName)
+                        if (onShop) {
+                            shellSnackbar.showSnackbar(text)
+                        } else {
+                            val button = resources.getString(R.string.store_open_list)
+                            if (shellSnackbar.showWithAction(text, button, accessibility)) showList()
+                        }
+                    }
+
+                    is StoreModeEvent.Left -> {
+                        val text = resources.getString(R.string.store_left, event.storeName)
+                        if (unpack == 0) {
+                            shellSnackbar.showSnackbar(text)
+                        } else {
+                            val button = resources.getQuantityString(R.plurals.store_unpack, unpack, unpack)
+                            if (shellSnackbar.showWithAction(text, button, accessibility)) {
+                                shellViewModel.open(DeepLink.Groceries(listId = event.listId, openCheckout = true))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val leftAtStore by shellViewModel.leftAtStore.collectAsStateWithLifecycle()
     // Saved, so a screen that is still loading when the phone rotates starts adding all the same.
     var homeAdd by rememberSaveable { mutableStateOf<HomeAdd?>(null) }
     val startAdding = { what: HomeAdd, tab: TopLevelDestination ->
@@ -365,6 +425,14 @@ fun AppShell(
 
     var tabBarHidden by remember { mutableStateOf(false) }
     val hideTabBar = remember { { hide: Boolean -> tabBarHidden = hide } }
+    // The floating buttons on screen, so the shell's snackbar goes above them.
+    val buttonRooms = remember { mutableStateMapOf<Any, Dp>() }
+    val reportRoom = remember {
+        { key: Any, room: Dp ->
+            if (room == 0.dp) buttonRooms.remove(key) else buttonRooms[key] = room
+            Unit
+        }
+    }
     val onTabRoot = backStacks.getValue(currentTab).size == 1
 
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -375,6 +443,7 @@ fun AppShell(
             LocalCoachMarks provides coachMarks,
             LocalIsExpanded provides isExpanded,
             LocalHideTabBar provides hideTabBar,
+            LocalFloatingButtonRoom provides reportRoom,
         ) {
             val reduceMotion = rememberReduceMotion()
             // TalkBack stays on the tour's card while it shows (review A11Y-10). Only with a screen reader on: a finger
@@ -389,7 +458,7 @@ fun AppShell(
                 expanded = isExpanded,
                 hideBehindOverlay = tourStep != null && screenReader,
                 bar = { barModifier ->
-                    if (onTabRoot && !tabBarHidden) TabBar(currentTab, barModifier, onSelectTab)
+                    if (onTabRoot && !tabBarHidden) TabBar(currentTab, barModifier, leftAtStore, onSelectTab)
                 },
                 rail = { railModifier ->
                     TabRail(
@@ -399,6 +468,7 @@ fun AppShell(
                         onAddItem = { shellViewModel.open(DeepLink.Pantry(PantryFilter.All, openAdd = true)) },
                         onOpenInsights = { navigator.navigate(InsightsRoute(navigator.currentTab)) },
                         modifier = railModifier,
+                        leftAtStore = leftAtStore,
                     )
                 },
                 overlay = { tourStep?.let { TourOverlay(it, coachMarks, tourViewModel::on) } },
@@ -412,8 +482,14 @@ fun AppShell(
                     popTransitionSpec = { screenChange(forward = false, newOnTop = false, reduceMotion) },
                     predictivePopTransitionSpec = { screenChange(forward = false, newOnTop = false, reduceMotion) },
                 )
-                // Refused writes from any screen (after v1, REL-13), above the navigation bar.
-                SpoilNotSnackbarHost(shellSnackbar, Modifier.align(Alignment.BottomCenter))
+                // Refused writes from any screen (after v1, REL-13) and store mode, above the bar and a floating button.
+                SpoilNotSnackbarHost(
+                    shellSnackbar,
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = buttonRooms.values.maxOrNull() ?: 0.dp)
+                        .widthIn(max = MaxContentWidth),
+                )
             }
             if (reminders.ask && tourStep == null) {
                 NotificationExplainer(reminders.hour, onTurnOn = turnOnReminders, onLater = remindersViewModel::later)
@@ -424,12 +500,13 @@ fun AppShell(
 
 /**
  * A phone's navigation bar (DESIGN 20.7): five tabs, 64 dp tall on `surfaceContainer`, the chosen one's filled icon on
- * a `secondaryContainer` pill, every label always shown.
+ * a `secondaryContainer` pill, every label always shown. [leftAtStore] is not null while this phone is at a store.
  */
 @Composable
 internal fun TabBar(
     currentTab: TopLevelDestination,
     modifier: Modifier = Modifier,
+    leftAtStore: Int? = null,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -449,8 +526,10 @@ internal fun TabBar(
                 ShortNavigationBarItem(
                     selected = selected,
                     onClick = { onSelect(tab) },
-                    modifier = Modifier.coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}"),
-                    icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = null) },
+                    modifier = Modifier
+                        .coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}")
+                        .storeDescription(tab, leftAtStore),
+                    icon = { TabIcon(tab, selected, leftAtStore) },
                     label = { TabLabel(stringResource(tab.label)) },
                     colors = colors,
                 )
@@ -466,6 +545,7 @@ internal fun TabRail(
     onSelect: (TopLevelDestination) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    leftAtStore: Int? = null,
     onAddItem: (() -> Unit)? = null,
     onOpenInsights: (() -> Unit)? = null,
 ) {
@@ -513,8 +593,10 @@ internal fun TabRail(
             NavigationRailItem(
                 selected = selected,
                 onClick = { onSelect(tab) },
-                modifier = Modifier.coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}"),
-                icon = { Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = null) },
+                modifier = Modifier
+                    .coachMark(tab.tourTarget()?.key ?: "tab_${tab.name}")
+                    .storeDescription(tab, leftAtStore),
+                icon = { TabIcon(tab, selected, leftAtStore) },
                 label = { TabLabel(stringResource(tab.label)) },
                 colors = colors,
             )
@@ -534,6 +616,44 @@ internal fun TabRail(
         }
         SettingsButton(onOpenSettings, modifier = Modifier.padding(bottom = 12.dp))
     }
+}
+
+/** A tab's icon; Shop's is the storefront while this phone is at a store, with what is left to get (DESIGN 20.7). */
+@Composable
+private fun TabIcon(tab: TopLevelDestination, selected: Boolean, leftAtStore: Int?) {
+    if (tab != TopLevelDestination.Groceries || leftAtStore == null) {
+        Icon(if (selected) tab.selectedIcon else tab.unselectedIcon, contentDescription = null)
+        return
+    }
+    BadgedBox(
+        badge = {
+            // Shop itself says how many.
+            if (!selected && leftAtStore > 0) {
+                val density = LocalDensity.current
+                val capped = Density(density.density, density.fontScale.coerceAtMost(TAB_LABEL_MAX_FONT_SCALE))
+                CompositionLocalProvider(LocalDensity provides capped) {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) { Text(leftAtStore.toString(), Modifier.clearAndSetSemantics { }) }
+                }
+            }
+        },
+    ) {
+        Icon(if (selected) Icons.Rounded.Storefront else Icons.Outlined.Storefront, contentDescription = null)
+    }
+}
+
+/** "Shop, in store, 4 left" for screen readers. */
+@Composable
+private fun Modifier.storeDescription(tab: TopLevelDestination, leftAtStore: Int?): Modifier {
+    if (tab != TopLevelDestination.Groceries || leftAtStore == null) return this
+    val description = if (leftAtStore == 0) {
+        stringResource(R.string.store_tab_done)
+    } else {
+        pluralStringResource(R.plurals.store_tab_left, leftAtStore, leftAtStore)
+    }
+    return semantics { contentDescription = description }
 }
 
 private fun TourTab.destination(): TopLevelDestination = when (this) {

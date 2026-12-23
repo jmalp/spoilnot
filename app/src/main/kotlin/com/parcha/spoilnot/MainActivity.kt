@@ -21,6 +21,7 @@ import com.parcha.spoilnot.core.navigation.SpoilNotRoot
 import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.prefs.ThemeMode
 import com.parcha.spoilnot.feature.grocery.domain.SharedGroceryText
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.recipes.domain.SourceUrl
@@ -35,6 +36,11 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var sessionManager: SessionManager
 
+    @Inject lateinit var storeMode: StoreModeTracker
+
+    /** A notification, a share or an invite brought the app up: it decides what shows (DESIGN 20.15). */
+    private var fromLink = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The splash stays until the session is known (usually from the local cache in a few hundred
         // milliseconds), so the app does not flash a spinner; never longer than SPLASH_MAX_MS.
@@ -46,7 +52,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A tapped digest opens the app with the FCM data as extras (DESIGN 10.2); a share brings a link (11.1).
-        if (savedInstanceState == null) deepLinks.open(linkFrom(intent))
+        if (savedInstanceState == null) open(intent)
         setContent {
             val themeMode by preferences.themeMode.collectAsStateWithLifecycle(ThemeMode.System)
             val colorTheme by preferences.colorTheme.collectAsStateWithLifecycle(ColorTheme.Wallpaper)
@@ -60,7 +66,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        deepLinks.open(linkFrom(intent))
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
+        val link = linkFrom(intent) ?: return
+        fromLink = true
+        deepLinks.open(link)
+    }
+
+    // Store mode looks at the phone's location only between these two (DESIGN 20.15).
+    override fun onResume() {
+        super.onResume()
+        storeMode.onResume(fromLink)
+        fromLink = false
+    }
+
+    override fun onPause() {
+        storeMode.onPause()
+        super.onPause()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        storeMode.onUserInteraction()
     }
 
     private fun linkFrom(intent: Intent): DeepLink? = when {

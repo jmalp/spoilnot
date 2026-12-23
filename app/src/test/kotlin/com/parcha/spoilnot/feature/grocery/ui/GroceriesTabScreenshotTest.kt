@@ -18,14 +18,17 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryLayout
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
+import com.parcha.spoilnot.feature.grocery.domain.LocationAccess
 import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.grocery.domain.StoreOrder
+import com.parcha.spoilnot.feature.grocery.domain.StoreStay
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.testing.Screenshots
 import com.parcha.spoilnot.testing.setTabShell
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -104,7 +107,14 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
     private val handlers = GroceriesHandlers({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
     private fun show(state: GroceriesViewModel.UiState, handlers: GroceriesHandlers = this.handlers) =
-        compose.setTabShell(dark, fontScale, TopLevelDestination.Groceries) {
+        compose.setTabShell(
+            dark,
+            fontScale,
+            TopLevelDestination.Groceries,
+            state.toBuy.takeIf {
+                state.store != null
+            },
+        ) {
             GroceriesTab(
                 state = state,
                 text = "",
@@ -132,6 +142,38 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
         compose.onNodeWithTag("fab_add_to_pantry").assertHasClickAction()
         compose.onNodeWithText("Unpack 1 to pantry").assertExists()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_tab", dark, fontScale))
+    }
+
+    /** Store mode (DESIGN 20.15): its own header with the add field, no list picker, and nothing to leave it with. */
+    @Test
+    fun storeMode() {
+        val now = Instant.parse("2026-12-23T15:00:00Z")
+        show(state.copy(store = StoreStay("default", "Corner Market", now, now)))
+
+        compose.onNode(isHeading() and hasText("In store · Corner Market")).assertExists()
+        compose.onNodeWithText("1 of 5 in cart").assertExists()
+        compose.onNodeWithText("Groceries list").assertExists()
+        compose.onNodeWithTag("grocery_quick_add").assertExists()
+        compose.onNodeWithTag("grocery_list_switcher").assertDoesNotExist()
+        compose.onNodeWithText("Leave").assertDoesNotExist()
+        compose.onNodeWithText("Unpack 1 to pantry").assertHasClickAction()
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_store_mode", dark, fontScale))
+    }
+
+    @Test
+    fun locationOff() {
+        var asked = 0
+        val store = StoreLocation("Corner Market", lat = 40.0, lng = -74.0)
+        val saved = state.list!!.copy(storeLocation = store)
+        show(
+            state.copy(lists = listOf(saved), list = saved, locationProblem = LocationAccess.PhoneOff),
+            handlers.copy(onTurnOnLocation = { asked++ }),
+        )
+
+        compose.onNodeWithText("Location is off, so store mode can't start").assertExists()
+        compose.onNodeWithTag("store_location_turn_on").performClick()
+        assertEquals(1, asked)
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_location_off", dark, fontScale))
     }
 
     /** A list with no saved store offers Set store beside the person button (DESIGN 20.14). */
@@ -169,7 +211,8 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
         compose.onNodeWithText("Groceries · 4").assertExists()
         compose.onNodeWithText("Costco · 2").assertExists()
         compose.onNodeWithText("Store location").assertExists()
-        compose.onNodeWithText("In-Store Mode").assertExists()
+        // Only the phone's location starts store mode (DESIGN 20.15).
+        compose.onNodeWithText("In-Store", substring = true).assertDoesNotExist()
         captureScreenRoboImage(Screenshots.screenshotName("groceries_list_menu", dark, fontScale))
     }
 

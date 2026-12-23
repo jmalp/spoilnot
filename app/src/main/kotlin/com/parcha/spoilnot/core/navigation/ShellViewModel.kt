@@ -4,9 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.parcha.spoilnot.core.coroutines.retryLoading
 import com.parcha.spoilnot.core.error.AppError
+import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.toUiMessage
 import com.parcha.spoilnot.core.write.HouseholdWriter
+import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeEvent
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
+import com.parcha.spoilnot.feature.grocery.domain.StoreNotice
 import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.JoinRequestStatus
 import com.parcha.spoilnot.feature.household.domain.Role
@@ -19,6 +24,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -37,7 +44,43 @@ class ShellViewModel @Inject constructor(
     private val households: HouseholdRepository,
     private val deepLinks: DeepLinkRouter,
     writer: HouseholdWriter,
+    private val storeMode: StoreModeTracker,
+    private val grocery: GroceryRepository,
+    private val preferences: AppPreferences,
 ) : ViewModel() {
+    /** What store mode has to say on any tab; [unpack] items in the cart are offered to unpack after leaving. */
+    data class StoreMessage(val notice: StoreNotice, val unpack: Int = 0)
+
+    val storeMessages: Flow<StoreMessage> = storeMode.notices.map { notice ->
+        StoreMessage(notice, if (notice.event is StoreModeEvent.Left) toUnpack(notice.event.listId) else 0)
+    }
+
+    /** What is left to get at the store this phone is at, for the Shop tab's icon (DESIGN 20.7); null when at none. */
+    val leftAtStore: StateFlow<Int?> = combine(
+        session.session.map { (it as? Session.InHousehold)?.householdId },
+        storeMode.stay.map { it?.listId },
+    ) { hid, listId -> if (hid != null && listId != null) hid to listId else null }
+        .distinctUntilChanged()
+        .flatMapLatest { at ->
+            at?.let { (hid, listId) -> grocery.observeItems(hid, listId).map { all -> all.count { !it.checked } } }
+                ?: flowOf(null)
+        }
+        .retryLoading(fallback = null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** How many items [listId]'s cart has, unless its store or the setting says not to ask. */
+    private suspend fun toUnpack(listId: String): Int {
+        val hid = (session.session.value as? Session.InHousehold)?.householdId ?: return 0
+        if (!preferences.autoExitUnpack.first()) return 0
+        return withTimeoutOrNull(CART_WAIT_MS) {
+            runCatching {
+                val list = grocery.observeCachedLists(hid).first().firstOrNull { it.id == listId }
+                if (list?.storeLocation?.exitUnpack != true) return@runCatching 0
+                grocery.observeItems(hid, listId).first().count { it.checked }
+            }.getOrNull()
+        } ?: 0
+    }
+
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
 
     /**
@@ -92,6 +135,9 @@ class ShellViewModel @Inject constructor(
         .retryLoading(fallback = 0)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 }
+
+/** How long "You left …" waits to know what is in the cart. */
+private const val CART_WAIT_MS = 1_500L
 
 /** How long a refusal's message waits for the member list to name who won. */
 private const val MEMBER_NAME_WAIT_MS = 3_000L

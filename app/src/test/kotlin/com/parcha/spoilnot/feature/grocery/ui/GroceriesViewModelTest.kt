@@ -16,6 +16,10 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
 import com.parcha.spoilnot.feature.grocery.domain.GroceryService
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
+import com.parcha.spoilnot.feature.grocery.domain.LocationAccess
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
+import com.parcha.spoilnot.feature.grocery.domain.StoreStay
 import com.parcha.spoilnot.feature.household.domain.FakeAuth
 import com.parcha.spoilnot.feature.household.domain.FakeDevices
 import com.parcha.spoilnot.feature.household.domain.FakeHouseholds
@@ -52,6 +56,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -65,6 +70,13 @@ class GroceriesViewModelTest {
     private val households = FakeHouseholds(users)
     private val writer = RecordingWriter()
     private val clock = Clock.fixed(Instant.parse("2026-12-15T12:00:00Z"), ZoneOffset.UTC)
+
+    private val stay = MutableStateFlow<StoreStay?>(null)
+    private val access = MutableStateFlow<LocationAccess?>(LocationAccess.Precise)
+    private val tracker = mockk<StoreModeTracker>(relaxed = true) {
+        every { stay } returns this@GroceriesViewModelTest.stay
+        every { access } returns this@GroceriesViewModelTest.access
+    }
 
     @Before
     fun setUp() {
@@ -87,9 +99,8 @@ class GroceriesViewModelTest {
             every { aisleHintDone } returns flowOf(true)
             every { skippedGroceryKeys } returns flowOf(emptySet())
             every { selectedGroceryListId } returns flowOf(null)
-            every { autoGeofence } returns flowOf(false)
+            every { autoGeofence } returns flowOf(true)
             every { autoRouteStore } returns flowOf(false)
-            every { autoExitUnpack } returns flowOf(false)
         }
         val pantryService = PantryService(writer, clock)
         return GroceriesViewModel(
@@ -103,6 +114,7 @@ class GroceriesViewModelTest {
             preferences = prefs,
             deepLinks = DeepLinkRouter(),
             geofenceManager = mockk<StoreGeofenceManager>(relaxed = true),
+            tracker = tracker,
         )
     }
 
@@ -174,6 +186,53 @@ class GroceriesViewModelTest {
 
         val change = writer.applied.single().filterIsInstance<GroceryChange.SetChecked>().single()
         assertEquals("default", change.listId)
+    }
+
+    @Test
+    fun `arriving at a store shows its list in store mode, and leaving keeps the list`() = runTest(dispatcher) {
+        val session =
+            SessionManager(auth, users, households, FakeLocalData(events), FakeDevices(events), backgroundScope)
+        val store = StoreLocation("Costco", lat = 1.0, lng = 1.0)
+        val groceryRepo = mockk<GroceryRepository> {
+            every { observeLists("h1") } returns flowOf(
+                listOf(
+                    GroceryList("default", "Groceries", true),
+                    GroceryList("costco", "Bulk", false, storeLocation = store),
+                ),
+            )
+            every { observeItems("h1", any()) } returns flowOf(emptyList())
+        }
+        val model = createModel(session, groceryRepo)
+        backgroundScope.launch { model.state.collect {} }
+        assertNull(model.state.first { it.list?.id == "default" }.store)
+
+        val now = Instant.now(clock)
+        stay.value = StoreStay("costco", "Costco", now, now)
+        assertEquals("Costco", model.state.first { it.list?.id == "costco" && it.store != null }.store?.storeName)
+
+        stay.value = null
+        assertEquals("costco", model.state.first { it.store == null }.list?.id)
+    }
+
+    @Test
+    fun `only a list with a store that starts by itself says that the location is off`() = runTest(dispatcher) {
+        val session =
+            SessionManager(auth, users, households, FakeLocalData(events), FakeDevices(events), backgroundScope)
+        val store = StoreLocation("Costco", lat = 1.0, lng = 1.0)
+        val lists = MutableStateFlow(listOf(GroceryList("default", "Groceries", true, storeLocation = store)))
+        val groceryRepo = mockk<GroceryRepository> {
+            every { observeLists("h1") } returns lists
+            every { observeItems("h1", any()) } returns flowOf(emptyList())
+        }
+        val model = createModel(session, groceryRepo)
+        backgroundScope.launch { model.state.collect {} }
+        assertNull(model.state.first { it.ready }.locationProblem)
+
+        access.value = LocationAccess.PhoneOff
+        assertEquals(LocationAccess.PhoneOff, model.state.first { it.locationProblem != null }.locationProblem)
+
+        lists.value = listOf(GroceryList("default", "Groceries", true, storeLocation = store.copy(autoInStore = false)))
+        assertNull(model.state.first { it.list?.storeLocation?.autoInStore == false }.locationProblem)
     }
 
     @Test

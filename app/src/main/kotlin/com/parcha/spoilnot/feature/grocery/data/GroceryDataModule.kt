@@ -1,7 +1,10 @@
 package com.parcha.spoilnot.feature.grocery.data
 
 import com.parcha.spoilnot.core.firebase.FirestoreChangeMapper
+import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocationSource
+import com.parcha.spoilnot.feature.grocery.domain.StoreModeSettings
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -13,6 +16,12 @@ import dagger.multibindings.IntoSet
 interface GroceryDataModule {
     @Binds
     fun groceryRepository(impl: FirestoreGroceryRepository): GroceryRepository
+
+    @Binds
+    fun storeLocationSource(impl: StoreGeofenceManager): StoreLocationSource
+
+    @Binds
+    fun storeModeSettings(impl: AppPreferences): StoreModeSettings
 
     @Binds
     @IntoSet

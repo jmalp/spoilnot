@@ -1034,15 +1034,18 @@
     <string name="grocery_in_store_unpack">Unpack</string>
     <string name="grocery_in_store_progress">%1$d of %2$d in cart</string>
     <string name="grocery_store_location">Store location</string>
-    <string name="grocery_store_location_hint">Auto-start In-Store Mode when you enter this store (armed only when items are left to buy).</string>
+    <string name="grocery_store_title">Store for %1$s</string>
+    <string name="grocery_store_location_hint">Your household shares this store. While you shop, they see its name, never your location.</string>
     <string name="grocery_store_name_label">Store name</string>
-    <string name="grocery_store_address_label">Store address or label</string>
+    <string name="grocery_store_address_label">Address</string>
     <string name="grocery_store_address_hint">e.g. 1240 Market Way</string>
     <string name="grocery_store_use_current">Use my current location</string>
-    <string name="grocery_store_radius">Geofence radius</string>
+    <string name="grocery_store_radius">Radius</string>
     <string name="grocery_store_radius_m">%1$d m</string>
-    <string name="grocery_store_auto_enter">Auto-start In-Store Mode on arrival</string>
-    <string name="grocery_store_auto_exit">Prompt to unpack cart on exit</string>
+    <string name="grocery_store_auto_enter">Start in-store mode here</string>
+    <string name="grocery_store_auto_enter_sub">When you arrive or open the app at this store</string>
+    <string name="grocery_store_auto_exit">Prompt to unpack on exit</string>
+    <string name="grocery_store_auto_exit_sub">Puts the cart away at once</string>
     <string name="grocery_store_saved">Saved store location for %1$s</string>
     <string name="grocery_store_removed">Removed store location</string>
     <string name="grocery_store_remove">Remove store location</string>
@@ -1050,6 +1053,24 @@
     <string name="grocery_store_location_denied">Location permission is needed to detect this store.</string>
     <string name="grocery_store_location_unavailable">Could not get your current location. Enter an address or try again.</string>
     <string name="grocery_store_coords_saved">Saved GPS (%1$.4f, %2$.4f)</string>
+    <!-- Store mode, started and ended by the phone's location (DESIGN 20.15) -->
+    <string name="store_title">In store · %1$s</string>
+    <string name="store_list">%1$s list</string>
+    <string name="store_arrived">You\'re at %1$s</string>
+    <string name="store_left">You left %1$s</string>
+    <string name="store_open_list">Open list</string>
+    <plurals name="store_unpack">
+        <item quantity="one">Unpack %1$d</item>
+        <item quantity="other">Unpack %1$d</item>
+    </plurals>
+    <plurals name="store_tab_left">
+        <item quantity="one">Shop, in store, %1$d left</item>
+        <item quantity="other">Shop, in store, %1$d left</item>
+    </plurals>
+    <string name="store_tab_done">Shop, in store, everything is in the cart</string>
+    <string name="store_location_off">Location is off, so store mode can\'t start</string>
+    <string name="store_location_precise">Store mode needs your precise location</string>
+    <string name="store_location_turn_on">Turn on</string>
     <string name="grocery_auto_routed">Added %1$s · Auto-routed to %2$s</string>
     <string name="grocery_remembered_chip">Remembered</string>
     <string name="grocery_shared_added">Added %1$d shared items to %2$s</string>
