@@ -11,11 +11,16 @@ import com.parcha.spoilnot.core.coroutines.ApplicationScope
 import com.parcha.spoilnot.core.crash.CrashReporting
 import com.parcha.spoilnot.core.prefs.AppPreferences
 import com.parcha.spoilnot.feature.grocery.domain.RestockRunner
+import com.parcha.spoilnot.feature.household.domain.Session
+import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.notifications.domain.DeviceSync
 import com.parcha.spoilnot.feature.notifications.ui.Notifications
+import com.parcha.spoilnot.feature.recipes.domain.CookTimers
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import okhttp3.OkHttpClient
@@ -32,6 +37,10 @@ class SpoilNotApp :
     @Inject lateinit var deviceSync: DeviceSync
 
     @Inject lateinit var preferences: AppPreferences
+
+    @Inject lateinit var session: SessionManager
+
+    @Inject lateinit var cookTimers: CookTimers
 
     @Inject lateinit var crashReporting: CrashReporting
 
@@ -62,6 +71,9 @@ class SpoilNotApp :
         )
         Notifications.createChannel(this)
         deviceSync.start()
+        // The next person to sign in sees none of the last one's timers.
+        session.session.onEach { if (it is Session.SignedOut) cookTimers.clear() }
+            .flowOn(Dispatchers.Main).launchIn(appScope)
         // The Crash reports switch (DESIGN 5.6) applies now and whenever it changes.
         preferences.crashReports.onEach(crashReporting::setEnabled).launchIn(appScope)
     }

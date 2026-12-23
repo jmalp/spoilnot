@@ -389,7 +389,7 @@ export class RecipeService {
     const trimmedOrNull = (text: string | null, limit: number) => text?.trim().slice(0, limit) || null;
     return {
       ...c,
-      title,
+      title: NameCase.title(title),
       sourceUrl: SourceUrl.canonical(c.sourceUrl),
       sourceName: RecipeText.clean(c.sourceName, RecipeLimits.SOURCE_NAME),
       imageUrl: c.imageUrl !== null && SourceUrl.isWebUrl(c.imageUrl.trim()) ? c.imageUrl.trim() : null,

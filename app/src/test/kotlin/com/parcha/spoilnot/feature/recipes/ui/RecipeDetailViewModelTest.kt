@@ -28,6 +28,7 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryService
 import com.parcha.spoilnot.feature.plan.domain.MealPlanData
 import com.parcha.spoilnot.feature.plan.domain.MealPlanRepository
 import com.parcha.spoilnot.feature.plan.domain.MealPlanService
+import com.parcha.spoilnot.feature.recipes.domain.CookTimers
 import com.parcha.spoilnot.feature.recipes.domain.RecipeBoxData
 import com.parcha.spoilnot.feature.recipes.domain.RecipeRepository
 import com.parcha.spoilnot.feature.recipes.domain.RecipeService
@@ -122,6 +123,7 @@ class RecipeDetailViewModelTest {
                 words = TEST_WORDS,
                 preferences = preferences,
                 clock = clock,
+                timers = CookTimers { 0L },
             )
             try {
                 backgroundScope.launch { model.state.collect {} }

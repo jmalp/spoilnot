@@ -159,18 +159,6 @@ export function withPlaces(state: StoreModeState, places: readonly StorePlace[])
   return unchanged(place.name === stay.storeName ? state : { ...state, stay: { ...stay, storeName: place.name } });
 }
 
-/** A tap on the arrival notification counts as a good fix inside; a real one can still end it. */
-export function arrivedByNotification(
-  state: StoreModeState,
-  listId: string,
-  places: readonly StorePlace[],
-  now: number,
-): StoreModeStep {
-  const place = places.find((p) => p.listId === listId);
-  if (!place || currentStay(state)?.listId === listId) return unchanged(state);
-  return entered(place, now, state.openedAt);
-}
-
 /** The nearest store [fix] is in and the others at the same place, nearest first. */
 export function rivalsAt(fix: LocationFix, places: readonly StorePlace[]): StorePlace[] {
   const inside = places

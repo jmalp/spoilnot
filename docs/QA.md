@@ -905,13 +905,13 @@ before the first deploy to https://spoilnot-prod.web.app.
     - **Leave:** check something off, unpack (store mode stays on), check another off, then move the location 1 km away:
       "You left Corner Market" with *Unpack 1*. No control anywhere starts or ends store mode.
     - **Off:** take the location permission away: Shop says so with *Turn on*. Allow only the approximate one: it asks
-      for the precise one. Switch *Store geofence In-Store Mode* off in the store: it ends at once.
+      for the precise one. Switch *Automatic In-Store Mode* off in the store: it ends at once.
     - **Two phones:** the other one shows "Jordan is at Corner Market" on Home within seconds, a card on Shop without
       *Clear cart* and *Unpack*, and "Jordan is there" in the list menu. Go there too: "Jordan is here too". Leave: it
       is gone. Switch *Show when I'm in store* off: the other phone never sees you.
 104. Store mode on real phones (owner; **not done yet**). Android: open the app at a saved store; walk in with it open;
-    switch tabs; leave with it open; drive past with it open; with the app closed, see whether the arrival and leaving
-    notifications come, and that the battery page shows no location use by the app. iPhone, after a web deploy: *Turn on*
+    switch tabs; leave with it open; drive past with it open; with the app closed, nothing is said at a store, and the
+    battery page shows no location use by the app. iPhone, after a web deploy: *Turn on*
     asks for the location, then try the same steps with the web app open.
 105. Add several items (after v1, 2026-12-23, DESIGN 5.2 and 5.3), on a real Android phone and, after a web deploy, on
     an iPhone in Safari and from the Home Screen:
@@ -928,3 +928,8 @@ before the first deploy to https://spoilnot-prod.web.app.
       then *No*: it doesn't ask again on that phone. Leave another one unanswered: it is there until noon the next day.
     - Quick-add something that is in the pantry: "You already have some at home", with Undo.
     - Edit Salt and turn on *Always have this*: a recipe's *Add to grocery list* has it unticked with *Always have*.
+107. Timers and names (after v1, 2026-12-23, DESIGN 5.5 and 8.1), on a real Android phone:
+    - In Cook mode start a 1-minute timer (allow notifications), rotate the phone, leave Cook mode and come back: it is
+      still counting. Start another, close the app from recents and lock the phone: "Timer done!" comes on time, with
+      sound on silent too, and names the recipe and step. With Cook mode on screen only the chime sounds.
+    - Save a recipe as "lemon chicken" and an item as "toilet paper": "Lemon Chicken" and "Toilet Paper", on both apps.

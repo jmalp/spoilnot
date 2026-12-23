@@ -84,7 +84,7 @@ connection it is deleted the next time the app opens online, before anyone signs
 
 - No analytics, no advertising, no tracking. Release builds of the Android app also leave the debug and
   informational messages of the app and its libraries out of the phone's system log.
-- No live location tracking, contacts, photos or files. Your position never leaves the phone and is never logged. Optional store geofencing (Settings > Smart automations) compares it on the phone with the stores you save on a grocery list. The app reads it only while it is on screen and a list has a store; the phone itself watches for those stores while the app is closed, only for lists with unchecked items. What your household sees is the store's name (above), not where you are. Recipe images stay links to the recipe's website; showing a recipe loads its photo from that site (the iPhone web app sends no referrer).
+- No live location tracking, contacts, photos or files. Your position never leaves the phone and is never logged. *Automatic In-Store Mode* (Settings > Smart automations) compares it on the phone with the stores you save on a grocery list. The app reads it only while it is on screen and a list has a store. What your household sees is the store's name (above), not where you are. Recipe images stay links to the recipe's website; showing a recipe loads its photo from that site (the iPhone web app sends no referrer).
 
 ## Other services
 

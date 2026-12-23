@@ -3,7 +3,7 @@ package com.parcha.spoilnot.feature.pantry.domain
 /**
  * How a food's name is saved (DESIGN 8.1; owner, 2026-11-21): every word starts with a capital letter and keeps the
  * rest as typed, so "black beans" and "Black beans" are both saved as "Black Beans", and "BBQ sauce" as "BBQ Sauce".
- * Used for pantry items and grocery items, whoever adds them; not for recipe titles, lists or people. The web's
+ * Used for pantry items, grocery items and recipe titles, whoever adds them; not for lists or people. The web's
  * `domain/pantry/nameCase.ts` does the same.
  */
 object NameCase {

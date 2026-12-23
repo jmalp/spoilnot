@@ -1,6 +1,8 @@
 package com.parcha.spoilnot.feature.recipes
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.firebase.auth.FirebaseAuth
@@ -140,7 +143,7 @@ class RecipeUiTest {
         compose.onNodeWithTag(
             "recipe_field_ingredients",
         ).performScrollTo().performTextInput("Dough:\n2 cups flour\n1 tsp salt")
-        compose.onNodeWithTag("recipe_field_steps").performScrollTo().performTextInput("Mix.\nRest.\nBake.")
+        compose.onNodeWithTag("recipe_field_steps").performScrollTo().performTextInput("Mix.\nRest 5 minutes.\nBake.")
         // Save is at the end of the top bar, always on screen (DESIGN 20.12).
         compose.onNodeWithTag("recipe_save").performClick()
 
@@ -161,6 +164,21 @@ class RecipeUiTest {
         compose.onNodeWithText(str(R.string.cook_step_awake, 1, 3)).assertExists()
         awaitTag("cook_next").performClick()
         compose.waitUntilAtLeastOneExists(hasText(str(R.string.cook_step_awake, 2, 3)), 5_000)
+
+        // The first timer would ask for it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        // A timer goes on when the phone turns and when Cook mode is left (DESIGN 5.5).
+        awaitTag("cook_timer_pill_300").performScrollTo().performClick()
+        val running = hasContentDescription(str(R.string.cook_timer_pause))
+        compose.waitUntilAtLeastOneExists(running, 5_000)
+        scenario?.recreate()
+        compose.waitUntilAtLeastOneExists(running, 10_000)
+        Espresso.pressBack()
+        awaitTag("recipe_cook").performClick()
+        compose.waitUntilAtLeastOneExists(running, 10_000)
     }
 
     /** One rule for confirmations (after v1, R13, DESIGN 6.1): Delete recipe deletes at once and offers Undo. */

@@ -941,6 +941,9 @@
     <string name="cook_timer_reset">Reset timer</string>
     <string name="cook_timer_dismiss">Dismiss timer</string>
     <string name="cook_timer_done">Timer done!</string>
+    <string name="channel_timer">Cooking timers</string>
+    <string name="channel_timer_description">Rings when a timer you started from a recipe is done</string>
+    <string name="cook_timer_notification">%1$s · Step %2$d · %3$s</string>
     <string name="cook_timer_done_announce">Timer for %1$s finished</string>
 
     <string name="recipe_filter_ready">Ready to cook</string>
@@ -1127,8 +1130,8 @@
     <string name="cook_saved_leftovers">Saved %1$s to Fridge (+3 days)</string>
 
     <string name="settings_automations">Smart automations</string>
-    <string name="settings_auto_geofence">Store geofence In-Store Mode</string>
-    <string name="settings_auto_geofence_sub">Switch to a store\'s list &amp; start In-Store Mode when you arrive</string>
+    <string name="settings_auto_geofence">Automatic In-Store Mode</string>
+    <string name="settings_auto_geofence_sub">Shows a saved store\'s list when you\'re there with the app open</string>
     <string name="settings_share_store">Show when I\'m in store</string>
     <string name="settings_share_store_sub">Your household sees the store\'s name, never your location</string>
     <string name="settings_auto_exit_unpack">Exit-store unpack prompt</string>
@@ -1142,18 +1145,6 @@
     <string name="settings_auto_lock_actions">Notification quick actions</string>
     <string name="settings_auto_lock_actions_sub">Show Used up, +3 days, and Move to Fridge buttons on alerts</string>
 
-    <string name="channel_store">Store arrival</string>
-    <string name="channel_store_description">Alerts when you enter or leave a saved grocery store with items on your list</string>
-    <string name="notif_store_arrived_title">At %1$s</string>
-    <plurals name="notif_store_arrived_body">
-        <item quantity="one">%1$d item on your list · Tap for In-Store Mode</item>
-        <item quantity="other">%1$d items on your list · Tap for In-Store Mode</item>
-    </plurals>
-    <string name="notif_store_left_title">Finished at %1$s?</string>
-    <plurals name="notif_store_left_body">
-        <item quantity="one">Tap to unpack %1$d item to your pantry</item>
-        <item quantity="other">Tap to unpack %1$d items to your pantry</item>
-    </plurals>
     <string name="notif_action_used_up">Used up</string>
     <string name="notif_action_still_good">+3 days</string>
     <string name="notif_action_move_fridge">Move to Fridge</string>

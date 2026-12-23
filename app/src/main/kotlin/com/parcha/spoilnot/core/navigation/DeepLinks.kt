@@ -18,12 +18,11 @@ sealed interface DeepLink {
     data class Pantry(val filter: PantryFilter, val batchId: String? = null, val openAdd: Boolean = false) : DeepLink
 
     /**
-     * The Groceries tab: launcher shortcut `/groceries`, geofence store arrival (`/groceries?store=<id>&inStore=1`),
-     * exit-store unpack (`/groceries?store=<id>&checkout=1`), or shared/quick-add items (`/groceries?add=milk,eggs`).
+     * The Groceries tab: launcher shortcut `/groceries`, a list (`/groceries?store=<id>`), its
+     * unpack sheet (`/groceries?store=<id>&checkout=1`), or shared/quick-add items (`/groceries?add=milk,eggs`).
      */
     data class Groceries(
         val listId: String? = null,
-        val inStore: Boolean = false,
         val openCheckout: Boolean = false,
         val quickAddItems: List<String> = emptyList(),
     ) : DeepLink
@@ -43,15 +42,6 @@ sealed interface DeepLink {
         const val PANTRY_ADD = "/pantry/add"
         const val GROCERIES = "/groceries"
         const val PLAN = "/plan"
-
-        fun groceriesRoute(listId: String, inStore: Boolean = false, openCheckout: Boolean = false): String {
-            val params = buildList {
-                add("store=$listId")
-                if (inStore) add("inStore=1")
-                if (openCheckout) add("checkout=1")
-            }
-            return "$GROCERIES?${params.joinToString("&")}"
-        }
 
         fun parse(route: String?): DeepLink? = when {
             route == PANTRY_EXPIRING -> Pantry(PantryFilter.NeedsAttention)
@@ -84,11 +74,10 @@ sealed interface DeepLink {
                 }
                 .toMap()
             val listId = params["store"]?.trim()?.takeIf { it.isNotEmpty() }
-            val inStore = params["inStore"] == "1" || params["inStore"].equals("true", ignoreCase = true)
             val openCheckout = params["checkout"] == "1" || params["checkout"].equals("true", ignoreCase = true)
             val addRaw = params["add"]
             val items = if (addRaw.isNullOrBlank()) emptyList() else SharedGroceryText.parse(addRaw)
-            return Groceries(listId = listId, inStore = inStore, openCheckout = openCheckout, quickAddItems = items)
+            return Groceries(listId = listId, openCheckout = openCheckout, quickAddItems = items)
         }
 
         private fun decode(value: String): String =

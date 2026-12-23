@@ -723,6 +723,9 @@ export const STRINGS = {
   "cook_timer_reset": "Reset timer",
   "cook_timer_dismiss": "Dismiss timer",
   "cook_timer_done": "Timer done!",
+  "channel_timer": "Cooking timers",
+  "channel_timer_description": "Rings when a timer you started from a recipe is done",
+  "cook_timer_notification": "%1$s · Step %2$d · %3$s",
   "cook_timer_done_announce": "Timer for %1$s finished",
   "recipe_filter_ready": "Ready to cook",
   "recipe_filter_expiring": "Uses expiring",
@@ -827,8 +830,8 @@ export const STRINGS = {
   "cook_save_leftovers_sub": "Adds to Fridge · expires in 3 days",
   "cook_saved_leftovers": "Saved %1$s to Fridge (+3 days)",
   "settings_automations": "Smart automations",
-  "settings_auto_geofence": "Store geofence In-Store Mode",
-  "settings_auto_geofence_sub": "Switch to a store's list & start In-Store Mode when you arrive",
+  "settings_auto_geofence": "Automatic In-Store Mode",
+  "settings_auto_geofence_sub": "Shows a saved store's list when you're there with the app open",
   "settings_share_store": "Show when I'm in store",
   "settings_share_store_sub": "Your household sees the store's name, never your location",
   "settings_auto_exit_unpack": "Exit-store unpack prompt",
@@ -841,10 +844,6 @@ export const STRINGS = {
   "settings_auto_quiet_best_before_sub": "Keep past best-before pantry staples calm instead of red alerts",
   "settings_auto_lock_actions": "Notification quick actions",
   "settings_auto_lock_actions_sub": "Show Used up, +3 days, and Move to Fridge buttons on alerts",
-  "channel_store": "Store arrival",
-  "channel_store_description": "Alerts when you enter or leave a saved grocery store with items on your list",
-  "notif_store_arrived_title": "At %1$s",
-  "notif_store_left_title": "Finished at %1$s?",
   "notif_action_used_up": "Used up",
   "notif_action_still_good": "+3 days",
   "notif_action_move_fridge": "Move to Fridge",
@@ -1172,14 +1171,6 @@ export const PLURALS = {
   "plan_rescue_filled": {
     "one": "Auto-filled %1$d open night from expiring stock",
     "other": "Auto-filled %1$d open nights from expiring stock"
-  },
-  "notif_store_arrived_body": {
-    "one": "%1$d item on your list · Tap for In-Store Mode",
-    "other": "%1$d items on your list · Tap for In-Store Mode"
-  },
-  "notif_store_left_body": {
-    "one": "Tap to unpack %1$d item to your pantry",
-    "other": "Tap to unpack %1$d items to your pantry"
   },
   "plan_open_dinners_this_week": {
     "one": "%1$d open dinner this week",

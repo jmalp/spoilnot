@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -18,6 +20,7 @@ import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.navigation.DeepLink
 import com.parcha.spoilnot.feature.notifications.domain.NotificationAccess
 import com.parcha.spoilnot.feature.notifications.domain.YoureSet
+import com.parcha.spoilnot.feature.recipes.domain.CookTimer
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -28,10 +31,13 @@ import javax.inject.Inject
 /** The expiry channel and the local test and "You're set" notifications (DESIGN 5.4, 10.2). */
 object Notifications {
     const val CHANNEL_EXPIRY = "expiry"
-    const val CHANNEL_STORE = "store"
+    const val CHANNEL_TIMER = "cook_timer"
+
+    /** Up to 1.8.0: the store alerts, which are gone (DESIGN 5.3). */
+    private const val OLD_CHANNEL_STORE = "store"
     private const val TEST_ID = 1
     private const val YOURE_SET_ID = 2
-    private const val STORE_BASE_ID = 2_000
+    private const val TIMER_ID = 3
 
     fun createChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -40,13 +46,22 @@ object Notifications {
             context.getString(R.string.channel_expiry),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply { description = context.getString(R.string.channel_expiry_description) }
-        val store = NotificationChannel(
-            CHANNEL_STORE,
-            context.getString(R.string.channel_store),
+        val timer = NotificationChannel(
+            CHANNEL_TIMER,
+            context.getString(R.string.channel_timer),
             NotificationManager.IMPORTANCE_HIGH,
-        ).apply { description = context.getString(R.string.channel_store_description) }
+        ).apply {
+            description = context.getString(R.string.channel_timer_description)
+            // Heard like an alarm, also when the phone is on silent: food is on the stove.
+            setSound(
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+            )
+            enableVibration(true)
+        }
         manager.createNotificationChannel(expiry)
-        manager.createNotificationChannel(store)
+        manager.createNotificationChannel(timer)
+        manager.deleteNotificationChannel(OLD_CHANNEL_STORE)
     }
 
     /** Runtime permission on Android 13 and later. */
@@ -125,42 +140,34 @@ object Notifications {
         return "$time $tomorrow"
     }
 
-    /** Posted on geofence arrival at a saved grocery store with unchecked items; opens In-Store Mode directly. */
-    fun sendStoreArrived(context: Context, listId: String, storeName: String, itemCount: Int): Boolean {
-        if (!enabled(context)) return false
-        val body = context.resources.getQuantityString(R.plurals.notif_store_arrived_body, itemCount, itemCount)
-        val route = DeepLink.groceriesRoute(listId, inStore = true)
-        val notification = NotificationCompat.Builder(context, CHANNEL_STORE)
+    /** "Timer done!" for a timer whose Cook mode isn't on screen (DESIGN 5.5); a tap goes back to the app as it was. */
+    fun sendTimerDone(context: Context, timer: CookTimer): Boolean {
+        if (!permissionGranted(context)) return false
+        val body = context.getString(R.string.cook_timer_notification, timer.recipeTitle, timer.stepNumber, timer.label)
+        val notification = NotificationCompat.Builder(context, CHANNEL_TIMER)
             .setSmallIcon(R.drawable.ic_stat_notification)
-            .setContentTitle(context.getString(R.string.notif_store_arrived_title, storeName))
+            .setContentTitle(context.getString(R.string.cook_timer_done))
             .setContentText(body)
-            .setContentIntent(openRoute(context, route, listId.hashCode()))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setContentIntent(openApp(context))
             .setAutoCancel(true)
             .build()
-        @Suppress("MissingPermission") // checked by enabled()
-        NotificationManagerCompat.from(context).notify(STORE_BASE_ID + (listId.hashCode() and 0x3FF), notification)
+        @Suppress("MissingPermission") // checked above
+        NotificationManagerCompat.from(context).notify(timer.id, TIMER_ID, notification)
         return true
     }
 
-    /** Posted when leaving a saved store (when exit-unpack is on); opens the checkout sheet directly. */
-    fun sendStoreLeft(context: Context, listId: String, storeName: String, itemCount: Int): Boolean {
-        if (!enabled(context)) return false
-        val body = context.resources.getQuantityString(R.plurals.notif_store_left_body, itemCount, itemCount)
-        val route = DeepLink.groceriesRoute(listId, openCheckout = true)
-        val notification = NotificationCompat.Builder(context, CHANNEL_STORE)
-            .setSmallIcon(R.drawable.ic_stat_notification)
-            .setContentTitle(context.getString(R.string.notif_store_left_title, storeName))
-            .setContentText(body)
-            .setContentIntent(openRoute(context, route, (listId + "_exit").hashCode()))
-            .setAutoCancel(true)
-            .build()
-        @Suppress("MissingPermission") // checked by enabled()
-        NotificationManagerCompat.from(context).notify(
-            STORE_BASE_ID + 1_024 + (listId.hashCode() and 0x3FF),
-            notification,
-        )
-        return true
-    }
+    fun cancelTimerDone(context: Context, timerId: String) =
+        NotificationManagerCompat.from(context).cancel(timerId, TIMER_ID)
+
+    /** The app as it was left, like its icon. */
+    fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+        context,
+        TIMER_ID,
+        Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
 
     /** Builds a local item alert with optional lock-screen quick action buttons (Used up / +3 days / Move to Fridge). */
     fun itemAlert(

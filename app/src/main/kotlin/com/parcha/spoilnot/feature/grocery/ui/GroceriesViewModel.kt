@@ -13,7 +13,7 @@ import com.parcha.spoilnot.core.ui.UiMessage
 import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
-import com.parcha.spoilnot.feature.grocery.data.StoreGeofenceManager
+import com.parcha.spoilnot.feature.grocery.data.PhoneLocation
 import com.parcha.spoilnot.feature.grocery.domain.AddToPantryRules
 import com.parcha.spoilnot.feature.grocery.domain.BuyHint
 import com.parcha.spoilnot.feature.grocery.domain.BuyHints
@@ -31,7 +31,6 @@ import com.parcha.spoilnot.feature.grocery.domain.QuickAddResult
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
 import com.parcha.spoilnot.feature.grocery.domain.Shoppers
 import com.parcha.spoilnot.feature.grocery.domain.ShoppingTrip
-import com.parcha.spoilnot.feature.grocery.domain.StoreGeofence
 import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.grocery.domain.StoreModeTracker
 import com.parcha.spoilnot.feature.grocery.domain.StoreOrder
@@ -94,7 +93,7 @@ class GroceriesViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val preferences: AppPreferences,
     private val deepLinks: DeepLinkRouter,
-    private val geofenceManager: StoreGeofenceManager,
+    private val phoneLocation: PhoneLocation,
     private val tracker: StoreModeTracker,
 ) : ViewModel() {
     /** What was typed in the Add to pantry sheet, by item id (after v1, REL-08). */
@@ -286,7 +285,6 @@ class GroceriesViewModel @Inject constructor(
         .onEach(::announceOthersAdditions)
         .onEach(::flushPendingQuickAdd)
         .onEach(::flushPendingSharedItems)
-        .onEach(::syncStoreGeofences)
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LIST_LINGER_MS), UiState())
 
@@ -346,8 +344,6 @@ class GroceriesViewModel @Inject constructor(
                     selectedListId.value = id
                     viewModelScope.launch { preferences.setSelectedGroceryListId(id) }
                 }
-                // The arrival notification: its tap counts as being there (DESIGN 20.15).
-                if (link.inStore) link.listId?.let(tracker::arrivedByNotification)
                 if (link.openCheckout) _openCheckoutRequests.trySend(Unit)
                 if (link.quickAddItems.isNotEmpty()) {
                     pendingSharedItems.updateAndGet { it + link.quickAddItems }
@@ -376,27 +372,15 @@ class GroceriesViewModel @Inject constructor(
         }
     }
 
-    fun hasLocationPermission(): Boolean = geofenceManager.hasLocationPermission()
+    fun hasLocationPermission(): Boolean = phoneLocation.hasLocationPermission()
 
     suspend fun captureCurrentLocation(): Triple<Double, Double, String?>? {
-        val coords = geofenceManager.currentCoordinates() ?: return null
-        val label = geofenceManager.reverseGeocodeLabel(coords.first, coords.second)
+        val coords = phoneLocation.currentCoordinates() ?: return null
+        val label = phoneLocation.reverseGeocodeLabel(coords.first, coords.second)
         return Triple(coords.first, coords.second, label)
     }
 
-    suspend fun geocodeAddress(address: String): Pair<Double, Double>? = geofenceManager.geocodeAddress(address)
-
-    private fun syncStoreGeofences(s: UiState) {
-        if (s.lists.isEmpty()) return
-        viewModelScope.launch {
-            val enabled = preferences.autoGeofence.first()
-            val counts = s.lists.associate { list ->
-                val count = if (list.id == s.itemsListId) s.toBuy else 1
-                list.id to count
-            }
-            geofenceManager.syncGeofences(s.lists, counts, enabled)
-        }
-    }
+    suspend fun geocodeAddress(address: String): Pair<Double, Double>? = phoneLocation.geocodeAddress(address)
 
     private fun flushPendingSharedItems(s: UiState) {
         val list = s.list ?: return

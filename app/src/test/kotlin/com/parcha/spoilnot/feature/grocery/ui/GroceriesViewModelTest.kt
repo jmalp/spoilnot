@@ -9,7 +9,7 @@ import com.parcha.spoilnot.core.write.HouseholdChange
 import com.parcha.spoilnot.core.write.HouseholdWriter
 import com.parcha.spoilnot.feature.auth.domain.AuthUser
 import com.parcha.spoilnot.feature.auth.domain.UserProfile
-import com.parcha.spoilnot.feature.grocery.data.StoreGeofenceManager
+import com.parcha.spoilnot.feature.grocery.data.PhoneLocation
 import com.parcha.spoilnot.feature.grocery.domain.GroceryChange
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
@@ -113,7 +113,7 @@ class GroceriesViewModelTest {
             savedState = SavedStateHandle(),
             preferences = prefs,
             deepLinks = DeepLinkRouter(),
-            geofenceManager = mockk<StoreGeofenceManager>(relaxed = true),
+            phoneLocation = mockk<PhoneLocation>(relaxed = true),
             tracker = tracker,
         )
     }

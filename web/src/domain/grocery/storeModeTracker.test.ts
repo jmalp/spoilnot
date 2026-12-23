@@ -321,19 +321,4 @@ describe('StoreModeTracker', () => {
     await fixAt(HERE);
     expect(t.stay()?.listId).toBe('party');
   });
-
-  it('a tapped arrival notification counts only while the location is allowed', async () => {
-    const t = tracker();
-    stop = t.made.start('h', 'sam', true);
-    await t.made.arrivedByNotification('groceries');
-    expect(t.stay()?.listId).toBe('groceries');
-    stop();
-
-    memory = null;
-    access.next('off');
-    const off = tracker();
-    stop = off.made.start('h', 'sam', true);
-    await off.made.arrivedByNotification('groceries');
-    expect(off.stay()).toBeNull();
-  });
 });

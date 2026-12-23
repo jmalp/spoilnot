@@ -147,18 +147,6 @@ object StoreModeRules {
         )
     }
 
-    /** A tap on the arrival notification counts as a good fix inside; a real one can still end it. */
-    fun arrivedByNotification(
-        state: StoreModeState,
-        listId: String,
-        places: List<StorePlace>,
-        now: Instant,
-    ): StoreModeStep {
-        val place = places.firstOrNull { it.listId == listId } ?: return StoreModeStep(state)
-        if (state.current?.listId == listId) return StoreModeStep(state)
-        return entered(place, now, state.openedAt)
-    }
-
     /** The store [fix] is in: the nearest, and of those at the same place the one most likely wanted. */
     fun storeAt(fix: LocationFix, places: List<StorePlace>): StorePlace? = rivalsAt(fix, places)
         .sortedWith(

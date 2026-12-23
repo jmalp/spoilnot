@@ -53,6 +53,13 @@ class RecipeServiceTest {
         assertTrue(service.save("h1", actor, content, existing, saveCopy = true) is SaveResult.Saved)
     }
 
+    @Test
+    fun `every word of a title starts with a capital, as food names do`() {
+        fun saved(title: String) = service.validated(RecipeContent(title = title)).title
+        assertEquals("Lemon And Herb Chicken", saved("lemon and herb chicken"))
+        assertEquals("BBQ Ribs (Slow Cooker)", saved("BBQ ribs (slow cooker)"))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `a title is required`() = runTest {
         service.save("h1", actor, RecipeContent(title = "  "), emptyList())

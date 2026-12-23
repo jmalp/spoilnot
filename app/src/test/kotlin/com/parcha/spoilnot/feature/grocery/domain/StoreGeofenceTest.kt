@@ -39,16 +39,6 @@ class StoreGeofenceTest {
         assertTrue("Expected ~100m, got $dist", dist in 90.0..110.0)
     }
 
-    /** Which stores the phone watches in the background; being in one is StoreModeRules'. */
-    @Test
-    fun `armedLists are the ones that start by themselves and have something to buy`() {
-        val lists = listOf(costco, traderJoes)
-        assertEquals(listOf(costco), StoreGeofence.armedLists(lists, mapOf("costco" to 3, "tj" to 0)))
-        assertEquals(lists, StoreGeofence.armedLists(lists))
-        val disabled = costco.copy(storeLocation = costco.storeLocation!!.copy(autoInStore = false))
-        assertEquals(emptyList<GroceryList>(), StoreGeofence.armedLists(listOf(disabled)))
-    }
-
     @Test
     fun `shared grocery text parser splits bullets and commas while ignoring urls`() {
         assertEquals(emptyList<String>(), SharedGroceryText.parse("https://example.com/recipe"))

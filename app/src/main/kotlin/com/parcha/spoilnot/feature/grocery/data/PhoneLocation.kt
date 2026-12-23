@@ -2,7 +2,6 @@ package com.parcha.spoilnot.feature.grocery.data
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -18,12 +17,9 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
-import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.LocationAccess
 import com.parcha.spoilnot.feature.grocery.domain.LocationFix
-import com.parcha.spoilnot.feature.grocery.domain.StoreGeofence
 import com.parcha.spoilnot.feature.grocery.domain.StoreLocationSource
-import com.parcha.spoilnot.feature.grocery.ui.StoreGeofenceReceiver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
 import java.time.Duration
@@ -42,58 +38,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 
 /**
- * $0 on-device store geofencing powered by Android's built-in [LocationManager] proximity alerts and on-device
- * [Geocoder]. Never calls any paid Places/Maps API and never uploads live GPS coordinates.
+ * Where the phone is, from Android's own [LocationManager], and addresses from its [Geocoder]. Read only while the app
+ * is on screen (DESIGN 20.15): no paid Places or Maps API, and the position never leaves the phone.
  */
 @Singleton
-class StoreGeofenceManager @Inject constructor(
+class PhoneLocation @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val clock: Clock,
 ) : StoreLocationSource {
-    private val armedListIds = mutableSetOf<String>()
-
     fun hasLocationPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-
-    /**
-     * Arms proximity alerts ONLY for lists that have `storeLocation.autoInStore == true` AND at least one unchecked
-     * item left to buy, removing alerts for lists that are empty or disabled.
-     */
-    @SuppressLint("MissingPermission")
-    fun syncGeofences(lists: List<GroceryList>, uncheckedCountByList: Map<String, Int>, enabled: Boolean) {
-        val manager = context.getSystemService(LocationManager::class.java) ?: return
-        if (!enabled || !hasLocationPermission()) {
-            clearAll(manager)
-            return
-        }
-        val toArm = StoreGeofence.armedLists(lists, uncheckedCountByList)
-        val keepIds = toArm.mapTo(HashSet()) { it.id }
-        val toRemove = armedListIds.filter { it !in keepIds }
-        toRemove.forEach { listId ->
-            runCatching { manager.removeProximityAlert(proximityPendingIntent(listId, "", 0, false)) }
-            armedListIds.remove(listId)
-        }
-        toArm.forEach { list ->
-            val loc = list.storeLocation ?: return@forEach
-            val count = uncheckedCountByList[list.id] ?: 0
-            val pi = proximityPendingIntent(list.id, loc.nameOr(list.name), count, loc.exitUnpack)
-            runCatching {
-                manager.addProximityAlert(loc.lat, loc.lng, loc.radiusMeters.toFloat(), -1L, pi)
-                armedListIds.add(list.id)
-            }.onFailure { Timber.w(it, "Could not register proximity alert for %s", list.name) }
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun clearAll(manager: LocationManager) {
-        armedListIds.toList().forEach { listId ->
-            runCatching { manager.removeProximityAlert(proximityPendingIntent(listId, "", 0, false)) }
-        }
-        armedListIds.clear()
-    }
 
     override fun access(): Flow<LocationAccess> = callbackFlow {
         trySend(accessNow())
@@ -247,26 +204,6 @@ class StoreGeofenceManager @Inject constructor(
             val results = geocoder.getFromLocationName(clean, 1)
             results?.firstOrNull()?.let { it.latitude to it.longitude }
         }.getOrNull()
-    }
-
-    private fun proximityPendingIntent(
-        listId: String,
-        listName: String,
-        itemCount: Int,
-        exitUnpack: Boolean,
-    ): PendingIntent {
-        val intent = Intent(context, StoreGeofenceReceiver::class.java)
-            .setAction("com.parcha.spoilnot.STORE_GEOFENCE.$listId")
-            .putExtra(StoreGeofenceReceiver.EXTRA_LIST_ID, listId)
-            .putExtra(StoreGeofenceReceiver.EXTRA_LIST_NAME, listName)
-            .putExtra(StoreGeofenceReceiver.EXTRA_ITEM_COUNT, itemCount)
-            .putExtra(StoreGeofenceReceiver.EXTRA_EXIT_UNPACK, exitUnpack)
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-        return PendingIntent.getBroadcast(context, listId.hashCode(), intent, flags)
     }
 
     private companion object {
