@@ -89,7 +89,6 @@ import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
 import com.parcha.spoilnot.core.designsystem.component.segmentPosition
 import com.parcha.spoilnot.core.designsystem.component.segmentShape
-import com.parcha.spoilnot.core.designsystem.theme.LeafShape
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.navigation.HideTabBar
@@ -855,7 +854,7 @@ private fun EmptyPantry(onAdd: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
     ) {
         Box(
-            Modifier.size(EmptyLeafSize).background(MaterialTheme.colorScheme.primaryContainer, LeafShape),
+            Modifier.size(EmptyLeafSize).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

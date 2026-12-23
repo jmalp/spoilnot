@@ -170,20 +170,15 @@
   gap: 6px;
   min-height: var(--sp-18);
 }
+/* The favorite star over the picture (DESIGN 20.12): a 40 px circle; its clear border takes taps too, 48 px in all. */
 .sn-recipe-card__star {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 2px;
+  right: 2px;
 }
-/* The favorite star over the picture: a 40 px circle with a 48 px touch target (DESIGN 20.12). */
 .sn-recipe-card__star.sn-round-button {
-  width: 40px;
-  height: 40px;
-}
-.sn-recipe-card__star::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
+  border: 4px solid transparent;
+  background-clip: padding-box;
 }
 .sn-recipe-card__uses {
   align-self: flex-start;

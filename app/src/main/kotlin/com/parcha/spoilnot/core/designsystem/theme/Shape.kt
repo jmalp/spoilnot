@@ -53,9 +53,3 @@ object SpoilNotCorners {
     /** The snackbar. */
     val Snackbar = 4.dp
 }
-
-/**
- * Circular badge shape (Tactile Expressive redesign, DECISIONS): replaces the earlier asymmetric leaf corner badge
- * everywhere — recipe emblems, step numbers, account initials, accent card icons, and empty states.
- */
-val LeafShape: Shape = CircleShape

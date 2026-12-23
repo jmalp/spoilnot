@@ -31,7 +31,7 @@ its Home Screen, and three accounts are ready.
    with the new name (2026-12-22, DESIGN 6.5).
 3. Turn on Keep some in stock with Keep at least on a product and use it below that: it appears on
    the grocery list by itself on both phones.
-4. Groceries: quick-add "2 kg rice", check it off (light vibration), Add to pantry.
+4. Groceries: quick-add "2 kg rice", check it off (light vibration), Unpack.
 5. Recipes: share a recipe page from Chrome (Share > Spoil Not). The preview opens in under 5 seconds; Save. Open it,
    change servings, add ingredients to the grocery list ("Probably in pantry" items start unchecked). Each ingredient
    says "In your pantry", "On Groceries" or "Not in your pantry"; the cart button on a missing one puts it on the list,
@@ -43,7 +43,7 @@ its Home Screen, and three accounts are ready.
 7. Open Settings on one tab, switch to another tab and back: Settings is closed.
 8. Insights: use up one item and throw away another (Spoiled). On both phones, Home > Your kitchen this month shows
    "1 used · 1 thrown away" and 50%. Undo the throw-away: it shows "1 used · 0 thrown
-   away". See insights: the bars, streak and reasons match, and TalkBack reads each chart's summary.
+   away". Your kitchen: the bars, streak and reasons match, and TalkBack reads each chart's summary.
 9. Settings > Appearance > Colors: pick each preset in light and dark. The whole app changes at once, expiry chips keep
    their colors, text stays readable, and TalkBack reads each swatch as a selected or unselected radio button with its
    name. Restart the app: the choice is kept.
@@ -54,7 +54,7 @@ its Home Screen, and three accounts are ready.
 11. Recipe to groceries: with "Onions" in the pantry (any amount, even out of stock), add a recipe with "1 extra large
     onion, diced" and "½ tbsp soy sauce" to the list. The sheet shows "Adds as Onions × <your usual amount>" and
     "Adds as Soy sauce". On the list: "Onions" with the usual amount and the note "<recipe>: 1 extra large onion,
-    diced", and "Soy sauce" with no amount. Check them off and Add to pantry: the onions add to the existing product.
+    diced", and "Soy sauce" with no amount. Check them off and Unpack: the onions add to the existing product.
 12. Change: with "Green onions" in the pantry, add a recipe with "3 scallions, sliced". Tap Change on that line, type
     "onion", pick Green onions, Save, and add. On the list it is "Green onions". Open the sheet again (or on the other
     phone): "3 scallions" now adds as Green onions by itself.
@@ -71,10 +71,10 @@ its Home Screen, and three accounts are ready.
     In the store, check off Bakery first, then Produce, then Dairy. Next time those aisles show in that order on both
     phones; another list keeps its own order.
 17. Quick wins: quick-add "bananas" and "frozen peas": they group under Produce and Frozen. Edit an item and rename it
-    to the name of a pantry product: Add to pantry adds to that product. On a new household, the empty Home cards are one row each. The
+    to the name of a pantry product: Unpack adds to that product. On a new household, the empty Home cards are one row each. The
     notification explanation appears on the third dated item, not the first. Pantry and grocery rows show "2", not
     "2 pcs". At font size 200%, Settings > Units shows radio buttons with full labels.
-18. Add to pantry: check off five items and tap Add to pantry. Each is one line ("2 · Fridge · Oct 26") and the
+18. Add to pantry: check off five items and tap Unpack. Each is one line ("2 · Fridge · Oct 26") and the
     button says Add all 5 to pantry. Tap one line: its editor opens; turn on Skip: the line says Skipped and the
     button Add 4 to pantry. Clear a quantity and confirm: that line opens with the error.
 19. Insights: the latest month is highlighted with its details below. Tap an earlier month: it is highlighted and the
@@ -115,8 +115,8 @@ its Home Screen, and three accounts are ready.
     and Recent activity says "… from the meal plan". On the Tacos sheet tap Cooked: What did you use? at 8 servings;
     take the amounts off: the meal shows a check and "Cooked", the pantry goes down, and the cart leaves Tacos out.
     Undo puts the pantry and the mark back. Cook "Leftovers": marked at once. Not cooked yet clears the mark only.
-    Home shows a Today card with today's meals, cooks and Cooked; Open plan goes to the Plan tab. With nothing
-    planned today there is no Today card.
+    Home shows today's meals with their cooks and Cooked, and tapping one opens it. With nothing planned the card says
+    so, with *Plan*.
 27. Meal planner (part 3): on a meal's sheet tap Move, pick Friday and Lunch: it moves on both phones; Undo puts it
     back. Plan last week's dinners, go to this week and choose ⋮ > Copy last week: they appear on the same weekdays
     without Cooked; copying again says they are already here. ⋮ > Clear this week
@@ -137,13 +137,13 @@ its Home Screen, and three accounts are ready.
     household has used: it fills unit, place and category; pick a day in the date picker. Tap a row, set the quantity
     to 0, Save: it disappears; Undo brings it back. Tap an Out staple: Add item opens for it. Home: Needs attention and
     the Grocery list card's Running low list the same items as the Android Home (after v1, flow 56); See all opens
-    Pantry's Needs attention filter and Open list opens Groceries; This month shows the same counts; throwing something away on Android appears in Recent activity within seconds. See insights: tap last
+    Pantry's Needs attention filter and Open list opens Shop; This month shows the same counts; throwing something away on Android appears in Recent activity within seconds. See insights: tap last
     month's bars for its details. Larger Text at the largest size: headlines grow less than body text, the ring's
     percentage stays inside it.
-31. Web app W3 (iPhone, same household as an Android phone): on Groceries type "2 bananas", "Greek yogurt" and
+31. Web app W3 (iPhone, same household as an Android phone): on Shop type "2 bananas", "Greek yogurt" and
     "batteries": they sort under Produce, Dairy and eggs, and Other; typing BANANAS asks Already on the list and
     Increase makes it × 3. Check off yogurt, then bananas; new milk and apples now list Dairy and eggs before Produce.
-    Swipe a row: removed, Undo brings it back; Clear checked has Undo too. Add to pantry: one line each, tap a line to
+    Swipe a row: removed, Undo brings it back; Clear cart has Undo too. Unpack: one line each, tap a line to
     change it or Skip it; Add puts them in the Pantry tab. New list from the list name, rename it, delete it. Set Keep
     at least on an item on Android and use it up: it appears on the iPhone's default list as Low stock; restock it on
     Android: Back in stock with Remove. Items added on Android flash briefly on the iPhone and "Name added …" shows.
@@ -206,7 +206,7 @@ its Home Screen, and three accounts are ready.
     ownership, then delete the household as the new owner. Repeat on the iPhone.
 40. Deleting offline (Android and the iPhone web app, after v1): with a few grocery items and a pantry item, turn on
     Airplane Mode. Delete a grocery item: it disappears at once; Undo brings it back. Check off two items and Add to
-    pantry: the In cart section and the Add to pantry button disappear at once, and the items show in the Pantry with
+    pantry: the In cart section and the Unpack button disappear at once, and the items show in the Pantry with
     "Waiting to sync". Used up on a pantry item: it disappears. Turn Airplane Mode off: within a minute the icons go,
     Phone A shows the same pantry, and each bought item is there once, not twice.
 41. Sync cursor (Android and the iPhone web app, after v1, DESIGN 9.8): with Milk in the pantry and Keep at least 1
@@ -215,15 +215,15 @@ its Home Screen, and three accounts are ready.
     Milk goes on the list), then open Groceries: Phone A's changes are all there, not only Milk. Repeat with the
     phones swapped (Phone A uses up the Milk on its Pantry tab).
 42. Restock engine (Android and the iPhone web app, after v1, 2026-11-09): give Milk Keep at least 2 with Add to
-    grocery list automatically, 3 in stock, both phones open on Groceries. On Android use 2: within a second Milk is on
-    the list as Low stock on both phones, once. Check it off on the iPhone, then Add to pantry with 2. Use up that new
+    grocery list automatically, 3 in stock, both phones open on Shop. On Android use 2: within a second Milk is on
+    the list as Low stock on both phones, once. Check it off on the iPhone, then Unpack with 2. Use up that new
     purchase on Android: Milk comes back **unchecked**, in the list to buy, not in the In cart section, and Home counts
     it. Repeat with the roles swapped. Sign out on the iPhone and sign in again (an empty cache): no staple that has
     stock is added. Undo of Used up on the last Milk puts it back and leaves the item with Back in stock. On Android,
     edit a product that has Keep at least but no automatic add (from before the beta, if a tester still has one): change
     its location and save: it still shows as a staple.
 43. One phone wins (Android and the iPhone web app, after v1, 2026-11-09, DESIGN 8.5): put two test items on the
-    list and check both off on both phones. Turn on Airplane Mode on the iPhone and press Add to pantry there ("Added
+    list and check both off on both phones. Turn on Airplane Mode on the iPhone and press Unpack there ("Added
     to the pantry"); press Add all on Android; turn Airplane Mode off. Within a minute the iPhone says "<Android
     user's name> already took these off the list. Nothing was added to the pantry." and both Pantries show each item
     once, with one product of each name. Repeat with the phones swapped, and once with both online pressing at the same
@@ -290,7 +290,7 @@ its Home Screen, and three accounts are ready.
     the sheet and Butter's edits are still there (Android). Press Add all: "Added to the pantry" with Undo. Press Undo:
     Butter, Sugar and Eggs are back in the cart on both phones and the pantry has no new purchases; a product the
     addition created (say Sugar) is gone from the pantry and from Add item's suggestions. With Rice kept in grams and
-    in stock, quick-add "2 kg rice" and open Add to pantry: its unit is grams and can't be changed ("Set while in
+    in stock, quick-add "2 kg rice" and tap Unpack: its unit is grams and can't be changed ("Set while in
     stock") and the amount is empty or the last amount. With "Rice 500 g" on the list, quick-add "2 kg rice": the
     prompt says it's already on the list as 500 g and offers only Add anyway. Quick-add "3 lbs apples": an item
     "apples" with 3 lb. Rename Milk to "Whole milk" while "Milk" is on the list from Low stock, then add it to the
@@ -322,7 +322,7 @@ its Home Screen, and three accounts are ready.
     none with it off. Optional, with the phone on `adb`: `adb logcat -s FirebaseAuth` while signing in shows no `D` or
     `I` lines.
 54. iPhone polish and the web's own form state (iPhone web app, after v1, 2026-11-12, DESIGN 5.9, 6.1, 18.1, 18.2,
-    18.3): with Butter, Sugar and Eggs on the list, check off Butter and Eggs on the iPhone and open Add to pantry. Set
+    18.3): with Butter, Sugar and Eggs on the list, check off Butter and Eggs on the iPhone and tap Unpack. Set
     Butter to 3 in the Freezer. On another phone check off Sugar: the iPhone gets a Sugar row and Butter still says
     "3 · Freezer". Switch to other apps for a while (open the camera and a few heavy apps) and come back, or pull down
     to reload in Safari: the sheet is still open with Butter's 3 and Freezer. Close it and reload: it stays closed.
@@ -340,7 +340,7 @@ its Home Screen, and three accounts are ready.
     the Needs attention filter with the same 10 purchases, the expired folded at the top. A digest naming expired items
     opens the same filter on Android and on the iPhone (`/pantry?filter=expiring`). With Olive oil out and on the list,
     there is no Low stock card: the Grocery list card shows "N items to buy", then Running low with Olive oil and an
-    Out badge, and Open list opens Groceries. Plan Tacos for tonight with a recipe that uses Milk: Use it up on Home and
+    Out badge, and Open list opens Shop. Plan Tacos for tonight with a recipe that uses Milk: Use it up on Home and
     in Plan's Add meal sheet no longer suggests Tacos. Check off an item: Recent activity doesn't say so (a check-off
     from a phone on beta 9 still shows). Create a new household: Needs attention says "Add food with its date…" and the
     Grocery list card "Turn on Keep some in stock…", with no green checks; Add item's switch reads Keep some in stock
@@ -406,7 +406,7 @@ its Home Screen, and three accounts are ready.
 60. Large text, screen readers and keyboard (Android, after v1, 2026-11-13, DESIGN 6.2, 6.4, 6.8): **TalkBack on**
     (Settings > Accessibility > TalkBack), swipe through Home from the top: each Needs attention row is one stop with
     the name and its status ("Milk, Expires tomorrow"), each Today meal one stop ("Dinner: Tacos, cooking: You,
-    Alex"), and the avatar says "Open settings, 1 join request waiting" once. Groceries: each row is one stop with the
+    Alex"), and the person button says "Open settings, 1 join request waiting" once. Groceries: each row is one stop with the
     amount in words ("Bananas, 2 pieces, from a recipe, checkbox, not checked"); TalkBack's Headings navigation
     (swipe up then down to choose Headings) jumps from aisle to aisle, and in Pantry from Fridge to Freezer. Add item:
     the date tiles say "radio button, 1 of 4". A recipe card's star says "Favorite, checkbox, checked" or "not
@@ -422,7 +422,7 @@ its Home Screen, and three accounts are ready.
 61. Large text, VoiceOver and the keyboard on the iPhone (web, after v1, 2026-11-13, DESIGN 6.8, 18.2): in the Home
     Screen app, **VoiceOver on** (Settings > Accessibility > VoiceOver), swipe through Home from the top: each Needs
     attention row is one stop ("Milk, Expires tomorrow"), each Today meal one stop ("Dinner: Tacos, cooking: You"),
-    and the avatar says "Open settings, 1 join request waiting" once. Groceries: each row's checkbox reads the whole
+    and the person button says "Open settings, 1 join request waiting" once. Groceries: each row's checkbox reads the whole
     row ("Bananas, 2 pieces, from a recipe, checkbox, unchecked"); with the rotor on Headings, swiping down jumps from
     aisle to aisle and to In cart, which says expanded or collapsed. Add item: the date tiles say "radio button, 1 of
     4". A recipe card reads its title and time, its star "Favorite, toggle button" with on or off, the same on the
@@ -443,7 +443,7 @@ its Home Screen, and three accounts are ready.
     the olive oil line is linked. Groceries: type "chicken broth", "frozen spinach" and "tomato paste": Pantry
     staples, Frozen, Pantry staples. Plan: put two "Leftovers" at Monday lunch, go to next week, Copy last week: two
     Leftovers there. On both apps, paste "Milk 2%" with a no-break space from a web page (or type a full-width space
-    on a Japanese keyboard) as a product on Android, then add "milk 2%" on the iPhone's Groceries and Add to pantry:
+    on a Japanese keyboard) as a product on Android, then add "milk 2%" on the iPhone's Shop and Unpack:
     it adds to the same product. Android, optional: phone language Arabic, Edit an item with 1.5: the field shows
     "1.5", + makes it 2.5 and Save works. Android, optional: with Pantry open, set the time zone about 12 hours away
     (automatic off), return: within a minute the chips show the new day.
@@ -707,10 +707,10 @@ its Home Screen, and three accounts are ready.
       with Pause/Reset/Dismiss), let a short timer finish and confirm the chime and announcement.
     - **Meal Plan & Home:** plan a recipe using Freezer-only Chicken for tomorrow: Home shows *Thaw for tomorrow*
       ("Thaw Chicken for tomorrow's …") with 1-tap *Move to Fridge* and Undo. In Plan > cart, toggle day chips to shop
-      for a subset of days. In Plan `⋮`, test *Copy a previous week…*, *Save week as template*, and *Week templates*
+      for a subset of days. In Plan `⋮`, test *Copy another week…*, *Save week as template*, and *Week templates*
       (Apply skips duplicates with Undo; Delete has Undo).
     - **Groceries & Insights:** quick-add `"2 lb chicken - organic"` and `"milk (oat)"`: notes save cleanly while
-      `"stir-fry veggies"` keeps its hyphen. With two lists, switch using the store chips above Quick Add; add an item
+      `"stir-fry veggies"` keeps its hyphen. With two lists, switch in the list picker; add an item
       that is already unchecked on the other list and test *Move here* (with Undo). Check off two items, skip one in
       Add to pantry, confirm: snackbar shows `"Added 1 · 1 skipped"` with both *View in Pantry* and *Undo*. Open
       *Your kitchen*: verify the month-over-month waste comparison line and the *Top rescued items* card after using up
@@ -719,7 +719,7 @@ its Home Screen, and three accounts are ready.
       the row says the day ("Jan 4"), and Edit's date field says "Jan 4, 2027". Make a new household and throw an item
       away the same day: *Your kitchen* says "Best streak" 0 days, not the days since the 1st. With the Wallpaper
       theme in the dark (Android 17), start store mode (flow 103), check one item and leave: the message offers *Unpack 1*,
-      and Unpack and Cancel read clearly on the card. In Pantry's default view, use up the last *Use first* row: the
+      which reads clearly. In Pantry's default view, use up the last *Use first* row: the
       rows below slide up once, with no row shown twice.
 91. The redesign, R01: shared pieces (Android, after v1, 2026-12-22, DESIGN 20.2 to 20.6). Screens keep their layout for
     now; where a flow above says a different size, corner, outline or check mark, this one counts on Android.
@@ -803,7 +803,7 @@ its Home Screen, and three accounts are ready.
     above describes them another way, this one counts.
     - **Add item:** amount beside unit, category beside *Default grocery list*, and no note. Press *Add item* with no
       name: the field says what is missing. Turn on *Keep some in stock*: *Keep at least* and *Buy* sit side by side,
-      and 0.5 can be typed. *Save and add another* empties the form. The date picker has *No date*.
+      and 0.5 can be typed. *Save & add another* empties the form. The date picker has *No date*.
     - **Edit item:** the same form, filled in. An item with a note saved by an older version shows no note; change its
       place, and a phone still on 1.6.2 shows the note unchanged.
     - **Plan:** it opens on today. Tap Friday, then ›: next week's Friday, "Next week" under the title and *This week*

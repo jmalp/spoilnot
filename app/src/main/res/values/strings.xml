@@ -160,7 +160,6 @@
     <string name="household_locations_remove">Remove %1$s</string>
     <string name="household_locations_limit">Up to 6 custom locations per household.</string>
     <string name="household_locations_duplicate">That location already exists.</string>
-    <string name="household_locations_removed">Removed %1$s</string>
 
     <!-- Home -->
     <plurals name="home_join_requests">
@@ -238,7 +237,6 @@
 
     <!-- Pantry list -->
     <string name="pantry_search">Search pantry</string>
-    <string name="filter_all">All</string>
     <string name="filter_needs_attention">Needs attention</string>
     <string name="filter_expired">Expired</string>
     <string name="filter_low_stock">Low stock</string>
@@ -453,7 +451,6 @@
         <item quantity="one">Add all %d to pantry</item>
         <item quantity="other">Add all %d to pantry</item>
     </plurals>
-    <string name="grocery_added_to_pantry">Added to the pantry</string>
     <string name="grocery_skipped_removed">Removed from the list</string>
     <string name="grocery_add_to_list">Add</string>
 
@@ -680,7 +677,6 @@
 
     <!-- Insights (DESIGN 5.7) -->
     <string name="insights_title">Your kitchen</string>
-    <string name="insights_card_title">Your kitchen this month</string>
     <string name="insights_see">See your kitchen</string>
     <string name="insights_percent">%1$d%%</string>
     <string name="insights_mood_nothing">Use up or throw away items, and this shows how your kitchen is doing.</string>
@@ -920,8 +916,6 @@
     <string name="settings_week_start">Week starts on</string>
     <string name="settings_week_start_auto">Automatic (%1$s)</string>
     <string name="settings_week_start_help">The first day of each week in Plan. Automatic follows this phone\'s region.</string>
-    <string name="settings_day_sunday">Sunday</string>
-    <string name="settings_day_monday">Monday</string>
     <string name="pantry_more_for">More actions for %1$s</string>
 
     <!-- Batch 4: Cook Mode timers, Recipes stock filters, Recipe single-add, Meal Plan upgrades -->
@@ -1017,11 +1011,9 @@
 
     <string name="pantry_filter_auto_restock">Auto-restock</string>
     <string name="pantry_badge_auto_restock">Auto</string>
-    <string name="pantry_badge_quiet_staple">Quiet</string>
     <string name="pantry_auto_frozen_expiry">Moved %1$s to Freezer · Extended to +90 days</string>
     <string name="pantry_auto_thawed_expiry">Moved %1$s to Fridge · Set to +3 days</string>
     <string name="pantry_bulk_frozen_expiry">Moved %1$d items to Freezer (+90 days)</string>
-    <string name="pantry_auto_restocked">%1$s used up · Added to %2$s</string>
 
     <string name="grocery_in_store_progress">%1$d of %2$d in cart</string>
     <string name="grocery_store_location">Store location</string>

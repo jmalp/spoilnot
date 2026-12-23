@@ -72,7 +72,7 @@
   fill: currentColor;
 }
 
-/* Buttons: 40 px tall (48 px touch target), full corners, labelLarge. */
+/* Buttons: 40 px tall, 44 px under a finger (Apple's smallest target; DESIGN 19.9), full corners, labelLarge. */
 .m3-button {
   display: inline-flex;
   align-items: center;
@@ -96,6 +96,12 @@
 }
 .m3-button:active:not(:disabled) {
   transform: scale(0.97);
+}
+@media (pointer: coarse) {
+  .m3-button {
+    min-height: 44px;
+    border-radius: 22px;
+  }
 }
 .m3-button .m3-icon {
   width: 18px;
@@ -870,6 +876,12 @@
   padding-right: 48px;
   text-align: start;
   cursor: pointer;
+}
+/* The whole box opens the menu, not only the line with the value. */
+.m3-select::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 .m3-select__arrow {
   position: absolute;
