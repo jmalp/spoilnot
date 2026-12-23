@@ -156,10 +156,10 @@ fun MacrobenchmarkScope.openAndCloseAddItem() {
     close(opened, screen("screen_pantry"), "Add item")
 }
 
-/** Opens the add sheet of the first slot on the Plan tab (DESIGN 5.9) and closes it again. */
+/** Opens Plan's add sheet from its floating button (DESIGN 20.11) and closes it again. */
 fun MacrobenchmarkScope.openAndCloseAddMeal() {
-    val opened = By.text("Who's cooking?")
-    check(tapUntil(By.descStartsWith("Add to "), opened)) { "Plan's add sheet didn't open" }
+    val opened = By.text("Something else")
+    check(tapUntil(screen("fab_add_meal"), opened)) { "Plan's add sheet didn't open" }
     close(opened, screen("screen_plan"), "Plan's add sheet")
 }
 

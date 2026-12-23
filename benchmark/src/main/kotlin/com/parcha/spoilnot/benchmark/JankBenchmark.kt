@@ -84,8 +84,8 @@ class JankBenchmark {
     /** Plan's add sheet: open, a short drag let go, close (review PERF-09). */
     @Test
     fun planSheet() = measure("Plan") {
-        val opened = By.text("Who's cooking?")
-        check(tapUntil(By.descStartsWith("Add to "), opened)) { "Plan's add sheet didn't open" }
+        val opened = By.text("Something else")
+        check(tapUntil(screen("fab_add_meal"), opened)) { "Plan's add sheet didn't open" }
         dragSheet(opened, by = device.displayHeight / 6)
         close(opened, screen("screen_plan"), "Plan's add sheet")
     }
