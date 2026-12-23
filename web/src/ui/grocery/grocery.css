@@ -46,7 +46,8 @@
   min-width: 0;
 }
 
-/* A row with a checkbox is at least 72 px tall, 88 px in store mode (DESIGN 20.3); in the cart a step darker. */
+/* A row with a checkbox is at least 72 px tall, 88 px in store mode (DESIGN 20.3); in the cart 56 px and a
+   step darker. */
 .sn-grocery-row {
   position: relative;
   overflow: hidden;
@@ -93,6 +94,9 @@
   min-height: 72px;
   padding-left: 4px;
   cursor: pointer;
+}
+.sn-grocery-row--cart .sn-grocery-row__main {
+  min-height: 56px;
 }
 .sn-grocery-row__menu {
   color: var(--md-sys-color-on-surface-variant);
@@ -307,38 +311,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.sn-geo-pin-btn {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: none;
-  border-radius: 50%;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface-variant);
-  cursor: pointer;
-}
-.sn-geo-pin-btn--armed {
-  color: var(--md-sys-color-primary);
-  border-color: color-mix(in srgb, var(--md-sys-color-primary) 50%, transparent);
-}
-.sn-instore-pill {
-  min-height: 38px;
-  padding: 6px 14px;
-  border: none;
-  border-radius: 999px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--sp-13);
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sn-instore-pill--on {
-  border-color: transparent;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
 .sn-instore-fab {
   display: grid;
   place-items: center;
@@ -349,34 +321,6 @@
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   box-shadow: 0 8px 20px rgb(0 0 0 / 0.16);
-  cursor: pointer;
-}
-.sn-geo-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 16px 0 20px;
-}
-.sn-geo-status-line {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  font-size: var(--sp-12);
-  font-weight: 700;
-  color: var(--md-sys-color-on-surface-variant);
-}
-.sn-test-arrival-pill {
-  flex: none;
-  min-height: 30px;
-  padding: 4px 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-primary);
-  font-size: var(--sp-12);
-  font-weight: 800;
   cursor: pointer;
 }
 .sn-cart-pane__top {

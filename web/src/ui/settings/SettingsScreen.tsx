@@ -7,7 +7,7 @@ import { useHouseholdSession, usePreferences, useServices } from '../../core/ser
 import { NotificationPrompt, NotificationRules } from '../../domain/notifications';
 import { ExportFormat } from '../../domain/settings/export';
 import { today } from '../../domain/time';
-import { ActionRow, Button, Dialog, ErrorText, Icon, ListGroup, PlainCard, SwitchRow, useSnackbars } from '../kit';
+import { ActionRow, Button, Dialog, ErrorText, HighlightCard, Icon, ListGroup, SwitchRow, useSnackbars } from '../kit';
 import { PasswordField } from '../forms';
 import { DetailScaffold, userInitials } from '../Scaffold';
 import { useWide } from '../wide';
@@ -34,19 +34,21 @@ function download(name: string, text: string) {
 }
 
 /**
- * Settings (DESIGN 5.6, 19.12) in the 2026-11 look: the account as the highlight card, Household and Notifications,
- * Appearance, Data and About as groups of rows, then Sign out as a full-width tonal button, Delete account and, for the
+ * Settings (DESIGN 5.6, 20.17): the account as the highlight card, then Household, Notifications and Your kitchen,
+ * Appearance, Smart automations, Data and About as groups of rows, then Sign out as a full-width tonal button, Delete account and, for the
  * owner, Clear household data.
  */
 export function SettingsScreen({
   onBack,
   onOpenHousehold,
   onOpenNotifications,
+  onOpenKitchen,
   onOpenAbout,
 }: {
   onBack: () => void;
   onOpenHousehold: () => void;
   onOpenNotifications: () => void;
+  onOpenKitchen: () => void;
   onOpenAbout: () => void;
 }) {
   const me = useHouseholdSession();
@@ -67,7 +69,8 @@ export function SettingsScreen({
   const action = useAction();
   const deleteAccount = useDeleteAccount();
   const [clearStep, setClearStep] = useState<ClearStep>('none');
-  // Sign out asks first when changes haven't synced yet (after v1).
+  // Sign out asks first (DESIGN 20.17), and again when changes haven't synced yet (after v1).
+  const [askSignOut, setAskSignOut] = useState(false);
   const [askUnsynced, setAskUnsynced] = useState(false);
   const signOut = (evenIfUnsynced = false) =>
     void action.run(async () => {
@@ -80,9 +83,7 @@ export function SettingsScreen({
     useMemo(
       () =>
         combineLatest([households.observeHousehold(me.householdId), households.observeMembers(me.householdId)]).pipe(
-          map(([h, members]) =>
-            h ? { name: h.name, memberCount: members.length, customLocations: h.customLocations ?? [] } : null,
-          ),
+          map(([h, members]) => (h ? { name: h.name, memberCount: members.length } : null)),
         ),
       [households, me.householdId],
     ),
@@ -90,25 +91,10 @@ export function SettingsScreen({
   );
 
   return (
-    <DetailScaffold
-      title={str('settings')}
-      eyebrow={str('settings_eyebrow')}
-      onBack={onBack}
-      header="pushed"
-      testId="screen_settings"
-    >
+    <DetailScaffold title={str('settings')} onBack={onBack} header="pushed" testId="screen_settings">
       <div className="sn-settings">
         <ErrorText text={clearStep === 'none' && action.error ? str(action.error) : null} />
-        <AccountCard
-          name={me.displayName}
-          email={me.user.email ?? ''}
-          householdSubtitle={
-            household
-              ? `${household.name} · ${str(me.role === 'owner' ? 'settings_role_owner' : 'settings_role_member')}`
-              : null
-          }
-          onInvite={onOpenHousehold}
-        />
+        <AccountCard name={me.displayName} email={me.user.email ?? ''} isOwner={me.role === 'owner'} />
         <ListGroup>
           <ActionRow
             icon="round/group"
@@ -139,31 +125,25 @@ export function SettingsScreen({
             opensPage
             testId="row_notifications"
           />
-          {household && (
-            <div className="sn-segment sn-custom-places-row" data-testid="row_custom_places">
-              <div className="sn-custom-places-row__head">
-                <span className="t-row-title">{str('household_locations_title')}</span>
-                <span className="t-body-small c-on-surface-variant">
-                  {str('settings_custom_places_count', household.customLocations.length, 6)}
-                </span>
-              </div>
-              <div className="sn-custom-places-row__chips">
-                {household.customLocations.map((loc) => (
-                  <span key={loc} className="sn-custom-place-chip">
-                    {loc}
-                  </span>
-                ))}
-                <button
-                  type="button"
-                  className="sn-custom-place-chip sn-custom-place-chip--add m3-state"
-                  onClick={onOpenHousehold}
-                >
-                  {str('settings_add_place_chip')}
-                </button>
-              </div>
-            </div>
-          )}
+          <ActionRow
+            icon="round/check_circle"
+            title={str('insights_title')}
+            summary={str('settings_kitchen_summary')}
+            onClick={onOpenKitchen}
+            opensPage
+            testId="row_kitchen"
+          />
         </ListGroup>
+        <AppearanceCard
+          themeMode={themeMode}
+          colorTheme={colorTheme}
+          units={me.units}
+          weekStart={weekStart}
+          onThemeMode={(mode) => preferences.set({ themeMode: mode })}
+          onColorTheme={(theme) => preferences.set({ colorTheme: theme })}
+          onUnits={(units) => void action.run(() => users.setUnits(me.user.uid, units))}
+          onWeekStart={(choice) => preferences.set({ weekStart: choice })}
+        />
         <SmartAutomationsSection
           autoGeofence={autoGeofence}
           autoExitUnpack={autoExitUnpack}
@@ -175,16 +155,6 @@ export function SettingsScreen({
           onAutoRouteStore={(on) => preferences.set({ autoRouteStore: on })}
           onAutoFreezeThawExpiry={(on) => preferences.set({ autoFreezeThawExpiry: on })}
           onQuietBestBefore={(on) => preferences.set({ quietBestBefore: on })}
-        />
-        <AppearanceCard
-          themeMode={themeMode}
-          colorTheme={colorTheme}
-          units={me.units}
-          weekStart={weekStart}
-          onThemeMode={(mode) => preferences.set({ themeMode: mode })}
-          onColorTheme={(theme) => preferences.set({ colorTheme: theme })}
-          onUnits={(units) => void action.run(() => users.setUnits(me.user.uid, units))}
-          onWeekStart={(choice) => preferences.set({ weekStart: choice })}
         />
         <DataSection
           busy={action.busy}
@@ -224,7 +194,7 @@ export function SettingsScreen({
           icon="round/logout"
           className="t-button-medium sn-settings__sign-out"
           disabled={action.busy}
-          onClick={() => signOut()}
+          onClick={() => setAskSignOut(true)}
         >
           {str('action_sign_out')}
         </Button>
@@ -297,51 +267,55 @@ export function SettingsScreen({
           }
         />
       )}
+      {askSignOut && (
+        <Dialog
+          title={str('sign_out_title')}
+          onDismiss={() => setAskSignOut(false)}
+          actions={
+            <>
+              <Button variant="text" onClick={() => setAskSignOut(false)}>
+                {str('action_cancel')}
+              </Button>
+              <Button
+                variant="text"
+                data-testid="sign_out_confirm"
+                onClick={() => {
+                  setAskSignOut(false);
+                  signOut();
+                }}
+              >
+                {str('action_sign_out')}
+              </Button>
+            </>
+          }
+        >
+          <p>{str('sign_out_body')}</p>
+        </Dialog>
+      )}
       {askUnsynced && <UnsyncedSignOutDialog onSignOut={() => signOut(true)} onDismiss={() => setAskUnsynced(false)} />}
       {deleteAccount.dialog}
     </DetailScaffold>
   );
 }
 
-/**
- * The account profile card (spoilnot-tactile-mobile): crisp white outlined 24px card with deep-green circular
- * initials avatar, name, household role + email, and circular invite QR pill button.
- */
-function AccountCard({
-  name,
-  email,
-  householdSubtitle,
-  onInvite,
-}: {
-  name: string;
-  email: string;
-  householdSubtitle: string | null;
-  onInvite: () => void;
-}) {
+/** The account (DESIGN 20.17): your initials, name and email on the highlight card, and whether you own the household. */
+function AccountCard({ name, email, isOwner }: { name: string; email: string; isOwner: boolean }) {
   const initials = userInitials(name) ?? name.trim().charAt(0).toUpperCase();
   return (
-    <PlainCard className="sn-account-card" data-testid="card_account">
-      <div className="sn-account-card__who">
-        <span className="sn-account-card__avatar" aria-hidden>
-          {initials || <Icon name="round/person" size={22} />}
+    <HighlightCard className="sn-account-card" data-testid="card_account">
+      <span className="sn-account-card__avatar" aria-hidden>
+        {initials || <Icon name="round/person" size={22} />}
+      </span>
+      <div className="sn-account-card__names">
+        <span className="t-card-title">{name}</span>
+        <span className="t-row-supporting" data-testid="account_email">
+          {email}
         </span>
-        <div className="sn-account-card__names">
-          <span className="t-card-title">{name}</span>
-          {householdSubtitle && <span className="t-body-small c-on-surface-variant">{householdSubtitle}</span>}
-          <span className="t-body-small c-on-surface-variant sn-account-card__email" data-testid="account_email">
-            {email}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="sn-account-card__qr m3-state"
-          aria-label={str('settings_household')}
-          onClick={onInvite}
-        >
-          <Icon name="round/qr_code_2" size={18} />
-        </button>
       </div>
-    </PlainCard>
+      <span className="sn-account-card__role t-chip-label">
+        {str(isOwner ? 'settings_role_owner' : 'settings_role_member')}
+      </span>
+    </HighlightCard>
   );
 }
 

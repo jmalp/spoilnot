@@ -146,88 +146,43 @@
 .sn-insights h2 {
   margin: 0;
 }
-/* This month on primary, 28 px corners: the title and numbers beside the ring, the friendly sentence under them. */
-.sn-month-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 20px;
-  border-radius: 28px;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
-.sn-month-card__row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-/* With nothing counted the title alone sits at the top, not in the middle beside the ring. */
-.sn-month-card__row--empty {
-  align-items: flex-start;
-}
-.sn-month-card__numbers {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-}
-/* From 1.5x text the ring goes under the numbers (A11Y-04). */
-:root[data-large-text] .sn-month-card__row {
-  flex-direction: column;
-  align-items: flex-start;
-}
-.sn-month-card__mood {
-  font-weight: 600;
-}
 .sn-insights-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 18px;
 }
+/* This month: its title and goal beside the largest number; from 1.5x text the number goes under them (A11Y-04). */
 .sn-goal-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
-.sn-goal-card__ratio {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.sn-goal-card__delta {
-  color: var(--md-sys-color-primary);
-}
-.sn-rescued-heading {
+.sn-goal-card__title {
   display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.sn-rescued-trophy {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--sn-status-fresh) 14%, var(--sn-surface-row));
-  color: var(--sn-status-fresh);
-  flex: none;
-}
-.sn-rescued-rows {
-  display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
 }
-.sn-rescued-row {
+:root[data-large-text] .sn-goal-card__head {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.sn-insights__rescued {
+  font-weight: 700;
+}
+/* Top rescued items: a group of rows with their counts at the end. */
+.sn-insights p.sn-rescued__help {
+  padding: 0 8px 8px;
+}
+.sn-rescued__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-}
-.sn-rescued-row__count {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 16px;
 }
 .sn-insights-card--months {
   padding: 18px 12px;
@@ -257,30 +212,12 @@
   align-items: center;
   gap: 10px;
 }
-/* The streak: the fire in a 56 px leaf, the days large over what they mean. */
-.sn-streak .sn-leaf-badge {
-  width: 56px;
-  height: 56px;
-}
+/* The streak: the days over what they mean, read as one heading. */
 .sn-streak__text {
   display: flex;
   flex: 1;
   min-width: 0;
   flex-direction: column;
-}
-.sn-streak__title {
-  font-weight: 700;
-}
-.sn-streak__sentence {
-  font-weight: 600;
-}
-.sn-streak__best {
-  margin-top: 4px;
-  opacity: 0.9;
-}
-.sn-month-card__rescued {
-  margin-top: 6px;
-  opacity: 0.92;
 }
 .sn-insights__note {
   padding: 0 6px;

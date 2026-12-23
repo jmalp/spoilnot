@@ -1114,9 +1114,6 @@
     <string name="plan_open_dinners_hint">Filled with what\'s expiring</string>
     <string name="pantry_select">Select</string>
     <string name="pantry_eyebrow_auto">%1$s · %2$d auto-restock</string>
-    <string name="grocery_geofence_armed">Geofence armed · %1$s</string>
-    <string name="grocery_geofence_off">Geofence off · %1$s</string>
-    <string name="grocery_instore_short">In-Store</string>
     <string name="grocery_in_store_checkout">Checkout %1$d → Pantry</string>
 
     <!-- Tactile Mobile 100% parity -->
@@ -1139,7 +1136,6 @@
     <string name="recipe_in_pantry_pill">%1$d of %2$d in pantry</string>
     <string name="cook_timer_plus_1m">+1 min</string>
     <string name="cook_finish_short">Finish</string>
-    <string name="grocery_test_arrival">Test arrival</string>
     <string name="insights_goal_title">This month</string>
     <string name="insights_goal_help">Goal: %1$d%% used before expiring</string>
     <string name="insights_rescued_times">%1$d× rescued</string>

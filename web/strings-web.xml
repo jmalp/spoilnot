@@ -40,8 +40,9 @@
     <!-- The meal planner's recipe picker with no recipes. -->
     <string name="web_plan_no_recipes">No saved recipes yet. Add one on the Recipes tab, or plan something else above.</string>
     <!-- Settings > About (DESIGN 18.1): the web build, and the privacy summary without crash reports. -->
-    <string name="web_about_version">Spoil Not for iPhone, build %1$s</string>
-    <string name="web_about_version_web">Spoil Not Web, build %1$s</string>
+    <string name="web_about_version">Spoil Not for iPhone</string>
+    <string name="web_about_version_web">Spoil Not Web</string>
+    <string name="web_about_build">Build %1$s</string>
     <string name="web_about_privacy_body">Spoil Not keeps only what it needs: your email and display name, your household\'s pantry, lists and recipes, this phone\'s notification token and time zone. Only members of your household can see household data. There are no ads, no analytics and no crash reports. You can export your data or delete your account at any time in Settings.</string>
     <string name="web_about_privacy_body_web">Spoil Not keeps only what it needs: your email and display name, your household\'s pantry, lists and recipes, this browser\'s notification token and time zone. Only members of your household can see household data. There are no ads, no analytics and no crash reports. You can export your data or delete your account at any time in Settings.</string>
     <string name="web_license_link">Project page</string>

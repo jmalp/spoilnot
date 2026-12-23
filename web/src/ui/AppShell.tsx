@@ -549,6 +549,7 @@ function Screen({
         onBack={nav.back}
         onOpenHousehold={() => nav.navigate({ name: 'householdSettings' })}
         onOpenNotifications={() => nav.navigate({ name: 'notifications' })}
+        onOpenKitchen={() => nav.navigate({ name: 'insights' })}
         onOpenAbout={() => nav.navigate({ name: 'about' })}
       />,
     );

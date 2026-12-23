@@ -56,6 +56,7 @@ test('theme, colors and units: chosen in Settings, kept after the app opens agai
   // The 2026-11 look (DESIGN 19.12): the account card with the initial, the rows as one button each with both lines,
   // and the groups' headings.
   await expect(page.getByTestId('card_account')).toContainText('Sam');
+  await expect(page.getByTestId('card_account')).toContainText('Owner');
   await expect(page.getByTestId('row_household')).toHaveRole('button');
   await expect(page.getByTestId('row_household')).toHaveAccessibleName(/^Household Looks/);
   for (const heading of ['Settings', 'Smart automations', 'Appearance', 'Data']) {
@@ -148,13 +149,33 @@ test('export downloads the household as JSON, then the owner clears its data wit
   await expect(page.getByTestId('card_home_activity')).toContainText("You cleared the household's data");
 });
 
+test('Settings opens Your kitchen, and Sign out asks first', async ({ page }) => {
+  await openApp(page);
+  await signUp(page, 'Sam');
+  await createHousehold(page, `Kitchen ${Date.now()}`);
+  await openSettings(page);
+  await page.getByTestId('row_kitchen').click();
+  await expect(page.getByTestId('screen_insights')).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Sign out?');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('screen_settings')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByTestId('sign_out_confirm').click();
+  await expect(page.getByTestId('screen_welcome')).toBeVisible();
+});
+
 test('About shows the build, the privacy summary and the open source licenses', async ({ page }) => {
   await openApp(page);
   await signUp(page, 'Sam');
   await createHousehold(page, `About ${Date.now()}`);
   await openSettings(page);
   await page.getByTestId('row_about').click();
-  await expect(page.getByTestId('about_version')).toHaveText('Spoil Not for iPhone, build 4 (dev)');
+  await expect(page.getByTestId('about_version')).toHaveText('Spoil Not for iPhone');
+  await expect(page.getByTestId('about_build')).toHaveText('Build 4 (dev)');
   await expect(page.getByTestId('screen_about')).toContainText('no crash reports');
   const react = page.getByTestId('licenses').getByRole('button', { name: /^react 19/ });
   await expect(react).toContainText('MIT');

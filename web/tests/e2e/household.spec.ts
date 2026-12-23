@@ -124,6 +124,7 @@ test('sign out, a wrong password, sign in again, and the reset link message', as
   await page.getByRole('button', { name: /Open settings/ }).click();
   await expect(page.getByTestId('screen_settings')).toContainText(email);
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByTestId('sign_out_confirm').click();
   await expect(page.getByTestId('screen_welcome')).toBeVisible();
   expect(await syncKeys()).toBe(0);
 

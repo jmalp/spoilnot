@@ -123,6 +123,7 @@ test('sign-up, household, sync, sign-out, sign-in, a wrong password and the rese
     .first()
     .click();
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByTestId('sign_out_confirm').click();
   await expect(page.getByTestId('screen_welcome')).toBeVisible();
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Email').fill(email);
@@ -139,6 +140,7 @@ test('sign-up, household, sync, sign-out, sign-in, a wrong password and the rese
     .first()
     .click();
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByTestId('sign_out_confirm').click();
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Forgot password?' }).click();

@@ -446,7 +446,7 @@ test("Pantry's filter chips wrap onto another row instead of running off the edg
   await expect(page.getByTestId('pantry_item_eggs')).toHaveCount(0);
 });
 
-test('the main actions sit in headers: Add item beside Sort, Add to pantry beside Clear cart', async ({ page }) => {
+test('the main actions sit in headers: Add item beside Sort, Unpack beside Clear cart', async ({ page }) => {
   const { hid, uid } = await signedIn(page);
   await seedKitchen(hid, uid);
   await tab(page, 'Pantry').click();
@@ -470,18 +470,18 @@ test('the main actions sit in headers: Add item beside Sort, Add to pantry besid
   await tab(page, 'Shop').click();
   await expect(page.getByTestId('grocery_item_tortillas')).toBeVisible();
   await expect(page.getByTestId('fab_add_to_pantry')).toHaveCount(0);
-  // In cart's header: the heading, Clear cart, then Add 1 to pantry.
+  // In cart's header: the heading, Clear cart, then Unpack 1 to pantry.
   const header = page.getByTestId('cart_header');
   expect(
     await header.evaluate((el) => Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim())),
-  ).toEqual(['In cart (1)', 'Clear cart', 'Add 1 to pantry']);
+  ).toEqual(['In cart (1)', 'Clear cart', 'Unpack 1 to pantry']);
   await header.getByTestId('button_add_to_pantry').click();
   await expect(page.getByTestId('sheet_add_to_pantry')).toContainText('Bread');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('sheet_add_to_pantry')).toHaveCount(0);
   // Ticking another item counts it; with the cart empty the button goes with the header.
   await page.getByTestId('grocery_item_tortillas').getByRole('checkbox').click();
-  await expect(header.getByTestId('button_add_to_pantry')).toHaveText('Add 2 to pantry');
+  await expect(header.getByTestId('button_add_to_pantry')).toHaveText('Unpack 2 to pantry');
   await header.getByTestId('button_clear_checked').click();
   await expect(page.getByTestId('cart_header')).toHaveCount(0);
 });
@@ -770,7 +770,7 @@ test('wide accessibility, sub-route URLs, Forward/Back, resize draft preservatio
   await expect(railSettings).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveURL(/\/settings$/);
   await page.getByTestId('row_about').click();
-  await expect(page.getByTestId('about_version')).toContainText('Spoil Not Web, build');
+  await expect(page.getByTestId('about_version')).toHaveText('Spoil Not Web');
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByTestId('switch_keyboard_shortcuts').click();
   await page.getByRole('button', { name: 'Back' }).click();
