@@ -58,7 +58,7 @@
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   align-content: start;
   gap: 8px;
-  padding: 12px 16px max(96px, var(--sn-fab-space, 0px));
+  padding: 0 16px max(96px, var(--sn-fab-space, 0px));
 }
 .sn-recipe-list {
   flex: 1;
@@ -68,7 +68,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 16px max(96px, var(--sn-fab-space, 0px));
+  padding: 0 16px max(96px, var(--sn-fab-space, 0px));
 }
 /* At large text sizes (AX5), let the whole Recipes screen scroll so the tall header + chips never squeeze cards out. */
 :root[data-large-text] [data-testid='screen_recipes'].sn-screen--inner-scroll {
@@ -147,7 +147,7 @@
 }
 .sn-recipe-card__image {
   width: 100%;
-  height: 120px;
+  height: 112px;
 }
 .sn-recipe-card__text {
   display: flex;
@@ -175,6 +175,24 @@
   top: 6px;
   right: 6px;
 }
+/* The favorite star over the picture: a 40 px circle with a 48 px touch target (DESIGN 20.12). */
+.sn-recipe-card__star.sn-round-button {
+  width: 40px;
+  height: 40px;
+}
+.sn-recipe-card__star::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.sn-recipe-card__uses {
+  align-self: flex-start;
+}
+/* "12 recipes" and the sort, between the chips and the cards. */
+.sn-recipe-count {
+  flex: none;
+  margin: 0 16px;
+}
 .sn-recipe-no-matches {
   margin: 0;
   padding: 32px;
@@ -188,7 +206,7 @@
 }
 .sn-recipe-detail__hero {
   width: 100%;
-  height: calc(220px + var(--sn-screen-top));
+  height: calc(224px + var(--sn-screen-top));
   flex: none;
 }
 .sn-recipe-detail__page {
@@ -221,22 +239,21 @@
 .sn-recipe-notes {
   padding: 0 4px;
 }
-/* The facts as pills on the row color (InfoPill in the app); the site opens the original. */
-.sn-info-pills {
+/* The facts as chips; the site opens the original, with a 48 px touch target. */
+.sn-recipe-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.sn-info-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px 0 10px;
-  border-radius: 999px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface-variant);
+.sn-recipe-site {
+  position: relative;
+  border-radius: 8px;
   text-decoration: none;
+}
+.sn-recipe-site::after {
+  content: '';
+  position: absolute;
+  inset: -12px 0;
 }
 .sn-recipe-section {
   display: flex;
@@ -287,101 +304,58 @@
 .sn-group--field > .sn-segment {
   background: var(--sn-surface-field);
 }
-.sn-checklist__line {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 56px;
-  padding: 4px 16px 4px 4px;
-  cursor: pointer;
-}
-.sn-checklist__text {
-  font-weight: 600;
-}
-.sn-checklist__line--done {
-  color: var(--md-sys-color-on-surface-variant);
-}
-.sn-recipe-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.sn-recipe-actions--single {
-  grid-template-columns: 1fr;
-}
-/* Floating split pill CTA on Recipe Detail (spoilnot-tactile-mobile): ▶ Start cooking + Cooked ✓. */
-.sn-recipe-split-dock {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: var(--sn-content-width);
-  margin: 0 auto;
-}
-.sn-recipe-split-dock__cook {
-  flex: 1;
-  box-shadow: 0 8px 22px rgb(0 0 0 / 0.16);
-}
-.sn-recipe-split-dock__cooked {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 52px;
-  padding: 0 18px;
-  border: none;
-  border-radius: 999px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-  font-weight: 800;
-  white-space: nowrap;
-  box-shadow: 0 8px 22px rgb(0 0 0 / 0.12);
-  cursor: pointer;
-}
-.sn-info-pill--match {
-  min-height: 36px;
-  padding: 4px 12px;
-  font-size: var(--sp-13);
-}
-.sn-recipe-card__readiness {
-  font-weight: 800;
-  margin-top: 2px;
-}
-.sn-auto-list-pill {
-  flex: none;
-  min-height: 32px;
-  margin-right: 8px;
-  padding: 4px 12px;
-  border: none;
-  cursor: pointer;
-}
-.sn-auto-list-pill:disabled {
-  cursor: default;
-}
-.sn-recipe-card__stock {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-}
-.sn-recipe-card__expiring {
-  color: var(--md-sys-color-tertiary);
-}
-.sn-checklist__line--done .sn-checklist__text {
-  text-decoration: line-through;
-}
 .sn-checklist__row {
   display: flex;
   align-items: center;
   padding-right: 4px;
 }
-.sn-checklist__toggle {
+.sn-checklist__line {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
-  padding-right: 4px;
+  min-height: 56px;
+  padding: 8px 12px 8px 4px;
+  box-sizing: border-box;
+  cursor: pointer;
 }
-:root[data-large-text] .sn-recipe-actions {
-  grid-template-columns: 1fr;
+/* Square on a recipe's lines, as the app's; round is the grocery list's. */
+.sn-checklist__line .m3-checkbox::before,
+.sn-cook-row .m3-checkbox::before,
+.sn-candidate .m3-checkbox::before {
+  border-radius: 4px;
+}
+.sn-checklist__words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sn-checklist__line--done .sn-checklist__text {
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: line-through;
+}
+/* The recipe's bar: three icons, then Start cooking; two lines from 1.5x text. */
+.sn-recipe-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: var(--sn-content-width);
+  margin: 0 auto;
+}
+.sn-recipe-bar__icons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.sn-recipe-bar > .m3-button {
+  flex: 1;
+}
+:root[data-large-text] .sn-recipe-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 .sn-recipe-step {
   display: flex;
@@ -406,16 +380,11 @@
   font-size: 15px;
   font-weight: 800;
 }
-.sn-step-leaf--large {
-  width: 64px;
-  height: 64px;
-  font-size: 29px;
-}
 .sn-open-original {
   align-self: flex-start;
 }
 
-/* Cook mode (spoilnot-tactile-mobile): centered header, open canvas with inline mint highlights, floating pill dock. */
+/* Cook mode (DESIGN 20.13): the step at full size on the page, its timers under it, and a round toolbar. */
 .sn-cook {
   display: flex;
   flex-direction: column;
@@ -425,40 +394,26 @@
 .sn-cook__top {
   display: flex;
   flex-direction: column;
-  padding: calc(10px + var(--sn-screen-top)) calc(16px + var(--sn-safe-right)) 12px calc(16px + var(--sn-safe-left));
-  border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 75%, transparent);
+  gap: 12px;
+  padding: calc(8px + var(--sn-screen-top)) calc(16px + var(--sn-safe-right)) 8px calc(16px + var(--sn-safe-left));
 }
 .sn-cook__title-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
 }
 .sn-cook__title-col {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 1px;
 }
 .sn-cook__title {
   margin: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
   overflow: hidden;
-}
-.sn-cook__chip {
-  flex: none;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.sn-cook__progress {
+  margin: 0;
 }
 .sn-cook__canvas {
   flex: 1;
@@ -466,36 +421,21 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 20px;
-  padding: 24px calc(20px + var(--sn-safe-right)) 16px calc(20px + var(--sn-safe-left));
+  padding: 20px calc(16px + var(--sn-safe-right)) 12px calc(16px + var(--sn-safe-left));
   touch-action: pan-y;
 }
 .sn-cook__step-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-.sn-cook__awake {
-  font-size: var(--sp-11);
-  line-height: 1.2;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--md-sys-color-primary);
+  gap: 20px;
 }
 .sn-cook__step-body p,
 .sn-cook__step-body h2 {
   margin: 0;
-}
-.sn-cook__text {
-  font-size: clamp(20px, 5.5vw, 28px);
-  line-height: 1.5;
-  font-weight: 800;
-  color: var(--md-sys-color-on-surface);
+  overflow-wrap: anywhere;
 }
 .sn-cook__hl {
-  padding: 2px 7px;
-  border-radius: 8px;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
 }
@@ -504,140 +444,72 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.sn-cook__timer-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: none;
-  border-radius: 999px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-  font-weight: 700;
-  cursor: pointer;
-}
 .sn-cook__active-timers {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .sn-cook__timer-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   padding: 16px;
   border-radius: 28px;
-  background: var(--sn-surface-row);
-  color: var(--md-sys-color-on-surface);
-}
-.sn-cook__timer-card--done {
-  border-color: var(--md-sys-color-primary);
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
 }
 .sn-cook__timer-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 .sn-cook__timer-info {
-  flex: 1;
-  min-width: 0;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-width: 0;
 }
 .sn-cook__timer-big {
-  font-size: var(--sp-32);
-  line-height: 1.1;
-  font-weight: 900;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
 }
 .sn-cook__timer-actions {
   display: flex;
-  align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
-}
-.sn-cook__timer-primary {
-  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 6px 14px;
-  border: none;
-  border-radius: 999px;
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  font-weight: 800;
-  cursor: pointer;
+  gap: 8px;
 }
-.sn-cook__timer-snooze-pill {
-  min-height: 36px;
-  padding: 6px 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--md-sys-color-surface-container-high);
+.sn-cook__timer-card .m3-icon-button,
+.sn-cook__timer-more.m3-button {
+  color: inherit;
+}
+.sn-cook__timer-pause.m3-button {
+  background: var(--sn-surface-row);
   color: var(--md-sys-color-on-surface);
-  font-weight: 800;
-  cursor: pointer;
 }
-.sn-cook__controls-wrap {
+/* Its own space under the step, so it never covers a line. */
+.sn-cook__controls {
   display: flex;
+  flex: none;
   justify-content: center;
-  padding: 8px calc(16px + var(--sn-safe-right)) calc(16px + var(--sn-safe-bottom, 0px))
+  padding: 12px calc(16px + var(--sn-safe-right)) calc(12px + var(--sn-safe-bottom, 0px))
     calc(16px + var(--sn-safe-left));
 }
-.sn-cook__dock-pill {
-  display: inline-flex;
+.sn-cook__toolbar {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 400px;
+  min-height: 64px;
+  padding: 0 8px;
+  box-sizing: border-box;
   border-radius: 999px;
-  background: var(--sn-surface-row);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.14);
+  background: var(--md-sys-color-surface-container);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.16);
 }
-.sn-cook-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 0 15px;
-  border: none;
-  border-radius: 999px;
-  font-family: inherit;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sn-cook-pill-btn--back {
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-}
-.sn-cook-pill-btn--ingredients {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
-.sn-cook-pill-btn--next {
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  padding: 0 18px;
-}
-.sn-cook-pill-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-:root[data-large-text] .sn-cook__dock-pill {
-  flex-wrap: wrap;
-  border-radius: 28px;
-  justify-content: center;
-}
-:root[data-large-text] .sn-cook-pill-btn--ingredients {
-  order: -1;
-  flex: 1 0 100%;
+.sn-cook__next-icon.m3-button {
+  width: 48px;
+  min-width: 48px;
+  padding: 0;
 }
 
 /* Sheets (DESIGN 19.11). */
@@ -735,32 +607,20 @@
   flex: 1;
   min-width: 0;
 }
-.sn-cook__timer-wave {
-  margin-top: 4px;
-}
 .sn-dialog-fields p {
   margin: 0;
 }
 
+/* Save, at the end of the editor's bar, clear of the screen's edge. */
+.sn-recipe-save.m3-button {
+  margin-inline: 8px 12px;
+}
 /* The editor: 20 px from the sides and 18 px between fields, as on a form sheet (DESIGN 19.11). */
 .sn-recipe-form {
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 12px 20px 24px;
-}
-.sn-recipe-form__times {
-  display: flex;
-  gap: 8px;
-}
-.sn-recipe-form__times > * {
-  flex: 1;
-  min-width: 0;
-}
-/* From 1.5x text one under the other, so the labels don't break mid-word. */
-:root[data-large-text] .sn-recipe-form__times {
-  flex-direction: column;
-  gap: 18px;
 }
 .sn-cook__sheet {
   padding-bottom: 24px;

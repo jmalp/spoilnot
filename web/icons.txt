@@ -33,6 +33,7 @@ round/notifications_off
 
 # Status and feedback
 round/check_circle
+outlined/check_circle
 round/cloud_off
 round/error_outline
 round/person

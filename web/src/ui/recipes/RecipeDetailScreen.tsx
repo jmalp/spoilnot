@@ -1,36 +1,48 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { catchError, distinctUntilChanged, firstValueFrom, of, switchMap, timeout } from 'rxjs';
 import { messageId } from '../../core/errors';
 import { useObservable, useToday } from '../../core/hooks';
+import type { Member } from '../../domain/household';
 import { retryLoading } from '../../domain/load';
 import { plural, str } from '../../core/i18n';
 import { useNav } from '../../core/NavProvider';
-import { useHouseholdSession, usePreferences, useServices } from '../../core/services';
+import { useHouseholdSession, useServices } from '../../core/services';
 import type { GroceryItem, GroceryList } from '../../domain/grocery/models';
 import type { PantryData } from '../../domain/pantry/models';
-import { NameKey } from '../../domain/pantry/rules';
 import { MealWeek } from '../../domain/plan/week';
-import { PantryMatch, RecipeLines } from '../../domain/recipes/box';
+import { RecipeLines } from '../../domain/recipes/box';
 import { Cooking } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { Scaling } from '../../domain/recipes/parser';
 import { RecipeGrocery, type GroceryCandidate } from '../../domain/recipes/service';
 import { SourceUrl } from '../../domain/recipes/text';
-import { addDays } from '../../domain/time';
-import { Button, CountStepper, Icon, Menu, MenuItem, Progress, RoundIconButton, SHORT_MS, useSnackbars } from '../kit';
+import { addDays, type LocalDate } from '../../domain/time';
+import {
+  Button,
+  CountStepper,
+  Icon,
+  IconButton,
+  LabelChip,
+  Menu,
+  MenuItem,
+  Progress,
+  RoundIconButton,
+  SHORT_MS,
+  useSnackbars,
+} from '../kit';
 import { dayTitle, slotLabel, useFirstDay } from '../plan/components';
-import { PlanRecipeDialog } from '../plan/PlanSheets';
+import { PlanRecipeSheet } from '../plan/PlanSheets';
 import { DetailScaffold, EmptyState } from '../Scaffold';
 import {
   durationText,
   FavoriteToggle,
   IngredientChecklist,
-  InfoPill,
   RecipeImage,
   SectionTitle,
   servingsLabel,
   StepList,
 } from './components';
+import { useIngredientPlaces } from './ingredientPlaces';
 import { AddToGrocerySheet, CookedSheet } from './RecipeSheets';
 import './recipes.css';
 import { recipeWords } from './words';
@@ -54,8 +66,7 @@ export function RecipeDetailScreen({
 }) {
   const nav = useNav();
   const me = useHouseholdSession();
-  const { recipes, recipeService, pantry, pantryService, grocery, mealPlan, mealPlanService, clock } = useServices();
-  const prefs = usePreferences();
+  const { recipes, recipeService, pantryService, mealPlan, mealPlanService, clock } = useServices();
   const snackbars = useSnackbars();
   const today = useToday(clock);
   const firstDay = useFirstDay();
@@ -63,23 +74,6 @@ export function RecipeDetailScreen({
   const recipe = box?.recipes.find((r) => r.id === recipeId) ?? null;
   const actor = useMemo(() => ({ uid: me.user.uid, name: me.displayName }), [me]);
   const hid = me.householdId;
-  const pantryData = useObservable<PantryData | null>(
-    useMemo(() => pantry.observe(hid).pipe(retryLoading<PantryData | null>(undefined, null)), [pantry, hid]),
-    null,
-  );
-  const [addedStores, setAddedStores] = useState<ReadonlyMap<number, string>>(new Map());
-  const missingIndices = useMemo(() => {
-    if (!recipe || !pantryData) return new Set<number>();
-    const missing = new Set<number>();
-    recipe.content.ingredients.forEach((ing, idx) => {
-      if (PantryMatch.productFor(ing.raw, pantryData, today) === null) missing.add(idx);
-    });
-    return missing;
-  }, [recipe, pantryData, today]);
-  const inPantryCount =
-    recipe && pantryData && recipe.content.ingredients.length > 0
-      ? recipe.content.ingredients.length - missingIndices.size
-      : null;
   const [addingToList, setAddingToList] = useState(false);
   const [cookFactor, setCookFactor] = useState<number | null>(null);
   const [planning, setPlanning] = useState(false);
@@ -90,6 +84,9 @@ export function RecipeDetailScreen({
   });
   const servings =
     servingsState.base === recipe?.content.servings ? servingsState.value : (recipe?.content.servings ?? null);
+
+  const where = useIngredientPlaces(recipe, servings);
+  const inPantryCount = where.places?.length ? where.places.filter((p) => p === 'inPantry').length : null;
 
   // In a wide split view, Escape closes the recipe pane just like Pantry's Edit pane.
   useEffect(() => {
@@ -105,47 +102,6 @@ export function RecipeDetailScreen({
   }, [inPane, onBack]);
 
   const failed = (e: unknown) => snackbars.show(str(messageId(e)));
-  const addSingleIngredient = (r: Recipe, index: number) => {
-    void (async () => {
-      try {
-        const lists = await firstValueFrom(
-          grocery.observeLists(hid).pipe(
-            timeout(2_000),
-            catchError(() => of([] as GroceryList[])),
-          ),
-        );
-        const pData = pantryData ?? NO_PANTRY;
-        const factor = Scaling.factor(r.content.servings, servings);
-        const candidate = RecipeGrocery.candidates(r, pData, [], recipeWords(), factor, today)[index];
-        if (!candidate) return;
-        const matchedProduct = pData.products.find((p) => p.nameKey === NameKey.of(candidate.name)) ?? null;
-        const preferredList =
-          prefs.autoRouteStore && matchedProduct?.preferredListId
-            ? (lists.find((l) => l.id === matchedProduct.preferredListId) ?? null)
-            : null;
-        const list = preferredList ?? lists.find((l) => l.isDefault) ?? lists[0] ?? null;
-        if (!list) return;
-        const added = await recipeService.addSingleIngredient(hid, actor, list.id, r, candidate, pData, list.name);
-        if (!added) return;
-        const [itemName, undo] = added;
-        setAddedStores((prev) => new Map(prev).set(index, list.name));
-        snackbars.showUndo(
-          str('recipe_added_ingredient_to_list', itemName, list.name),
-          () => {
-            setAddedStores((prev) => {
-              const next = new Map(prev);
-              next.delete(index);
-              return next;
-            });
-            void recipeService.undo(hid, actor, undo);
-          },
-          { label: str('web_action_view_list'), run: () => nav.showRoot('groceries') },
-        );
-      } catch (e: unknown) {
-        failed(e);
-      }
-    })();
-  };
   const share = (r: Recipe) => void shareRecipe(r).then((copied) => copied && snackbars.show(str('web_recipe_copied')));
   // Undo, no dialog (after v1, R13 and DESIGN 6.1): it leaves the screen and offers Undo where the user lands.
   const remove = (r: Recipe) =>
@@ -164,32 +120,38 @@ export function RecipeDetailScreen({
       testId="screen_recipe_detail"
       // The hero runs under the status bar, with Back, the star, Edit and ⋮ as round buttons over it (DESIGN 19.12).
       header="overlay"
-      // Floating split pill pair at bottom (spoilnot-tactile-mobile): ▶ Start cooking + Cooked ✓.
+      // Add to grocery list, I cooked this and Plan this recipe as icons, then Start cooking (DESIGN 20.12).
       bottomBar={
-        recipe && (recipe.content.steps.length > 0 || recipe.content.ingredients.length > 0) ? (
-          <div className="sn-recipe-split-dock">
+        recipe ? (
+          <div className="sn-recipe-bar">
+            <div className="sn-recipe-bar__icons">
+              {recipe.content.ingredients.length > 0 && (
+                <>
+                  <IconButton
+                    icon="round/add_shopping_cart"
+                    label={str('recipe_add_to_list')}
+                    data-testid="recipe_add_to_list"
+                    onClick={() => setAddingToList(true)}
+                  />
+                  <IconButton
+                    icon="outlined/check_circle"
+                    label={str('recipe_cooked_this')}
+                    data-testid="recipe_cooked"
+                    onClick={() => setCookFactor(Scaling.factor(recipe.content.servings, servings))}
+                  />
+                </>
+              )}
+              <IconButton
+                icon="round/calendar_month"
+                label={str('action_plan_recipe')}
+                data-testid="recipe_plan"
+                onClick={() => setPlanning(true)}
+              />
+            </div>
             {recipe.content.steps.length > 0 && (
-              <Button
-                primary
-                icon="round/play_arrow"
-                className="sn-recipe-split-dock__cook"
-                data-testid="recipe_cook"
-                onClick={() => onCook(servings)}
-              >
+              <Button primary icon="round/play_arrow" data-testid="recipe_cook" onClick={() => onCook(servings)}>
                 {str('recipe_cook')}
               </Button>
-            )}
-            {recipe.content.ingredients.length > 0 && (
-              <button
-                type="button"
-                className="sn-recipe-split-dock__cooked m3-state t-button-medium"
-                aria-label={str('recipe_cooked_this')}
-                data-testid="recipe_cooked"
-                onClick={() => setCookFactor(Scaling.factor(recipe.content.servings, servings))}
-              >
-                {str('recipe_cooked_short')}
-                <Icon name="round/check" size={16} />
-              </button>
             )}
           </div>
         ) : undefined
@@ -204,11 +166,7 @@ export function RecipeDetailScreen({
               onToggle={() => void recipeService.setFavorite(hid, actor, recipe, !recipe.favorite).catch(failed)}
             />
             <RoundIconButton icon="round/edit" label={str('recipe_edit')} onClick={onEdit} data-testid="recipe_edit" />
-            <OverflowMenu
-              onPlan={() => setPlanning(true)}
-              onShare={() => share(recipe)}
-              onDelete={() => void remove(recipe)}
-            />
+            <OverflowMenu onShare={() => share(recipe)} onDelete={() => void remove(recipe)} />
           </>
         )
       }
@@ -226,10 +184,7 @@ export function RecipeDetailScreen({
           inPane={inPane}
           inPantryCount={inPantryCount}
           onServings={(value) => setServings({ base: recipe.content.servings, value })}
-          onAddToList={() => setAddingToList(true)}
-          missingIndices={missingIndices}
-          addedStores={addedStores}
-          onAddSingleIngredient={(index) => addSingleIngredient(recipe, index)}
+          where={where}
         />
       )}
       {cookFactor !== null && recipe && (
@@ -290,12 +245,11 @@ export function RecipeDetailScreen({
         />
       )}
       {planning && recipe && (
-        <PlanRecipeDialog
+        <PlanRecipeSheetFor
           title={recipe.content.title}
-          weekStart={MealWeek.start(today, firstDay)}
           today={today}
           onDismiss={() => setPlanning(false)}
-          onPlan={(date, slot) => {
+          onPlan={(date, slot, cooks) => {
             setPlanning(false);
             void (async () => {
               try {
@@ -307,7 +261,7 @@ export function RecipeDetailScreen({
                   ),
                 );
                 const inSlot = plan?.meals.filter((m) => m.date === date && m.slot === slot) ?? [];
-                await mealPlanService.addRecipe(hid, actor, date, slot, recipe, [], inSlot);
+                await mealPlanService.addRecipe(hid, actor, date, slot, recipe, cooks, inSlot);
                 snackbars.show(str('plan_add_title', slotLabel(slot), dayTitle(date)));
               } catch (e: unknown) {
                 failed(e);
@@ -340,9 +294,9 @@ export function RecipeDetailScreen({
 }
 
 /**
- * A recipe (DESIGN 5.5, 19.12): the photo or the letter block, then the page with the title, the facts as pills, the
- * ingredients as a checklist with the servings stepper beside their heading, Add to grocery list and I cooked this,
- * and the steps with their numbers in leaves.
+ * A recipe (DESIGN 5.5, 20.12): the photo or the letter block, then the page with the title, the facts as chips, the
+ * ingredients as a checklist that says where each one is, with the servings stepper beside their heading, and the
+ * steps with their numbers in leaves.
  */
 function RecipeBody({
   recipe,
@@ -350,20 +304,14 @@ function RecipeBody({
   inPane,
   inPantryCount,
   onServings,
-  onAddToList,
-  missingIndices,
-  addedStores,
-  onAddSingleIngredient,
+  where,
 }: {
   recipe: Recipe;
   servings: number | null;
   inPane: boolean;
   inPantryCount: number | null;
   onServings: (servings: number) => void;
-  onAddToList: () => void;
-  missingIndices: ReadonlySet<number>;
-  addedStores: ReadonlyMap<number, string>;
-  onAddSingleIngredient: (index: number) => void;
+  where: ReturnType<typeof useIngredientPlaces>;
 }) {
   const c = recipe.content;
   const factor = Scaling.factor(c.servings, servings);
@@ -385,26 +333,21 @@ function RecipeBody({
           <TitleHeading className="t-pushed-title" data-testid="recipe_title">
             {c.title}
           </TitleHeading>
-          <div className="sn-info-pills">
-            {time && <InfoPill label={str('recipe_total_time', time)} icon="round/schedule" />}
-            {inPantryCount !== null && c.ingredients.length > 0 && (
-              <span
-                className="sn-status-pill sn-status-pill--fresh sn-info-pill--match"
-                data-testid="recipe_pantry_match"
-              >
-                {str('recipe_in_pantry_pill', inPantryCount, c.ingredients.length)}
+          <div className="sn-recipe-facts">
+            {time && <LabelChip kind="person" text={str('recipe_total_time', time)} icon="round/schedule" />}
+            {inPantryCount !== null && (
+              <span data-testid="recipe_pantry_match">
+                <LabelChip
+                  kind="person"
+                  text={str('recipe_in_pantry_pill', inPantryCount, c.ingredients.length)}
+                  icon="round/kitchen"
+                />
               </span>
             )}
-            {people && <InfoPill label={people} icon="round/people" />}
+            {people && <LabelChip kind="person" text={people} icon="round/people" />}
             {site && link && (
-              <a
-                className="sn-info-pill m3-state t-button-medium"
-                href={link}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="round/language" size={18} />
-                {site}
+              <a className="sn-recipe-site m3-state" href={link} target="_blank" rel="noopener noreferrer">
+                <LabelChip kind="person" text={site} icon="round/language" />
               </a>
             )}
           </div>
@@ -437,9 +380,7 @@ function RecipeBody({
             <IngredientChecklist
               lines={c.ingredients.map((i) => [i.group, Scaling.line(i.raw, factor, str('recipe_scaled_pinch'))])}
               checked={checked}
-              missingIndices={missingIndices}
-              addedStores={addedStores}
-              onAddSingle={onAddSingleIngredient}
+              {...where}
               onToggle={(index) => {
                 const next = new Set(checked);
                 if (next.has(index)) next.delete(index);
@@ -447,18 +388,6 @@ function RecipeBody({
                 setChecked(next);
               }}
             />
-            <div className="sn-recipe-actions sn-recipe-actions--single">
-              <Button
-                variant="tonal"
-                large
-                icon="round/add_shopping_cart"
-                className="t-button-medium"
-                onClick={onAddToList}
-                data-testid="recipe_add_to_list"
-              >
-                {str('recipe_add_to_list')}
-              </Button>
-            </div>
           </section>
         )}
         {c.steps.length > 0 && (
@@ -490,15 +419,7 @@ function RecipeBody({
   );
 }
 
-function OverflowMenu({
-  onPlan,
-  onShare,
-  onDelete,
-}: {
-  onPlan: () => void;
-  onShare: () => void;
-  onDelete: () => void;
-}) {
+function OverflowMenu({ onShare, onDelete }: { onShare: () => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="sn-anchor">
@@ -509,15 +430,6 @@ function OverflowMenu({
         data-testid="recipe_more"
       />
       <Menu open={open} onDismiss={() => setOpen(false)}>
-        <MenuItem
-          label={str('action_plan_recipe')}
-          leading={<Icon name="round/calendar_month" />}
-          testId="recipe_plan"
-          onClick={() => {
-            setOpen(false);
-            onPlan();
-          }}
-        />
         <MenuItem
           label={str('recipe_share')}
           leading={<Icon name="round/share" />}
@@ -539,6 +451,26 @@ function OverflowMenu({
     </span>
   );
 }
+
+/** Plan this recipe, today and the 13 days after it, with the household's members while it is open (DESIGN 9.1). */
+function PlanRecipeSheetFor({
+  today,
+  ...sheet
+}: { today: LocalDate } & Omit<ComponentProps<typeof PlanRecipeSheet>, 'days' | 'members' | 'myUid'>) {
+  const me = useHouseholdSession();
+  const { households } = useServices();
+  const members = useObservable<Member[]>(
+    useMemo(
+      () => households.observeMembers(me.householdId).pipe(retryLoading<Member[]>(undefined, [])),
+      [households, me.householdId],
+    ),
+    [],
+  );
+  const days = useMemo(() => Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i)), [today]);
+  return <PlanRecipeSheet {...sheet} days={days} members={members} myUid={me.user.uid} />;
+}
+
+const PLAN_DAYS = 14;
 
 /** The "I cooked this" sheet with the pantry it reads while open (DESIGN 9.1). */
 function CookedSheetFor({

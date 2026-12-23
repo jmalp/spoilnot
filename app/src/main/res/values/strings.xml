@@ -573,7 +573,6 @@
     </plurals>
     <string name="recipe_add_none">Select items to add</string>
     <string name="recipe_added_to_list">Added to %1$s</string>
-    <string name="recipe_step_of">Step %1$d of %2$d</string>
     <string name="recipe_step_previous">Back</string>
     <string name="recipe_step_next">Next</string>
     <string name="recipe_field_title">Title</string>
@@ -925,18 +924,8 @@
 
     <string name="recipe_filter_ready">Ready to cook</string>
     <string name="recipe_filter_expiring">Uses expiring</string>
-    <string name="recipe_ready_to_cook">Ready to cook</string>
-    <plurals name="recipe_missing_items">
-        <item quantity="one">Missing %1$d item</item>
-        <item quantity="other">Missing %1$d items</item>
-    </plurals>
-    <plurals name="recipe_uses_expiring">
-        <item quantity="one">Uses %1$d expiring</item>
-        <item quantity="other">Uses %1$d expiring</item>
-    </plurals>
     <string name="recipe_add_ingredient_to_list">Add %1$s to grocery list</string>
     <string name="recipe_added_ingredient_to_list">Added %1$s to %2$s</string>
-    <string name="recipe_ingredient_on_list">Added to grocery list</string>
 
     <string name="plan_shop_days_label">Days to shop for</string>
     <string name="plan_shop_no_days">Select at least one day above.</string>
@@ -1115,7 +1104,6 @@
     <string name="grocery_geofence_off">Geofence off · %1$s</string>
     <string name="grocery_instore_short">In-Store</string>
     <string name="grocery_in_store_checkout">Checkout %1$d → Pantry</string>
-    <string name="cook_mode_awake">COOK MODE · AWAKE</string>
 
     <!-- Tactile Mobile 100% parity -->
     <string name="tab_shop">Shop</string>
@@ -1134,12 +1122,7 @@
     <string name="home_groceries_compact_empty">Groceries · All caught up</string>
     <string name="pantry_badge_quiet">Quiet</string>
     <string name="pantry_bulk_freeze_short">Freeze (+90d)</string>
-    <string name="recipe_filter_all">All</string>
     <string name="recipe_in_pantry_pill">%1$d of %2$d in pantry</string>
-    <string name="recipe_auto_list_pill">+ Auto-List</string>
-    <string name="recipe_added_store_pill">%1$s</string>
-    <string name="recipe_cooked_short">Cooked</string>
-    <string name="cook_step_ratio">%1$d / %2$d</string>
     <string name="cook_timer_plus_1m">+1 min</string>
     <string name="cook_finish_short">Finish</string>
     <string name="grocery_test_arrival">Test arrival</string>

@@ -219,7 +219,7 @@ for (const dark of [false, true]) {
       await expect(page.getByTestId('recipe_card')).toHaveCount(2);
       await expect(page.locator('[data-remote]')).toHaveCount(0);
       await shot(page, `recipes_${suffix}`);
-      await page.getByRole('button', { name: 'Pancakes, Total 20 min', exact: true }).click();
+      await page.getByRole('button', { name: /^Pancakes, Total 20 min/ }).click();
       await expect(page.getByTestId('recipe_title')).toHaveText('Pancakes');
       await shot(page, `recipe_detail_${suffix}`);
       await page.getByTestId('recipe_add_to_list').click();
@@ -227,6 +227,14 @@ for (const dark of [false, true]) {
       await page.waitForTimeout(400); // the sheet's slide-in
       await shot(page, `recipe_add_to_list_${suffix}`);
       await page.keyboard.press('Escape');
+      await page.getByTestId('recipe_edit').click();
+      await expect(page.getByTestId('recipe_field_title')).toHaveValue('Pancakes');
+      await shot(page, `recipe_edit_${suffix}`);
+      await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
+      await page.getByTestId('recipe_cook').click();
+      await expect(page.getByTestId('cook_step')).toHaveText('Whisk the eggs.');
+      await shot(page, `cook_mode_${suffix}`);
+      await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
       await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
 
       // Plan, as the app's PlanScreenshotTest draws it: a cooked meal, Leftovers, two cooks and a deleted recipe.

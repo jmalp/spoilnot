@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { plural, str } from '../../core/i18n';
+import type { IngredientPlace } from '../../domain/recipes/place';
 import type { RecipeStockMatch } from '../../domain/recipes/box';
 import type { Recipe } from '../../domain/recipes/models';
 import { NameKey } from '../../domain/pantry/rules';
 import { SourceUrl } from '../../domain/recipes/text';
-import { Checkbox, Icon, LabelChip, ListGroup, RoundIconButton, type IconName } from '../kit';
+import { Checkbox, Icon, IconButton, LabelChip, ListGroup, RoundIconButton, type IconName } from '../kit';
 import './recipes.css';
 
 /** "1 hr 15 min", or null when the time is unknown. */
@@ -85,7 +86,6 @@ export function RecipeCard({
   selected = false,
   planned = false,
   stockMatch = null,
-  showExpiring = false,
   compact = false,
 }: {
   recipe: Recipe;
@@ -96,11 +96,12 @@ export function RecipeCard({
   /** Planned from today through the end of the current week. */
   planned?: boolean;
   stockMatch?: RecipeStockMatch | null;
-  showExpiring?: boolean;
   /** Compact horizontal list row instead of a photo grid card. */
   compact?: boolean;
 }) {
   const time = durationText(recipe.content.totalMinutes);
+  // "Uses Milk" (DESIGN 20.12): what expires soon and this recipe would use up.
+  const uses = stockMatch?.expiring.length ? str('home_use_it_up_uses', stockMatch.expiring.join(', ')) : null;
   return (
     <div
       className={`sn-recipe-card ${compact ? 'sn-recipe-card--list' : ''} ${selected ? 'sn-recipe-card--selected' : ''}`}
@@ -113,7 +114,7 @@ export function RecipeCard({
         data-recipe-id={recipe.id}
         onClick={onOpen}
         // "Spinach and feta omelette, Total 15 min": the title and the time as one sentence (after v1, review A11Y-07).
-        aria-label={time ? `${recipe.content.title}, ${str('recipe_total_time', time)}` : recipe.content.title}
+        aria-label={[recipe.content.title, time && str('recipe_total_time', time), uses].filter(Boolean).join(', ')}
       >
         <RecipeImage url={recipe.content.imageUrl} title={recipe.content.title} className="sn-recipe-card__image" />
         <span className="sn-recipe-card__text">
@@ -131,21 +132,7 @@ export function RecipeCard({
             )}
             {planned && <LabelChip text={str('recipe_planned_badge')} icon="round/calendar_month" kind="source" />}
           </span>
-          {stockMatch && stockMatch.total > 0 && (
-            <span
-              className={`sn-recipe-card__readiness t-chip-label ${stockMatch.ready ? 'c-primary' : 'c-on-surface-variant'}`}
-            >
-              {stockMatch.ready
-                ? str('recipe_ready_to_cook')
-                : plural('recipe_missing_items', stockMatch.missing, stockMatch.missing)}
-            </span>
-          )}
-          {showExpiring && stockMatch && stockMatch.expiring > 0 && (
-            <span className="sn-status-pill sn-status-pill--urgent sn-recipe-card__stock">
-              <Icon name="round/warning_amber" size={14} />
-              {plural('recipe_uses_expiring', stockMatch.expiring, stockMatch.expiring)}
-            </span>
-          )}
+          {uses && <span className="sn-status-pill sn-status-pill--urgent sn-recipe-card__uses">{uses}</span>}
         </span>
       </button>
       <FavoriteToggle favorite={recipe.favorite} onToggle={onToggleFavorite} className="sn-recipe-card__star" />
@@ -214,15 +201,17 @@ export function GroupedRows<T>({
 }
 
 /**
- * Ingredient lines as a checklist (DESIGN 19.5): rows of a group with a checkbox, under each ingredient group's
- * heading; tapping a line ticks it off. [field] on a sheet.
+ * Ingredient lines as a checklist (DESIGN 20.12): rows of a group with a checkbox, under each ingredient group's
+ * heading; tapping a line ticks it off. With [places] each line says where the ingredient is ([addedStores] name
+ * another list it was just added to), and one that is nowhere has a cart button. [field] on a sheet.
  */
 export function IngredientChecklist({
   lines,
   checked,
   onToggle,
   field = false,
-  missingIndices,
+  places = null,
+  listName = null,
   addedStores,
   onAddSingle,
 }: {
@@ -230,7 +219,9 @@ export function IngredientChecklist({
   checked: ReadonlySet<number>;
   onToggle: (index: number) => void;
   field?: boolean;
-  missingIndices?: ReadonlySet<number>;
+  places?: IngredientPlace[] | null;
+  /** The list whose items [places] looked at. */
+  listName?: string | null;
   addedStores?: ReadonlyMap<number, string>;
   onAddSingle?: (index: number) => void;
 }) {
@@ -239,46 +230,37 @@ export function IngredientChecklist({
       lines={lines}
       field={field}
       row={(index, line) => {
-        const isMissing = !!onAddSingle && !!missingIndices?.has(index);
-        const addedStore = addedStores?.get(index) ?? null;
-        const isAdded = addedStore !== null;
-        if (!isMissing) {
-          return (
-            <label
-              key={index}
-              className={`sn-segment sn-checklist__line m3-state ${checked.has(index) ? 'sn-checklist__line--done' : ''}`}
-            >
-              <Checkbox checked={checked.has(index)} onCheckedChange={() => onToggle(index)} />
-              <span className="t-body-large sn-checklist__text">{line}</span>
-            </label>
-          );
-        }
+        const place = places?.[index] ?? null;
+        const onList = addedStores?.get(index) ?? (place === 'onGroceries' ? listName : null);
+        const status =
+          place === null
+            ? null
+            : place === 'inPantry'
+              ? str('recipe_change_in_pantry')
+              : onList !== null
+                ? str('recipe_place_on_list', onList)
+                : str('recipe_place_missing');
         return (
           <div
             key={index}
             className={`sn-segment sn-checklist__row ${checked.has(index) ? 'sn-checklist__line--done' : ''}`}
           >
-            <label className="sn-checklist__line sn-checklist__toggle m3-state">
+            <label className="sn-checklist__line m3-state">
               <Checkbox checked={checked.has(index)} onCheckedChange={() => onToggle(index)} />
-              <span className="t-body-large sn-checklist__text">{line}</span>
+              <span className="sn-checklist__words">
+                <span className="t-row-title sn-checklist__text">{line}</span>
+                {status !== null && <span className="t-row-supporting c-on-surface-variant">{status}</span>}
+              </span>
             </label>
-            <button
-              type="button"
-              className={`sn-status-pill sn-auto-list-pill m3-state ${isAdded ? 'sn-status-pill--fresh' : 'sn-status-pill--urgent'}`}
-              aria-label={isAdded ? str('recipe_ingredient_on_list') : str('recipe_add_ingredient_to_list', line)}
-              disabled={isAdded}
-              data-testid={`recipe_add_single_${index}`}
-              onClick={() => !isAdded && onAddSingle(index)}
-            >
-              {isAdded ? (
-                <>
-                  <Icon name="round/check" size={14} />
-                  {str('recipe_added_store_pill', addedStore)}
-                </>
-              ) : (
-                str('recipe_auto_list_pill')
-              )}
-            </button>
+            {onAddSingle && place !== null && place !== 'inPantry' && onList === null && (
+              <IconButton
+                icon="round/add_shopping_cart"
+                label={str('recipe_add_ingredient_to_list', line)}
+                className="c-primary"
+                data-testid={`recipe_add_single_${index}`}
+                onClick={() => onAddSingle(index)}
+              />
+            )}
           </div>
         );
       }}
@@ -304,19 +286,9 @@ export function StepList({ steps }: { steps: [string | null, string][] }) {
   );
 }
 
-/** A step's number in a leaf (DESIGN 19.3): 34 px in the list, 64 px ([large]) in cook mode. */
-export function StepLeaf({ number, large = false }: { number: number; large?: boolean }) {
-  return <span className={`sn-step-leaf ${large ? 'sn-step-leaf--large' : ''}`}>{number}</span>;
-}
-
-/** A fact about a recipe as a pill on the row color (DESIGN 19.12): the total time, the servings. */
-export function InfoPill({ label, icon }: { label: string; icon: IconName }) {
-  return (
-    <span className="sn-info-pill t-button-medium">
-      <Icon name={icon} size={18} />
-      {label}
-    </span>
-  );
+/** A step's number in a leaf (DESIGN 19.3), 34 px. */
+function StepLeaf({ number }: { number: number }) {
+  return <span className="sn-step-leaf">{number}</span>;
 }
 
 /** A section's heading on a recipe (Ingredients, Steps, Notes), with what sits beside it ([children]). */

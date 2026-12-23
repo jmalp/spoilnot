@@ -2,7 +2,7 @@
 import { NeedsAttention } from '../pantry/items';
 import type { PantryData, Product } from '../pantry/models';
 import { Expiry, NameKey, naturalOrder } from '../pantry/rules';
-import { sortedWith, type LocalDate } from '../time';
+import { compareStrings, sortedWith, type LocalDate } from '../time';
 import { RecipeLimits, type Ingredient, type Recipe, type Step } from './models';
 import { IngredientParser } from './parser';
 import { RecipeText, SourceUrl } from './text';
@@ -19,7 +19,8 @@ export type RecipeStockMatch = {
   total: number;
   missing: number;
   percent: number;
-  expiring: number;
+  /** The products expiring soon it would use up, the most urgent first. */
+  expiring: string[];
   ready: boolean;
 };
 
@@ -37,23 +38,25 @@ export const RecipeBox = {
   /** Computes pantry stock coverage for every recipe against usable (non-expired) stock in [pantry]. */
   stockMatches(recipes: Recipe[], pantry: PantryData, today: LocalDate): Map<string, RecipeStockMatch> {
     const usableIds = new Set<string>();
-    const expiringIds = new Set<string>();
+    const expiringOn = new Map<string, LocalDate>();
     for (const b of pantry.batches) {
       if (b.quantity <= 0) continue;
       if (b.expiryDate !== null && b.expiryDate < today) continue;
       usableIds.add(b.productId);
       if (b.expiryDate !== null && NeedsAttention.usable(Expiry.of(b.expiryDate, today))) {
-        expiringIds.add(b.productId);
+        const first = expiringOn.get(b.productId);
+        if (first === undefined || b.expiryDate < first) expiringOn.set(b.productId, b.expiryDate);
       }
     }
     const result = new Map<string, RecipeStockMatch>();
     if (usableIds.size === 0) {
       for (const r of recipes) {
         const total = r.content.ingredients.length;
-        result.set(r.id, { matched: 0, total, missing: total, percent: 0, expiring: 0, ready: false });
+        result.set(r.id, { matched: 0, total, missing: total, percent: 0, expiring: [], ready: false });
       }
       return result;
     }
+    const names = new Map(pantry.products.map((p) => [p.id, p.name]));
     const usableProducts: { id: string; keySets: Set<string>[] }[] = [];
     for (const p of pantry.products) {
       if (!usableIds.has(p.id)) continue;
@@ -79,7 +82,7 @@ export const RecipeBox = {
         }
         if (bestId !== null) {
           matched++;
-          if (expiringIds.has(bestId)) matchedExpiring.add(bestId);
+          if (expiringOn.has(bestId)) matchedExpiring.add(bestId);
         }
       }
       const total = ingredients.length;
@@ -90,7 +93,9 @@ export const RecipeBox = {
         total,
         missing,
         percent,
-        expiring: matchedExpiring.size,
+        expiring: sortedWith([...matchedExpiring], (a, b) =>
+          compareStrings(expiringOn.get(a)!, expiringOn.get(b)!),
+        ).map((id) => names.get(id)!),
         ready: total > 0 && missing === 0,
       });
     }
@@ -110,7 +115,7 @@ export const RecipeBox = {
             : f.kind === 'ready'
               ? !!m && m.total > 0 && m.matched > 0
               : f.kind === 'expiring'
-                ? (m?.expiring ?? 0) > 0
+                ? (m?.expiring.length ?? 0) > 0
                 : recipe.content.tags.some((t) => NameKey.of(t) === NameKey.of(f.tag));
       return chip && (search === '' || matches(recipe, search));
     });
@@ -126,7 +131,7 @@ export const RecipeBox = {
     if (f.kind === 'expiring') {
       return sortedWith(
         filtered,
-        (a, b) => (stockMatches?.get(b.id)?.expiring ?? 0) - (stockMatches?.get(a.id)?.expiring ?? 0),
+        (a, b) => (stockMatches?.get(b.id)?.expiring.length ?? 0) - (stockMatches?.get(a.id)?.expiring.length ?? 0),
         (a, b) => (stockMatches?.get(b.id)?.percent ?? 0) - (stockMatches?.get(a.id)?.percent ?? 0),
         (a, b) => (stockMatches?.get(a.id)?.missing ?? 9999) - (stockMatches?.get(b.id)?.missing ?? 9999),
         byTitle,
