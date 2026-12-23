@@ -166,7 +166,7 @@ service cloud.firestore {
 
       match /members/{uid} {
         // Who is at a store (DESIGN 20.16): the list and since when (the server's time), or null. Never a position:
-        // no other key is allowed, and the list must exist here, so its id can't carry one either.
+        // no other key is allowed, and the list must exist here, so free text isn't accepted in place of its id.
         function atStoreOk(d) {
           let a = d.get('atStore', null);
           return a == null || (a is map
