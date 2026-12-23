@@ -8,6 +8,7 @@ import type { Recipe, RecipeContent } from '../../domain/recipes/models';
 import { Button, Dialog, Progress, TextArea, TextField, useSnackbars } from '../kit';
 import { DetailScaffold, EmptyState } from '../Scaffold';
 import { PasteRecipeSheet } from './AddRecipeSheets';
+import { Halves } from '../pantry/ItemForm';
 import './recipes.css';
 
 /** Create or edit a recipe (DESIGN 5.5): one ingredient and one step per line, optional Paste fill when creating. */
@@ -101,6 +102,13 @@ const formEquals = (a: RecipeForm, b: RecipeForm) =>
   a.notes === b.notes &&
   a.tags === b.tags;
 
+const numbers = [
+  ['servings', 'recipe_field_servings'],
+  ['totalMinutes', 'recipe_field_total'],
+  ['prepMinutes', 'recipe_field_prep'],
+  ['cookMinutes', 'recipe_field_cook'],
+] as const;
+
 function RecipeFormScaffold({
   title,
   testId,
@@ -178,17 +186,19 @@ function RecipeFormScaffold({
   };
 
   return (
-    // A pushed screen of the 2026-11 look (DESIGN 19.7): the round Back over the title, Save pinned at the bottom.
+    // A pushed screen of the 2026-11 look (DESIGN 19.7): Back and Save in the bar over the title.
     <DetailScaffold
       title={title}
       onBack={requestBack}
       testId={testId}
       header="pushed"
-      actions={actions}
-      bottomBar={
-        <Button primary busy={saving} onClick={() => submit(false)} data-testid="recipe_save">
-          {str('action_save')}
-        </Button>
+      actions={
+        <>
+          {actions}
+          <Button className="sn-recipe-save" busy={saving} onClick={() => submit(false)} data-testid="recipe_save">
+            {str('action_save')}
+          </Button>
+        </>
       }
     >
       <div className="sn-recipe-form">
@@ -227,22 +237,9 @@ function RecipeFormScaffold({
           inputMode="url"
           autoCapitalize="off"
         />
-        <TextField
-          label={str('recipe_field_servings')}
-          value={form.servings}
-          onValueChange={(servings) => set({ servings })}
-          error={numberError(form.servings)}
-          inputMode="numeric"
-          data-testid="recipe_field_servings"
-        />
-        <div className="sn-recipe-form__times">
-          {(
-            [
-              ['prepMinutes', 'recipe_field_prep'],
-              ['cookMinutes', 'recipe_field_cook'],
-              ['totalMinutes', 'recipe_field_total'],
-            ] as const
-          ).map(([field, label]) => (
+        {/* Two halves a line; one under the other from 1.5x text (DESIGN 20.6). */}
+        <Halves>
+          {numbers.map(([field, label]) => (
             <TextField
               key={field}
               label={str(label)}
@@ -250,9 +247,10 @@ function RecipeFormScaffold({
               onValueChange={(v) => set({ [field]: v })}
               error={numberError(form[field])}
               inputMode="numeric"
+              data-testid={`recipe_field_${field}`}
             />
           ))}
-        </div>
+        </Halves>
         <TextArea
           label={str('recipe_field_ingredients')}
           value={form.ingredients}

@@ -1,6 +1,6 @@
 // Ported from RecipeBoxTest, PantryMatchTest, RecipeLinesTest and RecipeFormTest.
 import { describe, expect, it } from 'vitest';
-import { batch, product } from '../pantry/fixtures';
+import { batch, product, TODAY } from '../pantry/fixtures';
 import { DEFAULT_RECIPE_QUERY, PantryMatch, RecipeBox, RecipeLines, type RecipeQuery } from './box';
 import { recipe } from './fixtures';
 import { RecipeForms } from './form';
@@ -45,6 +45,16 @@ describe('RecipeBox', () => {
     expect(RecipeBox.duplicateOf('https://EXAMPLE.com/pie?utm_source=x#top', withUrl)?.id).toBe('u');
     expect(RecipeBox.duplicateOf('https://example.com/other', withUrl)).toBeNull();
     expect(RecipeBox.duplicateOf(null, withUrl)).toBeNull();
+  });
+
+  it('a card names the food a recipe uses up, the most urgent first', () => {
+    const pantry = {
+      products: [product('milk'), product('eggs')],
+      batches: [batch('b1', 'milk', { inDays: 3 }), batch('b2', 'eggs', { inDays: 1 })],
+      fromCache: false,
+    };
+    const pancakes = recipe('p', { title: 'Pancakes', ingredients: ['1 cup milk', '2 eggs'] });
+    expect(RecipeBox.stockMatches([pancakes], pantry, TODAY).get('p')?.expiring).toEqual(['Eggs', 'Milk']);
   });
 });
 

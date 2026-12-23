@@ -21,8 +21,11 @@ sealed interface RecipeFilter {
     data class Tag(val tag: String) : RecipeFilter
 }
 
-/** How well a recipe's ingredients match what is currently usable in the pantry. */
-data class RecipeStockMatch(val matched: Int, val total: Int, val expiring: Int) {
+/**
+ * How well a recipe's ingredients match what is currently usable in the pantry. [expiring] names the products it would
+ * use up, the one that expires first at the start.
+ */
+data class RecipeStockMatch(val matched: Int, val total: Int, val expiring: List<String> = emptyList()) {
     val missing: Int get() = (total - matched).coerceAtLeast(0)
     val percent: Int get() = if (total == 0) 0 else (matched * 100) / total
     val ready: Boolean get() = total > 0 && missing == 0
@@ -41,18 +44,18 @@ object RecipeBox {
     /** Computes pantry stock coverage for every recipe in [recipes] against usable (non-expired) stock in [pantry]. */
     fun stockMatches(recipes: List<Recipe>, pantry: PantryData, today: LocalDate): Map<String, RecipeStockMatch> {
         val usableIds = HashSet<String>()
-        val expiringIds = HashSet<String>()
+        val expiringOn = HashMap<String, LocalDate>()
         for (b in pantry.batches) {
             if (b.quantity <= 0) continue
             val expiry = b.expiryDate
             if (expiry != null && expiry.isBefore(today)) continue
             usableIds += b.productId
             if (expiry != null && NeedsAttention.usable(ExpiryStatus.of(expiry, today))) {
-                expiringIds += b.productId
+                expiringOn.merge(b.productId, expiry, ::minOf)
             }
         }
         if (usableIds.isEmpty()) {
-            return recipes.associate { it.id to RecipeStockMatch(0, it.content.ingredients.size, 0) }
+            return recipes.associate { it.id to RecipeStockMatch(0, it.content.ingredients.size) }
         }
         // Precompute stemmed word sets for each usable product's name and aliases once across the box.
         val usableProducts = pantry.products.mapNotNull { p ->
@@ -63,6 +66,7 @@ object RecipeBox {
             }.filter { it.isNotEmpty() }
             if (keys.isEmpty()) null else p.id to keys
         }
+        val names = pantry.products.associate { it.id to it.name }
         return recipes.associate { recipe ->
             val ingredients = recipe.content.ingredients
             var matched = 0
@@ -82,10 +86,14 @@ object RecipeBox {
                 }
                 if (bestProductId != null) {
                     matched++
-                    if (bestProductId in expiringIds) matchedExpiring += bestProductId
+                    if (bestProductId in expiringOn) matchedExpiring += bestProductId
                 }
             }
-            recipe.id to RecipeStockMatch(matched, ingredients.size, matchedExpiring.size)
+            recipe.id to RecipeStockMatch(
+                matched,
+                ingredients.size,
+                matchedExpiring.sortedBy { expiringOn.getValue(it) }.map { names.getValue(it) },
+            )
         }
     }
 
@@ -100,7 +108,7 @@ object RecipeBox {
                 RecipeFilter.All -> true
                 RecipeFilter.Favorites -> recipe.favorite
                 RecipeFilter.ReadyToCook -> matches[recipe.id]?.let { it.total > 0 && it.matched > 0 } == true
-                RecipeFilter.UsesExpiring -> (matches[recipe.id]?.expiring ?: 0) > 0
+                RecipeFilter.UsesExpiring -> !matches[recipe.id]?.expiring.isNullOrEmpty()
                 is RecipeFilter.Tag -> recipe.content.tags.any { NameKey.of(it) == NameKey.of(f.tag) }
             }
             chip && (search.isEmpty() || matches(recipe, search))
@@ -113,7 +121,7 @@ object RecipeBox {
             )
 
             RecipeFilter.UsesExpiring -> filtered.sortedWith(
-                compareByDescending<Recipe> { matches[it.id]?.expiring ?: 0 }
+                compareByDescending<Recipe> { matches[it.id]?.expiring?.size ?: 0 }
                     .thenByDescending { matches[it.id]?.percent ?: 0 }
                     .thenBy { matches[it.id]?.missing ?: Int.MAX_VALUE }
                     .thenBy(NaturalOrder) { it.title },

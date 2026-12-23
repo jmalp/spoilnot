@@ -60,6 +60,9 @@ export function CookedSheet({
       <FormSheetColumn
         look
         title={str('recipe_cooked_title')}
+        supporting={
+          lines.length > 0 && <p className="t-body-medium c-on-surface-variant">{str('recipe_cooked_hint')}</p>
+        }
         button={
           <Button
             primary
@@ -77,7 +80,6 @@ export function CookedSheet({
           <p className="t-body-large">{str('recipe_cooked_none')}</p>
         ) : (
           <>
-            <p className="t-body-medium c-on-surface-variant">{str('recipe_cooked_hint')}</p>
             <div className="sn-sheet-rows">
               {lines.map((line) => (
                 <div key={line.product.id} className="sn-cook-row">
@@ -122,7 +124,7 @@ export function CookedSheet({
           </>
         )}
         {offerLeftovers && (
-          <label className="sn-switch-row" data-testid="switch_save_leftovers">
+          <label className="sn-switch-row sn-switch-row--card" data-testid="switch_save_leftovers">
             <span className="sn-cook-leftover-text">
               <span className="t-row-title">{str('action_save_leftovers')}</span>
               <span className="t-row-supporting c-on-surface-variant">{str('cook_save_leftovers_sub')}</span>

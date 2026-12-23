@@ -1,10 +1,15 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -55,12 +60,11 @@ class RecipePagesScreenshotTest(private val dark: Boolean, private val fontScale
             steps = "Mix.\nCook.",
             tags = "Breakfast",
         )
-        // A pushed screen of the 2026-11 look (DESIGN 19.7): the round Back over the title.
         compose.setThemed(dark, fontScale) {
             PushedScaffold(
                 title = "Edit recipe",
                 onBack = {},
-                bottomBar = { RecipeEditSaveBar(saving = false, onSave = {}) },
+                actions = { RecipeEditSave(saving = false, onSave = {}) },
             ) { padding ->
                 RecipeFormFields(
                     form,
@@ -98,20 +102,53 @@ class RecipePagesScreenshotTest(private val dark: Boolean, private val fontScale
         compose.onRoot().captureRoboImage(name("recipe_preview"))
     }
 
-    /** The step, the Back, Ingredients and Next buttons, and the progress bar named "Step 1 of 2" (A11Y-08). */
+    private val longStep = Recipe(
+        "r",
+        RecipeContent(
+            title = "Weeknight chicken curry with rice",
+            servings = 4,
+            ingredients = listOf(Ingredient("2 cups flour")),
+            steps = listOf(
+                Step(
+                    "Simmer the curry for 20 minutes, stirring now and then, until it thickens. Cover the rice and " +
+                        "steam it for 5 minutes off the heat. Serve at once.",
+                ),
+                Step("Cook."),
+            ),
+        ),
+    )
+
+    /** The timers' clock stands still, so the pictures always show the whole time left. */
+    private fun showCookMode() = compose.setThemed(dark, fontScale) {
+        CookSteps(longStep, servings = 4, Modifier.size(360.dp, 640.dp), nowMs = { 0L })
+    }
+
+    private fun startTimer(seconds: Int) {
+        compose.onNodeWithTag("cook_timer_pill_$seconds").performScrollTo().performClick()
+    }
+
+    /** A long step on a small phone (DESIGN 20.13): it scrolls, and the toolbar has its own space under it. */
     @Test
     fun cookMode() {
-        val recipe = Recipe(
-            "r",
-            RecipeContent(
-                title = "Test pancakes",
-                servings = 4,
-                ingredients = listOf(Ingredient("2 cups flour")),
-                steps = listOf(Step("Whisk the flour, eggs and milk until smooth."), Step("Cook.")),
-            ),
-        )
-        compose.setThemed(dark, fontScale) { CookSteps(recipe, servings = 4, Modifier.height(700.dp)) }
+        showCookMode()
         compose.onRoot().captureRoboImage(name("recipe_cook_mode"))
+    }
+
+    @Test
+    fun cookModeWithATimer() {
+        showCookMode()
+        startTimer(1200)
+        compose.onRoot().captureRoboImage(name("recipe_cook_mode_timer"))
+    }
+
+    @Test
+    fun cookModeWithTwoTimers() {
+        showCookMode()
+        startTimer(1200)
+        startTimer(300)
+        // The last button of the last card can be reached: nothing covers the end of the page.
+        compose.onAllNodesWithContentDescription("Reset timer")[1].performScrollTo().assertIsDisplayed()
+        compose.onRoot().captureRoboImage(name("recipe_cook_mode_two_timers"))
     }
 
     /** Each amount is named for its ingredient; from 1.5× text it sits under the ingredient (A11Y-07). */

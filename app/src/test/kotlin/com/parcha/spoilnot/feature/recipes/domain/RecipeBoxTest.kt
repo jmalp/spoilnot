@@ -1,6 +1,7 @@
 package com.parcha.spoilnot.feature.recipes.domain
 
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
+import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.batch
 import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.product
 import java.time.Instant
@@ -106,15 +107,27 @@ class RecipeBoxTest {
         val all = listOf(rNone, rHalf, rFull)
         val matches = RecipeBox.stockMatches(all, pantry, today)
 
-        assertEquals(RecipeStockMatch(2, 2, 1), matches["full"])
-        assertEquals(RecipeStockMatch(1, 2, 1), matches["half"])
-        assertEquals(RecipeStockMatch(0, 1, 0), matches["none"])
+        assertEquals(RecipeStockMatch(2, 2, listOf("Milk")), matches["full"])
+        assertEquals(RecipeStockMatch(1, 2, listOf("Milk")), matches["half"])
+        assertEquals(RecipeStockMatch(0, 1), matches["none"])
 
         val ready = RecipeBox.list(all, RecipeQuery(filter = RecipeFilter.ReadyToCook), matches)
         assertEquals(listOf("full", "half"), ready.map { it.id })
 
         val expiring = RecipeBox.list(all, RecipeQuery(filter = RecipeFilter.UsesExpiring), matches)
         assertEquals(listOf("full", "half"), expiring.map { it.id })
+    }
+
+    @Test
+    fun `a card names the food a recipe uses up, the most urgent first`() {
+        val pantry = PantryData(
+            products = listOf(product("milk", "Milk"), product("eggs", "Eggs")),
+            batches = listOf(batch("b1", "milk", inDays = 3), batch("b2", "eggs", inDays = 1)),
+            fromCache = false,
+        )
+        val pancakes = recipe("p", "Pancakes", ingredients = listOf("1 cup milk", "2 eggs"))
+        val match = RecipeBox.stockMatches(listOf(pancakes), pantry, PantryFixtures.TODAY).getValue("p")
+        assertEquals(listOf("Eggs", "Milk"), match.expiring)
     }
 }
 

@@ -168,7 +168,8 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   await expectWholeField(page, 'grocery_quick_add');
   await shot(page, 'groceries_font3.png');
 
-  // Recipe detail: the servings stepper under "Ingredients"; cook mode's Ingredients on a line of its own.
+  // Recipe detail: the servings stepper under "Ingredients"; cook mode's three buttons still side by side,
+  // Back and Next as icons.
   await tab(page, 'Recipes').click();
   await expectWholeField(page, 'recipe_search');
   await page.getByTestId('recipe_card').first().getByRole('button').first().click();
@@ -177,7 +178,9 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   await expectInside(section.locator('.sn-servings-stepper'), page.getByTestId('screen_recipe_detail'));
   await page.getByTestId('recipe_cook').click();
   const ingredients = page.locator('.sn-cook__controls').getByRole('button', { name: 'Ingredients' });
-  await expectBelow(page.getByTestId('cook_next'), ingredients);
+  const [middle, next] = [await box(ingredients), await box(page.getByTestId('cook_next'))];
+  expect(middle.x + middle.width).toBeLessThanOrEqual(next.x);
+  await expectInside(page.getByTestId('cook_next'), page.getByTestId('screen_cook_mode'));
   // I cooked this: each amount under its ingredient.
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
   await page.getByTestId('recipe_cooked').click();
@@ -238,10 +241,10 @@ test('VoiceOver reads rows as one sentence, with the right roles, states and hea
   await expect(cart.getByRole('button')).toHaveAttribute('aria-expanded', /true|false/);
   await expect(page.getByRole('heading', { name: 'Dairy' })).toBeVisible();
 
-  // Recipes: the card reads its title and time; the star is one name, "Favorite", with its state.
+  // Recipes: the card reads its title, time and what it uses up; the star is one name, "Favorite", with its state.
   await tab(page, 'Recipes').click();
   const card = page.getByTestId('recipe_card').first();
-  await expect(card.getByRole('button', { name: 'Pancakes, Total 20 min', exact: true })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Pancakes, Total 20 min, Uses Milk', exact: true })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Favorite', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await card.getByRole('button', { name: 'Pancakes, Total 20 min' }).click();
   // Recipe detail has no empty heading (axe's empty-heading, A11Y-12): its title is in the content.
@@ -262,12 +265,12 @@ test('VoiceOver reads rows as one sentence, with the right roles, states and hea
       .first(),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  // Cook mode: the progress bar has a name, and the second Back says what it does (aria-progressbar-name, A11Y-12).
+  // Cook mode: the step is said as it changes, and the second Back says what it does (A11Y-08).
   await page.getByTestId('recipe_cook').click();
-  await expect(page.getByRole('progressbar', { name: 'Step 1 of 2' })).toBeVisible();
+  await expect(page.getByTestId('cook_progress')).toHaveText('Step 1 of 2 · screen stays on');
   await expect(page.getByRole('button', { name: 'Back to the previous step' })).toBeDisabled();
   await page.getByTestId('cook_next').click();
-  await expect(page.getByRole('progressbar', { name: 'Step 2 of 2' })).toBeVisible();
+  await expect(page.getByTestId('cook_progress')).toHaveText('Step 2 of 2 · screen stays on');
 });
 
 test('the keyboard reaches the screen before the tab bar, with a visible focus ring (A11Y-11)', async ({ page }) => {

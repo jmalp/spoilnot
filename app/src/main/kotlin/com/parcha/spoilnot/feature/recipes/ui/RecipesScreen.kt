@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -21,16 +22,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -66,30 +63,21 @@ import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.FabMenu
 import com.parcha.spoilnot.core.designsystem.component.FabMenuAction
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
-import com.parcha.spoilnot.core.designsystem.component.ListGroupGap
-import com.parcha.spoilnot.core.designsystem.component.ListSegment
-import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeight
-import com.parcha.spoilnot.core.designsystem.component.ListSegmentMinHeightOneLine
+import com.parcha.spoilnot.core.designsystem.component.GroupHeading
 import com.parcha.spoilnot.core.designsystem.component.LoadError
 import com.parcha.spoilnot.core.designsystem.component.LocalIsExpanded
 import com.parcha.spoilnot.core.designsystem.component.OfflineBanner
 import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.SearchField
-import com.parcha.spoilnot.core.designsystem.component.SheetMargin
-import com.parcha.spoilnot.core.designsystem.component.SheetTitle
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotFab
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotFilterChip
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenu
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotMenuItem
-import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.TabScaffold
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.coachMark
 import com.parcha.spoilnot.core.designsystem.component.hardwareShortcuts
 import com.parcha.spoilnot.core.designsystem.component.listBottomPadding
-import com.parcha.spoilnot.core.designsystem.component.segmentPosition
-import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
@@ -188,19 +176,12 @@ internal fun RecipesTab(
     val searchFocus = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
     val expanded = LocalIsExpanded.current
-    val eyebrow = if (state.loading || state.boxEmpty) {
-        null
-    } else {
-        pluralStringResource(R.plurals.recipe_eyebrow_count, state.total, state.total)
-    }
     TabScaffold(
         title = stringResource(R.string.tab_recipes),
-        eyebrow = eyebrow,
         onOpenSettings = navigation.openSettings,
         modifier = modifier
             .hardwareShortcuts(searchFocus = searchFocus.takeIf { !state.boxEmpty }, typingInField = { searchFocused })
             .testTag("screen_recipes"),
-        actions = { if (!state.boxEmpty) SortMenu(state.query.sort, handlers.onSort) },
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
         fabMenu = if (state.boxEmpty) {
             null
@@ -272,13 +253,18 @@ internal fun RecipesTab(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 12.dp,
+                            top = 4.dp,
                             bottom = listBottomPadding(),
                         ),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxSize().testTag("recipe_grid"),
                     ) {
+                        if (state.recipes.isNotEmpty()) {
+                            item(key = "heading", span = { GridItemSpan(maxLineSpan) }) {
+                                CountAndSort(state.recipes.size, state.query.sort, handlers.onSort)
+                            }
+                        }
                         items(state.recipes, key = { it.id }) { recipe ->
                             RecipeCard(
                                 recipe = recipe,
@@ -286,7 +272,6 @@ internal fun RecipesTab(
                                 onToggleFavorite = { handlers.onToggleFavorite(recipe) },
                                 planned = recipe.id in state.plannedIds,
                                 stockMatch = state.stockMatches[recipe.id],
-                                showExpiring = state.query.filter == RecipeFilter.UsesExpiring,
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -381,7 +366,7 @@ private fun PasteLinkDialog(onImport: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 /**
- * Favorites, then the user's tags (DESIGN 5.5). No All chip (after v1, R16), as on Pantry: everything is the default,
+ * Ready to cook, Uses expiring, Favorites, then the user's tags (DESIGN 5.5, 20.12). No All chip (after v1, R16), as on Pantry: everything is the default,
  * and tapping the chosen chip again goes back to it.
  */
 @Composable
@@ -391,7 +376,6 @@ private fun FilterRow(selected: RecipeFilter, tags: List<String>, onSelect: (Rec
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val chips = listOf(
-            RecipeFilter.All to stringResource(R.string.recipe_filter_all),
             RecipeFilter.ReadyToCook to stringResource(R.string.recipe_filter_ready),
             RecipeFilter.UsesExpiring to stringResource(R.string.recipe_filter_expiring),
             RecipeFilter.Favorites to stringResource(R.string.recipe_filter_favorites),
@@ -401,15 +385,18 @@ private fun FilterRow(selected: RecipeFilter, tags: List<String>, onSelect: (Rec
             SpoilNotFilterChip(
                 text = label,
                 selected = isSelected,
-                onClick = {
-                    if (filter == RecipeFilter.All) {
-                        onSelect(RecipeFilter.All)
-                    } else {
-                        onSelect(if (isSelected) RecipeFilter.All else filter)
-                    }
-                },
+                onClick = { onSelect(if (isSelected) RecipeFilter.All else filter) },
             )
         }
+    }
+}
+
+/** How many recipes are shown, with their order at the end of the line (DESIGN 20.12), as Pantry's first heading. */
+@Composable
+private fun CountAndSort(count: Int, sort: RecipeSort, onSort: (RecipeSort) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        GroupHeading(pluralStringResource(R.plurals.recipe_eyebrow_count, count, count), Modifier.weight(1f))
+        SortMenu(sort, onSort)
     }
 }
 

@@ -133,41 +133,22 @@ export function RecipesScreen({
   return (
     <TabScaffold
       title={str('tab_recipes')}
-      // How many recipes the box holds (DESIGN 19.7).
-      eyebrow={
-        box && box.recipes.length > 0
-          ? plural('recipe_eyebrow_count', box.recipes.length, box.recipes.length)
-          : undefined
-      }
       onOpenSettings={onOpenSettings}
       joinRequests={joinRequests}
       innerScroll
       testId="screen_recipes"
       actions={
-        box && box.recipes.length > 0 ? (
-          <>
-            {wideWindow && (
-              <IconButton
-                icon={viewMode === 'grid' ? 'round/view_list' : 'round/grid_view'}
-                label={str(viewMode === 'grid' ? 'web_recipes_view_list' : 'web_recipes_view_grid')}
-                data-testid="recipe_view_toggle"
-                onClick={toggleViewMode}
-              />
-            )}
-            <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
-            {wideWindow && (
-              <Button
-                icon="round/add"
-                className="sn-header-action"
-                data-testid="button_add_recipe"
-                title={str('web_shortcut_tooltip', str('recipe_add'), SHORTCUTS.add)}
-                {...shortcutProps(SHORTCUTS.add, true)}
-                onClick={() => setAddSheet('choose')}
-              >
-                {str('recipe_add')}
-              </Button>
-            )}
-          </>
+        box && box.recipes.length > 0 && wideWindow ? (
+          <Button
+            icon="round/add"
+            className="sn-header-action"
+            data-testid="button_add_recipe"
+            title={str('web_shortcut_tooltip', str('recipe_add'), SHORTCUTS.add)}
+            {...shortcutProps(SHORTCUTS.add, true)}
+            onClick={() => setAddSheet('choose')}
+          >
+            {str('recipe_add')}
+          </Button>
         ) : undefined
       }
       fab={
@@ -241,6 +222,19 @@ export function RecipesScreen({
             tags={tags}
             onSelect={(f) => onQueryChange({ ...query, filter: f })}
           />
+          {/* How many are shown, and their order (DESIGN 20.12). */}
+          <div className="sn-pantry-heading sn-pantry-heading--sort sn-recipe-count">
+            <h2 className="t-group-heading">{plural('recipe_eyebrow_count', list.length, list.length)}</h2>
+            {wideWindow && (
+              <IconButton
+                icon={viewMode === 'grid' ? 'round/view_list' : 'round/grid_view'}
+                label={str(viewMode === 'grid' ? 'web_recipes_view_list' : 'web_recipes_view_grid')}
+                data-testid="recipe_view_toggle"
+                onClick={toggleViewMode}
+              />
+            )}
+            <SortMenu sort={query.sort} onSort={(sort) => onQueryChange({ ...query, sort })} />
+          </div>
           {list.length === 0 && <p className="t-body-large sn-recipe-no-matches">{str('recipe_no_matches')}</p>}
           <div
             className={viewMode === 'list' ? 'sn-recipe-list' : 'sn-recipe-grid'}
@@ -257,7 +251,6 @@ export function RecipesScreen({
                 selected={recipe.id === selectedId}
                 planned={planned.has(recipe.id)}
                 stockMatch={stockMatches?.get(recipe.id) ?? null}
-                showExpiring={shownQuery.filter.kind === 'expiring'}
               />
             ))}
           </div>
@@ -290,7 +283,7 @@ const sameFilter = (a: RecipeFilter, b: RecipeFilter) =>
   a.kind === b.kind && (a.kind !== 'tag' || (b.kind === 'tag' && a.tag === b.tag));
 
 /**
- * Favorites, then the user's tags (DESIGN 5.5). No All chip (after v1, R16), as on Pantry: everything is the default,
+ * Ready to cook, Uses expiring, Favorites, then the user's tags (DESIGN 5.5). No All chip (after v1, R16), as on Pantry: everything is the default,
  * and tapping the chosen chip again goes back to it.
  */
 function FilterRow({
@@ -303,7 +296,6 @@ function FilterRow({
   onSelect: (filter: RecipeFilter) => void;
 }) {
   const chips: [RecipeFilter, string][] = [
-    [{ kind: 'all' }, str('recipe_filter_all')],
     [{ kind: 'ready' }, str('recipe_filter_ready')],
     [{ kind: 'expiring' }, str('recipe_filter_expiring')],
     [{ kind: 'favorites' }, str('recipe_filter_favorites')],
@@ -316,9 +308,7 @@ function FilterRow({
           key={label + filter.kind}
           label={label}
           selected={sameFilter(filter, selected)}
-          onClick={() =>
-            onSelect(filter.kind === 'all' ? { kind: 'all' } : sameFilter(filter, selected) ? { kind: 'all' } : filter)
-          }
+          onClick={() => onSelect(sameFilter(filter, selected) ? { kind: 'all' } : filter)}
         />
       ))}
     </div>

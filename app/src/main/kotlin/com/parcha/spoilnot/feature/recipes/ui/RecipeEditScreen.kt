@@ -4,17 +4,19 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -37,16 +39,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.parcha.spoilnot.R
-import com.parcha.spoilnot.core.designsystem.component.BottomActionBar
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
 import com.parcha.spoilnot.core.designsystem.component.FormTextField
-import com.parcha.spoilnot.core.designsystem.component.PrimaryButton
 import com.parcha.spoilnot.core.designsystem.component.PushedScaffold
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotSnackbarHost
 import com.parcha.spoilnot.core.designsystem.component.SpoilNotTextField
-import com.parcha.spoilnot.core.designsystem.component.isLargeText
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
+import com.parcha.spoilnot.feature.pantry.ui.Halves
 import com.parcha.spoilnot.feature.recipes.domain.RecipeContent
 import com.parcha.spoilnot.feature.recipes.domain.RecipeForm
 import com.parcha.spoilnot.feature.recipes.domain.RecipeForm.Problem
@@ -98,15 +98,15 @@ fun RecipeEditScreen(
     val requestBack = { if (dirty) confirmDiscard = true else onBack() }
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
-    // A pushed screen of the 2026-11 look (DESIGN 19.7): the round Back over the title, Save pinned at the bottom.
+    // Save is beside Back, where the keyboard never covers it (DESIGN 20.12).
     PushedScaffold(
         title = stringResource(if (recipeId == null) R.string.recipe_new else R.string.recipe_edit),
         onBack = requestBack,
         modifier = modifier.testTag("screen_recipe_edit"),
         snackbarHost = { SpoilNotSnackbarHost(snackbar) },
-        bottomBar = {
+        actions = {
             if (!state.loading && current != null) {
-                RecipeEditSaveBar(
+                RecipeEditSave(
                     saving = state.saving,
                     onSave = {
                         showProblems = true
@@ -160,15 +160,15 @@ fun RecipeEditScreen(
     }
 }
 
+/** Save at the end of the top bar, where the keyboard never covers it. */
 @Composable
-internal fun RecipeEditSaveBar(saving: Boolean, onSave: () -> Unit) {
-    BottomActionBar {
-        PrimaryButton(
-            text = stringResource(R.string.action_save),
-            onClick = onSave,
-            busy = saving,
-            modifier = Modifier.testTag("recipe_save"),
-        )
+internal fun RecipeEditSave(saving: Boolean, onSave: () -> Unit) {
+    Button(onClick = onSave, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp).testTag("recipe_save")) {
+        if (saving) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Text(stringResource(R.string.action_save), style = SpoilNotText.ButtonMedium)
+        }
     }
 }
 
@@ -210,44 +210,29 @@ internal fun RecipeFormFields(
             error = if (Problem.ImageUrl in problems) stringResource(R.string.recipe_image_invalid) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         )
-        FormTextField(
-            value = form.servings,
-            onValueChange = { onChange(form.copy(servings = it)) },
-            label = stringResource(R.string.recipe_field_servings),
-            error = numberError?.takeIf { form.servings.isNotBlank() && !form.servings.isValidNumber() },
-            keyboardOptions = numberKeyboard,
-            modifier = Modifier.testTag("recipe_field_servings"),
-        )
-        val times = listOf(
-            Triple(form.prepMinutes, R.string.recipe_field_prep) { v: String -> form.copy(prepMinutes = v) },
-            Triple(form.cookMinutes, R.string.recipe_field_cook) { v: String -> form.copy(cookMinutes = v) },
-            Triple(form.totalMinutes, R.string.recipe_field_total) { v: String -> form.copy(totalMinutes = v) },
-        )
-        val timeField = @Composable {
-                value: String,
-                label: Int,
-                update: (
-                    String,
-                ) -> RecipeForm,
-                fieldModifier: Modifier,
-            ->
+        val number = @Composable { value: String, label: Int, modifier: Modifier, update: (String) -> RecipeForm ->
             FormTextField(
                 value = value,
                 onValueChange = { onChange(update(it)) },
                 label = stringResource(label),
                 error = numberError?.takeIf { value.isNotBlank() && !value.isValidNumber() },
                 keyboardOptions = numberKeyboard,
-                modifier = fieldModifier,
+                modifier = modifier,
             )
         }
-        // Three side by side; from 1.5× text one under the other, so the labels don't break mid-word.
-        if (isLargeText()) {
-            times.forEach { (value, label, update) -> timeField(value, label, update, Modifier) }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                times.forEach { (value, label, update) -> timeField(value, label, update, Modifier.weight(1f)) }
-            }
-        }
+        // Two halves a line; one under the other from 1.5× text (DESIGN 20.6).
+        Halves(
+            {
+                number(form.servings, R.string.recipe_field_servings, it.testTag("recipe_field_servings")) { v ->
+                    form.copy(servings = v)
+                }
+            },
+            { number(form.totalMinutes, R.string.recipe_field_total, it) { v -> form.copy(totalMinutes = v) } },
+        )
+        Halves(
+            { number(form.prepMinutes, R.string.recipe_field_prep, it) { v -> form.copy(prepMinutes = v) } },
+            { number(form.cookMinutes, R.string.recipe_field_cook, it) { v -> form.copy(cookMinutes = v) } },
+        )
         MultilineField(
             value = form.ingredients,
             onChange = { onChange(form.copy(ingredients = it)) },

@@ -543,97 +543,51 @@ function MoveDialog({
   );
 }
 
-/** Pick a day (across weeks) and meal slot to schedule [title] on the meal plan. */
-export function PlanRecipeDialog({
+/** Plan this recipe (DESIGN 20.12): the day, the meal and who cooks, as Add meal's sheet has them. */
+export function PlanRecipeSheet({
   title,
-  weekStart,
-  today,
+  days,
+  members,
+  myUid,
   onPlan,
   onDismiss,
 }: {
   title: string;
-  weekStart: LocalDate;
-  today: LocalDate;
-  onPlan: (date: LocalDate, slot: MealSlot) => void;
+  days: LocalDate[];
+  members: Member[];
+  myUid: string;
+  onPlan: (date: LocalDate, slot: MealSlot, cooks: string[]) => void;
   onDismiss: () => void;
 }) {
-  const [weekShift, setWeekShift] = useState(0);
-  const [day, setDay] = useState<LocalDate>(today);
+  const [day, setDay] = useState<LocalDate>(days[0]!);
   const [slot, setSlot] = useState<MealSlot>('dinner');
-  const shownDays = MealWeek.days(addDays(weekStart, weekShift * 7));
-  const dayId = useId();
-  const slotId = useId();
+  const [cooks, setCooks] = useState<string[]>([]);
+  const heading = str('plan_add_title', slotLabel(slot), dayTitle(day));
   return (
-    <Dialog
-      title={str('action_plan_recipe')}
-      onDismiss={onDismiss}
-      actions={
-        <>
-          <Button variant="text" className="t-button-medium" onClick={onDismiss}>
-            {str('action_cancel')}
+    <BottomSheet label={str('action_plan_recipe')} onDismiss={onDismiss} testId="sheet_plan_recipe">
+      <FormSheetColumn
+        look
+        title={heading}
+        supporting={<p className="t-body-medium c-on-surface-variant">{title}</p>}
+        button={
+          <Button primary data-testid="plan_recipe_confirm" onClick={() => onPlan(day, slot, cooks)}>
+            {str('action_plan_recipe')}
           </Button>
-          <Button
-            variant="text"
-            className="t-button-medium"
-            data-testid="plan_recipe_confirm"
-            onClick={() => onPlan(day, slot)}
-          >
-            {str('plan_add')}
-          </Button>
-        </>
-      }
-    >
-      <div className="sn-plan-move">
-        <p className="t-body-medium c-on-surface-variant">{title}</p>
-        <div className="sn-field-group">
-          <div className="sn-plan-move__week-row">
-            <p className="sn-control-label t-button-medium" id={dayId}>
-              {str('plan_move_day')}
-            </p>
-            <span className="sn-plan-move__week-arrows">
-              <IconButton
-                icon="round/chevron_left"
-                label={str('plan_move_prev_week')}
-                onClick={() => setWeekShift((w) => w - 1)}
-              />
-              <IconButton
-                icon="round/chevron_right"
-                label={str('plan_move_next_week')}
-                onClick={() => setWeekShift((w) => w + 1)}
-              />
-            </span>
-          </div>
-          <div className="sn-chip-flow" role="group" aria-labelledby={dayId}>
-            {shownDays.map((date) => (
-              <SpoilNotChoiceChip
-                key={date}
-                label={shortDay(date)}
-                aria-label={dayTitle(date)}
-                selected={date === day}
-                data-testid={`plan_recipe_day_${date}`}
-                onClick={() => setDay(date)}
-              />
-            ))}
-          </div>
-        </div>
-        <div className="sn-field-group">
-          <p className="sn-control-label t-button-medium" id={slotId}>
-            {str('plan_move_slot')}
-          </p>
-          <div className="sn-chip-flow" role="group" aria-labelledby={slotId}>
-            {MEAL_SLOTS.map((s) => (
-              <SpoilNotChoiceChip
-                key={s}
-                label={slotLabel(s)}
-                selected={s === slot}
-                data-testid={`plan_recipe_slot_${s}`}
-                onClick={() => setSlot(s)}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    </Dialog>
+        }
+      >
+        <DayChips days={days} day={day} onPick={setDay} />
+        <ConnectedButtonGroup
+          label={str('plan_move_slot')}
+          options={MEAL_SLOTS}
+          selected={slot}
+          optionLabel={slotLabel}
+          optionKey={(s) => s}
+          optionTestId={(s) => `plan_add_slot_${s}`}
+          onPick={setSlot}
+        />
+        {members.length > 0 && <CookPicker members={members} myUid={myUid} cooks={cooks} onChange={setCooks} />}
+      </FormSheetColumn>
+    </BottomSheet>
   );
 }
 

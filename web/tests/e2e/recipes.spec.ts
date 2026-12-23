@@ -40,7 +40,7 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
     totalMinutes: 75,
     tags: ['Dinner'],
     ingredients: ['3 large eggs', '500 g rice', '2 tbsp soy sauce', '1 onion, diced'],
-    steps: ['Boil the rice.', 'Fry the eggs.'],
+    steps: ['Boil the rice for 20 minutes.', 'Fry the eggs.'],
   });
   await seedRecipe(hid, uid, {
     id: 'pie',
@@ -68,8 +68,10 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
   await page.getByTestId('recipe_search').fill('rice');
   await expect(cards(page)).toHaveCount(1);
   await page.getByRole('button', { name: 'Clear search' }).click();
-  // All chip is active by default; Favorites filters and toggles back.
-  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // No All chip (DESIGN 20.12): everything is the default; Favorites filters and toggles back.
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '2 recipes' })).toBeVisible();
+  await expect(cards(page).filter({ hasText: 'Green curry' })).toContainText('Uses Eggs');
   const favorites = page.getByRole('button', { name: 'Favorites', exact: true });
   await favorites.click();
   await expect(cards(page)).toHaveText([/Apple pie/]);
@@ -84,19 +86,42 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
 
   // Detail: the stepper scales only what it can.
-  await cards(page).filter({ hasText: 'Green curry' }).getByRole('button', { name: 'Green curry' }).click();
+  await cards(page)
+    .filter({ hasText: 'Green curry' })
+    .getByRole('button', { name: /^Green curry/ })
+    .click();
   await expect(page.getByTestId('recipe_servings')).toHaveText('2 servings');
   // One servings control (after v1, R9): no chip repeating the stepper's number.
-  await expect(page.locator('.sn-info-pills')).not.toContainText('servings');
-  // Start cooking and Cooked ✓ sit side-by-side in the floating split dock without overlapping.
+  await expect(page.locator('.sn-recipe-facts')).not.toContainText('servings');
+  // The bar's three icons come before Start cooking, without overlapping (DESIGN 20.12).
   const bar = (await page.getByTestId('recipe_cook').boundingBox())!;
   const cookedThis = (await page.getByTestId('recipe_cooked').boundingBox())!;
-  expect(bar.x + bar.width).toBeLessThanOrEqual(cookedThis.x + 1);
+  expect(cookedThis.x + cookedThis.width).toBeLessThanOrEqual(bar.x);
   await page.getByRole('button', { name: 'More servings' }).click();
   await expect(page.getByTestId('recipe_servings')).toHaveText('3 servings');
-  const lines = page.locator('.sn-checklist__line');
+  const lines = page.locator('.sn-checklist__text');
   await expect(lines).toHaveText(['4½ large eggs', '750 g rice', '3 tbsp soy sauce', '1½ onion, diced']);
   await page.getByRole('button', { name: 'Fewer servings' }).click();
+  // Each line says where the ingredient is; only one that is nowhere has a cart button (DESIGN 20.12).
+  const rows = page.locator('.sn-checklist__row');
+  await expect(rows.nth(0)).toContainText('In your pantry');
+  await expect(rows.nth(3)).toContainText('Not in your pantry');
+  await expect(page.getByTestId('recipe_add_single_0')).toHaveCount(0);
+  await page.getByTestId('recipe_add_single_3').click();
+  await expect(rows.nth(3)).toContainText('On Groceries');
+  await expect(page.getByTestId('recipe_add_single_3')).toHaveCount(0);
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+  await expect(rows.nth(3)).toContainText('Not in your pantry');
+
+  // Plan this recipe: the day, the meal and who cooks.
+  await page.getByTestId('recipe_plan').click();
+  const planSheet = page.getByTestId('sheet_plan_recipe');
+  await planSheet.getByTestId(`plan_add_day_${inDays(1)}`).click();
+  await planSheet.getByTestId('plan_add_slot_lunch').click();
+  await planSheet.getByTestId(`plan_cook_${uid}`).click();
+  await planSheet.getByTestId('plan_recipe_confirm').click();
+  await expect(planSheet).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Lunch' })).toBeVisible();
 
   // Add to grocery list: what is probably in the pantry starts unchecked.
   await page.getByTestId('recipe_add_to_list').click();
@@ -130,17 +155,28 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
   // Cook mode it sits over Next.
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 15_000 });
   await page.getByTestId('recipe_cook').click();
-  await expect(page.getByTestId('cook_step')).toHaveText('Boil the rice.');
-  // The name and compact step ratio pill at the top; aria-label reads "Step 1 of 2".
+  await expect(page.getByTestId('cook_step')).toHaveText('Boil the rice for 20 minutes.');
+  // The name at the top with the step under it.
   const top = page.getByTestId('screen_cook_mode').getByRole('banner');
   await expect(top).toContainText('Green curry');
-  await expect(top).toContainText('1 / 2');
-  await expect(top.getByRole('progressbar', { name: 'Step 1 of 2' })).toBeVisible();
+  await expect(top).toContainText('Step 1 of 2 · screen stays on');
   await expect(page.getByRole('button', { name: 'Back to the previous step' })).toBeDisabled();
+  // A timer from the step, in view at once, stays on the next step; Pause, then gone with its x.
+  await page.getByTestId('cook_timer_pill_1200').click();
+  const timer = page.getByTestId('cook_active_timers');
+  await expect(timer).toContainText('Step 1 · 20 min');
+  await expect(timer.getByRole('button', { name: 'Pause timer' })).toBeInViewport({ ratio: 1 });
+  // The ingredients, with where each one is, in a sheet.
+  await page.getByTestId('screen_cook_mode').getByRole('button', { name: 'Ingredients' }).click();
+  await expect(page.getByRole('dialog').getByText('In your pantry').first()).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByTestId('cook_next').click();
   await expect(page.getByTestId('cook_step')).toHaveText('Fry the eggs.');
-  await expect(top).toContainText('2 / 2');
-  await expect(top.getByRole('progressbar', { name: 'Step 2 of 2' })).toBeVisible();
+  await expect(top).toContainText('Step 2 of 2 · screen stays on');
+  await timer.getByRole('button', { name: 'Pause timer' }).click();
+  await expect(timer.getByRole('button', { name: 'Resume timer' })).toBeVisible();
+  await timer.getByRole('button', { name: 'Dismiss timer' }).click();
+  await expect(timer).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Back to the previous step' })).toBeEnabled();
   await expect(page.getByTestId('cook_done')).toBeEnabled();
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();

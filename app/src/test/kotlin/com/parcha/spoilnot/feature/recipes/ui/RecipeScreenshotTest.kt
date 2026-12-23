@@ -26,8 +26,10 @@ import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.recipes.domain.GroceryCandidate
 import com.parcha.spoilnot.feature.recipes.domain.Ingredient
 import com.parcha.spoilnot.feature.recipes.domain.IngredientParser
+import com.parcha.spoilnot.feature.recipes.domain.IngredientPlace
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeContent
+import com.parcha.spoilnot.feature.recipes.domain.RecipeStockMatch
 import com.parcha.spoilnot.feature.recipes.domain.Step
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +78,7 @@ class RecipeScreenshotTest(private val dark: Boolean, private val fontScale: Flo
                 ),
                 onOpen = {},
                 onToggleFavorite = {},
+                stockMatch = RecipeStockMatch(1, 3, listOf("Milk")),
                 modifier = Modifier.width(180.dp),
             )
             RecipeCard(
@@ -110,14 +113,13 @@ class RecipeScreenshotTest(private val dark: Boolean, private val fontScale: Flo
                 recipe = recipe,
                 servings = 4,
                 onServings = {},
-                onAddToList = {},
                 onOpenOriginal = {},
-                missingIndices = setOf(2),
+                places = listOf(IngredientPlace.InPantry, IngredientPlace.OnGroceries, IngredientPlace.Missing),
+                listName = "Groceries",
                 onAddSingleIngredient = {},
-                showCookedInline = false,
                 modifier = Modifier.weight(1f),
             )
-            StartCookingBar(onClick = {}, onCooked = {})
+            RecipeBottomBar(onAddToList = {}, onCooked = {}, onPlan = {}, onCook = {})
         }
     }
 

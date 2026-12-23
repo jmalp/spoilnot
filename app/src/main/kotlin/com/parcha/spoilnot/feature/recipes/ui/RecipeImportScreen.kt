@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LinkOff
@@ -172,8 +173,8 @@ fun SaveStateEffect(
 }
 
 /**
- * What was found, before saving (DESIGN 11.4, 19.12): the photo, the title and its facts as pills, the ingredients as
- * a group of rows and the steps with their numbers in leaves, as the recipe will show them; Save in the bar below.
+ * What was found, before saving (DESIGN 11.4, 20.12): the photo, the title and its facts as chips, the ingredients as
+ * a group of rows and the steps with their numbers, as the recipe will show them; Save in the bar below.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -214,10 +215,10 @@ internal fun RecipePreview(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     durationText(content.totalMinutes)?.let {
-                        InfoPill(stringResource(R.string.recipe_total_time, it), Icons.Rounded.Schedule)
+                        FactChip(stringResource(R.string.recipe_total_time, it), Icons.Rounded.Schedule)
                     }
-                    servingsLabel(content.servings, content.servingsText)?.let { InfoPill(it, Icons.Rounded.People) }
-                    SourceUrl.siteName(content.sourceUrl)?.let { InfoPill(it, Icons.Rounded.Language) }
+                    servingsLabel(content.servings, content.servingsText)?.let { FactChip(it, Icons.Rounded.People) }
+                    SourceUrl.siteName(content.sourceUrl)?.let { FactChip(it, Icons.Rounded.Language) }
                 }
             }
             if (content.ingredients.isNotEmpty()) {
@@ -252,9 +253,10 @@ internal fun RecipePreview(
         }
         BottomActionBar {
             PrimaryButton(
-                text = stringResource(R.string.action_save),
+                text = stringResource(R.string.recipe_save_to_box),
                 onClick = onSave,
                 busy = saving,
+                icon = Icons.Rounded.Check,
                 modifier = Modifier.testTag("preview_save"),
             )
         }

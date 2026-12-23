@@ -1,6 +1,7 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,14 +17,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SoupKitchen
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -33,13 +31,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -156,11 +157,11 @@ fun durationText(minutes: Int?): String? {
 }
 
 /** The height of a card's picture or letter block (DESIGN 19.12). */
-private val CardImageHeight = 120.dp
+private val CardImageHeight = 112.dp
 
 /**
- * A card in the recipe box (DESIGN 5.5, 19.8): a plain card with the photo or the letter in a leaf, the title and the
- * total time, and the favorite star in a round button over the picture.
+ * A card in the recipe box (DESIGN 5.5, 20.12): the photo or the tinted block, the title, the total time and what it
+ * would use up ("Uses Milk"), with the favorite star in a round button over the picture.
  */
 @Composable
 fun RecipeCard(
@@ -170,13 +171,12 @@ fun RecipeCard(
     modifier: Modifier = Modifier,
     planned: Boolean = false,
     stockMatch: RecipeStockMatch? = null,
-    showExpiring: Boolean = false,
 ) {
     val time = durationText(recipe.content.totalMinutes)
     Surface(
         onClick = onOpen,
         modifier = modifier.testTag("recipe_card"),
-        shape = RoundedCornerShape(SpoilNotCorners.Card),
+        shape = RoundedCornerShape(SpoilNotCorners.RecipeCard),
         color = SpoilNotSurfaces.current.row,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
@@ -191,11 +191,11 @@ fun RecipeCard(
                     favorite = recipe.favorite,
                     onToggle = onToggleFavorite,
                     round = true,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                 )
             }
             Column(
-                Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+                Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
@@ -242,49 +242,12 @@ fun RecipeCard(
                         }
                     }
                 }
-                if (stockMatch != null && stockMatch.total > 0) {
-                    val label = if (stockMatch.ready) {
-                        stringResource(R.string.recipe_ready_to_cook)
-                    } else {
-                        pluralStringResource(R.plurals.recipe_missing_items, stockMatch.missing, stockMatch.missing)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (stockMatch.ready) {
-                            Icon(
-                                Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                        Text(
-                            label,
-                            style = SpoilNotText.ChipLabel.copy(
-                                fontWeight = if (stockMatch.ready) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            ),
-                            color = if (stockMatch.ready) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (showExpiring && stockMatch.expiring > 0) {
-                        StatusPill(
-                            text = pluralStringResource(
-                                R.plurals.recipe_uses_expiring,
-                                stockMatch.expiring,
-                                stockMatch.expiring,
-                            ),
-                            tone = StatusTone.Urgent,
-                            icon = Icons.Rounded.WarningAmber,
-                        )
-                    }
+                val expiring = stockMatch?.expiring.orEmpty()
+                if (expiring.isNotEmpty()) {
+                    StatusPill(
+                        text = stringResource(R.string.home_use_it_up_uses, expiring.joinToString(", ")),
+                        tone = StatusTone.Urgent,
+                    )
                 }
             }
         }
@@ -294,15 +257,16 @@ fun RecipeCard(
 /**
  * The favorite star, on recipe cards and recipe detail (review A11Y-08): one name, "Favorite", with its on or off
  * state, so TalkBack says "Favorite, checked" instead of a label that flips with the state and the state again.
- * [round] puts it in a 48 dp circle of the row color, over a picture (DESIGN 19.7).
+ * [round] puts it in a 40 dp circle of the row color, over a picture (DESIGN 20.12); its touch target stays 48 dp.
  */
 @Composable
 fun FavoriteToggle(favorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, round: Boolean = false) {
+    val circle = SpoilNotSurfaces.current.row
     IconToggleButton(
         checked = favorite,
         onCheckedChange = { onToggle() },
         modifier = if (round) {
-            modifier.size(48.dp).background(SpoilNotSurfaces.current.row, CircleShape)
+            modifier.size(48.dp).drawBehind { drawCircle(circle, radius = 20.dp.toPx()) }
         } else {
             modifier
         },
@@ -323,32 +287,15 @@ fun servingsLabel(servings: Int?, text: String?): String? = when {
 }
 
 /**
- * A fact about a recipe as a pill on the row color (DESIGN 19.12): the total time, the servings, the site it came
- * from. With [onClick] it is a button (the site opens the original).
+ * A fact about a recipe as a small label (DESIGN 20.12): the total time, how much of it is in the pantry, the site it
+ * came from. With [onClick] it is a button (the site opens the original), with a 48 dp touch target.
  */
 @Composable
-fun InfoPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: (() -> Unit)? = null) {
-    val content = @Composable {
-        Row(
-            Modifier.heightIn(min = 32.dp).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(label, style = SpoilNotText.ButtonMedium)
-        }
-    }
-    val color = SpoilNotSurfaces.current.row
-    val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-    if (onClick != null) {
-        // Material's clickable surface keeps a 48 dp touch target around the 32 dp pill.
-        Surface(
-            onClick = onClick,
-            shape = CircleShape,
-            color = color,
-            contentColor = contentColor,
-        ) { content() }
+fun FactChip(label: String, icon: ImageVector, onClick: (() -> Unit)? = null) {
+    val button = if (onClick == null) {
+        Modifier
     } else {
-        Surface(shape = CircleShape, color = color, contentColor = contentColor) { content() }
+        Modifier.clip(RoundedCornerShape(SpoilNotCorners.Chip)).clickable(role = Role.Button, onClick = onClick)
     }
+    LabelChip(label, button, icon, LabelChipKind.Person)
 }

@@ -33,8 +33,11 @@ its Home Screen, and three accounts are ready.
    the grocery list by itself on both phones.
 4. Groceries: quick-add "2 kg rice", check it off (light vibration), Add to pantry.
 5. Recipes: share a recipe page from Chrome (Share > Spoil Not). The preview opens in under 5 seconds; Save. Open it,
-   change servings, start Cook mode (screen stays on), add ingredients to the grocery list ("Probably in pantry"
-   items start unchecked).
+   change servings, add ingredients to the grocery list ("Probably in pantry" items start unchecked). Each ingredient
+   says "In your pantry", "On Groceries" or "Not in your pantry"; the cart button on a missing one puts it on the list,
+   and Undo takes it off. The calendar button plans it: pick tomorrow, Lunch and a cook. Start cooking: the screen stays
+   on; start two timers from a step, turn the page (they stay), Pause, +1 min, and let one finish (a sound and "Timer
+   done!").
 6. Home: Needs attention, Grocery list (with what is running low) and Recent activity match what you just did; each
    card opens the right tab with the right filter.
 7. Open Settings on one tab, switch to another tab and back: Settings is closed.
