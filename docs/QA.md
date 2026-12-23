@@ -835,6 +835,17 @@ its Home Screen, and three accounts are ready.
 100. The redesign, group 5 on the iPhone (web, after v1, 2026-12-22, DESIGN 18.9, 20.14, 20.17): flow 99 in the Home
     Screen app on an iPhone, with VoiceOver instead of TalkBack. On a computer (flow 87) the picker is Shop's title,
     and *Unpack* is in In cart's header.
+101. The redesign, group 6: Welcome, sign-in, the gate and the tour (Android, after v1, 2026-12-22, DESIGN 5.8, 20.18):
+    where a flow above describes them another way, this one counts.
+    - **Signed out:** Welcome's two buttons are the same height. *Create account* with nothing filled in says what is
+      missing. A wrong password outlines Password and says so.
+    - **The gate:** the invite code's field shows an example until you type. Ask to join from a second phone: the card
+      waits with a moving circle, and *Cancel request* takes you back to the two cards.
+    - **The tour in a new household:** every step but the pantry's rows has something highlighted; on Recipes it is
+      the three buttons of the empty recipe box. With a recipe saved it is the floating button.
+    - **2× text:** nothing is cut off.
+102. The redesign, group 6 on the iPhone (web, after v1, 2026-12-22, DESIGN 18.9, 20.18): flow 101 in the Home Screen
+    app on an iPhone, without the tour, with VoiceOver instead of TalkBack.
 
 ## 3. Conditions
 
