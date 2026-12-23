@@ -9,12 +9,16 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryLayout
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.grocery.domain.StoreOrder
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
@@ -22,6 +26,8 @@ import com.parcha.spoilnot.feature.pantry.domain.PantryFixtures.TODAY
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.testing.Screenshots
 import com.parcha.spoilnot.testing.setTabShell
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,8 +103,7 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
 
     private val handlers = GroceriesHandlers({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
-    @Test
-    fun theListInAislesAndTheCart() {
+    private fun show(state: GroceriesViewModel.UiState, handlers: GroceriesHandlers = this.handlers) =
         compose.setTabShell(dark, fontScale, TopLevelDestination.Groceries) {
             GroceriesTab(
                 state = state,
@@ -111,12 +116,62 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
             )
         }
 
+    @Test
+    fun theListInAislesAndTheCart() {
+        // A store is saved, so there is no Set store button.
+        val store = StoreLocation("1240 Market Way", lat = 40.0, lng = -74.0)
+        val saved = state.list!!.copy(storeLocation = store)
+        show(state.copy(lists = listOf(saved), list = saved))
+
+        compose.onNodeWithTag("grocery_set_store").assertDoesNotExist()
         // Eggs, Olive oil, Tortillas and Flour are left to buy; Milk is in the cart.
         compose.onNodeWithText("4 to buy").assertExists()
         compose.onNode(isHeading() and hasText("Dairy and eggs")).assertExists()
-        compose.onNodeWithText("added by Jordan", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Added by Jordan", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Added automatically", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("fab_add_to_pantry").assertHasClickAction()
+        compose.onNodeWithText("Unpack 1 to pantry").assertExists()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_tab", dark, fontScale))
     }
+
+    /** A list with no saved store offers Set store beside the person button (DESIGN 20.14). */
+    @Test
+    fun aListWithoutAStoreOffersToSetOne() {
+        var opened = 0
+        val hardware = GroceryList("hardware", "Hardware", isDefault = false)
+        show(
+            state.copy(lists = state.lists + hardware, list = hardware, items = emptyList(), view = noItems),
+            handlers.copy(onOpenStoreLocation = { opened++ }),
+        )
+
+        compose.onNodeWithText("All caught up").assertExists()
+        compose.onNodeWithTag("grocery_set_store").performClick()
+        assertEquals(1, opened)
+        compose.onRoot().captureRoboImage(Screenshots.screenshotName("groceries_no_store", dark, fontScale))
+    }
+
+    /** The picker's menu names every list with what is left to buy on it; there is no row of chips (DESIGN 20.14). */
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun theMenuShowsEachListsCount() {
+        val costco = GroceryList("costco", "Costco", isDefault = false)
+        val menu = mutableListOf<Boolean>()
+        show(
+            state.copy(lists = state.lists + costco, otherCounts = mapOf("costco" to 2)),
+            handlers.copy(onListMenu = { menu += it }),
+        )
+        compose.onNodeWithText("Costco", substring = true).assertDoesNotExist()
+
+        compose.onNodeWithTag("grocery_list_switcher").performClick()
+
+        compose.waitForIdle()
+        assertTrue("the menu asks for the other lists' counts", menu.last())
+        compose.onNodeWithText("Groceries · 4").assertExists()
+        compose.onNodeWithText("Costco · 2").assertExists()
+        compose.onNodeWithText("Store location").assertExists()
+        compose.onNodeWithText("In-Store Mode").assertExists()
+        captureScreenRoboImage(Screenshots.screenshotName("groceries_list_menu", dark, fontScale))
+    }
+
+    private val noItems = StoreOrder.sort(GroceryLayout.of(emptyList()), emptyList())
 }

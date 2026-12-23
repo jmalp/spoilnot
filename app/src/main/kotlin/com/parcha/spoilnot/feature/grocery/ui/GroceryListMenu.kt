@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Inventory2
@@ -88,6 +89,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -152,7 +154,10 @@ internal enum class ListDialog { Create, Rename, Delete }
 /** The switcher's arrow, Material's icon size. */
 private val ArrowSize = 24.dp
 
-/** List switcher and list management (DESIGN 5.3: users can add, rename and delete lists). */
+/**
+ * The list picker (DESIGN 5.3, 20.14): every list with what is left to buy on it, then what can be done with the open
+ * one. In-Store Mode is an item of it until store mode starts and ends by the phone's location (20.15).
+ */
 @Composable
 internal fun ListMenu(
     state: GroceriesViewModel.UiState,
@@ -161,8 +166,11 @@ internal fun ListMenu(
     onDialog: (ListDialog) -> Unit,
     onResetAisles: () -> Unit = {},
     onStoreLocation: () -> Unit = {},
+    onToggleInStore: () -> Unit = {},
+    onOpenChange: (Boolean) -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(open) { onOpenChange(open) }
     val name = state.list?.name ?: stringResource(R.string.tab_groceries)
     val description = stringResource(R.string.grocery_list_switcher, name)
     // As a wide window's title, the switcher keeps its 48 dp touch target but takes only the title's line in the header, as every other tab's
@@ -203,51 +211,65 @@ internal fun ListMenu(
             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(ArrowSize))
         }
         SpoilNotMenu(expanded = open, onDismissRequest = { open = false }) {
+            fun pick(action: () -> Unit) {
+                open = false
+                action()
+            }
             state.lists.forEach { list ->
-                val label = if (list.id == state.list?.id && !state.loading) {
-                    "${list.name} (${state.toBuy})"
-                } else {
-                    list.name
-                }
+                val current = list.id == state.list?.id
+                val count = if (current) state.toBuy.takeIf { !state.loading } else state.otherCounts[list.id]
                 SpoilNotMenuItem(
-                    text = { Text(label) },
-                    leadingIcon = {
-                        if (list.id == state.list?.id) Icon(Icons.Rounded.Check, null) else Box(Modifier.size(24.dp))
+                    text = {
+                        Text(count?.let { stringResource(R.string.grocery_list_count, list.name, it) } ?: list.name)
                     },
-                    onClick = {
-                        open = false
-                        onSelect(list)
-                    },
+                    // The check mark says which list is open, so it is read too.
+                    modifier = Modifier.semantics { selected = current },
+                    leadingIcon = { Icon(if (current) Icons.Rounded.Check else Icons.Outlined.ShoppingCart, null) },
+                    onClick = { pick { onSelect(list) } },
                 )
             }
-            HorizontalDivider()
-            SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_new_list)) }, onClick = {
-                open = false
-                onDialog(ListDialog.Create)
-            })
-            SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_rename_list)) }, onClick = {
-                open = false
-                onDialog(ListDialog.Rename)
-            })
+            SpoilNotMenuItem(
+                text = { Text(stringResource(R.string.grocery_new_list)) },
+                leadingIcon = { Icon(Icons.Rounded.Add, null) },
+                onClick = { pick { onDialog(ListDialog.Create) } },
+            )
+            SpoilNotMenuItem(
+                text = { Text(stringResource(R.string.grocery_rename_list)) },
+                leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                onClick = { pick { onDialog(ListDialog.Rename) } },
+            )
             SpoilNotMenuItem(
                 text = { Text(stringResource(R.string.grocery_store_location)) },
-                leadingIcon = { Icon(Icons.Rounded.LocationOn, contentDescription = null) },
-                onClick = {
-                    open = false
-                    onStoreLocation()
+                leadingIcon = { Icon(Icons.Rounded.LocationOn, null) },
+                onClick = { pick(onStoreLocation) },
+                modifier = Modifier.testTag("grocery_store_location"),
+            )
+            SpoilNotMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (state.inStoreMode) R.string.grocery_in_store_on else R.string.grocery_in_store_mode,
+                        ),
+                    )
                 },
+                leadingIcon = { Icon(Icons.Rounded.Storefront, null) },
+                onClick = { pick(onToggleInStore) },
+                modifier = Modifier.testTag("grocery_in_store_toggle"),
             )
             if (state.list?.aisleOrder.orEmpty().isNotEmpty()) {
-                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_reset_aisles)) }, onClick = {
-                    open = false
-                    onResetAisles()
-                })
+                SpoilNotMenuItem(
+                    text = { Text(stringResource(R.string.grocery_reset_aisles)) },
+                    leadingIcon = { Icon(Icons.Rounded.SwapVert, null) },
+                    onClick = { pick(onResetAisles) },
+                )
             }
             if (state.list?.isDefault == false) {
-                SpoilNotMenuItem(text = { Text(stringResource(R.string.grocery_delete_list)) }, onClick = {
-                    open = false
-                    onDialog(ListDialog.Delete)
-                })
+                val error = MaterialTheme.colorScheme.error
+                SpoilNotMenuItem(
+                    text = { Text(stringResource(R.string.grocery_delete_list), color = error) },
+                    leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = error) },
+                    onClick = { pick { onDialog(ListDialog.Delete) } },
+                )
             }
         }
     }

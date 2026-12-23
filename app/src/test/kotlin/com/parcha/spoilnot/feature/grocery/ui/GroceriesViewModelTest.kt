@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -173,6 +174,38 @@ class GroceriesViewModelTest {
 
         val change = writer.applied.single().filterIsInstance<GroceryChange.SetChecked>().single()
         assertEquals("default", change.listId)
+    }
+
+    @Test
+    fun `the other lists are read only while the list menu is open`() = runTest(dispatcher) {
+        val session =
+            SessionManager(auth, users, households, FakeLocalData(events), FakeDevices(events), backgroundScope)
+        fun item(id: String, checked: Boolean) = mockk<GroceryItem>(relaxed = true) {
+            every { this@mockk.id } returns id
+            every { this@mockk.checked } returns checked
+        }
+        var costcoReads = 0
+        val groceryRepo = mockk<GroceryRepository> {
+            every { observeLists("h1") } returns
+                flowOf(listOf(GroceryList("default", "Groceries", true), GroceryList("costco", "Costco", false)))
+            every { observeItems("h1", "default") } returns flowOf(emptyList())
+            every { observeItems("h1", "costco") } returns
+                flow {
+                    costcoReads++
+                    emit(listOf(item("rice", false), item("towels", false), item("soap", true)))
+                }
+        }
+        val model = createModel(session, groceryRepo)
+        backgroundScope.launch { model.state.collect {} }
+        model.state.first { it.ready }
+        assertEquals(0, costcoReads)
+
+        model.setListMenuOpen(true)
+        val state = model.state.first { it.otherCounts.isNotEmpty() }
+
+        // What is left to buy there; what is in its cart doesn't count.
+        assertEquals(mapOf("costco" to 2), state.otherCounts)
+        assertEquals(1, costcoReads)
     }
 
     private class RecordingWriter : HouseholdWriter {

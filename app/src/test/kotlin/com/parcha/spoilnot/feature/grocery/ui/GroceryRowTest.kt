@@ -99,6 +99,7 @@ class GroceryRowTest {
         onToggle: (GroceryItem) -> Unit = {},
         onDelete: (GroceryItem) -> Unit = {},
         position: SegmentPosition = SegmentPosition.Only,
+        checkedBy: String? = null,
     ) = GroceryRow(
         item,
         backInStock = item.id in state.backInStock,
@@ -107,6 +108,7 @@ class GroceryRowTest {
         onDelete = onDelete,
         onEdit = {},
         position = position,
+        checkedBy = checkedBy,
     )
 
     private fun show(dark: Boolean = false, fontScale: Float = 1f, content: @Composable () -> Unit) =
@@ -124,7 +126,7 @@ class GroceryRowTest {
         compose.onNodeWithText("Added automatically", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Recipe", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Meal plan", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("added by Sam", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Added by Sam", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Back in stock", useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -191,6 +193,25 @@ class GroceryRowTest {
         compose.onNodeWithText("Delete").performClick()
         assertEquals(listOf("eggs"), toggled)
         assertEquals(listOf("eggs"), deleted)
+    }
+
+    /** "Jordan got it" (DESIGN 20.14): only for what someone else checked off. */
+    @Test
+    fun aRowSomeoneElseCheckedOffSaysWhoGotIt() {
+        show { RowUnderTest(item("bread", "Bread", checked = true, by = null), checkedBy = "Jordan") }
+        compose.onNodeWithText("Jordan got it", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Bread, 2 pieces, checked by Jordan").assertExists()
+    }
+
+    /** "× 2" for pieces, "1 kg" for the rest (DESIGN 20.14). */
+    @Test
+    fun onlyPiecesAreCountedWithATimesSign() {
+        show {
+            RowUnderTest(item("eggs", "Eggs"))
+            RowUnderTest(item("flour", "Flour").copy(quantity = 1.0, unit = QuantityUnit.Kilograms))
+        }
+        compose.onNodeWithText("× 2", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("1 kg", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

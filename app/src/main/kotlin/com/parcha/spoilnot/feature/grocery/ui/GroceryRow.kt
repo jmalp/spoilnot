@@ -141,14 +141,17 @@ import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRules
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
+import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
 import com.parcha.spoilnot.feature.pantry.ui.amountText
+import com.parcha.spoilnot.feature.pantry.ui.formatQuantity
 import com.parcha.spoilnot.feature.pantry.ui.label
 import com.parcha.spoilnot.feature.tutorial.domain.TourTarget
 import kotlinx.coroutines.launch
 
-/** A row with a checkbox is at least 64 dp tall (DESIGN 19.5); 76 dp in In-Store Mode. */
-private val CheckboxRowHeight = 64.dp
+/** A row to buy is at least 72 dp tall, one in the cart 56 dp (DESIGN 20.14); 76 dp in In-Store Mode. */
+private val RowHeight = 72.dp
+private val CartRowHeight = 56.dp
 private val InStoreRowHeight = 76.dp
 
 /**
@@ -192,7 +195,7 @@ internal fun GroceryRow(
             ItemSource.Manual -> null
         },
         if (backInStock) stringResource(R.string.grocery_back_in_stock) else null,
-        addedBy?.let { stringResource(R.string.grocery_added_by, it) },
+        addedBy?.let { stringResource(R.string.grocery_added_by_description, it) },
         checkedBy?.let { stringResource(R.string.grocery_checked_by, it) },
         item.note,
     ).joinToString(", ")
@@ -223,7 +226,11 @@ internal fun GroceryRow(
                 .semantics { contentDescription = description },
             // The cart is the shop's done pile: a step darker, its names struck through (DESIGN 19.5).
             color = if (item.checked) MaterialTheme.colorScheme.surfaceContainerHigh else SpoilNotSurfaces.current.row,
-            minHeight = if (inStoreMode) InStoreRowHeight else CheckboxRowHeight,
+            minHeight = when {
+                inStoreMode -> InStoreRowHeight
+                item.checked -> CartRowHeight
+                else -> RowHeight
+            },
             contentPadding = PaddingValues(
                 start = if (inStoreMode) 12.dp else 8.dp,
                 end = 4.dp,
@@ -241,11 +248,16 @@ internal fun GroceryRow(
     }
 }
 
+/** "× 12" for pieces, "1 kg" for the rest (DESIGN 20.14): on a list one piece is counted too. */
+@Composable
+private fun groceryAmount(quantity: Double, unit: QuantityUnit?): String =
+    if (unit == null || unit == QuantityUnit.Pieces) "× ${formatQuantity(quantity)}" else amountText(quantity, unit)
+
 /** "Eggs × 12" and the pending icon; the amount wraps under a long name instead of being squeezed out (A11Y-04). */
 @Composable
 private fun NameLine(item: GroceryItem) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -256,9 +268,9 @@ private fun NameLine(item: GroceryItem) {
         )
         item.quantity?.let {
             Text(
-                "× ${amountText(it, item.unit)}",
+                groceryAmount(it, item.unit),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -285,16 +297,11 @@ private fun SecondLine(
     val source = when (item.source) {
         // What the app did by itself says so (after v1, UX-08; it said "Low stock", which read as a status). Back
         // in stock replaces it: one line, "Back in stock · Remove".
-        ItemSource.LowStock -> if (backInStock) {
-            null
-        } else {
-            stringResource(R.string.grocery_source_low_stock) to Icons.AutoMirrored.Rounded.TrendingDown
-        }
+        ItemSource.LowStock -> if (backInStock) null else stringResource(R.string.grocery_source_low_stock)
 
-        ItemSource.Recipe -> stringResource(R.string.grocery_source_recipe) to Icons.Rounded.RestaurantMenu
+        ItemSource.Recipe -> stringResource(R.string.grocery_source_recipe)
 
-        // The recipe icon with its own word (DESIGN 5.9): it comes from planned recipes.
-        ItemSource.MealPlan -> stringResource(R.string.grocery_source_meal_plan) to Icons.Rounded.RestaurantMenu
+        ItemSource.MealPlan -> stringResource(R.string.grocery_source_meal_plan)
 
         ItemSource.Manual -> null
     }
@@ -304,8 +311,8 @@ private fun SecondLine(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        // Each source has its own icon and word, so the chips differ without relying on color.
-        source?.let { (text, icon) -> LabelChip(text, icon = icon) }
+        // Each source has its own word, so the chips differ without relying on color.
+        source?.let { LabelChip(it) }
         if (backInStock) BackInStockLine(item.name, onRemove)
         addedBy?.let {
             Text(
@@ -316,7 +323,7 @@ private fun SecondLine(
         }
         checkedBy?.let {
             Text(
-                stringResource(R.string.grocery_checked_by, it),
+                stringResource(R.string.grocery_got_it, it),
                 style = SpoilNotText.RowSupporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

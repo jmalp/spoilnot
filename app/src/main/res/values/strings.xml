@@ -386,17 +386,25 @@
     <string name="grocery_list_name">List name</string>
     <string name="grocery_delete_list_title">Delete %1$s?</string>
     <string name="grocery_delete_list_body">The list and everything on it are deleted for everyone.</string>
-    <string name="grocery_empty">Your list is empty. Type above to add something, or set Keep at least on a pantry item to have it added when it runs low.</string>
+    <string name="grocery_empty">Your list is empty. Type above to add something, or turn on Keep some in stock for food you always want.</string>
     <plurals name="grocery_in_cart">
         <item quantity="one">In cart (%d)</item>
         <item quantity="other">In cart (%d)</item>
     </plurals>
-    <!-- The line above the list's name (DESIGN 19.7): items not in the cart yet. -->
+    <!-- Beside the list's name (DESIGN 20.14): items not in the cart yet. -->
     <plurals name="grocery_eyebrow_to_buy">
         <item quantity="one">%d to buy</item>
         <item quantity="other">%d to buy</item>
     </plurals>
+    <string name="grocery_all_caught_up">All caught up</string>
+    <string name="grocery_set_store">Set store</string>
+    <!-- A list in the picker's menu and what is left to buy on it: "Costco · 2". -->
+    <string name="grocery_list_count">%1$s · %2$d</string>
     <string name="grocery_clear_checked">Clear cart</string>
+    <plurals name="grocery_unpack">
+        <item quantity="one">Unpack %d to pantry</item>
+        <item quantity="other">Unpack %d to pantry</item>
+    </plurals>
     <plurals name="grocery_add_to_pantry">
         <item quantity="one">Add %d to pantry</item>
         <item quantity="other">Add %d to pantry</item>
@@ -404,7 +412,10 @@
     <string name="grocery_source_low_stock">Added automatically</string>
     <string name="grocery_source_recipe">Recipe</string>
     <string name="grocery_source_meal_plan">Meal plan</string>
-    <string name="grocery_added_by">added by %1$s</string>
+    <string name="grocery_added_by">Added by %1$s</string>
+    <!-- The same inside the row's sentence for screen readers. -->
+    <string name="grocery_added_by_description">added by %1$s</string>
+    <string name="grocery_got_it">%1$s got it</string>
     <string name="grocery_back_in_stock">Back in stock</string>
     <!-- One line for a restocked item (after v1, UX-08): "Back in stock · Remove". -->
     <string name="grocery_back_in_stock_remove">Remove %1$s from the list, it\'s back in stock</string>
@@ -427,6 +438,7 @@
     <string name="grocery_someone_added">%1$s added %2$s</string>
     <string name="grocery_edit_item">Edit %1$s</string>
     <string name="grocery_add_to_pantry_title">Add to pantry</string>
+    <string name="grocery_add_to_pantry_help">Dates and places are filled in from last time. Tap an item to change it.</string>
     <string name="grocery_skip">Skip</string>
     <string name="grocery_skip_help">Remove from the list without adding it</string>
     <string name="grocery_entry_summary">%1$s · %2$s · %3$s</string>
@@ -1018,7 +1030,7 @@
     </plurals>
     <string name="grocery_in_store_unpack">Unpack</string>
     <string name="grocery_in_store_progress">%1$d of %2$d in cart</string>
-    <string name="grocery_store_location">Store location &amp; geofence</string>
+    <string name="grocery_store_location">Store location</string>
     <string name="grocery_store_location_hint">Auto-start In-Store Mode when you enter this store (armed only when items are left to buy).</string>
     <string name="grocery_store_address_label">Store address or label</string>
     <string name="grocery_store_address_hint">e.g. 1240 Market Way</string>
