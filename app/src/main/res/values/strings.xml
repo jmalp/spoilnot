@@ -88,6 +88,7 @@
     <string name="gate_join_title">Join with a code</string>
     <string name="gate_join_body">Ask someone in the household for its 10-character code.</string>
     <string name="field_invite_code">Invite code</string>
+    <string name="field_invite_code_hint">e.g. RVRSK-7M4PQ</string>
     <string name="join_confirm_title">Join %1$s?</string>
     <string name="join_confirm_body">The owner needs to approve your request before you can see the household.</string>
     <string name="action_send_request">Send request</string>
@@ -781,8 +782,8 @@
     <string name="error_keep_at_least">Enter how many to keep, above 0.</string>
     <!-- App tour (after v1, DESIGN 5.8) -->
     <string name="tour_welcome_title">Welcome to Spoil Not</string>
-    <string name="tour_welcome">A one-minute tour of the app. Follow along by tapping what is highlighted, or tap Next.</string>
-    <string name="tour_home">Home starts with what needs you: food to use soon, today\'s meals and recipes that use it up. Below are your grocery list, how your kitchen did this month and what your household did.</string>
+    <string name="tour_welcome">A one-minute tour of the app.</string>
+    <string name="tour_home">Home starts with what needs you: food to use soon, today\'s meals and recipes that use it up.</string>
     <string name="tour_open_pantry">Tap Pantry to see everything you have.</string>
     <string name="tour_add_item">Tap Add item to add food. Pick a date with one tap, and Spoil Not reminds you before it expires.</string>
     <string name="tour_pantry_rows">Swipe a row right when it\'s used up and left to throw it away. Undo is always there. Tap a row to edit it, and ⋮ has Mark opened and more.</string>
@@ -790,7 +791,7 @@
     <string name="tour_open_recipes">Tap Recipes for your recipe box.</string>
     <string name="tour_add_recipe">Save recipes from any website: share a page to Spoil Not or open the built-in browser. A recipe can put what you\'re missing on the grocery list.</string>
     <string name="tour_open_groceries">Tap Shop for your shopping list.</string>
-    <string name="tour_quick_add">Type what you need here. In the store, tap an item or swipe it right to check it off, and swipe left to delete it. Add to pantry then puts them all away at once.</string>
+    <string name="tour_quick_add">Type what you need here. In the store, tap an item or swipe it right to check it off, and swipe left to delete it. Unpack then puts them all in the pantry at once.</string>
     <string name="tour_invite">Invite your household from here: Household, then Invite people. You can take this tour again from Settings.</string>
     <string name="tour_progress">%1$d of %2$d</string>
     <string name="tour_start">Start the tour</string>

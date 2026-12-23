@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -24,7 +25,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -267,6 +273,7 @@ private fun JoinCard(
             // Uppercases as you type and accepts pasted codes with or without the hyphen.
             onValueChange = { code = InviteCodes.normalize(it) },
             label = stringResource(R.string.field_invite_code),
+            placeholder = stringResource(R.string.field_invite_code_hint),
             outputTransformation = InviteCodeTransformation,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
@@ -280,11 +287,12 @@ private fun JoinCard(
             text = stringResource(R.string.action_continue),
             onClick = { onContinue(code) },
             enabled = !busy && code.length == InviteCodes.LENGTH,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun JoinStatusCard(join: JoinState, busy: Boolean, error: Int?, onAbandon: () -> Unit) {
     val name = join.pending.householdName
@@ -299,18 +307,23 @@ private fun JoinStatusCard(join: JoinState, busy: Boolean, error: Int?, onAbando
             Text(stringResource(body, name), style = MaterialTheme.typography.bodyLarge)
         }
         if (join is JoinState.Waiting) {
-            CircularProgressIndicator(
-                Modifier.size(32.dp).align(Alignment.CenterHorizontally),
+            CircularWavyProgressIndicator(
+                Modifier.padding(horizontal = 8.dp).size(40.dp),
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
+                trackColor = Color.Transparent,
             )
         }
         ErrorText(error?.let { stringResource(it) }, Modifier.padding(horizontal = 8.dp))
-        TonalButton(
-            text = stringResource(action),
+        Button(
             onClick = onAbandon,
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
-        )
+            colors = ButtonDefaults.buttonColors(
+                containerColor = SpoilNotSurfaces.current.nestedRow,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
+        ) { Text(stringResource(action), style = SpoilNotText.ButtonMedium) }
     }
 }
 
