@@ -1,0 +1,52 @@
+name: drop-pantry-notes
+
+# Deletes the saved pantry notes of every household for good (docs/RUNBOOK.md, "Delete the saved pantry notes";
+# redesign R15). Manual only, and a dry run, which only counts, unless "apply" is ticked. Removed again once done.
+# The repository is public: the log has counts only.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Delete the notes for good (otherwise only count them)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: drop-pantry-notes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # Workload identity (DESIGN 12.2 control 8): lets the job ask GitHub for an OIDC token for this run, which Google
+  # exchanges for the restore-job service account. Unused until the repository variables are set.
+  id-token: write
+
+jobs:
+  drop-notes:
+    # Waits for the owner's approval, as restore.yml does: no OIDC token is issued before it.
+    environment: restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: backend/reminder/package-lock.json
+      # Install and build before any secret is in the job's steps, without packages' install scripts and without the
+      # means to ask for an OIDC token.
+      - name: Install and build
+        working-directory: backend/reminder
+        run: unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN && npm ci --ignore-scripts && npm run build
+      - name: Delete the notes
+        working-directory: backend/reminder
+        env:
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SA_RESTORE }}
+          # A key only while workload identity isn't set up: the restore's own when stored, else the reminder job's
+          # (docs/RUNBOOK.md, "How the jobs get their keys").
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ (!vars.GCP_WORKLOAD_IDENTITY_PROVIDER || !vars.GCP_SA_RESTORE) && (secrets.FIREBASE_SERVICE_ACCOUNT_JSON_RESTORE || secrets.FIREBASE_SERVICE_ACCOUNT_JSON) || '' }}
+          EXPECTED_PROJECT: spoilnot-prod
+          APPLY: ${{ inputs.apply && '--apply' || '' }}
+        run: node dist/drop-notes-main.js $APPLY

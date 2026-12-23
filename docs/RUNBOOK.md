@@ -607,6 +607,27 @@ dist/restore-main.js <file> <householdId> [--apply] [--different-owner]`), but t
 key never leaves GitHub. Its `profile` and `activity` are not restored. Settings > Export needs a connection: it reads
 from the server and, offline, says "You're offline" and saves nothing.
 
+## Delete the saved pantry notes
+
+Once, after 1.7.0 (redesign R15, DECISIONS 2026-12-23). The workflow `drop-pantry-notes` deletes the field `note` from
+every household's pantry items and nothing else; notes on groceries, recipes and meals stay. **It can't be undone from
+the app.** A nightly export from before keeps the notes for up to 14 days.
+
+1. **No app can write a note any more.** In `config/app` (spoilnot-prod), `minSupportedBuild` is at 1.7.0's
+   `versionCode` or later, and `minWebBuild` at the web build deployed with it or later.
+2. **Let the workflow sign in.** Google accepts `restore-job` only from the workflow named `restore-from-export`. In
+   spoilnot-prod: **IAM & Admin → Service Accounts → restore-job → Principals with access → Grant access**, with the
+   principal of "Set up workload identity" step 4 ending in `attribute.workflow/drop-pantry-notes`, role **Workload
+   Identity User**. Without it the run fails and nothing is written. Undo: remove that principal.
+3. Check that last night's `nightly-export` run is green.
+4. **Dry run:** `gh workflow run drop-pantry-notes.yml --repo jmalp/spoilnot -f apply=false`, then approve it on the
+   run's page (**Review deployments → restore → Approve and deploy**). The log says how many items and households have
+   a note. It writes nothing.
+5. If the count looks right, run it with `-f apply=true` and approve it. The log ends with `removed N note(s), 0
+   failed`. If any failed, the run fails: run it again.
+6. Dry run again: it must say 0. Then remove the principal from step 2, and take the note out of the rules and delete
+   the workflow in one pull request (docs/redesign/PLAN.md, R15).
+
 ## Regenerate an invite code by hand
 
 Normally the owner rotates the code in the app (Settings > Household > invite card > New code), which also cancels

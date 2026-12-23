@@ -718,7 +718,7 @@ confirms the count before it runs.
 5. Test in the emulator: items with and without a note, a deleted item's tombstone, grocery items, recipes and meals
    **keep** their notes; a second run finds nothing.
 
-**Owner, in this order.** Check that last night's `nightly-export` is green. Run it dry. Read the count. Run it with
+**Owner, in this order** (RUNBOOK, "Delete the saved pantry notes"). Let the workflow sign in. Check that last night's `nightly-export` is green. Run it dry. Read the count. Run it with
 `apply`. Run it dry again: it must say 0.
 
 **After it says 0**, in one pull request: take `note` out of `stock` in `firestore.rules` (not before: the rules check
