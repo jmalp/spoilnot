@@ -118,11 +118,9 @@ class MainActivity : ComponentActivity() {
                 !addParam.isNullOrBlank() || data.path == DeepLink.GROCERIES -> {
                     val items = if (addParam.isNullOrBlank()) emptyList() else SharedGroceryText.parse(addParam)
                     val store = data.getQueryParameter("store")?.takeIf { it.isNotBlank() }
-                    val inStore = data.getQueryParameter("inStore") == "1"
                     val checkout = data.getQueryParameter("checkout") == "1"
                     DeepLink.Groceries(
                         listId = store,
-                        inStore = inStore,
                         openCheckout = checkout,
                         quickAddItems = items,
                     )

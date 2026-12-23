@@ -337,7 +337,7 @@ class RecipeService @Inject constructor(private val writer: HouseholdWriter) {
         val title = RecipeText.clean(content.title, RecipeLimits.TITLE)
         require(title != null) { "A recipe needs a title" }
         return content.copy(
-            title = title,
+            title = NameCase.title(title),
             sourceUrl = SourceUrl.canonical(content.sourceUrl),
             sourceName = RecipeText.clean(content.sourceName, RecipeLimits.SOURCE_NAME),
             imageUrl = content.imageUrl?.trim()?.takeIf { SourceUrl.isWebUrl(it) },

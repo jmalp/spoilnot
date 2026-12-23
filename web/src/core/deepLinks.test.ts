@@ -11,24 +11,21 @@ describe('DeepLinks', () => {
   });
 
   it('parses grocery store geofence, checkout, and share-target quick-add links', () => {
-    expect(DeepLinks.parse('/groceries?store=costco&inStore=1')).toEqual({
+    expect(DeepLinks.parse('/groceries?store=costco')).toEqual({
       tab: 'groceries',
       listId: 'costco',
-      inStore: true,
       openCheckout: false,
       quickAddItems: [],
     });
     expect(DeepLinks.parse('/groceries?store=costco&checkout=true')).toEqual({
       tab: 'groceries',
       listId: 'costco',
-      inStore: false,
       openCheckout: true,
       quickAddItems: [],
     });
     expect(DeepLinks.parse('/groceries?text=-%20Milk%0A2.%20Eggs,%20Cilantro')).toEqual({
       tab: 'groceries',
       listId: null,
-      inStore: false,
       openCheckout: false,
       quickAddItems: ['Milk', 'Eggs', 'Cilantro'],
     });

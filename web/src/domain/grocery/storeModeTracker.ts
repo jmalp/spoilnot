@@ -25,7 +25,6 @@ import type { HouseholdRepository } from '../household';
 import type { Clock } from '../time';
 import type { GroceryRepository } from './models';
 import {
-  arrivedByNotification,
   CHECK_EVERY,
   currentStay,
   next,
@@ -213,16 +212,6 @@ export class StoreModeTracker {
   /** A touch, a key, or a link that opened: from now on the screen is the person's choice. */
   onUserInteraction(): void {
     this.mayOpenShop = false;
-  }
-
-  /** The arrival notification for [listId] was tapped. */
-  async arrivedByNotification(listId: string): Promise<void> {
-    const running = this.running;
-    const places = await firstValueFrom(this.places.pipe(filter((p) => p !== null)));
-    // Without the location nothing could end it.
-    const access = await firstValueFrom(this.access.pipe(filter((a) => a !== null)));
-    if (access !== 'allowed' || this.running !== running) return;
-    this.change((s) => arrivedByNotification(s, listId, places, this.clock.now()));
   }
 
   /** *Turn on* was tapped; false when the browser won't allow it. */

@@ -1,9 +1,13 @@
 package com.parcha.spoilnot.feature.recipes.ui
 
+import android.Manifest
 import android.content.Context
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.media.ToneGenerator
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,8 +59,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -84,7 +88,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.BackButton
 import com.parcha.spoilnot.core.designsystem.component.EmptyState
@@ -103,6 +111,9 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.core.ui.MessageEffect
 import com.parcha.spoilnot.core.ui.rememberSaveableList
+import com.parcha.spoilnot.feature.notifications.ui.Notifications
+import com.parcha.spoilnot.feature.recipes.domain.CookTimer
+import com.parcha.spoilnot.feature.recipes.domain.CookTimers
 import com.parcha.spoilnot.feature.recipes.domain.DetectedTimer
 import com.parcha.spoilnot.feature.recipes.domain.IngredientPlace
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
@@ -127,6 +138,14 @@ fun CookModeScreen(
     val cook by viewModel.cook.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val view = LocalView.current
+    val context = LocalContext.current
+    // Once a timer runs, a notification has a clear use; the system itself stops asking after two refusals.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askToNotify = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifications.permissionGranted(context)) {
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     DisposableEffect(view) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
@@ -159,6 +178,8 @@ fun CookModeScreen(
                     onAddSingle = { index ->
                         viewModel.addSingleIngredient(index, Scaling.factor(recipe.content.servings, servings))
                     },
+                    timers = viewModel.timers,
+                    onTimerStarted = askToNotify,
                     onDoneCooked = { viewModel.openCookSheet(Scaling.factor(recipe.content.servings, servings)) },
                 )
             }
@@ -184,18 +205,6 @@ fun CookModeScreen(
     }
 }
 
-/** A running, paused or finished timer started from a recipe step in Cook Mode. */
-private data class ActiveCookTimer(
-    val id: String,
-    val stepNumber: Int,
-    val label: String,
-    val totalSeconds: Int,
-    val remainingSeconds: Int,
-    val running: Boolean,
-    val endAtMs: Long,
-    val chimed: Boolean = false,
-)
-
 /**
  * Cook mode's page (DESIGN 20.13): Back and the recipe's name over "Step 1 of 4 · screen stays on", a wavy bar of how
  * far along it is, the step in large type with its timers, and a floating toolbar with Back, Ingredients and Next.
@@ -214,6 +223,8 @@ internal fun CookSteps(
     onAddSingle: ((Int) -> Unit)? = null,
     onDoneCooked: (() -> Unit)? = null,
     nowMs: () -> Long = System::currentTimeMillis,
+    timers: CookTimers = remember { CookTimers(nowMs = nowMs) },
+    onTimerStarted: () -> Unit = {},
 ) {
     val steps = recipe.content.steps
     if (steps.isEmpty()) {
@@ -232,62 +243,30 @@ internal fun CookSteps(
     val haptic = LocalHapticFeedback.current
     var showIngredients by rememberSaveable { mutableStateOf(false) }
     val checked = rememberSaveableList<Int>()
-    val timers = remember(recipe.id) { mutableStateListOf<ActiveCookTimer>() }
+    val all by timers.timers.collectAsState()
+    val shown = all.filter { it.recipeId == recipe.id }
     val detectedPerStep = remember(steps) { steps.map { StepTimers.detect(it.text) } }
 
-    // Tick every active running timer once per second against wall-clock endAtMs.
-    val anyRunning = timers.any { it.running }
-    LaunchedEffect(anyRunning) {
-        while (timers.any { it.running }) {
-            delay(500L)
-            val now = nowMs()
-            for (i in timers.indices) {
-                val t = timers[i]
-                if (!t.running) continue
-                val rem = ((t.endAtMs - now + 999L) / 1000L).toInt().coerceAtLeast(0)
-                if (rem <= 0) {
-                    timers[i] = t.copy(remainingSeconds = 0, running = false, chimed = true)
-                    if (!t.chimed) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        playTimerChime(context)
-                    }
-                } else if (rem != t.remainingSeconds) {
-                    timers[i] = t.copy(remainingSeconds = rem)
-                }
+    // On screen it counts down and sounds here; otherwise the timer's alarm does it.
+    LifecycleResumeEffect(recipe.id) {
+        timers.onScreen = recipe.id
+        onPauseOrDispose { timers.onScreen = null }
+    }
+    val onScreen = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
+    val counting = onScreen && shown.any { it.running }
+    LaunchedEffect(counting) {
+        while (counting) {
+            if (timers.tick(recipe.id)) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                playTimerChime(context)
             }
+            delay(500L)
         }
     }
 
     fun startTimer(stepNumber: Int, detected: DetectedTimer) {
-        val id = "${stepNumber}_${detected.seconds}_${detected.label}"
-        val now = nowMs()
-        val existingIdx = timers.indexOfFirst { it.id == id }
-        if (existingIdx >= 0) {
-            val existing = timers[existingIdx]
-            if (existing.remainingSeconds <= 0) {
-                timers[existingIdx] = existing.copy(
-                    remainingSeconds = detected.seconds,
-                    running = true,
-                    endAtMs = now + detected.seconds * 1000L,
-                    chimed = false,
-                )
-            } else if (!existing.running) {
-                timers[existingIdx] = existing.copy(
-                    running = true,
-                    endAtMs = now + existing.remainingSeconds * 1000L,
-                )
-            }
-        } else {
-            timers += ActiveCookTimer(
-                id = id,
-                stepNumber = stepNumber,
-                label = detected.label,
-                totalSeconds = detected.seconds,
-                remainingSeconds = detected.seconds,
-                running = true,
-                endAtMs = now + detected.seconds * 1000L,
-            )
-        }
+        timers.start(recipe.id, recipe.title, stepNumber, detected)
+        onTimerStarted()
     }
 
     val current = pager.currentPage
@@ -307,47 +286,11 @@ internal fun CookSteps(
     // Under the step of every page, so a timer stays in sight as the steps turn.
     val timerCards = @Composable {
         TimerCards(
-            timers = timers,
-            onTogglePause = { id ->
-                val idx = timers.indexOfFirst { it.id == id }
-                if (idx >= 0) {
-                    val t = timers[idx]
-                    if (t.running) {
-                        timers[idx] = t.copy(running = false)
-                    } else if (t.remainingSeconds > 0) {
-                        timers[idx] = t.copy(
-                            running = true,
-                            endAtMs = nowMs() + t.remainingSeconds * 1000L,
-                        )
-                    }
-                }
-            },
-            onAddMinute = { id ->
-                val idx = timers.indexOfFirst { it.id == id }
-                if (idx >= 0) {
-                    val t = timers[idx]
-                    val nextRem = t.remainingSeconds + 60
-                    val nextTotal = maxOf(t.totalSeconds, nextRem)
-                    timers[idx] = t.copy(
-                        totalSeconds = nextTotal,
-                        remainingSeconds = nextRem,
-                        chimed = false,
-                        endAtMs = if (t.running) nowMs() + nextRem * 1000L else t.endAtMs,
-                    )
-                }
-            },
-            onReset = { id ->
-                val idx = timers.indexOfFirst { it.id == id }
-                if (idx >= 0) {
-                    val t = timers[idx]
-                    timers[idx] = t.copy(
-                        remainingSeconds = t.totalSeconds,
-                        running = false,
-                        chimed = false,
-                    )
-                }
-            },
-            onDismiss = { id -> timers.removeAll { it.id == id } },
+            timers = shown,
+            onTogglePause = timers::togglePause,
+            onAddMinute = timers::addMinute,
+            onReset = timers::reset,
+            onDismiss = timers::dismiss,
         )
     }
     Column(modifier.fillMaxSize()) {
@@ -611,7 +554,7 @@ private fun CookStepCard(
 
 @Composable
 private fun TimerCards(
-    timers: List<ActiveCookTimer>,
+    timers: List<CookTimer>,
     onTogglePause: (String) -> Unit,
     onAddMinute: (String) -> Unit,
     onReset: (String) -> Unit,
@@ -635,7 +578,7 @@ private fun TimerCards(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TimerCard(
-    timer: ActiveCookTimer,
+    timer: CookTimer,
     onTogglePause: () -> Unit,
     onAddMinute: () -> Unit,
     onReset: () -> Unit,

@@ -194,7 +194,7 @@ fun AppShell(
             is DeepLink.Groceries -> {
                 navigator.showRoot(TopLevelDestination.Groceries)
                 shellViewModel.navigated(link)
-                if (link.listId == null && !link.inStore && !link.openCheckout && link.quickAddItems.isEmpty()) {
+                if (link.listId == null && !link.openCheckout && link.quickAddItems.isEmpty()) {
                     shellViewModel.consume(link)
                 }
             }

@@ -6,7 +6,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Pure distance & geofence matching for store-linked grocery lists ($0 on-device, no paid Places API).
+ * Distances to saved stores, worked out on the phone.
  */
 object StoreGeofence {
     private const val EARTH_RADIUS_METERS = 6_371_000.0
@@ -20,14 +20,4 @@ object StoreGeofence {
         val c = 2 * atan2(sqrt(a), sqrt(1 - a))
         return EARTH_RADIUS_METERS * c
     }
-
-    /**
-     * Lists eligible for active OS geofencing: have a saved [StoreLocation], [StoreLocation.autoInStore] is on, and
-     * (when counts are known) have unchecked items waiting so empty lists never drain battery.
-     */
-    fun armedLists(lists: List<GroceryList>, uncheckedCounts: Map<String, Int>? = null): List<GroceryList> =
-        lists.filter { list ->
-            val loc = list.storeLocation ?: return@filter false
-            loc.autoInStore && (uncheckedCounts == null || (uncheckedCounts[list.id] ?: 0) > 0)
-        }
 }

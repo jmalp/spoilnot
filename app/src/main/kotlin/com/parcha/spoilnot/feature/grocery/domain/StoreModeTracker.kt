@@ -123,16 +123,6 @@ class StoreModeTracker @Inject constructor(
         mayOpenShop = false
     }
 
-    /** The arrival notification for [listId] was tapped. */
-    fun arrivedByNotification(listId: String) {
-        scope.launch {
-            val known = places.filterNotNull().first()
-            // Without the location nothing could end it.
-            if (_access.filterNotNull().first() != LocationAccess.Precise) return@launch
-            change { StoreModeRules.arrivedByNotification(it, listId, known, clock.instant()) }
-        }
-    }
-
     private suspend fun run() = coroutineScope {
         launch { session.session.map(::household).distinctUntilChanged().collectLatest(::follow) }
         launch {

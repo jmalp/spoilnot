@@ -7,7 +7,6 @@ export type DeepLink =
   | {
       tab: 'groceries';
       listId?: string | null;
-      inStore?: boolean;
       openCheckout?: boolean;
       quickAddItems?: string[];
     };
@@ -49,11 +48,10 @@ export const DeepLinks = {
     if (route.startsWith(`${DeepLinks.GROCERIES}?`)) {
       const params = new URLSearchParams(route.slice(DeepLinks.GROCERIES.length + 1));
       const store = params.get('store')?.trim() || null;
-      const inStore = params.get('inStore') === '1' || params.get('inStore')?.toLowerCase() === 'true';
       const openCheckout = params.get('checkout') === '1' || params.get('checkout')?.toLowerCase() === 'true';
       const addRaw = params.get('add') || params.get('text') || params.get('title');
       const quickAddItems = parseSharedGroceryText(addRaw);
-      return { tab: 'groceries', listId: store, inStore, openCheckout, quickAddItems };
+      return { tab: 'groceries', listId: store, openCheckout, quickAddItems };
     }
     return null;
   },

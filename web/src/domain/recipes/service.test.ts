@@ -54,6 +54,11 @@ beforeEach(() => {
 });
 
 describe('RecipeService', () => {
+  it('every word of a title starts with a capital, as food names do', () => {
+    expect(service.validated(content('lemon and herb chicken')).title).toBe('Lemon And Herb Chicken');
+    expect(service.validated(content('BBQ ribs (slow cooker)')).title).toBe('BBQ Ribs (Slow Cooker)');
+  });
+
   it('validation drops bad links, caps tags and requires a title', () => {
     const c = service.validated(
       content('Pie', {

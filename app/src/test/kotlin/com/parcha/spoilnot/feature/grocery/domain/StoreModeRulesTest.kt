@@ -194,16 +194,6 @@ class StoreModeRulesTest {
         assertNull(nextDay.state.stay)
     }
 
-    @Test
-    fun `the arrival notification enters, and real fixes can still end it`() {
-        val step = StoreModeRules.arrivedByNotification(justOpened, "groceries", listOf(market), start)
-        assertEquals(listOf(Arrived("groceries", "Corner Market")), step.events)
-        assertEquals(listOf(Left("groceries", "Corner Market")), run(step.state, fix(4_000.0, 5)).events)
-        // Already there, or a list that no longer has a store: nothing.
-        assertTrue(StoreModeRules.arrivedByNotification(shopping, "groceries", listOf(market), start).events.isEmpty())
-        assertNull(StoreModeRules.arrivedByNotification(justOpened, "gone", listOf(market), start).state.stay)
-    }
-
     private companion object {
         const val LNG = -122.4194
         const val HOUR = 3_600L

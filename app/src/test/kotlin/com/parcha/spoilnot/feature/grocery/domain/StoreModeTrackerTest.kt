@@ -406,12 +406,4 @@ class StoreModeTrackerTest {
         pass(Duration.ofMinutes(61))
         assertEquals(listOf<String?>("g"), told)
     }
-
-    @Test
-    fun `the arrival notification starts it`() = tracking {
-        tracker.onResume(fromLink = true)
-        tracker.arrivedByNotification("g")
-        test.runCurrent()
-        assertEquals("g", stay?.listId)
-    }
 }

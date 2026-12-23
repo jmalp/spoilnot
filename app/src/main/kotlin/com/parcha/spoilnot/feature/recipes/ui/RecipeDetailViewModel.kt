@@ -29,6 +29,7 @@ import com.parcha.spoilnot.feature.plan.domain.MealPlanService
 import com.parcha.spoilnot.feature.plan.domain.MealSlot
 import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.recipes.domain.CookLine
+import com.parcha.spoilnot.feature.recipes.domain.CookTimers
 import com.parcha.spoilnot.feature.recipes.domain.Cooking
 import com.parcha.spoilnot.feature.recipes.domain.GroceryCandidate
 import com.parcha.spoilnot.feature.recipes.domain.IngredientPlace
@@ -78,6 +79,8 @@ class RecipeDetailViewModel @AssistedInject constructor(
     private val words: RecipeWords,
     private val preferences: AppPreferences,
     private val clock: Clock,
+    /** Cook mode's; they go on without it. */
+    val timers: CookTimers,
 ) : RecipeScopeViewModel(session) {
     private val firstDayState: StateFlow<DayOfWeek> = preferences.weekStart
         .map { it.firstDayOfWeek() }

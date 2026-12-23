@@ -13,7 +13,7 @@
 - Dates are 'YYYY-MM-DD' strings; timestamps are server timestamps.
 - Every destructive action has Undo. Status is never conveyed by color alone.
 - All user-facing text lives in app/src/main/res/values/strings.xml.
-- Beta distribution (Firebase App Distribution): ONLY distribute to and notify `jomar.nievesr@gmail.com` (`.beta-testers`); never add or notify any other testers or groups unless explicitly asked.
+- Beta distribution (Firebase App Distribution): ONLY distribute to and notify the owner's address in `.beta-testers` (git-ignored); never add or notify any other testers or groups unless explicitly asked.
 
 ## Toolchain (macOS, fish shell)
 - JDK 21 (Homebrew openjdk@21) and Node 24 LTS (Homebrew node@24) are on the fish PATH. In non-fish shells:

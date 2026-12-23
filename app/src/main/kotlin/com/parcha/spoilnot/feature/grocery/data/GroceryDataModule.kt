@@ -30,5 +30,5 @@ interface GroceryDataModule {
 @InstallIn(SingletonComponent::class)
 interface StoreLocationModule {
     @Binds
-    fun storeLocationSource(impl: StoreGeofenceManager): StoreLocationSource
+    fun storeLocationSource(impl: PhoneLocation): StoreLocationSource
 }

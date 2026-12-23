@@ -562,7 +562,6 @@ function Screen({
       if (link.tab === 'pantry') setPantryQuery((q) => ({ ...q, filter: link.filter }));
       if (link.tab === 'groceries') {
         if (link.listId) setGroceryListId(link.listId);
-        if (link.inStore && link.listId) void storeMode.arrivedByNotification(link.listId);
         if (link.openCheckout || (link.quickAddItems?.length ?? 0) > 0) {
           setGroceryDeepLink({
             openCheckout: link.openCheckout,
@@ -576,11 +575,6 @@ function Screen({
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
   }, [showRoot, setGroceryListId, storeMode]);
-  useEffect(() => {
-    if (initialLink?.tab === 'groceries' && initialLink.inStore && initialLink.listId) {
-      void storeMode.arrivedByNotification(initialLink.listId);
-    }
-  }, [storeMode, initialLink]);
   useStoreMessages({
     onShop: tab === 'groceries' && route.name === 'root',
     showList: (listId) => {
