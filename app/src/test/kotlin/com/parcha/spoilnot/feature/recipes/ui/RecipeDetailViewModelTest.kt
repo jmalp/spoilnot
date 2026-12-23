@@ -114,6 +114,7 @@ class RecipeDetailViewModelTest {
                 pantry = pantryRepo,
                 groceries = groceryRepo,
                 mealPlan = mealPlanRepo,
+                households = households,
                 service = recipeService,
                 pantryService = pantryService,
                 mealPlanService = MealPlanService(writer, pantryService, recipeService),

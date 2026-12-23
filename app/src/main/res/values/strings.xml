@@ -561,6 +561,8 @@
     <string name="recipe_change_item_description">Change what %1$s is added as</string>
     <string name="recipe_change_title">Add to the list as</string>
     <string name="recipe_change_in_pantry">In your pantry</string>
+    <string name="recipe_place_on_list">On %1$s</string>
+    <string name="recipe_place_missing">Not in your pantry</string>
     <string name="recipe_change_remembered">Next time, this ingredient is added this way by itself.</string>
     <string name="recipe_on_the_list">Already on the list</string>
     <string name="recipe_select_all">Select all</string>
@@ -596,6 +598,7 @@
     <string name="recipe_check_this_short">Some parts may be missing: check after saving</string>
     <string name="recipe_already_saved">Already saved</string>
     <string name="recipe_already_saved_body">%1$s from this page is already in your recipe box.</string>
+    <string name="recipe_save_to_box">Save to recipes</string>
     <string name="recipe_save_copy">Save a copy</string>
     <string name="recipe_browser_address">Search or enter a link</string>
     <string name="recipe_browser_hint">Search for a recipe or enter a link. When a page has a recipe, a Save bar appears.</string>
@@ -910,6 +913,9 @@
     <!-- Batch 4: Cook Mode timers, Recipes stock filters, Recipe single-add, Meal Plan upgrades -->
     <string name="cook_timer_start">Start %1$s timer</string>
     <string name="cook_timer_step_label">Step %1$d · %2$s</string>
+    <string name="cook_step_awake">Step %1$d of %2$d · screen stays on</string>
+    <string name="cook_pause">Pause</string>
+    <string name="cook_resume">Resume</string>
     <string name="cook_timer_pause">Pause timer</string>
     <string name="cook_timer_resume">Resume timer</string>
     <string name="cook_timer_reset">Reset timer</string>
@@ -1134,7 +1140,7 @@
     <string name="recipe_added_store_pill">%1$s</string>
     <string name="recipe_cooked_short">Cooked</string>
     <string name="cook_step_ratio">%1$d / %2$d</string>
-    <string name="cook_timer_plus_1m">+1m</string>
+    <string name="cook_timer_plus_1m">+1 min</string>
     <string name="cook_finish_short">Finish</string>
     <string name="grocery_test_arrival">Test arrival</string>
     <string name="insights_goal_title">Monthly goal progress</string>

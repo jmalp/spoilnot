@@ -61,12 +61,10 @@ class RecipesViewModel @Inject constructor(
         val tags: List<String> = emptyList(),
         /** Recipes planned from today through the end of the current week. */
         val plannedIds: Set<String> = emptySet(),
-        /** Pantry stock coverage per recipe when Ready to cook or Uses expiring is active. */
+        /** What each recipe has in the pantry, and what it would use up. */
         val stockMatches: Map<String, RecipeStockMatch> = emptyMap(),
         /** Nothing saved at all (not just filtered out). */
         val boxEmpty: Boolean = false,
-        /** How many recipes the box holds, whatever the search and filter (the line above the title, DESIGN 19.7). */
-        val total: Int = 0,
         val offline: Boolean = false,
         val query: RecipeQuery = RecipeQuery(),
         /** The box failed to load and is being listened to again (DESIGN 6.7). */
@@ -96,7 +94,7 @@ class RecipesViewModel @Inject constructor(
         }
     }
 
-    /** Pantry is observed from local cache so every recipe card can show Ready to cook / Missing N items. */
+    /** Pantry is observed from local cache for what each card would use up and the two pantry filters. */
     private val stockMatchState = combine(
         householdId,
         todayFlow(clock),
@@ -142,7 +140,6 @@ class RecipesViewModel @Inject constructor(
                 plannedIds = planned,
                 stockMatches = matches,
                 boxEmpty = box.recipes.isEmpty(),
-                total = box.recipes.size,
                 offline = box.fromCache,
                 query = q,
                 loadFailed = failed,

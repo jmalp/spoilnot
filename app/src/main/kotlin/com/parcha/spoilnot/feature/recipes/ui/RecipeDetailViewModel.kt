@@ -10,12 +10,15 @@ import com.parcha.spoilnot.core.write.Undo
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRepository
+import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
+import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.DateType
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
+import com.parcha.spoilnot.feature.pantry.domain.NaturalOrder
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
 import com.parcha.spoilnot.feature.pantry.domain.PantryService
@@ -28,7 +31,7 @@ import com.parcha.spoilnot.feature.plan.domain.MealWeek
 import com.parcha.spoilnot.feature.recipes.domain.CookLine
 import com.parcha.spoilnot.feature.recipes.domain.Cooking
 import com.parcha.spoilnot.feature.recipes.domain.GroceryCandidate
-import com.parcha.spoilnot.feature.recipes.domain.PantryMatch
+import com.parcha.spoilnot.feature.recipes.domain.IngredientPlace
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeGrocery
 import com.parcha.spoilnot.feature.recipes.domain.RecipeService
@@ -67,6 +70,7 @@ class RecipeDetailViewModel @AssistedInject constructor(
     private val pantry: PantryRepository,
     private val groceries: GroceryRepository,
     private val mealPlan: MealPlanRepository,
+    private val households: HouseholdRepository,
     private val mealPlanService: MealPlanService,
     private val service: RecipeService,
     private val pantryService: PantryService,
@@ -81,7 +85,24 @@ class RecipeDetailViewModel @AssistedInject constructor(
 
     fun today(): LocalDate = LocalDate.now(clock)
 
-    fun weekStart(): LocalDate = MealWeek.start(today(), firstDayState.value)
+    /** The days Plan this recipe offers: today and the 13 after it. */
+    fun planDays(): List<LocalDate> = (0L..<PLAN_DAYS).map { today().plusDays(it) }
+
+    data class PlanState(val myUid: String = "", val members: List<Member> = emptyList())
+
+    /** Who can cook, for the Plan this recipe sheet; collected only while it is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val plan: StateFlow<PlanState> = session.session.map { it as? Session.InHousehold }.distinctUntilChanged()
+        .flatMapLatest { me ->
+            if (me == null) {
+                flowOf(PlanState())
+            } else {
+                households.observeMembers(me.householdId).retryLoading(fallback = emptyList()).map { members ->
+                    PlanState(me.user.uid, members.sortedWith(compareBy(NaturalOrder) { it.displayName }))
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
 
     @AssistedFactory
     interface Factory {
@@ -91,11 +112,11 @@ class RecipeDetailViewModel @AssistedInject constructor(
     data class UiState(
         val loading: Boolean = true,
         val recipe: Recipe? = null,
-        /** Indices of ingredients not currently in usable pantry stock, for 1-tap add to grocery list. */
-        val missingIndices: Set<Int> = emptySet(),
-        /** Indices of ingredients already added to the grocery list during this visit. */
-        val addedIndices: Set<Int> = emptySet(),
-        /** Store name each added ingredient index was routed to (for "✓ Trader Joe's" badge). */
+        /** Where each ingredient is, in order; empty until the pantry has loaded. */
+        val places: List<IngredientPlace> = emptyList(),
+        /** The list whose items [places] looked at. */
+        val listName: String? = null,
+        /** The list each ingredient was added to during this visit: it can be another one (Smart Store Routing). */
         val addedStores: Map<Int, String> = emptyMap(),
     )
 
@@ -114,24 +135,48 @@ class RecipeDetailViewModel @AssistedInject constructor(
         }
     }
 
-    val state: StateFlow<UiState> = combine(store.box, pantryFlow, addedStores) { box, pantryData, stores ->
+    /**
+     * The default list and its items, for "On Groceries" under an ingredient (DESIGN 20.12): read while the recipe is
+     * open, through the listener the Shop tab shares. Empty until they load, so the page never waits for them.
+     */
+    private val listFlow = householdId.flatMapLatest { hid ->
+        if (hid == null) {
+            flowOf(null to emptyList())
+        } else {
+            groceries.observeLists(hid).retryLoading(fallback = emptyList())
+                .map { all -> all.firstOrNull { it.isDefault } ?: all.firstOrNull() }
+                .distinctUntilChanged()
+                .flatMapLatest { list ->
+                    if (list == null) {
+                        flowOf(null to emptyList())
+                    } else {
+                        groceries.observeItems(hid, list.id).retryLoading(fallback = emptyList<GroceryItem>())
+                            .map { list.name to it }
+                    }
+                }
+                .onStart { emit(null to emptyList()) }
+        }
+    }
+
+    val state: StateFlow<UiState> = combine(store.box, pantryFlow, listFlow, addedStores) {
+            box,
+            pantryData,
+            (listName, items),
+            stores,
+        ->
         if (box == null) {
             UiState()
         } else {
             val recipe = box.recipes.firstOrNull { it.id == recipeId }
-            val missing = if (recipe != null && pantryData != null) {
-                val today = today()
-                recipe.content.ingredients.mapIndexedNotNullTo(HashSet()) { index, ing ->
-                    if (PantryMatch.productFor(ing.raw, pantryData, today) == null) index else null
-                }
-            } else {
-                emptySet()
-            }
             UiState(
                 loading = false,
                 recipe = recipe,
-                missingIndices = missing,
-                addedIndices = stores.keys,
+                places = if (recipe != null && pantryData != null) {
+                    IngredientPlace.of(recipe, pantryData, items, words, today())
+                } else {
+                    emptyList()
+                },
+                listName = listName,
                 addedStores = stores,
             )
         }
@@ -275,14 +320,14 @@ class RecipeDetailViewModel @AssistedInject constructor(
         show(UiMessage(text, draft.name.trim()))
     }
 
-    fun planRecipe(date: LocalDate, slot: MealSlot, slotLabel: String, dayLabel: String) {
+    fun planRecipe(date: LocalDate, slot: MealSlot, cooks: List<String>, slotLabel: String, dayLabel: String) {
         val recipe = state.value.recipe ?: return
         act { hid, actor ->
             val start = MealWeek.start(date, firstDayState.value)
             val inSlot = withTimeoutOrNull(2_000L) {
                 runCatching { mealPlan.observe(hid, start, MealWeek.end(start)).first() }.getOrNull()
             }?.meals?.filter { it.date == date && it.slot == slot }.orEmpty()
-            mealPlanService.addRecipe(hid, actor, date, slot, recipe, emptyList(), inSlot)
+            mealPlanService.addRecipe(hid, actor, date, slot, recipe, cooks, inSlot)
             show(UiMessage(R.string.plan_add_title, listOf(slotLabel, dayLabel)))
         }
     }
@@ -353,9 +398,12 @@ class RecipeDetailViewModel @AssistedInject constructor(
             val routed = preferredList != null && preferredList.id != defaultList.id
             val added = service.addSingleIngredient(hid, actor, list.id, recipe, candidate, pantryData, list.name)
                 ?: return@act
-            addedStores.value = addedStores.value + (index to list.name)
+            // The page already watches the default list; only another one has to be remembered.
+            if (list.name != state.value.listName) addedStores.value = addedStores.value + (index to list.name)
             val msgRes = if (routed) R.string.grocery_auto_routed else R.string.recipe_added_ingredient_to_list
             show(UiMessage(msgRes, listOf(added.first, list.name), added.second))
         }
     }
 }
+
+private const val PLAN_DAYS = 14L

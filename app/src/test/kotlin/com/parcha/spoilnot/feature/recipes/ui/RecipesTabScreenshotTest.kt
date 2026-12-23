@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -12,6 +13,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.parcha.spoilnot.core.navigation.TopLevelDestination
 import com.parcha.spoilnot.feature.recipes.domain.Recipe
 import com.parcha.spoilnot.feature.recipes.domain.RecipeContent
+import com.parcha.spoilnot.feature.recipes.domain.RecipeStockMatch
 import com.parcha.spoilnot.testing.Screenshots
 import com.parcha.spoilnot.testing.setTabShell
 import org.junit.Rule
@@ -56,7 +58,7 @@ class RecipesTabScreenshotTest(private val dark: Boolean, private val fontScale:
                 loading = false,
                 recipes = recipes,
                 tags = listOf("Breakfast"),
-                total = recipes.size,
+                stockMatches = mapOf("pudding" to RecipeStockMatch(1, 3, listOf("Milk"))),
             ),
             snackbar = remember { SnackbarHostState() },
             navigation = RecipesNavigation({}, {}, {}, {}, {}),
@@ -68,8 +70,10 @@ class RecipesTabScreenshotTest(private val dark: Boolean, private val fontScale:
     @Test
     fun theBoxAsCards() {
         show()
-        // Title only: no line of counts above it (DESIGN 20.6).
-        compose.onNodeWithText("4 recipes", substring = true).assertDoesNotExist()
+        // How many there are, with the order at the end of the line, and no All chip (DESIGN 20.12).
+        compose.onNodeWithText("4 recipes").assertExists()
+        compose.onNodeWithContentDescription("Sort").assertHasClickAction()
+        compose.onNodeWithText("All").assertDoesNotExist()
         compose.onNodeWithTag("recipe_search").assertExists()
         compose.onRoot().captureRoboImage(Screenshots.screenshotName("recipes_tab", dark, fontScale))
     }

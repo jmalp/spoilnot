@@ -141,7 +141,7 @@ class RecipeUiTest {
             "recipe_field_ingredients",
         ).performScrollTo().performTextInput("Dough:\n2 cups flour\n1 tsp salt")
         compose.onNodeWithTag("recipe_field_steps").performScrollTo().performTextInput("Mix.\nRest.\nBake.")
-        // Save is in the bar under the form, always on screen.
+        // Save is at the end of the top bar, always on screen (DESIGN 20.12).
         compose.onNodeWithTag("recipe_save").performClick()
 
         awaitTag("screen_recipe_detail")
@@ -158,10 +158,9 @@ class RecipeUiTest {
 
         awaitTag("recipe_cook").performClick()
         awaitTag("screen_cook_mode")
-        // The step chip shows "1 / 3" and is read as "Step 1 of 3".
-        compose.onNode(hasContentDescription(str(R.string.recipe_step_of, 1, 3))).assertExists()
+        compose.onNodeWithText(str(R.string.cook_step_awake, 1, 3)).assertExists()
         awaitTag("cook_next").performClick()
-        compose.waitUntilAtLeastOneExists(hasContentDescription(str(R.string.recipe_step_of, 2, 3)), 5_000)
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.cook_step_awake, 2, 3)), 5_000)
     }
 
     /** One rule for confirmations (after v1, R13, DESIGN 6.1): Delete recipe deletes at once and offers Undo. */
@@ -174,7 +173,7 @@ class RecipeUiTest {
         awaitTag("empty_recipes_manual").performClick()
         awaitTag("recipe_field_title").performTextInput("Test soup")
         compose.onNodeWithTag("recipe_field_steps").performScrollTo().performTextInput("Heat.")
-        // Save is in the bar under the form, always on screen.
+        // Save is at the end of the top bar, always on screen (DESIGN 20.12).
         compose.onNodeWithTag("recipe_save").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test soup"), 10_000)
 

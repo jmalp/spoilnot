@@ -566,97 +566,51 @@ internal fun MoveDialog(
     )
 }
 
-/** Pick a day (across weeks) and meal slot to schedule [title] on the meal plan. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Plan this recipe (DESIGN 20.12): the add-meal sheet with the recipe already chosen, so it asks only for the day, the
+ * meal and who cooks. [days] start today: a recipe is planned ahead.
+ */
 @Composable
-fun PlanRecipeDialog(
+fun PlanRecipeSheet(
     title: String,
-    weekStart: LocalDate,
-    today: LocalDate,
-    onPlan: (LocalDate, MealSlot) -> Unit,
+    days: List<LocalDate>,
+    members: List<Member>,
+    myUid: String,
+    onPlan: (LocalDate, MealSlot, List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var weekShift by rememberSaveable { mutableIntStateOf(0) }
-    var day by rememberSaveable { mutableStateOf(today) }
+    var day by rememberSaveable { mutableStateOf(days.first()) }
     var slot by rememberSaveable { mutableStateOf(MealSlot.Dinner) }
-    val shownDays = MealWeek.days(weekStart.plusWeeks(weekShift.toLong()))
-    val chipColor = SpoilNotSurfaces.current.dialogRow
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.action_plan_recipe), style = SpoilNotText.DialogTitle) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        ControlLabel(stringResource(R.string.plan_move_day), Modifier.weight(1f))
-                        IconButton(onClick = { weekShift-- }) {
-                            Icon(
-                                Icons.Rounded.ChevronLeft,
-                                contentDescription = stringResource(R.string.plan_move_prev_week),
-                            )
-                        }
-                        IconButton(onClick = { weekShift++ }) {
-                            Icon(
-                                Icons.Rounded.ChevronRight,
-                                contentDescription = stringResource(R.string.plan_move_next_week),
-                            )
-                        }
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        shownDays.forEach { date ->
-                            val full = dayTitle(date)
-                            SpoilNotChoiceChip(
-                                text = shortDay(date),
-                                selected = date == day,
-                                onClick = { day = date },
-                                color = chipColor,
-                                modifier = Modifier.testTag("plan_recipe_day_$date").semantics {
-                                    contentDescription = full
-                                },
-                            )
-                        }
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ControlLabel(stringResource(R.string.plan_move_slot))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        MealSlot.entries.forEach { s ->
-                            SpoilNotChoiceChip(
-                                text = slotLabel(s),
-                                selected = s == slot,
-                                onClick = { slot = s },
-                                color = chipColor,
-                                modifier = Modifier.testTag("plan_recipe_slot_${s.wire}"),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onPlan(day, slot) },
+    val cooks = rememberSaveableList<String>()
+    SpoilNotSheet(rememberFormSheet(), onDismissRequest = onDismiss, modifier = Modifier.testTag("sheet_plan_recipe")) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(SheetPadding),
+            verticalArrangement = Arrangement.spacedBy(SheetGap),
+        ) {
+            SheetTitle(
+                stringResource(R.string.plan_add_title, slotLabel(slot), dayTitle(day)),
+                supporting = title,
+            )
+            DayChips(days, day, onPick = { day = it })
+            ConnectedButtonGroup(
+                options = MealSlot.entries,
+                selected = slot,
+                optionLabel = { slotLabel(it) },
+                onPick = { slot = it },
+                optionTag = { "plan_add_slot_${it.wire}" },
+            )
+            if (members.isNotEmpty()) CookPicker(members, myUid, cooks)
+            PrimaryButton(
+                text = stringResource(R.string.action_plan_recipe),
+                onClick = { onPlan(day, slot, cooks.toList()) },
                 modifier = Modifier.testTag("plan_recipe_confirm"),
-            ) { Text(stringResource(R.string.plan_add), style = SpoilNotText.ButtonMedium) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel), style = SpoilNotText.ButtonMedium)
-            }
-        },
-    )
+            )
+        }
+    }
 }
 
 /** "Who's cooking?": any number of members; the chips carry names, so the choice never depends on color. */
