@@ -858,7 +858,7 @@ export const STRINGS = {
   "web_recipes_pane_hint": "Choose a recipe to see it here.",
   "web_shortcut_tooltip": "%1$s (%2$s)",
   "web_shortcuts_title": "Keyboard shortcuts",
-  "web_shortcut_search": "Search Pantry or Recipes, or add to Groceries",
+  "web_shortcut_search": "Search Pantry or Recipes, or add to Shop",
   "web_shortcut_add": "Add an item to Pantry",
   "web_shortcut_cook_steps": "Previous or next step in Cook mode",
   "web_shortcuts_toggle": "Single-key shortcuts",

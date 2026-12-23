@@ -675,7 +675,7 @@ test('"/" goes to the search field or quick add, N opens Add item, never while t
   await page.getByTestId('row_about').click();
   const card = page.getByTestId('about_shortcuts');
   await expect(card).toContainText('Keyboard shortcuts');
-  await expect(card).toContainText('/Search Pantry or Recipes, or add to Groceries');
+  await expect(card).toContainText('/Search Pantry or Recipes, or add to Shop');
   await expect(card).toContainText('NAdd an item to Pantry');
 
   // A phone-sized window has none: no keys, no card.
