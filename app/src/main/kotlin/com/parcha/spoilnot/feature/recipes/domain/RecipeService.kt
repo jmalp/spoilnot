@@ -19,8 +19,6 @@ import com.parcha.spoilnot.feature.pantry.domain.Product
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import java.time.LocalDate
 import javax.inject.Inject
-import kotlin.math.abs
-import kotlin.math.ceil
 
 sealed interface SaveResult {
     data class Saved(val recipeId: String) : SaveResult
@@ -54,7 +52,12 @@ data class GroceryCandidate(
     /** The recipe this line comes from; the meal plan's sheet mixes recipes (after v1, DESIGN 5.9). */
     val recipeId: String? = null,
 ) {
-    val selectedByDefault: Boolean get() = inPantry == null && !onList
+    val selectedByDefault: Boolean get() = inPantry == null && !onList && shoppingKey !in TAP_WATER
+
+    private companion object {
+        val TAP_WATER = setOf("water", "warm water", "cold water", "hot water", "boiling water", "ice water")
+            .map(NameKey::of).toSet()
+    }
 }
 
 /**
@@ -63,15 +66,12 @@ data class GroceryCandidate(
  * so they stay in the note.
  */
 object RecipeGrocery {
-    /** Units counted as pieces: "2 cans tomatoes" is 2 of an item called tomatoes. */
-    private val COUNTED = setOf("can", "package", null)
-
     /** Longest note kept on a grocery item. */
     const val MAX_NOTE_LENGTH = 200
 
     /**
-     * [factor] scales the recipe (a planned meal's servings, DESIGN 5.9): counts are rounded up to whole items
-     * ("1½ eggs" is 2), and the note shows the scaled line.
+     * [factor] scales the recipe (a planned meal's servings, DESIGN 5.9). Counts are whole items ([ShoppingName.count]),
+     * and the note shows the scaled line.
      */
     fun candidates(
         recipe: Recipe,
@@ -98,7 +98,7 @@ object RecipeGrocery {
             val product = ProductLink.find(cleaned, pantry.products)
             val name = NameCase.title((product?.name ?: cleaned).take(GroceryRules.MAX_NAME_LENGTH).trim())
             val usual = product?.let { it.buyQuantity ?: it.lastAddedQuantity }
-            val recipeCount = parsed.qty?.takeIf { parsed.unit in COUNTED }?.let { scaledCount(it, factor) }
+            val recipeCount = ShoppingName.count(parsed, factor)
             val count = recipeCount?.takeIf { product == null || product.unit == QuantityUnit.Pieces }
             var inPantry = PantryMatch.productFor(parsed.raw, pantry, today)
             if (inPantry != null && parsed.qty != null) {
@@ -122,9 +122,6 @@ object RecipeGrocery {
             )
         }
     }
-
-    private fun scaledCount(count: Double, factor: Double): Double =
-        if (abs(factor - 1.0) < 1e-9) count else ceil(count * factor - 1e-9)
 
     /**
      * [candidate] renamed to [newName] in the Add to grocery list sheet (DESIGN 5.5): it takes the product of that

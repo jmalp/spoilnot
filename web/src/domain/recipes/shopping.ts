@@ -3,6 +3,8 @@
 import type { Product } from '../pantry/models';
 import { NameKey } from '../pantry/rules';
 import { PantryMatch } from './box';
+import type { Ingredient } from './models';
+import { IngredientParser } from './parser';
 
 /** Size words, dropped only at the start ("large eggs"). */
 const SIZE = [
@@ -36,8 +38,45 @@ const PREP = [
   'extra-virgin',
   'extra virgin',
 ];
-const LEADING = new Set([...SIZE, ...PREP]);
-const TRAILING = new Set(PREP);
+/** Portions, dropped at the start: what the recipe uses, which doesn't say how much to buy ("8 slices bacon"). */
+const PORTION = new Set(
+  (
+    'slice slices sprig sprigs stick sticks stalk stalks strips handful handfuls pinch pinches dash dashes splash ' +
+    'drizzle sprinkle squeeze drops knob piece pieces wedge wedges leaves inch inches'
+  ).split(' '),
+);
+/** Portions that also come after the food ("8 bacon slices"); "bay leaves" and "cinnamon sticks" are the food. */
+const PORTION_AFTER = new Set('slice slices sprig sprigs stalk stalks'.split(' '));
+/** What a food is sold in, dropped at the start; the count stays ("1 bunch cilantro" is one). */
+const SOLD_IN = (
+  'bunch bunches head heads bulb bulbs ear ears can cans tin tins jar jars bottle bottles bag bags box boxes ' +
+  'carton cartons tub tubs'
+).split(' ');
+const ARTICLE = ['a', 'an', 'of', 'few', 'half a', 'half an'];
+const LEADING = new Set([...SIZE, ...PREP, ...PORTION, ...SOLD_IN, ...ARTICLE]);
+const PREPARED = new Set(PREP);
+const TRAILING = new Set([...PREP, ...PORTION_AFTER]);
+/** "Juice and zest of 1 lemon" is bought as a lemon. */
+const JUICE_OF = /^(?:the )?(?:juice|zest)(?: and (?:juice|zest))? (?:of|from) /i;
+/** Bought once in a while, whatever the recipe's number: as the whole name or its last words. */
+const NO_AMOUNT = [
+  ...'salt cayenne paprika cumin cinnamon nutmeg allspice cardamom turmeric saffron oregano thyme rosemary'.split(' '),
+  ...'marjoram seasoning peppercorns oil'.split(' '),
+  'black pepper',
+  'white pepper',
+  'ground pepper',
+  'pepper flakes',
+  'chili flakes',
+  'chili powder',
+  'garlic powder',
+  'onion powder',
+  'curry powder',
+  'baking powder',
+  'baking soda',
+  'vanilla extract',
+];
+/** Units counted as pieces: "2 cans tomatoes" is 2 of an item called tomatoes. */
+const COUNTED = new Set<string | null>(['can', 'package', null]);
 /** Phrases that end the name: "salt to taste", "parsley for garnish", "butter or margarine". */
 const TAIL = /\s+(?:to taste|for (?:garnish|serving|the \w+)|as needed|if needed|optional|divided|plus more.*|or .*)$/i;
 const PARENS = /\([^)]*\)/g;
@@ -60,21 +99,60 @@ function dropTrailing(words: string[], drop: Set<string>): string[] {
   return words.slice(0, end);
 }
 
+/** What follows "juice of", or null when the text doesn't start with it. */
+const juiceOf = (text: string) => (JUICE_OF.test(text) ? text.replace(JUICE_OF, '').trim() : null);
+
+const wordsOf = (text: string) =>
+  text
+    .split(' ')
+    .map((w) => w.replace(/^-+/, ''))
+    .filter((w) => w !== '');
+
+function isPortion(line: string): boolean {
+  const words = wordsOf(NameKey.clean(line.replace(PARENS, ' ').split(',')[0]!).toLowerCase());
+  const kept = dropLeading(words, LEADING);
+  const end = dropTrailing(kept, PREPARED);
+  return (
+    words.slice(0, words.length - kept.length).some((w) => PORTION.has(w)) ||
+    (end.length > 1 && PORTION_AFTER.has(end.at(-1)!))
+  );
+}
+
+function hasNoAmount(line: string): boolean {
+  const name = ShoppingName.of(line).toLowerCase();
+  return NO_AMOUNT.some((n) => name === n || name.endsWith(` ${n}`));
+}
+
 /**
  * "1 extra-large onion, finely diced" is bought as "Onion": size, preparation and freshness words around the name are
- * dropped, as is anything after a comma, in parentheses, after "or" and phrases such as "to taste". Words that change
- * what is bought (ground, whole, frozen, baby, hot) stay.
+ * dropped, as is anything after a comma, in parentheses, after "or" and phrases such as "to taste". So are the words
+ * for a portion ("8 slices bacon"), for what it comes in ("1 bunch cilantro") and "juice of". Words that change what
+ * is bought (ground, whole, frozen, baby, hot) stay.
  */
 export const ShoppingName = {
   of(name: string): string {
     let text = NameKey.clean(NameKey.plainSpaces(name).replace(PARENS, ' ').split(',')[0]!);
     text = text.replace(TAIL, '').replace(EDGE_PUNCTUATION, '');
-    let words = text.split(' ').filter((w) => w !== '');
-    words = dropLeading(words, LEADING);
+    const fruit = juiceOf(text);
+    if (fruit !== null) text = fruit.slice(IngredientParser.quantity(fruit)?.end ?? 0);
+    let words = dropLeading(wordsOf(text), LEADING);
     words = dropTrailing(words, TRAILING);
     const result = words.join(' ').replace(EDGE_PUNCTUATION, '');
     const cleaned = result || NameKey.clean(name);
     return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  },
+
+  /**
+   * How many to buy at [factor] times the recipe, always whole ("½ onion" is 1), or null when the line doesn't say: a
+   * measure ("2 tbsp"), a portion ("8 slices") or a spice or oil, which is bought once in a while.
+   */
+  count(parsed: Ingredient, factor: number): number | null {
+    const line = parsed.name ?? parsed.raw;
+    const fruit = juiceOf(NameKey.clean(line));
+    const count = parsed.qty ?? (fruit === null ? null : (IngredientParser.quantity(fruit)?.value ?? null));
+    if (count === null || !COUNTED.has(parsed.unit)) return null;
+    if (parsed.unit === null && (isPortion(line) || hasNoAmount(line))) return null;
+    return Math.ceil(count * factor - 1e-9);
   },
 };
 
