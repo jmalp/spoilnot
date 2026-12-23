@@ -26,8 +26,8 @@ android {
         applicationId = "com.parcha.spoilnot"
         minSdk = 26
         targetSdk = 37
-        versionCode = 26
-        versionName = "1.8.0"
+        versionCode = 27
+        versionName = "1.8.1"
 
         testInstrumentationRunner = "com.parcha.spoilnot.HiltTestRunner"
     }
