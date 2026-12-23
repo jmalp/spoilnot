@@ -103,7 +103,8 @@ class RecipeFlowTest {
         val id = (saved as SaveResult.Saved).recipeId
         val onBob: Recipe = bob.box { it.recipes.isNotEmpty() }.recipes.single()
         assertEquals(id, onBob.id)
-        assertEquals(curry, onBob.content)
+        // Saved with a capital on every word (DESIGN 8.1).
+        assertEquals(curry.copy(title = "Chicken Curry"), onBob.content)
         assertEquals(alice.uid, onBob.createdBy)
         // recipe_saved is in the activity log (DESIGN 8.2), accepted by the rules.
         val events = bob.firestore.current.collection("households/$householdId/activity")
@@ -130,18 +131,18 @@ class RecipeFlowTest {
         alice.recipes.update(householdId, alice.actor, id, curry.copy(title = "Green curry", tags = listOf("Dinner")))
         bob.box { b ->
             b.recipes.single().let {
-                it.title == "Green curry" && it.favorite &&
+                it.title == "Green Curry" && it.favorite &&
                     it.content.tags == listOf("Dinner")
             }
         }
 
-        val current = alice.box { b -> b.recipes.single().title == "Green curry" }.recipes.single()
+        val current = alice.box { b -> b.recipes.single().title == "Green Curry" }.recipes.single()
         val undo = alice.recipes.delete(householdId, alice.actor, current)
         bob.box { it.recipes.isEmpty() }
         alice.recipes.undo(householdId, alice.actor, undo)
         val restored = bob.box { it.recipes.isNotEmpty() }.recipes.single()
         assertEquals(id, restored.id)
-        assertEquals("Green curry", restored.title)
+        assertEquals("Green Curry", restored.title)
         assertTrue(restored.favorite)
         assertEquals(current.createdAt, restored.createdAt)
     }
@@ -162,7 +163,7 @@ class RecipeFlowTest {
         // Shopping names, with the recipe line as the note and no recipe measure as the amount (DESIGN 5.5).
         assertEquals(setOf("Chicken Thighs", "Curry Paste", "Rice"), items.map { it.name }.toSet())
         val paste = items.single { it.name == "Curry Paste" }
-        assertEquals("Chicken curry: 2 tbsp curry paste", paste.note)
+        assertEquals("Chicken Curry: 2 tbsp curry paste", paste.note)
         assertEquals(null, paste.quantity)
     }
 

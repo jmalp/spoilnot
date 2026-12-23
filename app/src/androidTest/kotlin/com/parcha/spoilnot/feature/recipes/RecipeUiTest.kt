@@ -121,13 +121,13 @@ class RecipeUiTest {
 
         awaitTag("preview_save").performClick()
         awaitTag("screen_recipe_detail")
-        compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test pancakes"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test Pancakes"), 10_000)
 
         // Sharing the same page again offers Open or Save a copy (DESIGN 5.5).
         scenario?.onActivity { it.startActivity(share(FakeRecipeImportModule.PANCAKES_URL)) }
         awaitTag("preview_save").performClick()
         awaitTag("already_saved_open").performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test pancakes"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test Pancakes"), 10_000)
     }
 
     @Test
@@ -193,16 +193,16 @@ class RecipeUiTest {
         compose.onNodeWithTag("recipe_field_steps").performScrollTo().performTextInput("Heat.")
         // Save is at the end of the top bar, always on screen (DESIGN 20.12).
         compose.onNodeWithTag("recipe_save").performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test soup"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasTestTag("recipe_title") and hasText("Test Soup"), 10_000)
 
         awaitTag("recipe_more").performClick()
         awaitTag("recipe_delete").performClick()
         // No dialog: the box opens with the snackbar.
         awaitTag("screen_recipes")
         compose.onNode(isDialog()).assertDoesNotExist()
-        compose.waitUntilAtLeastOneExists(hasText(str(R.string.recipe_deleted, "Test soup")), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText(str(R.string.recipe_deleted, "Test Soup")), 10_000)
         compose.onNodeWithText(str(R.string.action_undo)).performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Test soup"), 10_000)
+        compose.waitUntilAtLeastOneExists(hasText("Test Soup"), 10_000)
     }
 
     /** Clear this week clears at once and offers Undo (after v1, R13); it asked first before. */

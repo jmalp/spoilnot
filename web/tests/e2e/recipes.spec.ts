@@ -190,7 +190,7 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
   await page.getByTestId('recipe_field_title').fill('Green curry with rice');
   await page.getByTestId('recipe_field_steps').fill('Boil the rice.\nFry the eggs.\nServe.');
   await page.getByTestId('recipe_save').click();
-  await expect(page.getByTestId('recipe_title')).toHaveText('Green curry with rice');
+  await expect(page.getByTestId('recipe_title')).toHaveText('Green Curry With Rice');
   await expect(page.locator('.sn-recipe-step')).toHaveCount(3);
   await page.getByTestId('recipe_more').click();
   // No dialog: it goes at once, with Undo (after v1, one rule for confirmations, R13).
@@ -201,7 +201,7 @@ test('the box, detail and scaling, Add to grocery list, I cooked this, cook mode
   // Snackbars come one at a time: the Undo of this one, not I cooked this's.
   await page
     .getByRole('status')
-    .filter({ hasText: 'Deleted Green curry with rice' })
+    .filter({ hasText: 'Deleted Green Curry With Rice' })
     .getByRole('button', { name: 'Undo' })
     .click();
   await expect(cards(page)).toHaveCount(2);
@@ -261,7 +261,7 @@ test('create a recipe manually, paste plain text and JSON-LD, and handle duplica
   await page.getByTestId('recipe_field_ingredients').fill('2 slices bread\n1 tbsp butter\n1 clove garlic');
   await page.getByTestId('recipe_field_steps').fill('Toast the bread.\nRub with garlic and butter.');
   await page.getByTestId('recipe_save').click();
-  await expect(page.getByTestId('recipe_title')).toHaveText('Garlic toast');
+  await expect(page.getByTestId('recipe_title')).toHaveText('Garlic Toast');
   await expect(page.locator('.sn-checklist__line')).toHaveCount(3);
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
   await expect(cards(page)).toHaveCount(1);
@@ -314,7 +314,7 @@ test('create a recipe manually, paste plain text and JSON-LD, and handle duplica
   await page.getByTestId('recipe_save').click();
   await expect(page.getByRole('dialog')).toContainText('Already saved');
   await page.getByTestId('recipe_save_copy').click();
-  await expect(page.getByTestId('recipe_title')).toHaveText('Tomato Soup v2');
+  await expect(page.getByTestId('recipe_title')).toHaveText('Tomato Soup V2');
   await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
   await expect(cards(page)).toHaveCount(3);
 });
