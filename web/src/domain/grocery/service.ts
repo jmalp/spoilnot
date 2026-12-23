@@ -159,6 +159,41 @@ export const AddToPantryRules = {
     };
   },
 
+  /** What a line such as "2 lb chicken" adds to the pantry (DESIGN 5.2): the usual or typical place and date. */
+  typed(text: string, data: PantryData, today: LocalDate): PantryEntry {
+    const request = parseQuickAdd(text);
+    const name = request.name.slice(0, GroceryRules.MAX_NAME_LENGTH).trim();
+    const product = data.products.find((p) => p.nameKey === NameKey.of(name)) ?? null;
+    const item: GroceryItem = {
+      id: '',
+      name,
+      nameKey: NameKey.of(name),
+      quantity: request.quantity,
+      unit: request.unit,
+      note: null,
+      category: product?.category ?? guessAisle(name, data.products),
+      checked: true,
+      checkedBy: null,
+      source: 'manual',
+      productId: product?.id ?? null,
+      recipeId: null,
+      createdBy: null,
+      createdAt: null,
+      pendingSync: false,
+      aliasOf: null,
+    };
+    const d = AddToPantryRules.defaults(item, data, today);
+    return {
+      item,
+      quantity: d.quantity ?? 1,
+      unit: d.unit,
+      expiryDate: d.expiry,
+      location: d.location,
+      dateType: 'use_by',
+      estimated: d.estimated,
+    };
+  },
+
   /**
    * Unpacking in one tap (DESIGN 5.3): what the sheet would add as it opens, and what it would skip (`skippedKeys`,
    * the names skipped before on this device). Null when something needs a look first.
@@ -268,8 +303,58 @@ export class GroceryService {
       const existing = items.find((i) => !i.checked && i.nameKey === key);
       if (existing) return { kind: 'alreadyOnList', existing, request };
     }
+    const item = this.typedItem(request, pantryData, actor.uid);
+    await this.write(householdId, actor, [
+      { type: 'grocery.createItem', listId, item },
+      this.addedEvent(item.name, listName),
+    ]);
+    return { kind: 'added' };
+  }
+
+  /** Several items in one write (DESIGN 5.3), each as if typed in the quick-add field, on this list. */
+  async addMany(
+    householdId: string,
+    actor: Actor,
+    list: GroceryList,
+    texts: string[],
+    pantryData: PantryData,
+  ): Promise<Undo | null> {
+    const items = texts
+      .map(parseQuickAdd)
+      .filter((r) => r.name !== '')
+      .map((r) =>
+        this.typedItem({ ...r, name: r.name.slice(0, GroceryRules.MAX_NAME_LENGTH).trim() }, pantryData, actor.uid),
+      );
+    if (items.length === 0) return null;
+    await this.write(householdId, actor, [
+      ...items.map((item): Change => ({ type: 'grocery.createItem', listId: list.id, item })),
+      ...items.map((item) => this.addedEvent(item.name, list.name)),
+    ]);
+    return {
+      changes: items.map((item): Change => ({
+        type: 'grocery.deleteItem',
+        listId: list.id,
+        itemId: item.id,
+        tombstone: true,
+      })),
+    };
+  }
+
+  private addedEvent(name: string, listName: string | null): Change {
+    return {
+      type: 'grocery.logEvent',
+      eventId: this.writer.newId(),
+      event: 'grocery_added',
+      name,
+      listName,
+      count: null,
+    };
+  }
+
+  private typedItem(request: QuickAdd, pantryData: PantryData, uid: string): GroceryItem {
+    const key = NameKey.of(request.name);
     const product = pantryData.products.find((p) => p.nameKey === key) ?? null;
-    const item: GroceryItem = {
+    return {
       id: this.writer.newId(),
       name: NameCase.title(product?.name ?? request.name),
       nameKey: key,
@@ -283,23 +368,11 @@ export class GroceryService {
       source: 'manual',
       productId: product?.id ?? null,
       recipeId: null,
-      createdBy: actor.uid,
+      createdBy: uid,
       createdAt: null,
       pendingSync: false,
       aliasOf: null,
     };
-    await this.write(householdId, actor, [
-      { type: 'grocery.createItem', listId, item },
-      {
-        type: 'grocery.logEvent',
-        eventId: this.writer.newId(),
-        event: 'grocery_added',
-        name: item.name,
-        listName,
-        count: null,
-      },
-    ]);
-    return { kind: 'added' };
   }
 
   /** "Increase quantity" from the Already on the list prompt, offered only when canIncrease. */
@@ -485,9 +558,42 @@ export class GroceryService {
     skipped: GroceryItem[],
     pantryData: PantryData,
   ): Promise<Undo | null> {
+    const remove = (itemId: string): Change => ({ type: 'grocery.deleteItem', listId, itemId, tombstone: true });
+    const changes: HouseholdChange[] = [
+      ...this.pantryChanges(entries, pantryData, (item) => [remove(item.id)]),
+      ...skipped.map((item) => remove(item.id)),
+    ];
+    if (changes.length === 0) return null;
+    await this.writer.apply(householdId, actor, changes);
+    const restore = [...entries.map((e) => e.item), ...skipped].map((item): Change => ({
+      type: 'grocery.restoreItem',
+      listId,
+      item,
+    }));
+    return { changes: [...this.pantry.undoAdditions(changes), ...restore] };
+  }
+
+  /** Several items straight into the pantry (DESIGN 5.2); `entries` come from AddToPantryRules.typed. */
+  async addManyToPantry(
+    householdId: string,
+    actor: Actor,
+    entries: PantryEntry[],
+    pantryData: PantryData,
+  ): Promise<Undo | null> {
+    const changes = this.pantryChanges(entries, pantryData, () => []);
+    if (changes.length === 0) return null;
+    await this.writer.apply(householdId, actor, changes);
+    return { changes: this.pantry.undoAdditions(changes) };
+  }
+
+  /** Adds each entry on top of the ones before it, with what `also` says for its item. */
+  private pantryChanges(
+    entries: PantryEntry[],
+    pantryData: PantryData,
+    also: (item: GroceryItem) => HouseholdChange[],
+  ): HouseholdChange[] {
     let data = pantryData;
     const changes: HouseholdChange[] = [];
-    const remove = (itemId: string): Change => ({ type: 'grocery.deleteItem', listId, itemId, tombstone: true });
     for (const entry of entries) {
       const plan = this.pantry.planAdd(
         {
@@ -507,18 +613,10 @@ export class GroceryService {
         entry.item.productId,
       );
       const learned = learnAlias(entry.item.aliasOf, plan);
-      changes.push(...learned.changes, remove(entry.item.id));
+      changes.push(...learned.changes, ...also(entry.item));
       data = learned.after;
     }
-    for (const item of skipped) changes.push(remove(item.id));
-    if (changes.length === 0) return null;
-    await this.writer.apply(householdId, actor, changes);
-    const restore = [...entries.map((e) => e.item), ...skipped].map((item): Change => ({
-      type: 'grocery.restoreItem',
-      listId,
-      item,
-    }));
-    return { changes: [...this.pantry.undoAdditions(changes), ...restore] };
+    return changes;
   }
 
   /** Builds an atomic grocery-item creation + Undo for finishing or discarding a pantry batch. */

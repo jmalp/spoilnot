@@ -43,6 +43,31 @@ class GroceryServiceTest {
     )
 
     @Test
+    fun severalItemsGoOnTheListInOneWriteWithOneUndo() = runTest {
+        val list = GroceryList("g1", "Costco", isDefault = false)
+        val undo = service.addMany("h1", actor, list, listOf("2 lb chicken", "eggs"), empty)!!
+        assertEquals("one batched write", 1, writer.calls)
+        val items = writer.last.filterIsInstance<GroceryChange.CreateItem>().map { it.item }
+        assertEquals(listOf("Chicken", "Eggs"), items.map { it.name })
+        assertEquals(2.0 to QuantityUnit.Pounds, items[0].quantity to items[0].unit)
+        assertEquals(Category.Dairy, items[1].category)
+        assertEquals(items.map { GroceryChange.DeleteItem("g1", it.id) }, undo.changes)
+        assertNull(service.addMany("h1", actor, list, listOf(" "), empty))
+    }
+
+    @Test
+    fun severalItemsGoInThePantryWithTheirUsualOrTypicalDates() = runTest {
+        val entries = listOf("2 lb chicken", "rice", "zzz").map { AddToPantryRules.typed(it, empty, TODAY) }
+        assertEquals(listOf(2.0, 1.0, 1.0), entries.map { it.quantity })
+        assertEquals(TODAY.plusDays(2) to true, entries[0].expiryDate to entries[0].estimated)
+        assertEquals(null to false, entries[1].expiryDate to entries[1].estimated)
+        val undo = service.addManyToPantry("h1", actor, entries, empty)!!
+        assertEquals("one batched write", 1, writer.calls)
+        assertEquals(3, writer.last.filterIsInstance<PantryChange.CreateBatch>().size)
+        assertEquals(3, undo.changes.filterIsInstance<PantryChange.DeleteBatch>().size)
+    }
+
+    @Test
     fun `checking off and unchecking are not logged (R15)`() = runTest {
         service.setChecked("h", actor, "g1", item("i1", "Milk"), true)
         assertEquals(listOf(GroceryChange.SetChecked("g1", "i1", true)), writer.last)

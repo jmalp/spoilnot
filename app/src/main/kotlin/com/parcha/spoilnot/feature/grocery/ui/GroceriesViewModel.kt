@@ -407,7 +407,9 @@ class GroceriesViewModel @Inject constructor(
                 if (res is QuickAddResult.Added) added++
             }
             if (added > 0) {
-                _messages.send(UiMessage(R.string.grocery_shared_added, listOf(added.toString(), list.name)))
+                _messages.send(
+                    UiMessage(R.plurals.grocery_added_many, listOf(added.toString(), list.name), count = added),
+                )
             }
         }
     }
@@ -425,6 +427,17 @@ class GroceriesViewModel @Inject constructor(
         }
         val list = s.list ?: return
         runQuickAdd(list, s.items, s.pantry, text, addAnyway, onAdded)
+    }
+
+    /** The "Add several items" sheet (DESIGN 5.3): all on this list, with one Undo. */
+    fun addMany(texts: List<String>, onDone: () -> Unit) = act { hid, actor ->
+        val list = state.value.list ?: return@act
+        val undo = service.addMany(hid, actor, list, texts, state.value.pantry)
+        onDone()
+        if (undo != null) {
+            val count = undo.changes.size
+            _messages.send(UiMessage(R.plurals.grocery_added_many, listOf(count.toString(), list.name), undo, count))
+        }
     }
 
     private fun flushPendingQuickAdd(s: UiState) {

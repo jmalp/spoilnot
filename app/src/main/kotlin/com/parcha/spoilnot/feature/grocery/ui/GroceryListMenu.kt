@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Storefront
@@ -167,6 +168,7 @@ internal fun ListMenu(
     onDialog: (ListDialog) -> Unit,
     onResetAisles: () -> Unit = {},
     onCheckUnpack: (() -> Unit)? = null,
+    onAddMany: () -> Unit = {},
     onStoreLocation: () -> Unit = {},
     onOpenChange: (Boolean) -> Unit = {},
 ) {
@@ -259,6 +261,12 @@ internal fun ListMenu(
                     onClick = { pick(onResetAisles) },
                 )
             }
+            SpoilNotMenuItem(
+                text = { Text(stringResource(R.string.add_many_title)) },
+                leadingIcon = { Icon(Icons.Rounded.Mic, null) },
+                onClick = { pick(onAddMany) },
+                modifier = Modifier.testTag("menu_add_many"),
+            )
             if (onCheckUnpack != null) {
                 SpoilNotMenuItem(
                     text = { Text(stringResource(R.string.grocery_check_unpack)) },

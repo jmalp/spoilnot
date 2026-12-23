@@ -1,3 +1,5 @@
+import { AddMany, type ManyLine } from '../../domain/grocery/addMany';
+import { AddManySheet } from './AddManySheet';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { catchError, combineLatest, firstValueFrom, map, of, startWith, timeout } from 'rxjs';
 import { useSessionDraft } from '../../core/drafts';
@@ -183,6 +185,7 @@ export function GroceriesScreen({
   }, [startAdding, onStartedAdding]);
   const [editingStore, setEditingStore] = useState(false);
   // The open Add to pantry sheet's draft, kept through a reload (after v1, REL-08); null while it is closed.
+  const [many, setMany] = useState<ManyLine[] | null>(null);
   const [shopping, setShopping] = useSessionDraft<AddToPantryDraft | null>(
     `addToPantry.${hid}`,
     AddToPantryDrafts.parse,
@@ -257,6 +260,7 @@ export function GroceriesScreen({
     latest.current = { list, actor, hid, snackbars, groceryService, trip };
   });
   /** A destructive action: its Undo is offered with [message]. */
+  const productNames = pantryData.products.map((p) => p.name);
   const actUndo = (work: () => Promise<Undo | null>, message: string) =>
     void work().then((undo) => {
       if (undo) snackbars.showUndo(message, () => void groceryService.undo(hid, actor, undo));
@@ -366,7 +370,7 @@ export function GroceriesScreen({
             // Skip invalid shared line and keep processing the rest.
           }
         }
-        if (added > 0) snackbars.show(str('grocery_shared_added', added, targetList.name));
+        if (added > 0) snackbars.show(plural('grocery_added_many', added, added, targetList.name));
       }
     });
   }, [
@@ -591,6 +595,7 @@ export function GroceriesScreen({
           ? () => actUndo(() => groceryService.resetAisleOrder(hid, actor, list), str('grocery_aisles_reset'))
           : undefined
       }
+      onAddMany={() => setMany([])}
       onCheckUnpack={
         list && checkedCount > 0 && !cartIsTheirs ? () => setShopping(AddToPantryDrafts.open(list.id)) : undefined
       }
@@ -601,7 +606,21 @@ export function GroceriesScreen({
       text={text}
       onText={setText}
       suggestions={suggestions}
-      onAdd={(value) => quickAdd(value)}
+      onAdd={(value) => {
+        if (AddMany.isMany(value)) {
+          setMany(AddMany.typed(value, productNames));
+          setText('');
+        } else {
+          quickAdd(value.slice(0, GroceryRules.MAX_NAME_LENGTH + 12));
+        }
+      }}
+      onPasteMany={(value) => setMany(AddMany.typed(value, productNames))}
+      onSpoken={(said) => {
+        const lines = AddMany.spoken(said, productNames);
+        // One certain item goes in the field, to look at before it is added.
+        if (lines.length > 1 || lines.some((l) => l.unsure)) setMany(lines);
+        else setText(lines[0]?.text ?? said.slice(0, GroceryRules.MAX_NAME_LENGTH));
+      }}
       startAdding={startAdding}
     />
   );
@@ -775,6 +794,26 @@ export function GroceriesScreen({
             {str('grocery_other_list_body', otherListDuplicate.existing.name, otherListDuplicate.otherList.name)}
           </p>
         </Dialog>
+      )}
+      {many && list && (
+        <AddManySheet
+          initial={many}
+          products={productNames}
+          onList={new Set(shown.filter((i) => !i.checked).map((i) => i.nameKey))}
+          onDismiss={() => setMany(null)}
+          onAdd={(texts) => {
+            void groceryService.addMany(hid, actor, list, texts, pantryData).then((undo) => {
+              setMany(null);
+              if (undo) {
+                const count = undo.changes.length;
+                snackbars.showUndo(
+                  plural('grocery_added_many', count, count, list.name),
+                  () => void groceryService.undo(hid, actor, undo),
+                );
+              }
+            }, failed);
+          }}
+        />
       )}
       {shopping && list && shopping.listId === list.id && items !== null && (
         <AddToPantrySheet
@@ -1001,12 +1040,17 @@ function QuickAddField({
   onText,
   suggestions,
   onAdd,
+  onPasteMany,
+  onSpoken,
   startAdding,
 }: {
   text: string;
   onText: (t: string) => void;
   suggestions: string[];
   onAdd: (value: string) => void;
+  /** Pasted text of several lines, which a field would join. */
+  onPasteMany: (value: string) => void;
+  onSpoken: (said: string) => void;
   /** Puts the cursor in the field when the tab opens. */
   startAdding: boolean;
 }) {
@@ -1030,7 +1074,13 @@ function QuickAddField({
         autoCapitalize="words"
         autoComplete="off"
         enterKeyHint="done"
-        maxLength={GroceryRules.MAX_NAME_LENGTH + 12}
+        maxLength={AddMany.MAX_TEXT_LENGTH}
+        onPaste={(e) => {
+          const pasted = e.clipboardData.getData('text');
+          if (!AddMany.isMany(pasted) || !pasted.trim().includes('\n')) return;
+          e.preventDefault();
+          onPasteMany(pasted.slice(0, AddMany.MAX_TEXT_LENGTH));
+        }}
         data-testid="grocery_quick_add"
         title={wide ? str('web_shortcut_tooltip', str('grocery_quick_add'), SHORTCUTS.search) : undefined}
         {...shortcutProps(SHORTCUTS.search, wide)}
@@ -1042,7 +1092,7 @@ function QuickAddField({
         }}
         trailing={
           !wide && text === '' ? (
-            <VoiceButton onText={onText} />
+            <VoiceButton onText={onSpoken} />
           ) : (
             <button
               type="button"
@@ -1113,6 +1163,7 @@ function ListMenu({
   onStoreLocation,
   onResetAisles,
   onCheckUnpack,
+  onAddMany,
 }: {
   lists: GroceryList[];
   current: GroceryList | null;
@@ -1124,6 +1175,7 @@ function ListMenu({
   onStoreLocation?: () => void;
   onResetAisles?: () => void;
   onCheckUnpack?: () => void;
+  onAddMany: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const otherCounts = useOtherCounts(lists, current?.id ?? null, open);
@@ -1187,6 +1239,12 @@ function ListMenu({
             onClick={pick(onResetAisles)}
           />
         )}
+        <MenuItem
+          label={str('add_many_title')}
+          leading={<Icon name="round/mic" />}
+          testId="menu_add_many"
+          onClick={pick(onAddMany)}
+        />
         {onCheckUnpack && (
           <MenuItem
             label={str('grocery_check_unpack')}

@@ -124,6 +124,15 @@ export function AddToPantrySheet({
   );
 }
 
+/** What a line of "Add several items" adds to the pantry: "2 · Fridge · expires ~Oct 26". */
+export const pantryEntrySummary = (e: PantryEntry, today: LocalDate): string =>
+  str(
+    'grocery_entry_summary',
+    amountText(e.quantity, e.unit),
+    locationLabel(e.location),
+    entryDate({ expiry: e.expiryDate, estimated: e.estimated ?? false }, today),
+  );
+
 /** "expires Oct 26"; while it is the app's estimate "expires ~Oct 26", or spoken "expires Oct 26, estimated". */
 function entryDate(d: { expiry: LocalDate | null; estimated: boolean }, today: LocalDate, spoken = false): string {
   if (d.expiry === null) return str('status_no_date');
