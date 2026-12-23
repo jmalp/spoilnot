@@ -5,6 +5,8 @@ import type { HouseholdChange } from '../write';
 
 /** Saved GPS geofence for a store-linked grocery list ($0 on-device, no paid Places API). */
 export type StoreLocation = {
+  /** Absent for a store saved before names existed, or by a build from before them; see [storeNameOr]. */
+  name?: string;
   address: string;
   lat: number;
   lng: number;
@@ -14,10 +16,15 @@ export type StoreLocation = {
 };
 
 export const STORE_LOCATION_DEFAULTS = {
-  radiusMeters: 120,
+  maxNameLength: 60,
+  /** New stores; a saved store keeps its radius. */
+  radiusMeters: 150,
   minRadiusMeters: 50,
   maxRadiusMeters: 1000,
 } as const;
+
+/** The store's name, or its list's name when it has none (StoreLocation.nameOr in the app). */
+export const storeNameOr = (store: StoreLocation, listName: string): string => store.name?.trim() || listName;
 
 /** households/{hid}/groceryLists/{listId}. [aisleOrder]: this list's store order, learned from check-offs. */
 export type GroceryList = {

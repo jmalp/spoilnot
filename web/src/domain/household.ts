@@ -16,7 +16,17 @@ export type Household = {
   createdAt?: Date;
 };
 
-export type Member = { uid: string; displayName: string; role: Role; joinedAt: Date | null };
+/** Someone at the store of [listId] since [since], the server's time. Never a position. */
+export type StoreVisit = { listId: string; since: Date };
+
+export type Member = {
+  uid: string;
+  displayName: string;
+  role: Role;
+  joinedAt: Date | null;
+  /** The store they are at, as their own phone last said; absent when at none (DESIGN 20.16). */
+  atStore?: StoreVisit;
+};
 
 /** Sorts household members owner-first, then alphabetically by display name (tie-broken by uid). */
 export function sortMembers(members: readonly Member[]): Member[] {
@@ -164,6 +174,12 @@ export interface HouseholdRepository {
   rename(household: Household, newName: string): Promise<void>;
   /** Replaces the household's custom storage locations (up to 6). Any member may call this. */
   setCustomLocations(householdId: string, locations: string[]): Promise<void>;
+  /**
+   * Says that the current user [uid] is at the store of [listId], from now, or at none (null). Resolves once the
+   * server has answered, so never while offline: callers limit the wait. A refusal rejects and is reported nowhere
+   * else.
+   */
+  setAtStore(householdId: string, uid: string, listId: string | null): Promise<void>;
   /** A new code for the household; the old one stops working (after v1 there is no Pause joining, R12). */
   regenerateInviteCode(household: Household, uid: string, newCode: string, ownerName?: string): Promise<void>;
   /**

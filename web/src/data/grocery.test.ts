@@ -2,7 +2,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, type WriteBatch } from 'firebase/firestore';
 import { describe, expect, it, vi } from 'vitest';
-import type { GroceryChange } from '../domain/grocery/models';
+import type { GroceryChange, StoreLocation } from '../domain/grocery/models';
 import { groceryMapper } from './grocery';
 
 // No network: doc() only builds references.
@@ -57,5 +57,29 @@ describe('upsertLowStock', () => {
     expect(fields).not.toHaveProperty('checkedBy');
     expect(fields).not.toHaveProperty('createdBy');
     expect(fields).toMatchObject({ quantity: 1, updatedBy: 'u1' });
+  });
+});
+
+describe('setStoreLocation', () => {
+  const store = {
+    address: '1240 Market Way',
+    lat: 40,
+    lng: -74,
+    radiusMeters: 150,
+    autoInStore: true,
+    exitUnpack: true,
+  };
+  const writtenStore = (storeLocation: StoreLocation | null) => {
+    const update = vi.fn();
+    const change: GroceryChange = { type: 'grocery.setStoreLocation', listId: 'g1', storeLocation };
+    expect(groceryMapper.write({ update } as unknown as WriteBatch, db, 'h1', actor, change)).toBe(true);
+    return (update.mock.calls[0] as [unknown, Record<string, unknown>])[1].storeLocation;
+  };
+
+  it('writes the name, and leaves the field out when there is none', () => {
+    expect(writtenStore({ name: 'Corner Market', ...store })).toEqual({ name: 'Corner Market', ...store });
+    expect(writtenStore(store)).toEqual(store);
+    expect(writtenStore({ name: '', ...store })).toEqual(store);
+    expect(writtenStore(null)).toBeNull();
   });
 });

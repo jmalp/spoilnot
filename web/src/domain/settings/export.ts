@@ -72,7 +72,10 @@ export const ExportFormat = {
       appVersion,
       exportedAt: exportedAt.toString(),
       household: data.household ? doc(data.household) : null,
-      members: data.members.map(doc),
+      // Without the store someone is at: a moment, not data to keep (DESIGN 20.16).
+      members: data.members.map(({ id, fields }) =>
+        doc({ id, fields: Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'atStore')) }),
+      ),
       products: data.products.map(doc),
       stock: data.stock.map(doc),
       groceryLists: data.groceryLists.map(([list, items]) => ({ ...doc(list), items: items.map(doc) })),

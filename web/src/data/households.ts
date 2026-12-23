@@ -6,6 +6,7 @@ import {
   getDocFromServer,
   getDocsFromServer,
   serverTimestamp,
+  updateDoc,
   writeBatch,
   type DocumentReference,
   type DocumentSnapshot,
@@ -29,6 +30,7 @@ import {
   type ResetOutcome,
   type Role,
   sortMembers,
+  type StoreVisit,
 } from '../domain/household';
 import type { Actor } from '../domain/write';
 import { Tombstones, type SyncLog } from './delta-sync';
@@ -93,12 +95,24 @@ export function toHousehold(s: DocumentSnapshot): Household {
   };
 }
 
+/** Null when at no store, or when a part is missing or of another type. */
+function storeVisit(d: DocumentSnapshot): StoreVisit | null {
+  // The estimate: this phone's own visit shows at once, before the server has set its time.
+  const raw: unknown = d.get('atStore', { serverTimestamps: 'estimate' });
+  if (!raw || typeof raw !== 'object') return null;
+  const { listId, since } = raw as Record<string, unknown>;
+  const at = dateOf(since);
+  return typeof listId === 'string' && listId !== '' && at ? { listId, since: at } : null;
+}
+
 export function toMember(d: DocumentSnapshot): Member {
+  const atStore = storeVisit(d);
   return {
     uid: d.id,
     displayName: capTo(text(d, 'displayName'), ReadCaps.PERSON),
     role: roleOf(d),
     joinedAt: dateOf(d.get('joinedAt')),
+    ...(atStore ? { atStore } : {}),
   };
 }
 
@@ -343,6 +357,11 @@ export class FirestoreHouseholdRepository implements HouseholdRepository {
     const batch = writeBatch(db);
     batch.update(doc(db, householdPath(householdId)), { customLocations: clean, updatedAt: serverTimestamp() });
     await commitQueued(batch);
+  }
+
+  async setAtStore(householdId: string, uid: string, listId: string | null): Promise<void> {
+    const atStore = listId === null ? null : { listId, since: serverTimestamp() };
+    await mapped(updateDoc(doc(this.sdk.current, memberPath(householdId, uid)), { atStore }));
   }
 
   async regenerateInviteCode(household: Household, uid: string, newCode: string, ownerName?: string): Promise<void> {

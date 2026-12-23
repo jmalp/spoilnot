@@ -6,7 +6,7 @@ import type { Category, PantryChange, PantryData } from '../pantry/models';
 import { PantryService } from '../pantry/service';
 import { addDays } from '../time';
 import type { HouseholdChange, HouseholdWriter } from '../write';
-import type { GroceryChange, GroceryItem, GroceryRepository } from './models';
+import { storeNameOr, type GroceryChange, type GroceryItem, type GroceryRepository } from './models';
 import {
   AddToPantryRules,
   canIncrease,
@@ -421,6 +421,28 @@ describe('GroceryService', () => {
       { type: 'grocery.restoreItem', listId: 'g1', item: milk },
     ]);
     expect(await service.moveItem('h', actor, 'g1', 'g1', milk)).toBeNull();
+  });
+
+  it('saving a store trims its name and cuts it to 60 characters, and Undo brings the old store back', async () => {
+    const old = {
+      address: '480 Oak Ave',
+      lat: 41,
+      lng: -73,
+      radiusMeters: 120,
+      autoInStore: true,
+      exitUnpack: true,
+    };
+    const list = { id: 'g1', name: 'Groceries', isDefault: true, aisleOrder: [], storeLocation: old };
+    const saved = (storeLocation: unknown) => [{ type: 'grocery.setStoreLocation', listId: 'g1', storeLocation }];
+    const undo = await service.setStoreLocation('h', actor, list, { ...old, name: '  Corner Market ' });
+    expect(writer.last).toEqual(saved({ ...old, name: 'Corner Market' }));
+    expect(undo!.changes).toEqual(saved(old));
+    await service.setStoreLocation('h', actor, list, { ...old, name: 'S'.repeat(80) });
+    expect(writer.last).toEqual(saved({ ...old, name: 'S'.repeat(60) }));
+    // Nothing changed: nothing written.
+    expect(await service.setStoreLocation('h', actor, list, { ...old, name: ' ' })).toBeNull();
+    expect(storeNameOr(old, 'Groceries')).toBe('Groceries');
+    expect(storeNameOr({ ...old, name: 'Corner Market' }, 'Groceries')).toBe('Corner Market');
   });
 
   it('resetAisleOrder clears a custom order with Undo and no-ops when already default', async () => {

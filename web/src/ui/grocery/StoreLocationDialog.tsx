@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { str } from '../../core/i18n';
-import { STORE_LOCATION_DEFAULTS, type GroceryList, type StoreLocation } from '../../domain/grocery/models';
+import { capTo } from '../../domain/caps';
+import {
+  STORE_LOCATION_DEFAULTS,
+  storeNameOr,
+  type GroceryList,
+  type StoreLocation,
+} from '../../domain/grocery/models';
 import { BottomSheet, Button, Icon, SpoilNotChoiceChip, Switch, TextField } from '../kit';
 import { FormSheetColumn } from '../pantry/ItemForm';
 import './grocery.css';
@@ -24,6 +30,7 @@ export function StoreLocationDialog({
   onDismiss: () => void;
 }) {
   const existing = list.storeLocation ?? null;
+  const [name, setName] = useState(existing ? storeNameOr(existing, list.name) : '');
   const [address, setAddress] = useState(existing?.address ?? '');
   const [lat, setLat] = useState<number | null>(existing?.lat ?? null);
   const [lng, setLng] = useState<number | null>(existing?.lng ?? null);
@@ -60,10 +67,11 @@ export function StoreLocationDialog({
     );
   };
 
-  const canSave = lat !== null && lng !== null && !locating;
+  const canSave = name.trim() !== '' && lat !== null && lng !== null && !locating;
   const save = () => {
     if (!canSave || lat === null || lng === null) return;
     onSave({
+      name: name.trim(),
       address: address.trim() || list.name,
       lat,
       lng,
@@ -88,6 +96,13 @@ export function StoreLocationDialog({
           <p className="t-body-medium c-on-surface-variant sn-store-sheet__hint">
             {str('grocery_store_location_hint')}
           </p>
+          <TextField
+            label={str('grocery_store_name_label')}
+            value={name}
+            onValueChange={(v) => setName(capTo(v, STORE_LOCATION_DEFAULTS.maxNameLength))}
+            autoCapitalize="words"
+            data-testid="store_location_name"
+          />
           <TextField
             label={str('grocery_store_address_label')}
             placeholder={str('grocery_store_address_hint')}

@@ -12,6 +12,7 @@ import type { PantryChange, PantryData, Product, QuantityUnit, StockBatch } from
 import { NameCase } from '../pantry/nameCase';
 import { NameKey, naturalOrder, ShelfLife } from '../pantry/rules';
 import type { AddPlan, PantryService } from '../pantry/service';
+import { capTo } from '../caps';
 import { nullsLast, sortedWith, type LocalDate } from '../time';
 import type { Actor, HouseholdChange, HouseholdWriter, Undo } from '../write';
 import { UNITS as RECIPE_WORDS } from '../recipes/parser';
@@ -308,9 +309,12 @@ export class GroceryService {
     list: GroceryList,
     location: StoreLocation | null,
   ): Promise<Undo | null> {
+    const { name, ...place } = location ?? {};
+    const cleanName = capTo((name ?? '').trim(), STORE_LOCATION_DEFAULTS.maxNameLength);
     const clean = location
       ? {
-          ...location,
+          ...(cleanName ? { name: cleanName } : {}),
+          ...(place as Omit<StoreLocation, 'name'>),
           address: location.address.trim().slice(0, 120),
           radiusMeters: Math.max(
             STORE_LOCATION_DEFAULTS.minRadiusMeters,
