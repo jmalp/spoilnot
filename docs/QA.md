@@ -821,7 +821,8 @@ its Home Screen, and three accounts are ready.
     a flow above describes them another way, this one counts.
     - **Lists:** with two lists, open the picker under *Shop*: each list has what is left to buy ("Costco · 2") and
       the open one a check. Buy everything on a list: "All caught up". A list without a store has *Set store* beside
-      the person button; save a store and it goes, and *Store location* in the menu still opens it.
+      the person button; save a store and it goes, and *Store location* in the menu still opens it. *Save* needs a
+      *Store name* and a place; a new store starts at 150 m, and a store saved before names shows its list's name.
     - **Rows:** "× 12" for pieces and "1 kg" for weights. Check an item off on the other phone: "Jordan got it" here.
       Your own check-offs say nothing.
     - **Unpack:** the button says *Unpack 2 to pantry*; the sheet says that dates and places are filled in from last

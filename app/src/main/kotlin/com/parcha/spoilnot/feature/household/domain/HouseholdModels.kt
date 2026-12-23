@@ -15,7 +15,17 @@ data class Household(
     val createdAt: Instant? = null,
 )
 
-data class Member(val uid: String, val displayName: String, val role: Role, val joinedAt: Instant?)
+data class Member(
+    val uid: String,
+    val displayName: String,
+    val role: Role,
+    val joinedAt: Instant?,
+    /** The store they are at, as their own phone last said; null when at none (DESIGN 20.16). */
+    val atStore: StoreVisit? = null,
+)
+
+/** Someone at the store of [listId] since [since], the server's time. Never a position. */
+data class StoreVisit(val listId: String, val since: Instant)
 
 /** Sorts household members owner-first, then alphabetically by display name (tie-broken by uid). */
 fun List<Member>.sortedForDisplay(): List<Member> = sortedWith(

@@ -595,6 +595,7 @@ households/{hid}/members/{uid}:
   role: owner | member
   displayName: string
   joinedAt: timestamp
+  atStore: { listId, since } | null   # after v1, optional: the list whose store they are at, since the server's time (20.16)
 households/{hid}/joinRequests/{uid}:  # one per person (the ID is their uid); readable by that person and the owner
   displayName: string
   joinCode: string                    # the code they entered (checked by rules at creation)
@@ -631,6 +632,8 @@ households/{hid}/groceryLists/{listId}:
   name: string
   isDefault: bool
   aisleOrder: [category]              # after v1: the store's aisle order, learned from check-offs (5.3)
+  storeLocation: { name, address, lat, lng, radiusMeters, autoInStore, exitUnpack } | null   # after v1, optional (20.15);
+                                      # name up to 60 characters, absent on stores saved before 2026-12-23
   createdAt, updatedAt
 households/{hid}/groceryLists/{listId}/items/{itemId}:   # low-stock items use itemId = low_ + productId
   name, nameKey: string
@@ -758,7 +761,7 @@ updatedBy: uidAnna
 | `members/{uid}` | own membership (membership watcher): if it disappears the user was removed, so clear local data and return to the gate | session |
 | `joinRequests/{uid}` | own join request; the waiting screen watches it for approval or decline | while waiting |
 | `joinRequests` | all requests (owner only); drives the badge, the Home card and the Join requests list | session, owner only |
-| household doc and `members` | name and member list; after v1 also the household's first day, for Your kitchen's streak (5.7) | session |
+| household doc and `members` | name and member list; after v1 also the household's first day, for Your kitchen's streak (5.7), and which store each member is at (`atStore`, 20.16): one more read per phone each time someone's changes | session |
 | `products`, `stock` | whole collections, changes-only after v1 (9.8) | session (after v1: while a screen or sheet shows them, plus 5 s) |
 | `groceryLists`, items | list names always; items of the open list | while visible, plus 30 s; since R07 also the default list's items while a recipe is open (on the web also while cook mode's ingredients are), for 20.12's "On Groceries"; since R09 the other lists' items while the list picker's menu is open, for its counts |
 | `recipes` | whole collection, changes-only (9.8) | while Home (every open, for Use it up, 5.6), Recipes or a sheet that lists recipes shows them; v1: from the first visit to the Recipes tab |
@@ -1191,6 +1194,7 @@ service cloud.firestore {
               && get(requestPath(hid, uid)).data.displayName == request.resource.data.displayName));
         allow update: if signedIn() && (
              (me() == uid && onlyChanges(['displayName']) && s(request.resource.data.displayName, 1, 40))
+          || (me() == uid && onlyChanges(['atStore']) && atStoreOk(request.resource.data))   // after v1, 20.16
           || (isOwner(hid) && onlyChanges(['role'])                        // ownership transfer only
               && (request.resource.data.role == 'owner') == (getAfter(hhPath(hid)).data.ownerUid == uid)));
         allow delete: if signedIn() && (
@@ -1260,7 +1264,7 @@ service cloud.firestore {
 }
 ```
 
-Notes on the draft: after v1 the deployed rules (`firebase/firestore.rules`) also check tombstones (`deletedAt`, 9.8) on products, stock, items and recipes, recipe names on products (`aliases`, at most 30) and on items (`aliasOf`), opened batches (`openedOn`, a date) and products (`openedShelfLifeDays`, 1 to 365), a list's `aisleOrder` (at most 30), and the Insights `stats` documents (5.7). The reminder job uses the Admin SDK, which bypasses rules. The household creation batch (household, owner member, invite code, user profile update) relies on `getAfter` and `existsAfter`. Always write `expiryDate` explicitly (null when there is none), because the stock rule reads it. To delete a household, the owner deletes every subcollection first, then the owner's own member document and the household document in the same batch. After v1 (2026-11-08) the rules also list each collection's allowed fields and sizes and check who wrote a document (8.1), let members delete only by tombstone, let Insights counts move by one per write and require an ownership transfer to demote the old owner (8.5); each needs one `getAfter` at most, and a stats write evaluates only the day that changed, to stay under the 1,000 expressions a request may evaluate. After v1 (2026-11-09) an item update may not write a second `deletedAt`, a meal's `cookedAt` is set only where it is null, and an item create needs `existsAfter` on its list (8.5 invariant 10).
+Notes on the draft: after v1 the deployed rules (`firebase/firestore.rules`) also check tombstones (`deletedAt`, 9.8) on products, stock, items and recipes, recipe names on products (`aliases`, at most 30) and on items (`aliasOf`), opened batches (`openedOn`, a date) and products (`openedShelfLifeDays`, 1 to 365), a list's `aisleOrder` (at most 30), and the Insights `stats` documents (5.7). The reminder job uses the Admin SDK, which bypasses rules. The household creation batch (household, owner member, invite code, user profile update) relies on `getAfter` and `existsAfter`. Always write `expiryDate` explicitly (null when there is none), because the stock rule reads it. To delete a household, the owner deletes every subcollection first, then the owner's own member document and the household document in the same batch. After v1 (2026-11-08) the rules also list each collection's allowed fields and sizes and check who wrote a document (8.1), let members delete only by tombstone, let Insights counts move by one per write and require an ownership transfer to demote the old owner (8.5); each needs one `getAfter` at most, and a stats write evaluates only the day that changed, to stay under the 1,000 expressions a request may evaluate. After v1 (2026-11-09) an item update may not write a second `deletedAt`, a meal's `cookedAt` is set only where it is null, and an item create needs `existsAfter` on its list (8.5 invariant 10). After v1 (2026-12-23) a store may have a `name` of up to 60 characters, and a member may write their own `atStore` and nothing else in that write: null, or a map of exactly `listId`, a list that exists in the household (one `exists`), and `since`, the time of the write.
 
 Joining takes two steps: the person creates a join request with a valid code, then the owner approves it in one batch that sets the request to approved and creates the member document (the rules accept a member document for someone else only in that case). Declining sets the request to declined; the person's app shows the result and deletes the request.
 
@@ -1301,6 +1305,12 @@ Joining takes two steps: the person creates a join request with a valid code, th
 | Member | Delete a list's items in the batch that deletes the list, or after it (after v1) | Allowed |
 | Member | Set an Insights count to any value, or move it by more than one in a write (after v1) | Denied |
 | Member | Write a field the apps do not write, or text, lists or numbers beyond 8.1's limits (after v1) | Denied |
+| Member | Say they are at the store of one of the household's lists, renew it or clear it (after v1) | Allowed |
+| Member or owner | Write or clear someone else's `atStore` (after v1) | Denied |
+| Member | `atStore` with another field (a position, a name), a list that doesn't exist, or a `since` that isn't the server's time; or changed together with the name or role (after v1) | Denied |
+| Requester or owner | Create a member who is already at a store (after v1) | Denied |
+| Non-member, requester or removed member | Read who is at a store (after v1) | Denied |
+| Member | Name a store with 60 characters (after v1) | Allowed; 61 denied |
 | Member | Name someone else as `createdBy` or `checkedBy`, or log an event of an unknown type or with a name over 40 characters (after v1) | Denied |
 
 **12.5 If you ever publish on Google Play.** Add a privacy policy URL, the Data safety form, a web link for account deletion, App Check enforcement, and a fresh review of the free-quota math.
@@ -1385,7 +1395,7 @@ After v1 (2026-11-22, reviews EFF-08 and BASE-03; the repository is public, so m
 
 After v1 (2026-11-11):
 - **Settings > Export reads from the server** (`Source.SERVER` on Android, `getDocsFromServer` on the web). Offline it says "You're offline" (a snackbar by the button) and saves nothing, instead of a file of whatever the phone had cached. On Android the system's Save dialog opens only once the data is read, so offline there is no empty file either.
-- **Settings > Export also holds the person's own profile and the household's activity log** (the last 30 days, 10.3), as added `profile` and `activity` fields in format version 1. The nightly export leaves both out. The restore never writes them, nor the household or its members.
+- **Settings > Export also holds the person's own profile and the household's activity log** (the last 30 days, 10.3), as added `profile` and `activity` fields in format version 1. The nightly export leaves both out. The restore never writes them, nor the household or its members. Since 2026-12-23 all exports leave out which store a member is at (`atStore`, 20.16): it is a moment, not data to restore.
 - **The restore stamps every document it writes** with `updatedAt` at the server's time of the restore and `updatedBy: 'restore'` (grocery lists take `updatedAt` only, the one stamp their rules allow). Every phone's changes-only listener (9.8) then shows the restore within a minute. Before, documents came back with their old `updatedAt`, older than a phone's cursor, and a phone could show the household empty until its next daily full read. Members edit restored documents as any other: every field the restore writes is in the rules' allow-lists, which a rules test checks.
 - **The restore converts only the known timestamp fields** back to timestamps: `createdAt`, `updatedAt`, `deletedAt`, `checkedAt`, `cookedAt`, `joinedAt`, `requestedAt` and `exportedAt`. Other text stays text, even when it looks like a date-time (a note "2026-12-24T18:00:00Z"). Before, any such text became a timestamp, which the apps could not read.
 - **The restore checks the target household first**, in the dry run too. It must exist, and its `ownerUid` must be the exported household's. A target with another owner, or an export without its household document, is refused (`different-owner`) unless the workflow's **different owner** input is ticked (`--different-owner`).
@@ -1641,6 +1651,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-22 | Redesign group 5 (R09 and R10) on both apps: Shop, Your kitchen, Settings, Household and About in the new look. Shop's list picker has every list's count and replaces the chips; the pin, *Test arrival* and the In-Store button are gone (In-Store Mode is in the picker's menu until R13), and *Unpack N to pantry* opens the sheet. Settings opens Your kitchen, loses its Storage locations row, and asks before signing out | 5.3, 5.6, 5.7, 6.3, 9.1, 18.9, 19.12, 20.14, 20.17, QA, DECISIONS |
 | 2026-12-22 | Redesign group 6 (R11), the last before release 1: Welcome, sign-in, the household gate, Update required (Android) and the tour (Android) in the new look, on both apps. The tour's texts name today's buttons, and its Add recipe step points at the empty recipe box's buttons, where it pointed at nothing in a new household | 5.8, 18.9, 19.9, 19.12, 20.18, QA, DECISIONS |
 | 2026-12-22 | The last places that called the *Shop* tab "Groceries" now say *Shop*: *Start here* on both apps, and the web's quick jump (which still finds it by "groceries") and its list of keyboard shortcuts. Seven web screenshots that had fallen behind within the comparison's 1% tolerance are current again | 5.6, 18.9, 20.7 |
+| 2026-12-23 | Redesign group 7 (R12), the data for store mode, on both apps: a grocery list's store has a name (required in the store sheet, where new stores now start at 150 m), and a member's document can say which list's store they are at. Only that member writes it, it never holds a position, sign-out clears it and no export has it. Nothing shows or writes a visit before store mode (R13, R14). The new rules go out before any build that has this | 8.2, 9.1, 12.3, 12.4, 13.4, 20.15, 20.16, RUNBOOK, QA, PRIVACY, SECURITY_REVIEW, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 
@@ -2449,7 +2460,7 @@ A store saved before names existed shows its list's name.
   need." In store mode: "Jordan is here too" and "You both see what gets checked off."
 - **The data:** `members/{uid}.atStore = { listId, since }` or null, written only by that member's own phone, only
   while store mode is on and *Show when I'm in store* is on. It holds the list, never a position. `since` is the
-  server's time, written on entering and once an hour while still there. Phones hide one older than 2 hours. It is
+  server's time (a visit written offline counts from when it reaches the server), written on entering and once an hour while still there. Phones hide one older than 2 hours. It is
   cleared on leaving, on switching either setting off, and on sign-out.
 - **Settings > Smart automations > Show when I'm in store**: "Your household sees the store's name, never your
   location". On by default **(owner)**.

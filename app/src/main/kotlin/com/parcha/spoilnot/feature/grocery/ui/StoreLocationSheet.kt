@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MyLocation
@@ -37,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.parcha.spoilnot.R
 import com.parcha.spoilnot.core.designsystem.component.ControlLabel
@@ -50,6 +53,7 @@ import com.parcha.spoilnot.core.designsystem.component.SpoilNotSheet
 import com.parcha.spoilnot.core.designsystem.component.TonalButton
 import com.parcha.spoilnot.core.designsystem.component.rememberFormSheet
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
+import com.parcha.spoilnot.core.write.capTo
 import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import kotlinx.coroutines.launch
 
@@ -71,6 +75,7 @@ fun StoreLocationSheet(
 ) {
     val sheet = rememberFormSheet()
     val scope = rememberCoroutineScope()
+    var name by rememberSaveable { mutableStateOf(existing?.nameOr(listName).orEmpty()) }
     var address by rememberSaveable { mutableStateOf(existing?.address.orEmpty()) }
     var lat by rememberSaveable { mutableStateOf(existing?.lat) }
     var lng by rememberSaveable { mutableStateOf(existing?.lng) }
@@ -124,6 +129,17 @@ fun StoreLocationSheet(
             SheetTitle(
                 stringResource(R.string.grocery_store_location),
                 supporting = stringResource(R.string.grocery_store_location_hint),
+            )
+
+            FormTextField(
+                value = name,
+                onValueChange = { name = it.capTo(StoreLocation.MAX_NAME_LENGTH) },
+                label = stringResource(R.string.grocery_store_name_label),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next,
+                ),
+                modifier = Modifier.testTag("store_name_field"),
             )
 
             FormTextField(
@@ -197,7 +213,7 @@ fun StoreLocationSheet(
 
             PrimaryButton(
                 text = stringResource(R.string.action_save),
-                enabled = !locating && ((lat != null && lng != null) || address.isNotBlank()),
+                enabled = !locating && name.isNotBlank() && ((lat != null && lng != null) || address.isNotBlank()),
                 onClick = {
                     scope.launch {
                         val finalCoords = if (lat != null && lng != null) {
@@ -214,6 +230,7 @@ fun StoreLocationSheet(
                         }
                         onSave(
                             StoreLocation(
+                                name = name.trim(),
                                 address = address.trim().ifBlank { listName },
                                 lat = finalCoords.first,
                                 lng = finalCoords.second,

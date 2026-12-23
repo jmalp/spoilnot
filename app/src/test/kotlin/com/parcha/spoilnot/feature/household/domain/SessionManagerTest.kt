@@ -13,13 +13,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -351,6 +354,60 @@ class SessionManagerTest {
         advanceUntilIdle()
 
         assertTrue(screen.isCancelled)
+        assertEquals(listOf("unregister sam", "clear", "signOut"), events)
+        assertEquals(Session.SignedOut, manager.session.value)
+    }
+
+    @Test
+    fun `sign-out clears the store the household sees them at`() = runSession {
+        users.put(UserProfile("sam", "Sam", "h1", null))
+        households.membership("h1", "sam").value = Membership.Active(Role.Member)
+        auth.user.value = sam
+        val manager = manager()
+
+        manager.signOut()
+
+        assertEquals(listOf(listOf("h1", "sam", null)), households.visits)
+        assertEquals(listOf("unregister sam", "clear", "signOut"), events)
+    }
+
+    @Test
+    fun `sign-out without a household writes no store`() = runSession {
+        users.put(UserProfile("sam", "Sam", null, null))
+        auth.user.value = sam
+        manager().signOut()
+        assertEquals(emptyList<List<String?>>(), households.visits)
+        assertEquals(listOf("unregister sam", "clear", "signOut"), events)
+    }
+
+    @Test
+    fun `offline the store is given 3 seconds, then sign-out finishes`() = runSession {
+        users.put(UserProfile("sam", "Sam", "h1", null))
+        households.membership("h1", "sam").value = Membership.Active(Role.Member)
+        auth.user.value = sam
+        val manager = manager()
+        // A write never finishes offline.
+        households.visitGate = CompletableDeferred()
+
+        val start = currentTime
+        manager.signOut(evenIfUnsynced = true)
+
+        assertEquals(3_000L, currentTime - start)
+        withTimeout(1_000) { manager.session.first { it == Session.SignedOut } }
+        assertEquals(emptyList<List<String?>>(), households.visits)
+        assertEquals(listOf("unregister sam", "clear", "signOut"), events)
+    }
+
+    @Test
+    fun `a refused store write still signs out`() = runSession {
+        users.put(UserProfile("sam", "Sam", "h1", null))
+        households.membership("h1", "sam").value = Membership.Active(Role.Member)
+        auth.user.value = sam
+        val manager = manager()
+        households.visitError = AppError.PermissionDenied()
+
+        manager.signOut()
+
         assertEquals(listOf("unregister sam", "clear", "signOut"), events)
         assertEquals(Session.SignedOut, manager.session.value)
     }

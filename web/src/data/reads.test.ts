@@ -29,6 +29,9 @@ describe('reading names', () => {
   });
 
   it('cuts people to 40 characters and households to 60', () => {
+    expect(toList(snapshot('g1', { storeLocation: { lat: 40, lng: -74, name: long('S') } })).storeLocation?.name).toBe(
+      'S'.repeat(60),
+    );
     expect(toMember(snapshot('u1', { displayName: long('N'), role: 'member' })).displayName).toBe('N'.repeat(40));
     expect(toJoinRequest(snapshot('u2', { displayName: long('N'), status: 'pending' }))?.displayName).toBe(
       'N'.repeat(40),

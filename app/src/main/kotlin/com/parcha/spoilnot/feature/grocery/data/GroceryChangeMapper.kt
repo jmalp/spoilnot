@@ -74,14 +74,16 @@ class GroceryChangeMapper @Inject constructor() : FirestoreChangeMapper {
 
             is GroceryChange.SetStoreLocation -> {
                 val loc = change.storeLocation?.let { s ->
-                    mapOf(
-                        "address" to s.address,
-                        "lat" to s.lat,
-                        "lng" to s.lng,
-                        "radiusMeters" to s.radiusMeters,
-                        "autoInStore" to s.autoInStore,
-                        "exitUnpack" to s.exitUnpack,
-                    )
+                    buildMap {
+                        // Left out when empty, so Undo writes a store from before names back as it was.
+                        if (s.name.isNotEmpty()) put("name", s.name)
+                        put("address", s.address)
+                        put("lat", s.lat)
+                        put("lng", s.lng)
+                        put("radiusMeters", s.radiusMeters)
+                        put("autoInStore", s.autoInStore)
+                        put("exitUnpack", s.exitUnpack)
+                    }
                 }
                 batch.update(
                     db.document("${lists(hid)}/${change.listId}"),

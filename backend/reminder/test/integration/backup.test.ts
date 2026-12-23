@@ -26,7 +26,7 @@ beforeEach(async () => {
   await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
   const b = db.batch();
   b.set(db.doc('households/h1'), { name: 'Home', ownerUid: 'u1', createdAt: created });
-  b.set(db.doc('households/h1/members/u1'), { role: 'owner', displayName: 'Sam', joinedAt: created });
+  b.set(db.doc('households/h1/members/u1'), { role: 'owner', displayName: 'Sam', joinedAt: created, atStore: { listId: 'g1', since: created } });
   b.set(db.doc('households/h1/products/p1'), { name: 'Milk', nameKey: 'milk', minQuantity: null, createdAt: created });
   b.set(db.doc('households/h1/stock/s1'), { productId: 'p1', quantity: 2, expiryDate: '2026-10-20', location: 'fridge', dateType: 'use_by', createdAt: created, updatedAt: created, updatedBy: 'u1' });
   // A note that looks like a date-time: text, which a restore must keep as text.
@@ -47,7 +47,8 @@ it('exports every household in the app format, without the activity log or tombs
   const data = await exportHousehold(db, 'h1', new Date('2026-10-18T03:17:00Z'), 'test');
   assert.equal(data.format, 'spoilnot-export');
   assert.equal(data.household?.name, 'Home');
-  assert.equal(data.members[0]?.displayName, 'Sam');
+  assert.deepEqual(data.members, [{ id: 'u1', displayName: 'Sam', joinedAt: '2026-10-01T08:00:00.000Z', role: 'owner' }],
+    'without the store they are at');
   assert.equal(data.products[0]?.createdAt, '2026-10-01T08:00:00.000Z');
   assert.equal(data.stock.find((s) => s.id === 's1')?.expiryDate, '2026-10-20');
   assert.equal(data.stock.length, 2, 'the deleted batch is left out');

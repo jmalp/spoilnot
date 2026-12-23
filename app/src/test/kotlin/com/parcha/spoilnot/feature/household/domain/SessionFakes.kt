@@ -133,6 +133,21 @@ internal class FakeHouseholds(private val users: FakeUsers) : HouseholdRepositor
         users.clearHousehold(uid)
     }
 
+    /** Store visits written: household id, member and list (null clears it). */
+    val visits = mutableListOf<List<String?>>()
+
+    /** When set, writing a visit waits for it, like a write waiting for the server. */
+    var visitGate: CompletableDeferred<Unit>? = null
+
+    /** When set, writing a visit fails with it. */
+    var visitError: Exception? = null
+
+    override suspend fun setAtStore(householdId: String, uid: String, listId: String?) {
+        visitGate?.await()
+        visitError?.let { throw it }
+        visits += listOf(householdId, uid, listId)
+    }
+
     /** Server state of households/{id} and their members, for Household settings. */
     private val householdDocs = mutableMapOf<String, MutableStateFlow<Household?>>()
     private val memberLists = mutableMapOf<String, MutableStateFlow<List<Member>>>()

@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -148,10 +149,24 @@ class SessionManager @Inject constructor(
      */
     private suspend fun signOutNow() = untilDone {
         val uid = auth.currentUser?.uid
+        val householdId = lastHouseholdId.get()
         shuttingDown.value = true
         try {
-            // This phone stops receiving the user's digests (DESIGN 10.2).
-            if (uid != null) bestEffort { devices.unregister(uid) }
+            if (uid != null) {
+                // Together, so that offline they take one time limit and not two.
+                coroutineScope {
+                    // The household no longer sees them at a store (DESIGN 20.16). Offline the write never finishes.
+                    if (householdId != null) {
+                        launch {
+                            bestEffort {
+                                withTimeoutOrNull(AT_STORE_TIMEOUT_MS) { households.setAtStore(householdId, uid, null) }
+                            }
+                        }
+                    }
+                    // This phone stops receiving the user's digests (DESIGN 10.2).
+                    launch { bestEffort { devices.unregister(uid) } }
+                }
+            }
             bestEffort { localData.clear() }
             auth.signOut()
         } finally {
@@ -318,6 +333,7 @@ class SessionManager @Inject constructor(
 
     private companion object {
         const val SETTLE_TIMEOUT_MS = 10_000L
+        const val AT_STORE_TIMEOUT_MS = 3_000L
     }
 }
 

@@ -69,6 +69,7 @@ const noHousehold = (user: AuthUser, displayName: string, join: JoinState | null
 
 /** Decide from a settled session, not a momentary Loading while listeners reconnect. */
 const SETTLE_TIMEOUT_MS = 10_000;
+const AT_STORE_TIMEOUT_MS = 3_000;
 /** How long a lost household pointer must stay lost before the gate (the stale copy is replaced within moments). */
 export const POINTER_SETTLE_MS = 1_000;
 const backoffMs = (attempt: number) => 1_000 * 2 ** Math.min(attempt, 5);
@@ -162,10 +163,17 @@ export class SessionManager {
   /** Clears this device's copy of the household before signing out (DESIGN 12.2, control 6). */
   private async signOutNow(): Promise<void> {
     const uid = this.auth.currentUser()?.uid;
+    const householdId = this.lastHouseholdId;
     this.shuttingDown.next(true);
     try {
-      // This phone stops receiving the user's reminders (DESIGN 10.2).
-      if (uid) await this.devices.unregister(uid).catch(() => undefined);
+      if (uid) {
+        // Together, so that offline they take one time limit and not two.
+        await Promise.all([
+          householdId ? this.leaveStore(householdId, uid) : undefined,
+          // This phone stops receiving the user's reminders (DESIGN 10.2).
+          this.devices.unregister(uid).catch(() => undefined),
+        ]);
+      }
       await this.localData.clear().catch(() => undefined);
       await this.auth.signOut();
     } finally {
@@ -173,6 +181,19 @@ export class SessionManager {
       this.lastHouseholdId = null;
       this.shuttingDown.next(false);
     }
+  }
+
+  /**
+   * On sign-out the household no longer sees them at a store (DESIGN 20.16). Best effort: offline the write never
+   * finishes, so it gets a few seconds.
+   */
+  private async leaveStore(householdId: string, uid: string): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      this.households.setAtStore(householdId, uid, null).catch(() => undefined),
+      new Promise((resolve) => (timer = setTimeout(resolve, AT_STORE_TIMEOUT_MS))),
+    ]);
+    clearTimeout(timer);
   }
 
   /**

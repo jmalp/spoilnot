@@ -1035,6 +1035,7 @@
     <string name="grocery_in_store_progress">%1$d of %2$d in cart</string>
     <string name="grocery_store_location">Store location</string>
     <string name="grocery_store_location_hint">Auto-start In-Store Mode when you enter this store (armed only when items are left to buy).</string>
+    <string name="grocery_store_name_label">Store name</string>
     <string name="grocery_store_address_label">Store address or label</string>
     <string name="grocery_store_address_hint">e.g. 1240 Market Way</string>
     <string name="grocery_store_use_current">Use my current location</string>

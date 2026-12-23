@@ -44,6 +44,13 @@ interface HouseholdRepository {
     /** Replaces the household's custom storage locations (up to 6). Any member may call this. */
     suspend fun setCustomLocations(householdId: String, locations: List<String>)
 
+    /**
+     * Says that the current user [uid] is at the store of [listId], from now, or at none (null). Returns once the
+     * server has answered, so never while offline: callers limit the wait. A refusal is thrown and not reported
+     * anywhere else.
+     */
+    suspend fun setAtStore(householdId: String, uid: String, listId: String?)
+
     /** A new code for the household; the old one stops working (after v1 there is no Pause joining, R12). */
     suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String, ownerName: String? = null)
 

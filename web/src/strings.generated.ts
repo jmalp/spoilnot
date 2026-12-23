@@ -769,6 +769,7 @@ export const STRINGS = {
   "grocery_in_store_progress": "%1$d of %2$d in cart",
   "grocery_store_location": "Store location",
   "grocery_store_location_hint": "Auto-start In-Store Mode when you enter this store (armed only when items are left to buy).",
+  "grocery_store_name_label": "Store name",
   "grocery_store_address_label": "Store address or label",
   "grocery_store_address_hint": "e.g. 1240 Market Way",
   "grocery_store_use_current": "Use my current location",

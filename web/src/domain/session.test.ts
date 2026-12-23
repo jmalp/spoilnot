@@ -139,6 +139,14 @@ class FakeHouseholds implements Partial<HouseholdRepository> {
     this.users.put({ ...this.users.profile(uid)!, pendingJoin: null });
     this.ownRequest.next(null);
   };
+  /** Store visits written: household id, member and list (null clears it). */
+  readonly visits: [string, string, string | null][] = [];
+  /** When set, writing a visit returns this instead. */
+  visitAnswer: (() => Promise<void>) | null = null;
+  setAtStore = async (hid: string, uid: string, listId: string | null) => {
+    if (this.visitAnswer) return this.visitAnswer();
+    this.visits.push([hid, uid, listId]);
+  };
   leave = async (hid: string, uid: string) => {
     this.membership(hid, uid).next({ kind: 'gone' });
     await this.users.clearHousehold(uid);
@@ -303,6 +311,57 @@ describe('SessionManager', () => {
     await settle();
     expect(m.session).toEqual(SIGNED_OUT);
     expect(events).toEqual(['clear', 'signOut']);
+  });
+
+  it('sign-out clears the store the household sees them at, and a refusal does not stop it', async () => {
+    for (const refused of [false, true]) {
+      if (refused) households.visitAnswer = () => Promise.reject(new AppError('permissionDenied'));
+      events.length = 0;
+      users.put(profile('h1'));
+      households.membership('h1', 'sam').next({ kind: 'active', role: 'member' });
+      auth.user.next(sam);
+      const m = await manager();
+      expect(await m.signOut()).toBe(true);
+      await settle();
+      expect(m.session).toEqual(SIGNED_OUT);
+      expect(events).toEqual(['clear', 'signOut']);
+      expect(households.visits).toEqual([['h1', 'sam', null]]);
+    }
+  });
+
+  it('offline the store is given 3 seconds, then sign-out finishes', async () => {
+    users.put(profile('h1'));
+    households.membership('h1', 'sam').next({ kind: 'active', role: 'member' });
+    auth.user.next(sam);
+    const m = await manager();
+    // A write never finishes offline.
+    households.visitAnswer = () => new Promise(() => undefined);
+    vi.useFakeTimers();
+    try {
+      const done = m.signOut(true);
+      await vi.advanceTimersByTimeAsync(2_900);
+      expect(events).toEqual([]);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(events).toEqual(['clear', 'signOut']);
+    expect(m.session).toEqual(SIGNED_OUT);
+  });
+
+  it('a change to the membership document that keeps the role leaves the session alone', async () => {
+    users.put(profile('h1'));
+    households.membership('h1', 'sam').next({ kind: 'active', role: 'member' });
+    auth.user.next(sam);
+    const m = await manager();
+    await settle();
+    const [before, listens] = [m.session, users.listens];
+    // As when atStore changes: the same role again.
+    households.membership('h1', 'sam').next({ kind: 'active', role: 'member' });
+    await settle();
+    expect(m.session).toBe(before);
+    expect(users.listens).toBe(listens);
   });
 
   it('a profile deleted on another phone is not recreated, and this phone signs out', async () => {

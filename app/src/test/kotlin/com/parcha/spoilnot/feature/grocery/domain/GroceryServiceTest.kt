@@ -432,6 +432,28 @@ class GroceryServiceTest {
     }
 
     @Test
+    fun `saving a store trims its name and cuts it to 60 characters, and Undo brings the old store back`() = runTest {
+        val old = StoreLocation(address = "480 Oak Ave", lat = 41.0, lng = -73.0, radiusMeters = 120)
+        val list = GroceryList("g1", "Groceries", isDefault = true, storeLocation = old)
+        val undo = service.setStoreLocation("h1", actor, list, old.copy(name = "  Corner Market "))
+        val saved = GroceryChange.SetStoreLocation("g1", old.copy(name = "Corner Market"))
+        assertEquals(listOf(saved), writer.last)
+        assertEquals(listOf(GroceryChange.SetStoreLocation("g1", old)), undo?.changes)
+
+        service.setStoreLocation("h1", actor, list, old.copy(name = "S".repeat(80)))
+        val long = writer.last.single() as GroceryChange.SetStoreLocation
+        assertEquals("S".repeat(60), long.storeLocation?.name)
+    }
+
+    @Test
+    fun `a store without a name goes by its list's name, and a new one starts at 150 m`() {
+        val store = StoreLocation(lat = 40.0, lng = -74.0)
+        assertEquals("Groceries", store.nameOr("Groceries"))
+        assertEquals("Corner Market", store.copy(name = "Corner Market").nameOr("Groceries"))
+        assertEquals(150, store.radiusMeters)
+    }
+
+    @Test
     fun `layout groups unchecked items by aisle in time order and puts checked ones in the cart`() {
         val view = GroceryLayout.of(
             listOf(

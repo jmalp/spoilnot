@@ -32,6 +32,33 @@ describe('reading wrong types', () => {
     expect([event?.actorName, event?.name]).toEqual(['', 'Eggs']);
   });
 
+  it("reads a member's store, and anything else as at no store", () => {
+    const since = { toDate: () => new Date('2026-12-23T10:00:00Z') };
+    const read = (atStore: unknown) => toMember(snapshot('u1', { displayName: 'Sam', atStore }));
+    expect(read({ listId: 'g1', since }).atStore).toEqual({ listId: 'g1', since: since.toDate() });
+    for (const wrong of [
+      null,
+      'g1',
+      ['g1'],
+      {},
+      { listId: 'g1' },
+      { since },
+      { listId: 7, since },
+      { listId: '', since },
+      { listId: 'g1', since: '2026-12-23T10:00:00Z' },
+    ]) {
+      expect(read(wrong)).not.toHaveProperty('atStore');
+      expect(read(wrong).displayName).toBe('Sam');
+    }
+  });
+
+  it("reads a store without a name, or with one that isn't text, as unnamed", () => {
+    const store = (name?: unknown) =>
+      toList(snapshot('g1', { storeLocation: { lat: 40, lng: -74, name } })).storeLocation;
+    expect(store('Corner Market')?.name).toBe('Corner Market');
+    for (const name of [undefined, '', ' ', 7]) expect(store(name)).not.toHaveProperty('name');
+  });
+
   it('reads list fields holding text as empty lists (they threw before)', () => {
     const product = toProduct(snapshot('p1', { name: 'Milk', recentShelfLifeDays: '7', aliases: 'whole milk' }));
     expect([product.recentShelfLifeDays, product.aliases]).toEqual([[], []]);

@@ -72,6 +72,23 @@ describe('ExportFormat', () => {
     expect(Object.keys(json).slice(-3)).toEqual(['meals', 'profile', 'activity']);
   });
 
+  it('leaves out the store someone is at', () => {
+    const atStore = { listId: 'g1', since: created };
+    const data = {
+      household: null,
+      members: [{ id: 'u1', fields: { displayName: 'Sam', role: 'owner', atStore } }],
+      products: [],
+      stock: [],
+      groceryLists: [],
+      recipes: [],
+      stats: [],
+      meals: [],
+    };
+    expect(JSON.parse(ExportFormat.write(data, created, 'web 3')).members).toEqual([
+      { id: 'u1', displayName: 'Sam', role: 'owner' },
+    ]);
+  });
+
   it('file name carries the date', () => {
     expect(ExportFormat.fileName('2026-10-17')).toBe('spoilnot-export-2026-10-17.json');
   });

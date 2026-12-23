@@ -380,7 +380,22 @@ test('In-Store Mode wavy progress and Store location geofence sheet', async ({ p
   const sheet = page.getByTestId('sheet_store_location');
   await expect(sheet).toBeVisible();
   await expect(sheet.getByTestId('store_use_current_location')).toBeVisible();
-  await expect(sheet.getByTestId('store_radius_150')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(sheet.getByTestId('store_radius_150')).toHaveAttribute('aria-checked', 'true');
+
+  // Save needs a place and a name.
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 40, longitude: -74 });
+  await sheet.getByTestId('store_use_current_location').click();
+  await expect(sheet.getByTestId('store_location_coords')).toBeVisible();
+  await expect(sheet.getByTestId('store_location_save')).toBeDisabled();
+  await sheet.getByTestId('store_location_name').fill('Corner Market');
+  await sheet.getByTestId('store_location_save').click();
   await expect(sheet).toHaveCount(0);
+
+  // Read back from the server after a reload: the rules took the name.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.getByTestId('grocery_list_switcher').click();
+  await page.getByTestId('grocery_store_location').click();
+  await expect(sheet.getByTestId('store_location_name')).toHaveValue('Corner Market');
 });

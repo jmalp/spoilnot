@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
 
 /** Saved GPS geofence for a store-linked grocery list (on-device $0 geofencing). */
 data class StoreLocation(
+    /** Empty for a store saved before names existed, or by a build from before them; see [nameOr]. */
+    val name: String = "",
     val address: String = "",
     val lat: Double,
     val lng: Double,
@@ -15,8 +17,14 @@ data class StoreLocation(
     val autoInStore: Boolean = true,
     val exitUnpack: Boolean = true,
 ) {
+    /** The store's name, or its list's name when it has none. */
+    fun nameOr(listName: String): String = name.ifBlank { listName }
+
     companion object {
-        const val DEFAULT_RADIUS_METERS = 120
+        const val MAX_NAME_LENGTH = 60
+
+        /** New stores; a saved store keeps its radius. */
+        const val DEFAULT_RADIUS_METERS = 150
         const val MIN_RADIUS_METERS = 50
         const val MAX_RADIUS_METERS = 1000
     }

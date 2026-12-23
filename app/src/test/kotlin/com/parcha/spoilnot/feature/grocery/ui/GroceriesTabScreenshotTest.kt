@@ -119,7 +119,7 @@ class GroceriesTabScreenshotTest(private val dark: Boolean, private val fontScal
     @Test
     fun theListInAislesAndTheCart() {
         // A store is saved, so there is no Set store button.
-        val store = StoreLocation("1240 Market Way", lat = 40.0, lng = -74.0)
+        val store = StoreLocation(address = "1240 Market Way", lat = 40.0, lng = -74.0)
         val saved = state.list!!.copy(storeLocation = store)
         show(state.copy(lists = listOf(saved), list = saved))
 

@@ -1,7 +1,9 @@
 package com.parcha.spoilnot.feature.household.data
 
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
@@ -42,6 +44,7 @@ import com.parcha.spoilnot.feature.household.domain.Member
 import com.parcha.spoilnot.feature.household.domain.Membership
 import com.parcha.spoilnot.feature.household.domain.ResetOutcome
 import com.parcha.spoilnot.feature.household.domain.Role
+import com.parcha.spoilnot.feature.household.domain.StoreVisit
 import com.parcha.spoilnot.feature.household.domain.sortedForDisplay
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -252,6 +255,11 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             .commitQueued()
     }
 
+    override suspend fun setAtStore(householdId: String, uid: String, listId: String?) {
+        val visit = listId?.let { mapOf("listId" to it, "since" to FieldValue.serverTimestamp()) }
+        firestore.current.document(memberPath(householdId, uid)).update(AT_STORE, visit).awaitMapped()
+    }
+
     override suspend fun regenerateInviteCode(household: Household, uid: String, newCode: String, ownerName: String?) {
         val db = firestore.current
         db.batch().replaceCode(db, household, uid, newCode, ownerName).commitQueued()
@@ -432,6 +440,7 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
         const val STATUS_APPROVED = "approved"
         const val STATUS_DECLINED = "declined"
         const val EMAIL_MASKED = "emailMasked"
+        const val AT_STORE = "atStore"
 
         /** DESIGN 8.5: chunk batched writes at 400 operations. */
         const val BATCH_LIMIT = 400
@@ -456,7 +465,17 @@ class FirestoreHouseholdRepository @Inject constructor(private val firestore: Fi
             string("displayName").orEmpty().capTo(ReadCaps.PERSON),
             role(),
             instant("joinedAt", estimate = false),
+            storeVisit(),
         )
+
+        /** Null when at no store, or when a part is missing or of another type. */
+        private fun DocumentSnapshot.storeVisit(): StoreVisit? {
+            // The estimate: this phone's own visit shows at once, before the server has set its time.
+            val visit = get(AT_STORE, ServerTimestampBehavior.ESTIMATE) as? Map<*, *> ?: return null
+            val listId = (visit["listId"] as? String)?.takeIf { it.isNotEmpty() } ?: return null
+            val since = (visit["since"] as? Timestamp)?.toInstant() ?: return null
+            return StoreVisit(listId, since)
+        }
 
         fun DocumentSnapshot.toHousehold() = Household(
             id = id,

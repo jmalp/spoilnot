@@ -56,7 +56,9 @@ function parseStoreLocation(raw: unknown): StoreLocation | null {
           Math.min(STORE_LOCATION_DEFAULTS.maxRadiusMeters, Math.round(rawRadius)),
         )
       : STORE_LOCATION_DEFAULTS.radiusMeters;
+  const name = capTo((text(m.name) ?? '').trim(), STORE_LOCATION_DEFAULTS.maxNameLength);
   return {
+    ...(name ? { name } : {}),
     address: (text(m.address) ?? '').slice(0, 120),
     lat,
     lng,
@@ -236,6 +238,8 @@ export const groceryMapper: ChangeMapper = {
         batch.update(list(change.listId), {
           storeLocation: change.storeLocation
             ? {
+                // Left out when empty, so Undo writes a store from before names back as it was.
+                ...(change.storeLocation.name ? { name: change.storeLocation.name } : {}),
                 address: change.storeLocation.address,
                 lat: change.storeLocation.lat,
                 lng: change.storeLocation.lng,

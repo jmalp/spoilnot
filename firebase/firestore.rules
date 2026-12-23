@@ -165,6 +165,16 @@ service cloud.firestore {
       allow delete: if isOwner(hid);
 
       match /members/{uid} {
+        // Who is at a store (DESIGN 20.16): the list and since when (the server's time), or null. Never a position:
+        // no other key is allowed, and the list must exist here, so free text isn't accepted in place of its id.
+        function atStoreOk(d) {
+          let a = d.get('atStore', null);
+          return a == null || (a is map
+            && a.keys().hasOnly(['listId', 'since'])
+            && a.get('since', null) == request.time
+            && s(a.get('listId', null), 1, 128)
+            && exists(listPath(hid, a.listId)));
+        }
         allow read: if isMember(hid);
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['role', 'displayName', 'joinedAt'])
@@ -182,6 +192,8 @@ service cloud.firestore {
               && get(requestPath(hid, uid)).data.displayName == request.resource.data.displayName));
         allow update: if signedIn() && (
              (me() == uid && onlyChanges(['displayName']) && s(request.resource.data.displayName, 1, 40))
+          // Only that member's own phone says which store they are at, and in a write of its own.
+          || (me() == uid && onlyChanges(['atStore']) && atStoreOk(request.resource.data))
           || (isOwner(hid) && onlyChanges(['role'])                        // ownership transfer only
               && request.resource.data.role in ['owner', 'member']
               && (request.resource.data.role == 'owner') == (getAfter(hhPath(hid)).data.ownerUid == uid)));
@@ -390,7 +402,8 @@ service cloud.firestore {
       function storeLocationOk(d) {
         let m = d.get('storeLocation', null);
         return m == null || (m is map
-          && m.keys().hasOnly(['address', 'lat', 'lng', 'radiusMeters', 'autoInStore', 'exitUnpack'])
+          && m.keys().hasOnly(['name', 'address', 'lat', 'lng', 'radiusMeters', 'autoInStore', 'exitUnpack'])
+          && optS(m, 'name', 0, 60)
           && optS(m, 'address', 0, 120)
           && m.get('lat', null) is number && m.lat >= -90 && m.lat <= 90
           && m.get('lng', null) is number && m.lng >= -180 && m.lng <= 180

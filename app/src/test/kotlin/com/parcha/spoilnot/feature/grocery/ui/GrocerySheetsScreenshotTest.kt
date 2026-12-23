@@ -6,6 +6,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
 import com.parcha.spoilnot.feature.grocery.domain.RestockReason
+import com.parcha.spoilnot.feature.grocery.domain.StoreLocation
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.QuantityUnit
 import com.parcha.spoilnot.testing.Screenshots
@@ -31,6 +32,26 @@ class GrocerySheetsScreenshotTest(private val dark: Boolean, private val fontSca
 
     @get:Rule
     val compose = createComposeRule()
+
+    /** A saved store: its name first (redesign R12). */
+    @Test
+    fun storeLocation() {
+        val store = StoreLocation("Corner Market", "1240 Market Way", lat = 40.0, lng = -74.0)
+        compose.setThemed(dark, fontScale) {
+            StoreLocationSheet(
+                listName = "Groceries",
+                existing = store,
+                onCaptureCurrentLocation = { null },
+                onGeocodeAddress = { null },
+                hasLocationPermission = { true },
+                onSave = {},
+                onRemove = {},
+                onDismiss = {},
+            )
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage(Screenshots.screenshotName("grocery_store_location", dark, fontScale))
+    }
 
     /** An item the app added: the sheet says why (after v1, UX-08). */
     @Test

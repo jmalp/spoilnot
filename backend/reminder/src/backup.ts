@@ -98,7 +98,8 @@ export async function exportHousehold(db: Firestore, householdId: string, now: D
     appVersion,
     exportedAt: now.toISOString(),
     household: household.exists ? doc(household.id, household.data()!) : null,
-    members: await all(`${base.path}/members`),
+    // Without the store someone is at: a moment, not data to restore (DESIGN 20.16).
+    members: (await all(`${base.path}/members`)).map(({ atStore: _atStore, ...member }) => member as JsonDoc),
     products: await all(`${base.path}/products`),
     stock: await all(`${base.path}/stock`),
     groceryLists: await Promise.all(
