@@ -76,7 +76,10 @@ export function RescueRecipes({
             supporting={str(
               'home_use_it_up_uses',
               uses
-                .map((u) => `${u.product.name} (${chipText(u.batch.expiryDate, u.batch.dateType, today)})`)
+                .map(
+                  (u) =>
+                    `${u.product.name} (${chipText(u.batch.expiryDate, u.batch.dateType, today, u.batch.estimated)})`,
+                )
                 .join(', '),
             )}
             action={str('home_use_it_up_open')}

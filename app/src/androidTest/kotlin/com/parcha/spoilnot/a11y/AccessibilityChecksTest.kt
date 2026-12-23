@@ -337,7 +337,8 @@ class AccessibilityChecksTest {
         check("Groceries")
         semantics("Grocery aisle headings") { compose.assertHasHeadingIn("grocery_list") }
         compose.onAllNodes(tagPrefix("grocery_item_"))[0].performClick()
-        button(resources().getQuantityString(R.plurals.grocery_unpack, 1, 1)).performClick()
+        compose.onNodeWithTag("grocery_list_switcher").performClick()
+        awaitTag("menu_check_unpack").performClick()
         awaitTag("sheet_add_to_pantry")
         check("Add to pantry sheet")
         closeWindows()

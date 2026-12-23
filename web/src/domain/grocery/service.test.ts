@@ -324,6 +324,43 @@ describe('GroceryService', () => {
     expect(free).toMatchObject({ unit: 'kg', unitLocked: false, quantity: 2 });
   });
 
+  it('unpacks what is known in one tap; an estimated date is marked but not learned', async () => {
+    const data = pantry([product('milk', { recent: [9] })]);
+    const cart = [
+      item('i1', 'Milk', { category: 'dairy' }),
+      item('i2', 'Spinach', { category: 'produce' }),
+      item('i3', 'Paper towels'),
+    ];
+    const plan = AddToPantryRules.withoutAsking(cart, data, TODAY, new Set(['paper towels']))!;
+    expect(plan.entries.map((e) => [e.expiryDate, e.estimated])).toEqual([
+      [addDays(TODAY, 9), false],
+      [addDays(TODAY, 5), true],
+    ]);
+    expect(plan.skipped.map((i) => i.id)).toEqual(['i3']);
+
+    await service.addToPantry('h', actor, 'g1', plan.entries, plan.skipped, data);
+    const created = (writer.last as PantryChange[]).flatMap((c) =>
+      c.type === 'pantry.createBatch' ? [c.batch.estimated === true] : [],
+    );
+    expect(created).toEqual([false, true]);
+    const spinach = (writer.last as PantryChange[]).flatMap((c) =>
+      c.type === 'pantry.createProduct' ? [c.product] : [],
+    )[0]!;
+    expect([spinach.recentShelfLifeDays, spinach.typicalShelfLifeDays]).toEqual([[], null]);
+    // So the next purchase is estimated again, not "remembered".
+    expect(AddToPantryRules.defaults(cart[1]!, pantry([spinach]), TODAY)).toMatchObject({
+      expiry: addDays(TODAY, 5),
+      estimated: true,
+    });
+  });
+
+  it("asks before unpacking when it can't tell what something is or how much", () => {
+    expect(AddToPantryRules.withoutAsking([item('i1', 'Xyzzy')], empty, TODAY, new Set())).toBeNull();
+    const data = pantry([product('rice', { unit: 'g' })], [batch('r1', 'rice')]);
+    const kilos: GroceryItem = { ...item('i2', 'Rice'), productId: 'rice', quantity: 2, unit: 'kg' };
+    expect(AddToPantryRules.withoutAsking([kilos], data, TODAY, new Set())).toBeNull();
+  });
+
   it('defaults storage location from category for new products in Add to pantry', () => {
     const emptyPantry = pantry([]);
     expect(

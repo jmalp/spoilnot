@@ -182,6 +182,8 @@ data class StockBatch(
     val pendingSync: Boolean = false,
     /** When it was opened (after v1, DESIGN 5.2); null while sealed. */
     val openedOn: LocalDate? = null,
+    /** [expiryDate] is the app's estimate, not a date someone set (DESIGN 5.3). */
+    val estimated: Boolean = false,
     /** Who wrote it last (DESIGN 8.1); the Edit window names them (after v1, 9.2). */
     val updatedBy: String? = null,
 )
@@ -199,15 +201,25 @@ data class StockDraft(
     val autoAddToGrocery: Boolean,
     val buyQuantity: Double?,
     val preferredListId: String? = null,
+    /** [expiryDate] is an estimate: it is marked as one, and nothing is learned from it (DESIGN 5.2). */
+    val estimated: Boolean = false,
 )
 
 /**
  * A batch's own fields that an edit or the Move action sets. The quantity is not one of them: it only ever changes
  * by an increment (after v1, DESIGN 9.3).
  */
-data class BatchEdit(val expiryDate: LocalDate?, val dateType: DateType, val location: Location) {
+data class BatchEdit(
+    val expiryDate: LocalDate?,
+    val dateType: DateType,
+    val location: Location,
+    val estimated: Boolean = false,
+) {
+    /** With [date], which is no longer an estimate once it changes. */
+    fun dated(date: LocalDate?) = copy(expiryDate = date, estimated = estimated && date == expiryDate)
+
     companion object {
-        fun of(batch: StockBatch) = BatchEdit(batch.expiryDate, batch.dateType, batch.location)
+        fun of(batch: StockBatch) = BatchEdit(batch.expiryDate, batch.dateType, batch.location, batch.estimated)
     }
 }
 

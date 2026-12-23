@@ -18,6 +18,7 @@ import {
   uidOf,
   uniqueEmail,
   uniqueHouseholdName,
+  checkBeforeUnpacking,
 } from './support';
 
 test.afterEach(closeOtherPhones);
@@ -97,10 +98,12 @@ test('quick add sorts into aisles, check-offs learn the store order, and the car
   // The sheet follows the cart while open (after v1, REL-08); opening it once the cart shows the batteries keeps this
   // test's order of events plain.
   await expect(page.getByTestId('cart_header')).toContainText('In cart (3)');
+  // Batteries are no food the app knows, so Unpack asks, with them first (DESIGN 5.3).
   await page.getByTestId('fab_add_to_pantry').click();
   const sheet = page.getByTestId('sheet_add_to_pantry');
+  await expect(sheet.locator('[data-testid^="entry_"]').first()).toContainText(/batteries.*Check/i);
   await expect(sheet.locator('[data-testid^="entry_"]').filter({ hasText: 'bananas' })).toContainText(
-    '3 · Fridge · No expiry date',
+    /3 · Pantry · expires ~/,
   );
   const batteries = sheet.locator('[data-testid^="entry_"]').filter({ hasText: 'batteries' });
   await batteries.getByRole('button').first().click();
@@ -117,7 +120,7 @@ test('quick add sorts into aisles, check-offs learn the store order, and the car
   await expect(page.getByTestId('pantry_list')).toHaveCount(0);
   await tab(page, 'Shop');
   await expect(page.getByTestId('cart_header')).toContainText('In cart (3)');
-  await page.getByTestId('fab_add_to_pantry').click();
+  await checkBeforeUnpacking(page);
   // Non-food items skipped previously are remembered on this device and pre-skipped on next unpack.
   const again = sheet.locator('[data-testid^="entry_"]').filter({ hasText: 'batteries' });
   await expect(again).toContainText('Skipped');

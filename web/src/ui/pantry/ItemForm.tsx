@@ -15,6 +15,7 @@ import {
   type StockBatch,
 } from '../../domain/pantry/models';
 import { guessCategoryForNewProduct } from '../../domain/grocery/aisles';
+import { FoodLife } from '../../domain/grocery/foodLife';
 import type { GroceryList } from '../../domain/grocery/models';
 import { Amounts } from '../../domain/pantry/amounts';
 import { NameKey, ShelfLife } from '../../domain/pantry/rules';
@@ -502,7 +503,8 @@ function ItemFields({
   const qty = parseQuantity(form.quantity);
   const qtyBad = qty === null || (allowZero ? qty < 0 : qty <= 0);
   const effectiveUnit = unitLockedTo ?? form.unit;
-  const suggestedDays = form.expiry === null && !allowZero ? ShelfLife.defaultDays(form.category, form.location) : null;
+  const suggestedDays =
+    form.expiry === null && !allowZero ? FoodLife.days(form.name, form.category, form.location) : null;
   return (
     <>
       <NameField

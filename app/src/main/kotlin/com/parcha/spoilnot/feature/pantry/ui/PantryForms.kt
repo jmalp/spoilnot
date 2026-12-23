@@ -91,6 +91,7 @@ import com.parcha.spoilnot.core.designsystem.theme.SpoilNotCorners
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotSurfaces
 import com.parcha.spoilnot.core.designsystem.theme.SpoilNotText
 import com.parcha.spoilnot.feature.grocery.domain.AisleGuess
+import com.parcha.spoilnot.feature.grocery.domain.FoodLife
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.pantry.domain.Amounts
 import com.parcha.spoilnot.feature.pantry.domain.Category
@@ -551,7 +552,7 @@ private fun ItemFields(
     val qtyError = if (form.submitted && qtyBad) stringResource(R.string.error_quantity) else null
     val effectiveUnit = unitLockedTo ?: form.unit
     val suggestedDays = if (form.expiry == null && !allowZero) {
-        ShelfLife.defaultDays(form.category, form.location)
+        FoodLife.days(form.name, form.category, form.location)
     } else {
         null
     }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -165,6 +166,7 @@ internal fun ListMenu(
     onSelect: (GroceryList) -> Unit,
     onDialog: (ListDialog) -> Unit,
     onResetAisles: () -> Unit = {},
+    onCheckUnpack: (() -> Unit)? = null,
     onStoreLocation: () -> Unit = {},
     onOpenChange: (Boolean) -> Unit = {},
 ) {
@@ -255,6 +257,14 @@ internal fun ListMenu(
                     text = { Text(stringResource(R.string.grocery_reset_aisles)) },
                     leadingIcon = { Icon(Icons.Rounded.SwapVert, null) },
                     onClick = { pick(onResetAisles) },
+                )
+            }
+            if (onCheckUnpack != null) {
+                SpoilNotMenuItem(
+                    text = { Text(stringResource(R.string.grocery_check_unpack)) },
+                    leadingIcon = { Icon(Icons.Outlined.Kitchen, null) },
+                    onClick = { pick(onCheckUnpack) },
+                    modifier = Modifier.testTag("menu_check_unpack"),
                 )
             }
             if (state.list?.isDefault == false) {

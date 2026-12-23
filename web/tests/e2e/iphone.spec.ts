@@ -14,6 +14,7 @@ import {
   signUp,
   uidOf,
   uniqueEmail,
+  checkBeforeUnpacking,
 } from './support';
 
 test.afterEach(closeOtherPhones);
@@ -53,7 +54,7 @@ test("Add to pantry keeps typed amounts through another phone's check-off and a 
   await expect(page.getByTestId('cart_header')).toContainText('In cart (2)');
 
   // Butter: 3 in the freezer.
-  await page.getByTestId('fab_add_to_pantry').click();
+  await checkBeforeUnpacking(page);
   await entry(page, 'Butter').getByRole('button').first().click();
   await entry(page, 'Butter').getByLabel('Quantity').fill('3');
   await entry(page, 'Butter').getByTestId('location_freezer').click();
@@ -79,7 +80,9 @@ test("Add to pantry keeps typed amounts through another phone's check-off and a 
   await expect(entry(page, 'Sugar')).toBeVisible();
   await expect(page.getByTestId('button_confirm_add_to_pantry')).toHaveText('Add all 3 to pantry');
   await page.getByTestId('button_confirm_add_to_pantry').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added 3 items to pantry' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Added 3 items. Dates with ~ are estimates.' }),
+  ).toBeVisible();
 
   // Closed sheets leave nothing behind: a reload shows the list without it.
   await page.reload();
@@ -237,7 +240,7 @@ test('a sheet stays above the keyboard and scrolls the focused field into view',
     ['Apples', 'Bread', 'Cheese', 'Dates', 'Eggs'].map((name) => ({ id: name.toLowerCase(), name, checked: true })),
   );
   await expect(page.getByTestId('cart_header')).toContainText('In cart (5)');
-  await page.getByTestId('fab_add_to_pantry').click();
+  await checkBeforeUnpacking(page);
   const sheet = page.getByTestId('sheet_add_to_pantry');
   for (const name of ['Apples', 'Bread', 'Cheese', 'Dates', 'Eggs'])
     await entry(page, name).getByRole('button').first().click();

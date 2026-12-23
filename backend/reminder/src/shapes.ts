@@ -20,7 +20,7 @@ export const FIELDS = {
     'restockArmed', 'typicalShelfLifeDays', 'recentShelfLifeDays', 'shelfLifeByLocation', 'lastAddedQuantity',
     'openedShelfLifeDays', 'aliases', 'preferredListId', 'thrownCount', 'rescuedCount', ...AUDIT],
   stock: ['productId', 'productName', 'unit', 'category', 'quantity', 'expiryDate', 'dateType', 'location', 'note',
-    'openedOn', ...AUDIT],
+    'openedOn', 'dateEstimated', ...AUDIT],
   stats: ['used', 'usedRescued', 'expired', 'spoiled', 'didnt_like', 'other', 'thrownByDay', 'thrownByCategory',
     'lastThrownDate', 'updatedAt', 'updatedBy'],
   groceryLists: ['name', 'isDefault', 'aisleOrder', 'storeLocation', 'createdAt', 'updatedAt'],
@@ -106,6 +106,7 @@ const CHECKS: Record<Collection, Check[]> = {
     ['dateType', (v) => oneOf(v, ['use_by', 'best_before'])],
     ['note', (v) => optStr(v, 0, 500)],
     ['openedOn', optDate],
+    ['dateEstimated', optBool],
     ...audit,
   ],
   stats: [

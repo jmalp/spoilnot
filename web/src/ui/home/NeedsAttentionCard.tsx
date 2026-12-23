@@ -118,7 +118,7 @@ function AttentionRow({
           'row_description',
           item.name,
           amountDescription(batch.quantity, batch.unit),
-          statusText(batch.expiryDate, batch.dateType, today),
+          statusText(batch.expiryDate, batch.dateType, today, batch.estimated),
           location,
         )}
         onClick={onEdit}
@@ -127,7 +127,7 @@ function AttentionRow({
         <span className="sn-home-row__text">
           <span className="t-row-title sn-home-row__name">{item.name}</span>
           <StatusLine
-            status={chipText(batch.expiryDate, batch.dateType, today)}
+            status={chipText(batch.expiryDate, batch.dateType, today, batch.estimated)}
             tone={tone(status)}
             rest={[location, ...(amount ? [amount] : [])]}
           />

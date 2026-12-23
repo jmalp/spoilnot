@@ -173,7 +173,7 @@ function PurchaseRow({
       'row_description',
       item.name,
       amountDescription(batch.quantity, batch.unit),
-      statusText(batch.expiryDate, batch.dateType, today),
+      statusText(batch.expiryDate, batch.dateType, today, batch.estimated),
       location,
     ) + (batch.openedOn ? str('row_opened_suffix') : '');
 
@@ -231,7 +231,7 @@ function PurchaseRow({
           <span className="sn-pantry-row__text">
             <NameLine name={item.name} low={item.isLow} pending={batch.pendingSync} />
             <StatusLine
-              status={chipText(batch.expiryDate, batch.dateType, today)}
+              status={chipText(batch.expiryDate, batch.dateType, today, batch.estimated)}
               tone={displayTone}
               rest={[location, ...(batch.openedOn ? [str('pantry_opened')] : [])]}
               // From 1.5x text the amount joins the second line, so the name keeps the row's width (review A11Y-04).

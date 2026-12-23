@@ -6,7 +6,7 @@ import { PantryMatch } from '../recipes/box';
 const WORD = /[^\p{L}\p{N}]+/u;
 
 /** In order and singular, so phrases can be found. */
-const words = (text: string): string[] =>
+export const foodWords = (text: string): string[] =>
   NameKey.of(text)
     .split(WORD)
     .filter((w) => w !== '')
@@ -110,12 +110,12 @@ const KINDS: [string, Category][] = [
  * aisle (Other).
  */
 export function guessAisle(name: string, products: Product[] = []): Category | null {
-  const typed = words(name);
+  const typed = foodWords(name);
   if (typed.length === 0) return null;
   let best: Product | null = null;
   let bestSize = 0;
   for (const p of products) {
-    const own = words(p.name);
+    const own = foodWords(p.name);
     if (own.length > 0 && own.every((w) => typed.includes(w)) && own.length > bestSize) {
       best = p;
       bestSize = own.length;

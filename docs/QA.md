@@ -74,7 +74,7 @@ its Home Screen, and three accounts are ready.
     to the name of a pantry product: Unpack adds to that product. On a new household, the empty Home cards are one row each. The
     notification explanation appears on the third dated item, not the first. Pantry and grocery rows show "2", not
     "2 pcs". At font size 200%, Settings > Units shows radio buttons with full labels.
-18. Add to pantry: check off five items and tap Unpack. Each is one line ("2 · Fridge · Oct 26") and the
+18. Add to pantry: check off five items you've had before and tap Unpack: all go in at once, with Undo. Check off a made-up word too: the sheet opens with it first, marked *Check*. New spinach shows "~5 days" until its date is changed. For the sheet, choose *Check before unpacking* in the list's menu. Each is one line ("2 · Fridge · Oct 26") and the
     button says Add all 5 to pantry. Tap one line: its editor opens; turn on Skip: the line says Skipped and the
     button Add 4 to pantry. Clear a quantity and confirm: that line opens with the error.
 19. Insights: the latest month is highlighted with its details below. Tap an earlier month: it is highlighted and the

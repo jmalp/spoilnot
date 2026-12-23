@@ -74,7 +74,13 @@ export function formatFullDate(date: LocalDate): string {
 }
 
 /** The full wording from the status table (DESIGN 5.2), for rows and screen readers. */
-export function statusText(expiry: LocalDate | null, dateType: DateType, today: LocalDate): string {
+export function statusText(
+  expiry: LocalDate | null,
+  dateType: DateType,
+  today: LocalDate,
+  estimated: boolean | undefined = false,
+): string {
+  if (estimated) return str('status_estimated', statusText(expiry, dateType, today));
   const status = Expiry.of(expiry, today);
   const days = expiry ? Expiry.daysUntil(expiry, today) : 0;
   const useBy = dateType === 'use_by';
@@ -99,7 +105,13 @@ export function statusText(expiry: LocalDate | null, dateType: DateType, today: 
 }
 
 /** Short text for the chip on a list row. */
-export function chipText(expiry: LocalDate | null, dateType: DateType, today: LocalDate): string {
+export function chipText(
+  expiry: LocalDate | null,
+  dateType: DateType,
+  today: LocalDate,
+  estimated: boolean | undefined = false,
+): string {
+  if (estimated) return str('chip_estimated', chipText(expiry, dateType, today));
   const status = Expiry.of(expiry, today);
   const days = expiry ? Expiry.daysUntil(expiry, today) : 0;
   switch (status) {

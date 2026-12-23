@@ -901,6 +901,8 @@ describe('opened batches', () => {
     }));
     await assertFails(setDoc(doc(db, `households/${HID}/stock/s2`), stock('bob', { openedOn: 'today' })));
     await assertFails(setDoc(doc(db, `households/${HID}/stock/s3`), stock('bob', { openedOn: 20261019 })));
+    await assertSucceeds(setDoc(doc(db, `households/${HID}/stock/s4`), stock('bob', { dateEstimated: true })));
+    await assertFails(setDoc(doc(db, `households/${HID}/stock/s5`), stock('bob', { dateEstimated: 'yes' })));
     await assertSucceeds(setDoc(doc(db, `households/${HID}/products/p1`), product('bob', { openedShelfLifeDays: 5 })));
     await assertFails(setDoc(doc(db, `households/${HID}/products/p2`), product('bob', { openedShelfLifeDays: 0 })));
     await assertFails(setDoc(doc(db, `households/${HID}/products/p3`), product('bob', { openedShelfLifeDays: 2.5 })));

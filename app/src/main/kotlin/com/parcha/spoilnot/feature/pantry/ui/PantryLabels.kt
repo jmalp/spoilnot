@@ -56,6 +56,12 @@ fun ExpiryStatus.icon(): ImageVector = when (this) {
 
 /** The full wording from the status table (DESIGN 5.2), for batch rows and screen readers. */
 @Composable
+fun statusText(expiry: LocalDate?, dateType: DateType, today: LocalDate, estimated: Boolean): String {
+    val text = statusText(expiry, dateType, today)
+    return if (estimated) stringResource(R.string.status_estimated, text) else text
+}
+
+@Composable
 fun statusText(expiry: LocalDate?, dateType: DateType, today: LocalDate): String {
     val status = ExpiryStatus.of(expiry, today)
     val days = expiry?.let { ExpiryStatus.daysUntil(it, today).toInt() } ?: 0
@@ -89,6 +95,12 @@ fun statusText(expiry: LocalDate?, dateType: DateType, today: LocalDate): String
 }
 
 /** The short status a row says in its second line (DESIGN 19.6), such as "Tomorrow" or "2 days". */
+@Composable
+fun chipText(expiry: LocalDate?, dateType: DateType, today: LocalDate, estimated: Boolean): String {
+    val text = chipText(expiry, dateType, today)
+    return if (estimated) stringResource(R.string.chip_estimated, text) else text
+}
+
 @Composable
 fun chipText(expiry: LocalDate?, dateType: DateType, today: LocalDate): String {
     val status = ExpiryStatus.of(expiry, today)

@@ -22,6 +22,7 @@ import {
   signUp,
   uidOf,
   uniqueEmail,
+  checkBeforeUnpacking,
 } from './support';
 
 test.setTimeout(150_000);
@@ -475,7 +476,7 @@ test('the main actions sit in headers: Add item beside Sort, Unpack beside Clear
   expect(
     await header.evaluate((el) => Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim())),
   ).toEqual(['In cart (1)', 'Clear cart', 'Unpack 1 to pantry']);
-  await header.getByTestId('button_add_to_pantry').click();
+  await checkBeforeUnpacking(page);
   await expect(page.getByTestId('sheet_add_to_pantry')).toContainText('Bread');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('sheet_add_to_pantry')).toHaveCount(0);
