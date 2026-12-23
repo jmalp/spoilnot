@@ -34,6 +34,10 @@ export type EntryLine = {
   category: Category;
   /** True when defaults were auto-filled from a remembered pantry product's location/shelf life. */
   remembered: boolean;
+  /** The date is still the app's estimate. */
+  estimated: boolean;
+  /** It keeps one tap from unpacking the cart, so it is marked and comes first. */
+  unsure: boolean;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -89,7 +93,7 @@ export const AddToPantryDrafts = {
     draft: AddToPantryDraft,
     rememberedSkipped: ReadonlySet<string> = new Set(),
   ): EntryLine[] {
-    return items.map((item) => {
+    const lines = items.map((item) => {
       // The linked product, its unit while it has stock, and the item's amount only in that unit (LOGIC-03, 04).
       const d = AddToPantryRules.defaults(item, pantry, today);
       const value = draft.edits[item.id] ?? {
@@ -107,7 +111,10 @@ export const AddToPantryDrafts = {
         unitLocked: d.unitLocked,
         category: d.category,
         remembered: d.product !== null,
+        estimated: d.estimated && value.expiry === d.expiry,
+        unsure: !d.sure && !rememberedSkipped.has(item.nameKey),
       };
     });
+    return [...lines.filter((l) => l.unsure), ...lines.filter((l) => !l.unsure)];
   },
 };

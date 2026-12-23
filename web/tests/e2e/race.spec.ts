@@ -56,8 +56,9 @@ test('Add to pantry offline loses to a phone that added the same items first, an
   // In the store with no signal: the cart goes into the pantry on this phone.
   await page.context().setOffline(true);
   await page.getByTestId('fab_add_to_pantry').click();
-  await page.getByTestId('sheet_add_to_pantry').getByTestId('button_confirm_add_to_pantry').click();
-  await expect(status(page, 'Added 2 items to pantry')).toBeVisible();
+  await expect(status(page, 'Added 2 items. Dates with ~ are estimates.')).toBeVisible();
+  // The message took Unpack's place under the pointer, and it stays while hovered (A11Y-02).
+  await page.mouse.move(0, 0);
 
   // Meanwhile Blake presses Add all on Android: one purchase of each, the items tombstoned by Blake.
   await seedPantry(hid, BLAKE, [

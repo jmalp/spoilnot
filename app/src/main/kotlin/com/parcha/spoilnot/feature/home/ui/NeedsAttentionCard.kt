@@ -175,7 +175,7 @@ private fun AttentionRow(
         R.string.row_description,
         item.name,
         amountDescription(batch.quantity, batch.unit),
-        statusText(batch.expiryDate, batch.dateType, today),
+        statusText(batch.expiryDate, batch.dateType, today, batch.estimated),
         location,
     )
     ListSegment(
@@ -192,7 +192,7 @@ private fun AttentionRow(
             Text(item.name, style = SpoilNotText.RowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 statusLine(
-                    status = chipText(batch.expiryDate, batch.dateType, today),
+                    status = chipText(batch.expiryDate, batch.dateType, today, batch.estimated),
                     tone = status.tone(),
                     rest = listOfNotNull(location, rowAmount(batch.quantity, batch.unit)),
                 ),

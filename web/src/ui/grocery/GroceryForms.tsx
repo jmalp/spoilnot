@@ -85,6 +85,7 @@ export function AddToPantrySheet({
           expiryDate: l.value.expiry,
           location: l.value.location,
           dateType: 'use_by',
+          estimated: l.estimated,
         })),
       lines.filter((l) => l.value.skip).map((l) => l.item),
     );
@@ -123,12 +124,20 @@ export function AddToPantrySheet({
   );
 }
 
+/** "expires Oct 26"; while it is the app's estimate "expires ~Oct 26", or spoken "expires Oct 26, estimated". */
+function entryDate(d: { expiry: LocalDate | null; estimated: boolean }, today: LocalDate, spoken = false): string {
+  if (d.expiry === null) return str('status_no_date');
+  const date = formatDate(d.expiry, today);
+  const text = str('grocery_entry_expires', d.estimated && !spoken ? str('chip_estimated', date) : date);
+  return d.estimated && spoken ? str('status_estimated', text) : text;
+}
+
 /** "2 · Fridge · expires Oct 26", "Skipped" or the problem, for one line of the sheet. */
-function summary(d: EntryEdit, today: LocalDate): string {
+function summary(d: EntryEdit & { estimated: boolean }, today: LocalDate): string {
   if (d.skip) return str('grocery_entry_skipped');
   const quantity = parseQuantity(d.quantity);
   if (quantity === null || quantity <= 0) return str('error_quantity');
-  const date = d.expiry ? str('grocery_entry_expires', formatDate(d.expiry, today)) : str('status_no_date');
+  const date = entryDate(d, today);
   return str('grocery_entry_summary', amountText(quantity, d.unit), locationLabel(d.location), date);
 }
 
@@ -136,7 +145,7 @@ function summary(d: EntryEdit, today: LocalDate): string {
  * The line for VoiceOver, one sentence (after v1, review A11Y-07): "Apples, 6 pieces, Fridge, expires Nov 23", or with
  * "Skipped" or the problem in place of the details.
  */
-function entryDescription(d: EntryEdit & { item: { name: string } }, today: LocalDate): string {
+function entryDescription(d: EntryEdit & { item: { name: string }; estimated: boolean }, today: LocalDate): string {
   const quantity = parseQuantity(d.quantity);
   if (d.skip || quantity === null || quantity <= 0) return `${d.item.name}, ${summary(d, today)}`;
   return str(
@@ -144,7 +153,7 @@ function entryDescription(d: EntryEdit & { item: { name: string } }, today: Loca
     d.item.name,
     amountDescription(quantity, d.unit),
     locationLabel(d.location),
-    d.expiry ? str('grocery_entry_expires', formatDate(d.expiry, today)) : str('status_no_date'),
+    entryDate(d, today, true),
   );
 }
 
@@ -164,7 +173,13 @@ function EntryRow({
   onToggle: () => void;
 }) {
   const id = line.item.id;
-  const draft = { ...line.value, item: line.item, expanded: line.expanded, unitLocked: line.unitLocked };
+  const draft = {
+    ...line.value,
+    item: line.item,
+    expanded: line.expanded,
+    unitLocked: line.unitLocked,
+    estimated: line.estimated,
+  };
   const quantity = parseQuantity(draft.quantity);
   return (
     <div className="sn-entry" data-testid={`entry_${id}`}>
@@ -178,6 +193,7 @@ function EntryRow({
         <span className="sn-entry__text">
           <span className="sn-entry__name-row">
             <span className="t-row-title">{draft.item.name}</span>
+            {line.unsure && !draft.skip && <LabelChip text={str('grocery_check_chip')} kind="source" />}
             {line.remembered && !draft.skip && <LabelChip text={str('grocery_remembered_chip')} kind="person" />}
           </span>
           <span className={`t-row-supporting ${valid(line) ? 'c-on-surface-variant' : 'c-error'}`}>

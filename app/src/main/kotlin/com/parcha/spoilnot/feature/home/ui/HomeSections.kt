@@ -64,7 +64,12 @@ internal fun RescueRecipes(suggestions: List<UseItUpSuggestion>, today: LocalDat
         Column(verticalArrangement = Arrangement.spacedBy(ListGroupGap)) {
             shown.forEachIndexed { index, suggestion ->
                 val uses = suggestion.uses.map { use ->
-                    "${use.product.name} (${chipText(use.batch.expiryDate, use.batch.dateType, today)})"
+                    "${use.product.name} (${chipText(
+                        use.batch.expiryDate,
+                        use.batch.dateType,
+                        today,
+                        use.batch.estimated,
+                    )})"
                 }.joinToString(", ")
                 LinkRow(
                     icon = Icons.Rounded.Restaurant,

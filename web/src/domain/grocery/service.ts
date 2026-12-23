@@ -1,14 +1,7 @@
 // Grocery list rules (DESIGN 5.3), ported from GroceryService, QuickAddParser and GroceryLayout.
-import {
-  CATEGORIES,
-  defaultLocationFor,
-  PantryLimits,
-  UNITS,
-  type Category,
-  type DateType,
-  type Location,
-} from '../pantry/models';
+import { CATEGORIES, PantryLimits, UNITS, type Category, type DateType, type Location } from '../pantry/models';
 import type { PantryChange, PantryData, Product, QuantityUnit, StockBatch } from '../pantry/models';
+import { FoodLife } from './foodLife';
 import { NameCase } from '../pantry/nameCase';
 import { NameKey, naturalOrder, ShelfLife } from '../pantry/rules';
 import type { AddPlan, PantryService } from '../pantry/service';
@@ -110,6 +103,7 @@ export type PantryEntry = {
   expiryDate: LocalDate | null;
   location: Location;
   dateType: DateType;
+  estimated?: boolean;
 };
 
 /**
@@ -126,6 +120,10 @@ export type EntryDefaults = {
   expiry: LocalDate | null;
   location: Location;
   category: Category;
+  /** `expiry` is a typical date for this food (FoodLife), not one the household has used. */
+  estimated: boolean;
+  /** Enough is known to add it without asking: an amount, and what kind of food it is. */
+  sure: boolean;
 };
 
 export const AddToPantryRules = {
@@ -144,16 +142,48 @@ export const AddToPantryRules = {
     const unit = unitLocked ? product.unit : (item.unit ?? product?.unit ?? 'pcs');
     const sameUnit = item.unit === null || item.unit === unit;
     const last = product?.lastAddedQuantity ?? null;
-    const location = product?.defaultLocation ?? defaultLocationFor(category);
+    const location = product?.defaultLocation ?? FoodLife.location(item.name, category);
+    const quantity = sameUnit ? (item.quantity ?? 1) : last !== null && last > 0 ? last : null;
+    const known = ShelfLife.suggestDays(product, location);
+    const days = known ?? FoodLife.estimate(item.name, category, location);
     return {
       product,
-      quantity: sameUnit ? (item.quantity ?? 1) : last !== null && last > 0 ? last : null,
+      quantity,
       unit,
       unitLocked,
-      expiry: ShelfLife.suggestExpiry(ShelfLife.suggestDays(product, location), today),
+      expiry: ShelfLife.suggestExpiry(days, today),
       location,
       category,
+      estimated: known === null && days !== null,
+      sure: (quantity ?? 0) > 0 && (product !== null || category !== 'other'),
     };
+  },
+
+  /**
+   * Unpacking in one tap (DESIGN 5.3): what the sheet would add as it opens, and what it would skip (`skippedKeys`,
+   * the names skipped before on this device). Null when something needs a look first.
+   */
+  withoutAsking(
+    items: GroceryItem[],
+    data: PantryData,
+    today: LocalDate,
+    skippedKeys: ReadonlySet<string>,
+  ): { entries: PantryEntry[]; skipped: GroceryItem[] } | null {
+    const entries: PantryEntry[] = [];
+    for (const item of items.filter((i) => !skippedKeys.has(i.nameKey))) {
+      const d = AddToPantryRules.defaults(item, data, today);
+      if (!d.sure) return null;
+      entries.push({
+        item,
+        quantity: d.quantity!,
+        unit: d.unit,
+        expiryDate: d.expiry,
+        location: d.location,
+        dateType: 'use_by',
+        estimated: d.estimated,
+      });
+    }
+    return { entries, skipped: items.filter((i) => skippedKeys.has(i.nameKey)) };
   },
 };
 
@@ -466,6 +496,7 @@ export class GroceryService {
           unit: entry.unit,
           expiryDate: entry.expiryDate,
           dateType: entry.dateType,
+          estimated: entry.estimated,
           location: entry.location,
           category: entry.item.category ?? 'other',
           minQuantity: null,

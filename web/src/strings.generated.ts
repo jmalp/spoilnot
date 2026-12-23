@@ -146,6 +146,8 @@ export const STRINGS = {
   "status_no_date": "No expiry date",
   "chip_expired": "Expired",
   "chip_past_best_before": "Past best before",
+  "chip_estimated": "~%1$s",
+  "status_estimated": "%1$s, estimated",
   "chip_today": "Today",
   "chip_tomorrow": "Tomorrow",
   "location_fridge": "Fridge",
@@ -323,7 +325,7 @@ export const STRINGS = {
   "grocery_someone_added": "%1$s added %2$s",
   "grocery_edit_item": "Edit %1$s",
   "grocery_add_to_pantry_title": "Add to pantry",
-  "grocery_add_to_pantry_help": "Dates and places are filled in from last time. Tap an item to change it.",
+  "grocery_add_to_pantry_help": "Dates and places come from last time, or are typical for the food (~). Tap an item to change it.",
   "grocery_skip": "Skip",
   "grocery_skip_help": "Remove from the list without adding it",
   "grocery_entry_summary": "%1$s · %2$s · %3$s",
@@ -686,6 +688,8 @@ export const STRINGS = {
   "grocery_move_to_list": "Move to another list",
   "grocery_move_dialog_title": "Move %1$s",
   "grocery_moved_to_list": "Moved %1$s to %2$s.",
+  "grocery_check_unpack": "Check before unpacking",
+  "grocery_check_chip": "Check",
   "grocery_reset_aisles": "Reset aisle order",
   "grocery_aisles_reset": "Aisle order reset.",
   "field_preferred_list": "Default grocery list",
@@ -1098,6 +1102,10 @@ export const PLURALS = {
   "plan_template_applied": {
     "one": "Applied %1$d meal from “%2$s”",
     "other": "Applied %1$d meals from “%2$s”"
+  },
+  "grocery_added_estimates": {
+    "one": "Added %1$d item. Its date is an estimate (~).",
+    "other": "Added %1$d items. Dates with ~ are estimates."
   },
   "grocery_added_count": {
     "one": "Added %1$d item to pantry",

@@ -173,7 +173,7 @@ class FirestorePantryRepository(
             "dateType" to b.dateType.wire,
             "location" to b.location.wire,
             "openedOn" to b.openedOn?.toString(),
-        )
+        ) + if (b.estimated) mapOf("dateEstimated" to true) else emptyMap()
 
         // New fields are optional on read with defaults, because phones run different versions (DESIGN 8.1).
         fun DocumentSnapshot.toProduct() = Product(
@@ -214,6 +214,7 @@ class FirestorePantryRepository(
             createdAt = instant("createdAt"),
             pendingSync = metadata.hasPendingWrites(),
             openedOn = string("openedOn")?.let { parseDate(it) },
+            estimated = boolean("dateEstimated") == true,
             updatedBy = string("updatedBy"),
         )
 

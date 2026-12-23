@@ -317,6 +317,41 @@ class GroceryServiceTest {
     }
 
     @Test
+    fun `one tap unpacks what is known, and an estimated date is marked but not learned`() = runTest {
+        val milk = product("milk", recent = listOf(9))
+        val data = PantryData(listOf(milk), emptyList(), false)
+        val cart = listOf(
+            item("i1", "Milk", category = Category.Dairy),
+            item("i2", "Spinach", category = Category.Produce),
+            item("i3", "Paper towels"),
+        )
+        val (entries, skipped) = AddToPantryRules.withoutAsking(cart, data, TODAY, setOf("paper towels"))!!
+        assertEquals(listOf(TODAY.plusDays(9), TODAY.plusDays(5)), entries.map { it.expiryDate })
+        assertEquals(listOf(false, true), entries.map { it.estimated })
+        assertEquals(listOf("i3"), skipped.map { it.id })
+
+        service.addToPantry("h", actor, "g1", entries, skipped, data)
+        val batches = writer.last.filterIsInstance<PantryChange.CreateBatch>().map { it.batch }
+        assertEquals(listOf(false, true), batches.map { it.estimated })
+        val spinach = writer.last.filterIsInstance<PantryChange.CreateProduct>().single().product
+        assertEquals(emptyList<Int>(), spinach.recentShelfLifeDays)
+        assertNull(spinach.typicalShelfLifeDays)
+        // So the next purchase is estimated again, not "remembered".
+        val again = AddToPantryRules.defaults(cart[1], data.copy(products = listOf(spinach)), TODAY)
+        assertEquals(TODAY.plusDays(5) to true, again.expiry to again.estimated)
+    }
+
+    @Test
+    fun `unpacking asks when it can't tell what something is or how much`() {
+        val unknown = item("i1", "Xyzzy")
+        assertNull(AddToPantryRules.withoutAsking(listOf(unknown), empty, TODAY, emptySet()))
+        val rice = product("rice", unit = QuantityUnit.Grams)
+        val data = PantryData(listOf(rice), listOf(batch("r1", "rice")), false)
+        val kilos = item("i2", "Rice").copy(productId = "rice", quantity = 2.0, unit = QuantityUnit.Kilograms)
+        assertNull(AddToPantryRules.withoutAsking(listOf(kilos), data, TODAY, emptySet()))
+    }
+
+    @Test
     fun `a product with stock fixes the line's unit, and an amount in another unit isn't used`() {
         // After v1, LOGIC-04: "2 kg rice" on the list, Rice kept in grams with 500 g in stock.
         val rice = product("rice", unit = QuantityUnit.Grams).copy(lastAddedQuantity = 1000.0)

@@ -104,6 +104,12 @@ private class EntryLine(
         // A product with stock keeps its unit (DESIGN 2; after v1, LOGIC-04), also when it got stock meanwhile.
         ).let { if (defaults.unitLocked) it.copy(unit = defaults.unit) else it }
 
+    /** The date is still the app's estimate. */
+    val estimated: Boolean get() = defaults.estimated && value.expiry == defaults.expiry
+
+    /** It keeps one tap from unpacking the cart, so it is marked and comes first. */
+    val unsure: Boolean = !defaults.sure && !defaultSkip
+
     val valid: Boolean get() = value.skip || parseQuantity(value.quantity)?.let { it > 0 } == true
 }
 
@@ -159,7 +165,7 @@ internal fun AddToPantryContent(
             drafts.isExpanded(item.id),
             defaultSkip = item.nameKey in rememberedSkipped,
         )
-    }
+    }.sortedByDescending { it.unsure }
     val valid = lines.all { it.valid }
     val count = lines.count { !it.value.skip }
 
@@ -211,6 +217,7 @@ internal fun AddToPantryContent(
                             it.value.unit,
                             it.value.expiry,
                             it.value.location,
+                            estimated = it.estimated,
                         )
                     }
                     onConfirm(entries, lines.filter { it.value.skip }.map { it.item })
@@ -221,14 +228,23 @@ internal fun AddToPantryContent(
     }
 }
 
+/** "expires Oct 26"; while it is the app's estimate "expires ~Oct 26", or [spoken] "expires Oct 26, estimated". */
+@Composable
+private fun entryDate(line: EntryLine, today: LocalDate, spoken: Boolean = false): String {
+    val expiry = line.value.expiry ?: return stringResource(R.string.status_no_date)
+    val date = formatDate(expiry, today)
+    val shown = if (line.estimated && !spoken) stringResource(R.string.chip_estimated, date) else date
+    val text = stringResource(R.string.grocery_entry_expires, shown)
+    return if (line.estimated && spoken) stringResource(R.string.status_estimated, text) else text
+}
+
 /** "2 · Fridge · expires Oct 26", "Skipped" or the problem, for one line of the sheet. */
 @Composable
 private fun entrySummary(line: EntryLine, today: LocalDate): String {
     val value = line.value
     if (value.skip) return stringResource(R.string.grocery_entry_skipped)
     val quantity = parseQuantity(value.quantity)?.takeIf { it > 0 } ?: return stringResource(R.string.error_quantity)
-    val date = value.expiry?.let { stringResource(R.string.grocery_entry_expires, formatDate(it, today)) }
-        ?: stringResource(R.string.status_no_date)
+    val date = entryDate(line, today)
     return stringResource(
         R.string.grocery_entry_summary,
         amountText(quantity, value.unit),
@@ -251,8 +267,7 @@ private fun entryDescription(line: EntryLine, today: LocalDate, summary: String)
         line.item.name,
         amountDescription(quantity, value.unit),
         value.location.displayName(),
-        value.expiry?.let { stringResource(R.string.grocery_entry_expires, formatDate(it, today)) }
-            ?: stringResource(R.string.status_no_date),
+        entryDate(line, today, spoken = true),
     )
 }
 
@@ -302,6 +317,9 @@ private fun EntryRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(line.item.name, style = SpoilNotText.RowTitle)
+                    if (line.unsure && !line.value.skip) {
+                        LabelChip(text = stringResource(R.string.grocery_check_chip), kind = LabelChipKind.Source)
+                    }
                     if (line.defaults.product != null && !line.value.skip) {
                         LabelChip(
                             text = stringResource(R.string.grocery_remembered_chip),

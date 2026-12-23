@@ -104,6 +104,6 @@ object AisleGuess {
     fun forNewProduct(name: String, products: List<Product>): Category = of(name, products) ?: Category.Other
 
     /** In order, singular the same way as recipe matching, so phrases can be found. */
-    private fun words(text: String): List<String> =
+    internal fun words(text: String): List<String> =
         NameKey.of(text).split(WORD).filter { it.isNotEmpty() }.map(PantryMatch::singular)
 }

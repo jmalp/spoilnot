@@ -14,6 +14,7 @@ import com.parcha.spoilnot.core.ui.messageRes
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
 import com.parcha.spoilnot.feature.grocery.data.StoreGeofenceManager
+import com.parcha.spoilnot.feature.grocery.domain.AddToPantryRules
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryLayout
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
@@ -51,6 +52,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -619,6 +621,18 @@ class GroceriesViewModel @Inject constructor(
         preferences.setSelectedGroceryListId(null)
     }
 
+    private var unpacking = false
+
+    /** Unpack (DESIGN 5.3): adds the cart in one tap, or [ask]s with the sheet when an item needs a look. */
+    fun unpack(ask: () -> Unit) {
+        if (unpacking) return
+        val s = state.value
+        val plan = AddToPantryRules.withoutAsking(s.view.inCart, s.pantry, s.today, s.skippedKeys).takeIf { s.ready }
+            ?: return ask()
+        unpacking = true
+        addToPantry(plan.first, plan.second) {}.invokeOnCompletion { unpacking = false }
+    }
+
     /** Done shopping; the snackbar offers summary ("Added X · Y skipped"), View in Pantry and Undo (LOGIC-10). */
     fun addToPantry(entries: List<PantryEntry>, skipped: List<GroceryItem>, onDone: () -> Unit) = act { hid, actor ->
         val id = activeItemsListId() ?: return@act
@@ -636,6 +650,9 @@ class GroceriesViewModel @Inject constructor(
                     args = listOf(addedCount.toString(), skippedCount.toString()),
                     undo = undo,
                 )
+
+                entries.any { it.estimated } ->
+                    UiMessage.plural(R.plurals.grocery_added_estimates, addedCount, undo)
 
                 addedCount > 0 -> UiMessage.plural(R.plurals.grocery_added_count, addedCount, undo)
 
@@ -679,9 +696,9 @@ class GroceriesViewModel @Inject constructor(
     /** The list the currently rendered items actually belong to, avoiding cross-list writes right after switching. */
     private fun activeItemsListId(): String? = state.value.itemsListId ?: state.value.list?.id
 
-    private fun act(block: suspend (String, Actor) -> Unit) {
-        val s = me.value ?: return
-        viewModelScope.launch {
+    private fun act(block: suspend (String, Actor) -> Unit): Job {
+        val s = me.value ?: return Job().apply { complete() }
+        return viewModelScope.launch {
             try {
                 block(s.householdId, Actor(s.user.uid, s.displayName))
             } catch (e: CancellationException) {

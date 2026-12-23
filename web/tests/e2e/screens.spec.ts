@@ -19,6 +19,7 @@ import {
   signUp,
   uidOf,
   uniqueEmail,
+  checkBeforeUnpacking,
 } from './support';
 
 test.skip(!!process.env.CI, 'Linux WebKit draws fonts differently; screenshots are compared on the Mac');
@@ -192,9 +193,13 @@ for (const dark of [false, true]) {
       });
       await expect(page.locator('[data-remote]')).toHaveCount(0);
       await shot(page, `groceries_${suffix}`);
-      await page.getByTestId('fab_add_to_pantry').click();
+      await checkBeforeUnpacking(page);
       await expect(page.getByTestId('sheet_add_to_pantry')).toBeVisible();
       await page.waitForTimeout(400); // the sheet's slide-in
+      // The estimated date counts from today; the picture keeps one.
+      const summary = page.getByTestId('entry_bread').locator('.t-row-supporting');
+      await expect(summary).toContainText('expires ~');
+      await summary.evaluate((el) => (el.textContent = '2 · Pantry · expires ~Oct 26'));
       await shot(page, `add_to_pantry_${suffix}`);
       await page.keyboard.press('Escape');
 

@@ -153,6 +153,8 @@ export type StockBatch = {
   pendingSync: boolean;
   /** When it was opened; null while sealed. */
   openedOn: LocalDate | null;
+  /** expiryDate is the app's estimate, not a date someone set (DESIGN 5.3). Missing counts as false. */
+  estimated?: boolean;
   /** Who wrote it last (DESIGN 8.1); the Edit window names them (after v1, 9.2). Missing counts as null. */
   updatedBy?: string | null;
 };
@@ -178,12 +180,21 @@ export type BatchEdit = {
   expiryDate: LocalDate | null;
   dateType: DateType;
   location: Location;
+  estimated?: boolean;
 };
+
+/** `edit` with `date`, which is no longer an estimate once it changes. */
+export const datedEdit = (edit: BatchEdit, date: LocalDate | null): BatchEdit => ({
+  ...edit,
+  expiryDate: date,
+  ...(edit.estimated && date !== edit.expiryDate ? { estimated: false } : {}),
+});
 
 export const batchEditOf = (b: StockBatch): BatchEdit => ({
   expiryDate: b.expiryDate,
   dateType: b.dateType,
   location: b.location,
+  ...(b.estimated ? { estimated: true } : {}),
 });
 
 /** A pantry event in the activity log, as product history shows it. */

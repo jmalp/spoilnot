@@ -51,11 +51,13 @@ class PantryService @Inject constructor(
         val key = NameKey.of(name)
         val existing = productId?.let { id -> data.products.firstOrNull { it.id == id } }
             ?: data.products.firstOrNull { it.nameKey == key }
+        // An estimate says nothing about how long the food really keeps.
+        val learned = draft.expiryDate.takeUnless { draft.estimated }
         val changes = mutableListOf<HouseholdChange>()
 
         val product = if (existing == null) {
-            val recent = ShelfLife.record(emptyList(), today(), draft.expiryDate)
-            val byLocation = ShelfLife.recordByLocation(emptyMap(), draft.location, today(), draft.expiryDate)
+            val recent = ShelfLife.record(emptyList(), today(), learned)
+            val byLocation = ShelfLife.recordByLocation(emptyMap(), draft.location, today(), learned)
             Product(
                 id = writer.newId(),
                 name = name,
@@ -75,12 +77,12 @@ class PantryService @Inject constructor(
                 preferredListId = draft.preferredListId,
             ).also { changes += PantryChange.CreateProduct(it) }
         } else {
-            val recent = ShelfLife.record(existing.recentShelfLifeDays, today(), draft.expiryDate)
+            val recent = ShelfLife.record(existing.recentShelfLifeDays, today(), learned)
             val byLocation = ShelfLife.recordByLocation(
                 existing.shelfLifeByLocation,
                 draft.location,
                 today(),
-                draft.expiryDate,
+                learned,
             )
             val hasStock = data.batches.any { it.productId == existing.id && it.quantity > 0 }
             // The unit is fixed once a product has stock (invariant 3).
@@ -121,6 +123,7 @@ class PantryService @Inject constructor(
                 dateType = draft.dateType,
                 location = draft.location,
                 createdAt = null,
+                estimated = draft.estimated && draft.expiryDate != null,
             )
             changes += PantryChange.CreateBatch(batch)
             batches = batches + batch
@@ -242,7 +245,7 @@ class PantryService @Inject constructor(
         val changes = batches.map { batch ->
             val base = batch.expiryDate?.takeIf { !it.isBefore(today) } ?: today
             val before = BatchEdit.of(batch)
-            PantryChange.UpdateBatch(batch.id, before, before.copy(expiryDate = base.plusDays(days)))
+            PantryChange.UpdateBatch(batch.id, before, before.dated(base.plusDays(days)))
         }
         writer.apply(householdId, actor, changes)
         return Undo(changes.map { it.copy(before = it.after, after = it.before) })
@@ -426,6 +429,7 @@ class PantryService @Inject constructor(
                 location = location,
                 expiryDate = expiryDate,
                 createdAt = null,
+                estimated = batch.estimated && expiryDate == batch.expiryDate,
             )
             writer.apply(
                 householdId,
@@ -435,7 +439,7 @@ class PantryService @Inject constructor(
             return Undo(listOf(PantryChange.DeleteBatch(part.id), PantryChange.AddToBatch(batch.id, quantity)))
         }
         val before = BatchEdit.of(batch)
-        val after = before.copy(location = location, expiryDate = expiryDate)
+        val after = before.dated(expiryDate).copy(location = location)
         if (after == before) return null
         writer.apply(householdId, actor, listOf(PantryChange.UpdateBatch(batch.id, before, after)))
         return Undo(listOf(PantryChange.UpdateBatch(batch.id, after, before)))
@@ -456,7 +460,7 @@ class PantryService @Inject constructor(
             if (batch.location == location) continue
             val before = BatchEdit.of(batch)
             val nextExpiry = AutoExpiry.forMove(batch, location, today, enabled = autoExpiry).expiryDate
-            val after = before.copy(location = location, expiryDate = nextExpiry)
+            val after = before.dated(nextExpiry).copy(location = location)
             changes += PantryChange.UpdateBatch(batch.id, before, after)
             undo += PantryChange.UpdateBatch(batch.id, after, before)
         }
@@ -499,8 +503,7 @@ class PantryService @Inject constructor(
         val delta = edit.quantity - was.quantity
         if (delta != 0.0) changes += PantryChange.AddToBatch(batch.id, delta)
         val before = BatchEdit.of(batch)
-        val after = before.copy(
-            expiryDate = if (edit.expiryDate != was.expiryDate) edit.expiryDate else before.expiryDate,
+        val after = before.dated(if (edit.expiryDate != was.expiryDate) edit.expiryDate else before.expiryDate).copy(
             location = if (edit.location != was.location) edit.location else before.location,
         )
         if (after != before) changes += PantryChange.UpdateBatch(batch.id, before, after)

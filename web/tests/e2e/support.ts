@@ -157,6 +157,13 @@ export async function newPhone(browser: Browser): Promise<BrowserContext> {
   return context;
 }
 
+/** Opens the Add to pantry sheet from the list's menu; Unpack only opens it when an item needs a look (DESIGN 5.3). */
+export async function checkBeforeUnpacking(page: Page) {
+  await page.getByTestId('grocery_list_switcher').click();
+  await page.getByTestId('menu_check_unpack').click();
+  await expect(page.getByTestId('sheet_add_to_pantry')).toBeVisible();
+}
+
 export async function closeOtherPhones(): Promise<void> {
   await Promise.all(phones.splice(0).map((context) => context.close().catch(() => undefined)));
 }

@@ -212,14 +212,14 @@ private fun PurchaseRow(
         R.string.row_description,
         item.name,
         amountDescription(batch.quantity, batch.unit),
-        statusText(batch.expiryDate, batch.dateType, today),
+        statusText(batch.expiryDate, batch.dateType, today, batch.estimated),
         location,
     ) + opened
     val shape = segmentShape(position)
     // From 1.5× text the amount joins the second line, so the name keeps the row's width (review A11Y-04).
     val large = isLargeText()
     val secondLine = statusLine(
-        status = chipText(batch.expiryDate, batch.dateType, today),
+        status = chipText(batch.expiryDate, batch.dateType, today, batch.estimated),
         tone = displayTone,
         rest = listOfNotNull(
             location,

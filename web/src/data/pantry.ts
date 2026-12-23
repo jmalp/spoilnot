@@ -20,6 +20,7 @@ import {
   isPantryChange,
   locationOf,
   unitOf,
+  type BatchEdit,
   type BuiltinLocation,
   type PantryData,
   type Product,
@@ -102,6 +103,7 @@ export function toBatch(s: DocumentSnapshot): StockBatch {
     createdAt: millis(s, 'createdAt'),
     pendingSync: s.metadata.hasPendingWrites,
     openedOn: date(s.get('openedOn')),
+    ...(s.get('dateEstimated') === true ? { estimated: true } : {}),
     updatedBy: str(s.get('updatedBy')),
   };
 }
@@ -228,7 +230,10 @@ const batchFields = (b: StockBatch) => ({
   dateType: b.dateType,
   location: b.location,
   openedOn: b.openedOn,
+  ...(b.estimated ? { dateEstimated: true } : {}),
 });
+
+const editFields = ({ estimated, ...edit }: BatchEdit) => ({ ...edit, dateEstimated: estimated === true });
 
 /** Firestore writes for PantryChange (PantryChangeMapper). */
 export const pantryMapper: ChangeMapper = {
@@ -276,7 +281,7 @@ export const pantryMapper: ChangeMapper = {
         });
         break;
       case 'pantry.updateBatch': {
-        const changed = changedFields(change.before, change.after);
+        const changed = changedFields(editFields(change.before), editFields(change.after));
         if (Object.keys(changed).length > 0) batch.update(batchDoc(change.batchId), { ...changed, ...stamp });
         break;
       }

@@ -194,6 +194,8 @@ Saving writes a batch. If a batch for the same product, date and location alread
 
 **Learning shelf life.** When a batch is saved, set the product's `typicalShelfLifeDays` to the median of (expiry date minus date added) over its last 5 batches. It is only used to pre-fill the date.
 
+**Estimated dates (after v1, 2026-12-23).** Food without a date of its own yet gets a typical one when it is unpacked: common foods have their own days and place (`FoodLife`: spinach 5 days in the fridge, potatoes 30 in the pantry), other food its category's. Food that keeps for more than 90 days, such as rice, and things that aren't recognized get none. An estimate is stored as one (`dateEstimated`, 8.2) and shown with "~" ("~5 days"; "in 5 days, estimated" for screen readers) until someone changes the date. Nothing is learned from it. Add item only suggests the same days.
+
 **Opened (after v1).** A sealed batch's ⋮ menu has *Mark opened*: "Use within" 1 day, 3 days, 5 days, 1 week, 2 weeks or 1 month (and the product's remembered number if it is another), starting from what was chosen for that product last time (`openedShelfLifeDays`), else 1 week. The batch's date becomes today plus that, but never later than the date it has, and the sheet shows the result. For a batch kept in pieces with more than one, it asks how many were opened (default 1) and moves those to their own batch. Opened batches say "Opened" (in their second line since the 2026-11 look, with an icon before it; ", opened" to screen readers), no longer offer Mark opened, and new stock is not added to them. Undo puts the batch back.
 
 **Status rules.** With `days = expiryDate - today` in the user's local calendar:
@@ -222,7 +224,7 @@ Saving writes a batch. If a batch for the same product, date and location alread
 
 **Store order (after v1).** Aisles (item categories) on each list follow the order the household walks that store, learned from check-offs and saved on the list (`aisleOrder`), since lists are often for different stores. During a trip (check-offs on one list with no gap over 2 hours), when the first item of an aisle goes into the cart and the saved order puts that aisle before one already visited this trip, it moves to just after the last visited one; the first aisle of a trip changes nothing. A few trips settle the order; aisles never seen keep the default order after the learned ones. Items without a category stay in Other.
 
-**Done shopping, then Pantry.** When at least one item is checked, an **Add to pantry** button appears. It opens a sheet with one row per checked item: name, quantity, unit, expiry quick chips (pre-filled from typical shelf life) and location. After v1 each row is one line summing up what will be added ("2 · Fridge · Oct 26"); tapping it opens that row's editor, and the button reads **Add all N to pantry** when nothing is skipped (Remove from the list when everything is). An invalid amount opens its row. Confirming creates the stock batches, creates products that do not exist yet, and removes those items from the list in a single batched write. Skip removes an item without adding stock. Since R09 the button is *Unpack N to pantry* (20.14), and the sheet says that dates and places are filled in from last time.
+**Done shopping, then Pantry.** Since 2026-12-23 **Unpack** adds the cart in one tap, with Undo, when every item has an amount and is a known product or food; items skipped before on this phone are skipped again. If any isn't known, the sheet below opens instead, with those items first and marked *Check*. *Check before unpacking* in the list's menu, and leaving a store, always open it. When at least one item is checked, an **Add to pantry** button appears. It opens a sheet with one row per checked item: name, quantity, unit, expiry quick chips (pre-filled from typical shelf life) and location. After v1 each row is one line summing up what will be added ("2 · Fridge · Oct 26"); tapping it opens that row's editor, and the button reads **Add all N to pantry** when nothing is skipped (Remove from the list when everything is). An invalid amount opens its row. Confirming creates the stock batches, creates products that do not exist yet, and removes those items from the list in a single batched write. Skip removes an item without adding stock. Since R09 the button is *Unpack N to pantry* (20.14), and the sheet says that dates and places are filled in from last time.
 
 After v1 (2026-11-11):
 
@@ -629,6 +631,7 @@ households/{hid}/stock/{stockId}:     # one batch
   location: string (1-40)             # fridge | freezer | pantry | other, or a household custom location (after v1)
   note: string | null                # not used since R05: no app reads or writes it; R15 deletes it (20.20)
   openedOn: 'YYYY-MM-DD' | null       # after v1: when it was opened (5.2)
+  dateEstimated: bool                 # after v1, optional: expiryDate is the app's estimate (5.2)
   createdAt, createdBy, updatedAt, updatedBy
 households/{hid}/groceryLists/{listId}:
   name: string
@@ -1660,6 +1663,7 @@ Every change after M7, newest last. Details and reasons are in `docs/DECISIONS.m
 | 2026-12-23 | Redesign group 10 (R16): a new startup profile of the redesigned screens; every button on the web's tabs and in Settings takes a finger 44 px tall (the star on a recipe card and the edges of a select field didn't); strings, an icon and the leaf shape's name that nothing used are gone; section 19 keeps only what still holds, with its history in one paragraph | 13.1, 19, QA, DECISIONS |
 | 2026-12-23 | Redesign group 9 (R15), the tool only: a workflow started by hand that counts, and with `apply` deletes, the saved pantry notes. It hasn't run; the rules keep the field until it has | RUNBOOK, DECISIONS |
 | 2026-12-23 | Recipe ingredients are added as something you can buy (both apps): counts are always whole, portion and container words leave the name, "juice of 1/2 lemon" is a lemon, spices and oils get no amount, and water starts unchecked | 5.5, DECISIONS |
+| 2026-12-23 | Unpack adds the cart in one tap and only asks about items it doesn't know; food without a date of its own gets an estimated one, marked "~" (both apps) | 5.2, 5.3, 8.2, DECISIONS |
 
 ## 18. Web app for iPhone (after v1)
 

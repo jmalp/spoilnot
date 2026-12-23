@@ -123,6 +123,7 @@ data class PantryEntry(
     val expiryDate: LocalDate?,
     val location: Location,
     val dateType: DateType = DateType.UseBy,
+    val estimated: Boolean = false,
 )
 
 /**
@@ -139,7 +140,12 @@ data class EntryDefaults(
     val expiry: LocalDate?,
     val location: Location,
     val category: Category = Category.Other,
-)
+    /** [expiry] is a typical date for this food (FoodLife), not one the household has used. */
+    val estimated: Boolean = false,
+) {
+    /** Enough is known to add it without asking: an amount, and what kind of food it is. */
+    val sure: Boolean get() = (quantity ?: 0.0) > 0 && (product != null || category != Category.Other)
+}
 
 object AddToPantryRules {
     fun productFor(item: GroceryItem, products: List<Product>): Product? =
@@ -156,16 +162,38 @@ object AddToPantryRules {
             sameUnit -> item.quantity ?: 1.0
             else -> product?.lastAddedQuantity?.takeIf { it > 0 }
         }
-        val location = product?.defaultLocation ?: category.defaultLocation()
+        val location = product?.defaultLocation ?: FoodLife.location(item.name, category)
+        val known = ShelfLife.suggestDays(product, location)
+        val days = known ?: FoodLife.estimate(item.name, category, location)
         return EntryDefaults(
             product = product,
             quantity = quantity,
             unit = unit,
             unitLocked = locked,
-            expiry = ShelfLife.suggestExpiry(ShelfLife.suggestDays(product, location), today),
+            expiry = ShelfLife.suggestExpiry(days, today),
             location = location,
             category = category,
+            estimated = known == null && days != null,
         )
+    }
+
+    /**
+     * Unpacking in one tap (DESIGN 5.3): what the sheet would add as it opens, and what it would skip
+     * ([skippedKeys], the names skipped before on this phone). Null when something needs a look first.
+     */
+    fun withoutAsking(
+        items: List<GroceryItem>,
+        data: PantryData,
+        today: LocalDate,
+        skippedKeys: Set<String>,
+    ): Pair<List<PantryEntry>, List<GroceryItem>>? {
+        val (skipped, added) = items.partition { it.nameKey in skippedKeys }
+        val entries = added.map { item ->
+            val d = defaults(item, data, today)
+            if (!d.sure) return null
+            PantryEntry(item, d.quantity!!, d.unit, d.expiry, d.location, estimated = d.estimated)
+        }
+        return entries to skipped
     }
 }
 
@@ -421,6 +449,7 @@ class GroceryService @Inject constructor(
                     unit = entry.unit,
                     expiryDate = entry.expiryDate,
                     dateType = entry.dateType,
+                    estimated = entry.estimated,
                     location = entry.location,
                     category = entry.item.category ?: Category.Other,
                     minQuantity = null,

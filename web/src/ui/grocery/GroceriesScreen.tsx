@@ -15,9 +15,11 @@ import { GroceryRules, type GroceryItem, type GroceryList } from '../../domain/g
 import { RestockEngine } from '../../domain/grocery/restock';
 import { watchShoppers, type StoreVisitors } from '../../domain/grocery/shoppers';
 import {
+  AddToPantryRules,
   canIncrease,
   GroceryLayout,
   parseQuickAdd,
+  type PantryEntry,
   type QuickAdd,
   type QuickAddResult,
 } from '../../domain/grocery/service';
@@ -432,6 +434,48 @@ export function GroceriesScreen({
 
   const checkedCount = view.inCart.length;
   const totalCount = shown.length;
+  const unpacking = useRef(false);
+  /** Adds the cart to the pantry; the message says how much, and has Undo and View in Pantry (LOGIC-10). */
+  const unpack = async (entries: PantryEntry[], skipped: GroceryItem[]) => {
+    if (!list || unpacking.current) return;
+    unpacking.current = true;
+    const added = entries.length;
+    const message =
+      added > 0 && skipped.length > 0
+        ? str('grocery_added_skipped_summary', added, skipped.length)
+        : added === 0
+          ? str('grocery_skipped_removed')
+          : plural(entries.some((e) => e.estimated) ? 'grocery_added_estimates' : 'grocery_added_count', added, added);
+    try {
+      const undo = await groceryService.addToPantry(hid, actor, list.id, entries, skipped, pantryData);
+      preferences.set({
+        skippedGroceryKeys: mergeSkippedGroceryKeys(
+          prefs.skippedGroceryKeys,
+          skipped.map((i) => i.nameKey),
+          entries.map((e) => e.item.nameKey),
+        ),
+      });
+      setShopping(null);
+      if (undo) {
+        snackbars.showUndo(
+          message,
+          () => void groceryService.undo(hid, actor, undo),
+          added > 0 && onOpenPantry ? { label: str('grocery_view_in_pantry'), run: onOpenPantry } : undefined,
+        );
+      }
+    } catch (e: unknown) {
+      failed(e);
+    } finally {
+      unpacking.current = false;
+    }
+  };
+  /** Unpack (DESIGN 5.3): in one tap, or with the sheet when an item needs a look. */
+  const startUnpack = () => {
+    if (!list) return;
+    const plan = ready ? AddToPantryRules.withoutAsking(view.inCart, pantryData, today, rememberedSkipped) : null;
+    if (plan) void unpack(plan.entries, plan.skipped);
+    else setShopping(AddToPantryDrafts.open(list.id));
+  };
   // In a wide window In cart stays pinned in a right-hand pane beside the 2-column aisles (with wavy progress & Unpack).
   const wide = useWide();
   const clearChecked = () =>
@@ -481,12 +525,7 @@ export function GroceriesScreen({
                 label={str('grocery_in_store_progress', checkedCount, totalCount)}
               />
               {!cartIsTheirs && (
-                <Button
-                  full
-                  icon="outlined/kitchen"
-                  data-testid="button_add_to_pantry"
-                  onClick={() => list && setShopping(AddToPantryDrafts.open(list.id))}
-                >
+                <Button full icon="outlined/kitchen" data-testid="button_add_to_pantry" onClick={startUnpack}>
                   {plural('grocery_unpack', checkedCount, checkedCount)}
                 </Button>
               )}
@@ -552,6 +591,9 @@ export function GroceriesScreen({
           ? () => actUndo(() => groceryService.resetAisleOrder(hid, actor, list), str('grocery_aisles_reset'))
           : undefined
       }
+      onCheckUnpack={
+        list && checkedCount > 0 && !cartIsTheirs ? () => setShopping(AddToPantryDrafts.open(list.id)) : undefined
+      }
     />
   );
   const quickAddField = (
@@ -595,7 +637,7 @@ export function GroceriesScreen({
             icon="outlined/kitchen"
             label={plural('grocery_unpack', checkedCount, checkedCount)}
             data-testid="fab_add_to_pantry"
-            onClick={() => setShopping(AddToPantryDrafts.open(list.id))}
+            onClick={startUnpack}
           />
         ) : undefined
       }
@@ -745,40 +787,7 @@ export function GroceriesScreen({
           customLocations={customLocations}
           onDraft={(change) => setShopping((d) => (d === null ? d : change(d)))}
           onDismiss={() => setShopping(null)}
-          onConfirm={(entries, skipped) => {
-            const addedCount = entries.length;
-            const skippedCount = skipped.length;
-            const summaryMsg =
-              addedCount > 0 && skippedCount > 0
-                ? str('grocery_added_skipped_summary', addedCount, skippedCount)
-                : addedCount > 0
-                  ? plural('grocery_added_count', addedCount, addedCount)
-                  : str('grocery_skipped_removed');
-            void (async () => {
-              try {
-                const undo = await groceryService.addToPantry(hid, actor, list.id, entries, skipped, pantryData);
-                preferences.set({
-                  skippedGroceryKeys: mergeSkippedGroceryKeys(
-                    prefs.skippedGroceryKeys,
-                    skipped.map((i) => i.nameKey),
-                    entries.map((e) => e.item.nameKey),
-                  ),
-                });
-                setShopping(null);
-                if (undo) {
-                  snackbars.showUndo(
-                    summaryMsg,
-                    () => void groceryService.undo(hid, actor, undo),
-                    addedCount > 0 && onOpenPantry
-                      ? { label: str('grocery_view_in_pantry'), run: onOpenPantry }
-                      : undefined,
-                  );
-                }
-              } catch (e: unknown) {
-                failed(e);
-              }
-            })();
-          }}
+          onConfirm={(entries, skipped) => void unpack(entries, skipped)}
         />
       )}
       {editing && list && (
@@ -1103,6 +1112,7 @@ function ListMenu({
   onDialog,
   onStoreLocation,
   onResetAisles,
+  onCheckUnpack,
 }: {
   lists: GroceryList[];
   current: GroceryList | null;
@@ -1113,6 +1123,7 @@ function ListMenu({
   onDialog: (dialog: ListDialog) => void;
   onStoreLocation?: () => void;
   onResetAisles?: () => void;
+  onCheckUnpack?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const otherCounts = useOtherCounts(lists, current?.id ?? null, open);
@@ -1174,6 +1185,14 @@ function ListMenu({
             label={str('grocery_reset_aisles')}
             leading={<Icon name="round/swap_vert" />}
             onClick={pick(onResetAisles)}
+          />
+        )}
+        {onCheckUnpack && (
+          <MenuItem
+            label={str('grocery_check_unpack')}
+            leading={<Icon name="outlined/kitchen" />}
+            testId="menu_check_unpack"
+            onClick={pick(onCheckUnpack)}
           />
         )}
         {current && !current.isDefault && (

@@ -17,6 +17,7 @@ import type { Actor, HouseholdChange, HouseholdWriter, Undo } from '../write';
 import { itemEditOf, type ItemEditBase } from './edit-watch';
 import {
   batchEditOf,
+  datedEdit,
   isPantryChange,
   PantryLimits,
   type BatchEdit,
@@ -49,6 +50,8 @@ export type StockDraft = {
   autoAddToGrocery: boolean;
   buyQuantity: number | null;
   preferredListId?: string | null;
+  /** expiryDate is an estimate: it is marked as one, and nothing is learned from it (DESIGN 5.2). */
+  estimated?: boolean;
 };
 
 /** The Edit window: one purchase and its product together. */
@@ -137,11 +140,13 @@ export class PantryService {
     const existing =
       (productId === null ? undefined : data.products.find((p) => p.id === productId)) ??
       data.products.find((p) => p.nameKey === key);
+    // An estimate says nothing about how long the food really keeps.
+    const learned = draft.estimated ? null : draft.expiryDate;
     const changes: Change[] = [];
     let product: Product;
     if (!existing) {
-      const recent = ShelfLife.record([], this.today(), draft.expiryDate);
-      const byLocation = ShelfLife.recordByLocation(undefined, draft.location, this.today(), draft.expiryDate);
+      const recent = ShelfLife.record([], this.today(), learned);
+      const byLocation = ShelfLife.recordByLocation(undefined, draft.location, this.today(), learned);
       product = {
         id: this.writer.newId(),
         name,
@@ -164,12 +169,12 @@ export class PantryService {
       };
       changes.push({ type: 'pantry.createProduct', product });
     } else {
-      const recent = ShelfLife.record(existing.recentShelfLifeDays, this.today(), draft.expiryDate);
+      const recent = ShelfLife.record(existing.recentShelfLifeDays, this.today(), learned);
       const byLocation = ShelfLife.recordByLocation(
         existing.shelfLifeByLocation,
         draft.location,
         this.today(),
-        draft.expiryDate,
+        learned,
       );
       const hasStock = data.batches.some((b) => b.productId === existing.id && b.quantity > 0);
       // The unit is fixed once a product has stock (invariant 3).
@@ -225,6 +230,7 @@ export class PantryService {
         createdAt: null,
         pendingSync: false,
         openedOn: null,
+        ...(draft.estimated && draft.expiryDate !== null ? { estimated: true } : {}),
       };
       changes.push({ type: 'pantry.createBatch', batch });
       batches = [...batches, batch];
@@ -345,7 +351,7 @@ export class PantryService {
     const edits = batches.map((batch) => {
       const base = batch.expiryDate && batch.expiryDate >= today ? batch.expiryDate : today;
       const before = batchEditOf(batch);
-      const after: BatchEdit = { ...before, expiryDate: addDays(base, days) };
+      const after: BatchEdit = datedEdit(before, addDays(base, days));
       return { batchId: batch.id, before, after };
     });
     await this.write(
@@ -541,6 +547,7 @@ export class PantryService {
         location,
         expiryDate,
         createdAt: null,
+        ...(batch.estimated ? { estimated: expiryDate === batch.expiryDate } : {}),
       };
       await this.write(householdId, actor, [
         { type: 'pantry.addToBatch', batchId: batch.id, delta: -quantity },
@@ -552,7 +559,7 @@ export class PantryService {
       );
     }
     const before = batchEditOf(batch);
-    const after: BatchEdit = { ...before, location, expiryDate };
+    const after: BatchEdit = { ...datedEdit(before, expiryDate), location };
     if (before.location === after.location && before.expiryDate === after.expiryDate) return null;
     await this.write(householdId, actor, [{ type: 'pantry.updateBatch', batchId: batch.id, before, after }]);
     return undoOf({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
@@ -573,7 +580,7 @@ export class PantryService {
       if (batch.location === location) continue;
       const before = batchEditOf(batch);
       const nextExpiry = autoExpiryForMove(batch, location, today, autoExpiry).expiryDate;
-      const after: BatchEdit = { ...before, location, expiryDate: nextExpiry };
+      const after: BatchEdit = { ...datedEdit(before, nextExpiry), location };
       changes.push({ type: 'pantry.updateBatch', batchId: batch.id, before, after });
       undo.push({ type: 'pantry.updateBatch', batchId: batch.id, before: after, after: before });
     }
@@ -668,8 +675,7 @@ export class PantryService {
     if (delta !== 0) changes.push({ type: 'pantry.addToBatch', batchId: batch.id, delta });
     const before = batchEditOf(batch);
     const after: BatchEdit = {
-      ...before,
-      expiryDate: edit.expiryDate !== was.expiryDate ? edit.expiryDate : before.expiryDate,
+      ...datedEdit(before, edit.expiryDate !== was.expiryDate ? edit.expiryDate : before.expiryDate),
       location: edit.location !== was.location ? edit.location : before.location,
     };
     if (after.expiryDate !== before.expiryDate || after.location !== before.location)

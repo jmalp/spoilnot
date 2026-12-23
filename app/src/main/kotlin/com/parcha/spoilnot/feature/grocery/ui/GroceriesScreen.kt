@@ -206,7 +206,8 @@ fun GroceriesScreen(
         handlers = GroceriesHandlers(
             onSelectList = viewModel::selectList,
             onListDialog = { listDialog = it },
-            onShop = { shopping = true },
+            onShop = { viewModel.unpack { shopping = true } },
+            onCheckUnpack = { shopping = true },
             onRetry = viewModel::retryLoad,
             onText = viewModel::setQuickAddText,
             onAdd = { value -> if (value.isNotBlank()) viewModel.quickAdd(value, onAdded = clearText) },
@@ -386,6 +387,7 @@ internal data class GroceriesHandlers(
     val onEdit: (GroceryItem) -> Unit,
     val onMove: (GroceryItem) -> Unit = {},
     val onResetAisles: () -> Unit = {},
+    val onCheckUnpack: () -> Unit = {},
     val onTurnOnLocation: () -> Unit = {},
     val onOpenStoreLocation: () -> Unit = {},
     val onListMenu: (Boolean) -> Unit = {},
@@ -437,6 +439,7 @@ internal fun GroceriesTab(
             onSelect = handlers.onSelectList,
             onDialog = handlers.onListDialog,
             onResetAisles = handlers.onResetAisles,
+            onCheckUnpack = handlers.onCheckUnpack.takeIf { checkedCount > 0 && !state.cartIsTheirs },
             onStoreLocation = handlers.onOpenStoreLocation,
             onOpenChange = handlers.onListMenu,
         )
