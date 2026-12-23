@@ -399,8 +399,8 @@ class PantryService @Inject constructor(
             }
         }
         for ((productId, delta) in thrownPerProduct) {
-            changes += PantryChange.CountThrown(productId, delta)
-            undo += PantryChange.CountThrown(productId, -delta)
+            changes += PantryChange.CountThrown(productId, delta, today)
+            undo += PantryChange.CountThrown(productId, -delta, today)
         }
         changes += extra
         undo += undoExtra
@@ -522,6 +522,7 @@ class PantryService @Inject constructor(
             if (unitChanged) p = p.copy(unit = edit.unit)
             if (categoryChanged) p = p.copy(category = edit.category)
             if (edit.preferredListId != was.preferredListId) p = p.copy(preferredListId = edit.preferredListId)
+            if (edit.alwaysHave != was.alwaysHave) p = p.copy(alwaysHave = edit.alwaysHave)
             if (keepChanged) {
                 // An older staple (Keep at least without automatic add, from before the beta) keeps its Keep at least
                 // while the switch stays off: the form never showed it (DECISIONS 2026-11-09).

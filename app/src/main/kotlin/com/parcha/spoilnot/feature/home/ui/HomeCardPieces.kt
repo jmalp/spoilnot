@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -198,6 +199,30 @@ internal fun JoinRequestsCard(count: Int, onReview: () -> Unit, modifier: Modifi
             ) {
                 text(Modifier.weight(1f))
                 button()
+            }
+        }
+    }
+}
+
+/** "Did you cook Pancakes?" (DESIGN 5.9). */
+@Composable
+internal fun CookedQuestionCard(title: String, onYes: () -> Unit, onNo: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    ColorCard(colors.primaryContainer, colors.onPrimaryContainer, Modifier.testTag("card_home_cooked")) {
+        Text(
+            stringResource(R.string.home_cooked_question, title),
+            style = SpoilNotText.SectionTitle,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(stringResource(R.string.home_cooked_help), style = SpoilNotText.RowSupporting)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardButton(stringResource(R.string.home_cooked_yes), onYes, Modifier.testTag("home_cooked_yes"))
+            TextButton(onNo, Modifier.heightIn(min = 48.dp).testTag("home_cooked_no")) {
+                Text(
+                    stringResource(R.string.home_cooked_no),
+                    style = SpoilNotText.ButtonMedium,
+                    color = colors.onPrimaryContainer,
+                )
             }
         }
     }

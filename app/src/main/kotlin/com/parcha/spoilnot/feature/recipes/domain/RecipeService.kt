@@ -52,7 +52,10 @@ data class GroceryCandidate(
     /** The recipe this line comes from; the meal plan's sheet mixes recipes (after v1, DESIGN 5.9). */
     val recipeId: String? = null,
 ) {
-    val selectedByDefault: Boolean get() = inPantry == null && !onList && shoppingKey !in TAP_WATER
+    val selectedByDefault: Boolean get() = inPantry == null && !onList && !alwaysHave && shoppingKey !in TAP_WATER
+
+    /** Marked *Always have this* (DESIGN 5.5). */
+    val alwaysHave: Boolean get() = product?.alwaysHave == true
 
     private companion object {
         val TAP_WATER = setOf("water", "warm water", "cold water", "hot water", "boiling water", "ice water")

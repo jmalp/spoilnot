@@ -929,6 +929,11 @@ describe('opened batches', () => {
     await assertFails(setDoc(doc(db, `households/${HID}/products/pref2`), product('bob', {
       thrownCount: -1,
     })));
+    await assertSucceeds(setDoc(doc(db, `households/${HID}/products/have1`), product('bob', {
+      thrownOn: ['2026-12-01', '2026-12-20'], alwaysHave: true,
+    })));
+    await assertFails(setDoc(doc(db, `households/${HID}/products/have2`), product('bob', { alwaysHave: 'yes' })));
+    await assertFails(setDoc(doc(db, `households/${HID}/products/have3`), product('bob', { thrownOn: '2026-12-01' })));
   });
 });
 

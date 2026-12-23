@@ -70,6 +70,13 @@ describe('RecipeService', () => {
     expect(() => service.validated(content('  '))).toThrow();
   });
 
+  it('what is always at home starts unticked, in stock or not', () => {
+    const r = recipe('r1', { title: 'Pancakes', ingredients: ['1 tsp salt', '500 g flour'] });
+    const products = [{ ...product('salt'), alwaysHave: true }, product('flour')];
+    const c = RecipeGrocery.candidates(r, { products, batches: [], fromCache: false }, [], TEST_WORDS);
+    expect(c.map(selectedByDefault)).toEqual([false, true]);
+  });
+
   it('delete can be undone with the same recipe', async () => {
     const r = recipe('r1', { title: 'Pie', favorite: true });
     const undo = await service.delete('h1', actor, r);

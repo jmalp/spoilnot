@@ -112,6 +112,15 @@ class RecipeServiceTest {
     }
 
     @Test
+    fun `what is always at home starts unticked, in stock or not`() {
+        val r = recipe("r1", title = "Pancakes", ingredients = listOf("1 tsp salt", "500 g flour"))
+        val pantry = PantryData(listOf(product("salt").copy(alwaysHave = true), product("flour")), emptyList(), false)
+        val c = RecipeGrocery.candidates(r, pantry, emptyList(), TEST_WORDS)
+        assertEquals(listOf(true, false), c.map { it.alwaysHave })
+        assertEquals(listOf(false, true), c.map { it.selectedByDefault })
+    }
+
+    @Test
     fun `a linked product brings its name and usual amount`() {
         val onions = product("onion", "Onions", unit = QuantityUnit.Pounds).copy(lastAddedQuantity = 3.0)
         val soy = product("soy", "Soy sauce").copy(buyQuantity = 1.0, lastAddedQuantity = 2.0)

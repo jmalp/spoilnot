@@ -290,9 +290,11 @@ export function CandidateRow({
   const amount = candidate.quantity !== null ? ` × ${amountText(candidate.quantity, candidate.unit)}` : '';
   const tag = candidate.inPantry
     ? (['round/kitchen', str('recipe_probably_in_pantry')] as const)
-    : candidate.onList
-      ? (['round/playlist_add_check', str('recipe_on_the_list')] as const)
-      : null;
+    : candidate.product?.alwaysHave
+      ? (['round/kitchen', str('recipe_always_have')] as const)
+      : candidate.onList
+        ? (['round/playlist_add_check', str('recipe_on_the_list')] as const)
+        : null;
   return (
     // The whole row ticks the line; Change, a button inside it, does not.
     <label className="sn-segment sn-candidate" data-testid="candidate">

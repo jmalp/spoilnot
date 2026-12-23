@@ -198,6 +198,8 @@ class FirestorePantryRepository(
             preferredListId = string("preferredListId"),
             thrownCount = (long("thrownCount")?.toInt() ?: 0).coerceAtLeast(0),
             rescuedCount = (long("rescuedCount")?.toInt() ?: 0).coerceAtLeast(0),
+            thrownOn = strings("thrownOn").mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() },
+            alwaysHave = boolean("alwaysHave") == true,
             updatedBy = string("updatedBy"),
         )
 

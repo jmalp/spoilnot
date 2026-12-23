@@ -94,8 +94,8 @@ class GroceryFlowTest {
     @Test
     fun quickAddCheckOffDeleteAndClearCheckedReachTheOtherPhoneWithUndo() = runBlocking {
         // Quick add: an amount and unit, and the aisle guessed from the name (DESIGN 5.3).
-        assertEquals(QuickAddResult.Added, alice.quickAdd("2 l milk", emptyList()))
-        assertEquals(QuickAddResult.Added, alice.quickAdd("bread", alice.items { it.size == 1 }))
+        assertTrue(alice.quickAdd("2 l milk", emptyList()) is QuickAddResult.Added)
+        assertTrue(alice.quickAdd("bread", alice.items { it.size == 1 }) is QuickAddResult.Added)
         val onBob = bob.items { it.size == 2 }
         val milk = onBob.named("Milk")
         assertEquals(2.0, milk.quantity!!, 0.0)

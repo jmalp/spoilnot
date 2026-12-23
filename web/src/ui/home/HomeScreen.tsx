@@ -1,7 +1,8 @@
+import { MealPlanGrocery } from '../../domain/plan/service';
 import { useMemo, useState, type ReactNode } from 'react';
 import { combineLatest, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { messageId } from '../../core/errors';
-import { useLoadRetry, useObservable, useToday } from '../../core/hooks';
+import { useLoadRetry, useNow, useObservable, useToday } from '../../core/hooks';
 import { str } from '../../core/i18n';
 import { useHouseholdSession, usePreferences, useServices } from '../../core/services';
 import type { GroceryItem } from '../../domain/grocery/models';
@@ -16,7 +17,8 @@ import type { PantryData, StockBatch } from '../../domain/pantry/models';
 import type { PlannedMeal } from '../../domain/plan/models';
 import { ThawHints, type ThawHint } from '../../domain/plan/thaw';
 import { MealWeek, PlanDays } from '../../domain/plan/week';
-import { UseItUp, type UseItUpSuggestion } from '../../domain/recipes/cooking';
+import { CookedPrompt } from '../../domain/plan/cookedPrompt';
+import { Cooking, CookLines, UseItUp, type UseItUpSuggestion } from '../../domain/recipes/cooking';
 import type { Recipe } from '../../domain/recipes/models';
 import { addDays, plusMonths, yearMonthOf, type LocalDate } from '../../domain/time';
 import { openCommandPalette } from '../CommandPalette';
@@ -30,7 +32,8 @@ import { LoadError, OfflineBanner, TabScaffold } from '../Scaffold';
 import { useWide } from '../wide';
 import { homeDate } from './labels';
 import { NeedsAttentionCard } from './NeedsAttentionCard';
-import { JoinRequestsCard, SkeletonCard, StartHereCard } from './pieces';
+import { recipeWords } from '../recipes/words';
+import { CookedQuestionCard, JoinRequestsCard, SkeletonCard, StartHereCard } from './pieces';
 import { GroceriesRow, RecentActivity, RescueRecipes, UsedBeforeExpiringCard } from './sections';
 import { TonightCard } from './TonightCard';
 import './home.css';
@@ -80,8 +83,20 @@ export function HomeScreen({
   remindersOff?: boolean;
 }) {
   const me = useHouseholdSession();
-  const { pantry, pantryService, grocery, activity, stats, recipes, mealPlan, households, storeMode, clock } =
-    useServices();
+  const {
+    mealPlanService,
+    preferences,
+    pantry,
+    pantryService,
+    grocery,
+    activity,
+    stats,
+    recipes,
+    mealPlan,
+    households,
+    storeMode,
+    clock,
+  } = useServices();
   const snackbars = useSnackbars();
   const prefs = usePreferences();
   const wide = useWide();
@@ -125,11 +140,14 @@ export function HomeScreen({
   const weekEnd = MealWeek.end(weekStart);
   const tomorrow = addDays(today, 1);
   const queryEnd = tomorrow > weekEnd ? tomorrow : weekEnd;
+  // Yesterday too, for "Did you cook this?" on the week's first morning.
+  const yesterday = addDays(today, -1);
+  const queryStart = yesterday < weekStart ? yesterday : weekStart;
   // Null until it has loaded, so Tonight doesn't offer to plan a dinner that is planned.
   const week = useObservable<PlanToday | null>(
     useMemo(
       () =>
-        mealPlan.observe(hid, weekStart, queryEnd).pipe(
+        mealPlan.observe(hid, queryStart, queryEnd).pipe(
           map((plan) => ({
             meals: PlanDays.meals(MealWeek.build(weekStart, plan.meals, today).find((d) => d.isToday)!),
             allMeals: plan.meals,
@@ -137,7 +155,7 @@ export function HomeScreen({
           })),
           retryLoading(load),
         ),
-      [mealPlan, hid, weekStart, queryEnd, today, load],
+      [mealPlan, hid, weekStart, queryStart, queryEnd, today, load],
     ),
     null,
   );
@@ -178,6 +196,30 @@ export function HomeScreen({
   // Saved recipes that use food expiring soon, but not those already planned this week (DESIGN 5.6).
   const useItUp = data && box ? UseItUp.suggestions(box.recipes, data, today, week?.planned) : [];
   const thawHints = data && box ? ThawHints.forTomorrow(week?.allMeals ?? [], box.recipes, data, today) : [];
+  const hour = new Date(useNow(clock)).getHours();
+  const asked =
+    data && box && week
+      ? CookedPrompt.meal(
+          week.allMeals,
+          new Set(box.recipes.map((r) => r.id)),
+          new Set(prefs.notCookedMeals),
+          today,
+          hour,
+        )
+      : null;
+  const askedRecipe = asked && box?.recipes.find((r) => r.id === asked.recipeId);
+  const cooked = (meal: PlannedMeal, recipe: Recipe, pantryNow: PantryData) => {
+    const amounts = new Map(
+      Cooking.lines(recipe, pantryNow, recipeWords(), MealPlanGrocery.factor(meal, recipe))
+        .filter(CookLines.selectedByDefault)
+        .map((l) => [l.product.id, CookLines.defaultAmount(l)]),
+    );
+    void mealPlanService.cooked(hid, actor, meal, recipe, amounts, pantryNow).then(
+      (undo) =>
+        snackbars.showUndo(str('plan_cooked_done', meal.title), () => void pantryService.undo(hid, actor, undo)),
+      (e: unknown) => snackbars.show(str(messageId(e))),
+    );
+  };
   const moveToFridge = (batch: StockBatch) => {
     const adjusted = autoExpiryForMove(batch, 'fridge', today, prefs.autoFreezeThawExpiry);
     const expiryChanged = adjusted.adjustment !== 'unchanged';
@@ -296,24 +338,33 @@ export function HomeScreen({
             Array.from({ length: 4 }, (_, i) => <SkeletonCard key={i} />)
           ))
         ) : (
-          <HomeCards
-            wide={wide}
-            summary={summary}
-            pantryData={data}
-            recipes={box?.recipes ?? []}
-            recipesEmpty={box !== null && box.recipes.length === 0}
-            today={today}
-            myUid={me.user.uid}
-            navigation={navigation}
-            insights={insights}
-            useItUp={useItUp}
-            todayMeals={week?.meals ?? null}
-            thawHints={thawHints}
-            members={members}
-            remindersOff={remindersOff}
-            onMoveToFridge={moveToFridge}
-            onUsedUp={usedUpBatch}
-          />
+          <>
+            {asked && askedRecipe && data && (
+              <CookedQuestionCard
+                title={asked.title}
+                onYes={() => cooked(asked, askedRecipe, data)}
+                onNo={() => preferences.set({ notCookedMeals: [...prefs.notCookedMeals.slice(-9), asked.id] })}
+              />
+            )}
+            <HomeCards
+              wide={wide}
+              summary={summary}
+              pantryData={data}
+              recipes={box?.recipes ?? []}
+              recipesEmpty={box !== null && box.recipes.length === 0}
+              today={today}
+              myUid={me.user.uid}
+              navigation={navigation}
+              insights={insights}
+              useItUp={useItUp}
+              todayMeals={week?.meals ?? null}
+              thawHints={thawHints}
+              members={members}
+              remindersOff={remindersOff}
+              onMoveToFridge={moveToFridge}
+              onUsedUp={usedUpBatch}
+            />
+          </>
         )}
       </div>
     </TabScaffold>

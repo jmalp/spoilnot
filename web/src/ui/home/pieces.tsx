@@ -51,6 +51,24 @@ export function CalmCard({
   );
 }
 
+/** "Did you cook Pancakes?" (DESIGN 5.9). */
+export function CookedQuestionCard({ title, onYes, onNo }: { title: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <ColorCard color="primary" testId="card_home_cooked">
+      <h2 className="t-section-title">{str('home_cooked_question', title)}</h2>
+      <p className="t-row-supporting">{str('home_cooked_help')}</p>
+      <div className="sn-home-cooked__actions">
+        <Button className="t-button-medium" data-testid="home_cooked_yes" onClick={onYes}>
+          {str('home_cooked_yes')}
+        </Button>
+        <Button variant="text" large className="t-button-medium" data-testid="home_cooked_no" onClick={onNo}>
+          {str('home_cooked_no')}
+        </Button>
+      </div>
+    </ColorCard>
+  );
+}
+
 /** Quick-start actions for a brand-new empty household. */
 export function StartHereCard({ navigation }: { navigation: HomeNavigation }) {
   return (

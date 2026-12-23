@@ -6,7 +6,7 @@ import type { StatsChange } from '../insights/stats';
 import { addDays } from '../time';
 import type { HouseholdChange, HouseholdWriter } from '../write';
 import { batch, FIXED_CLOCK, product, TODAY } from './fixtures';
-import { itemEditOf } from './edit-watch';
+import { itemEditOf, rebaseEdit } from './edit-watch';
 import {
   batchEditOf,
   type PantryChange,
@@ -249,12 +249,12 @@ describe('PantryService', () => {
       delta: 1,
     };
     expect(repo.last[2]).toEqual(counted);
-    expect(repo.last[3]).toEqual({ type: 'pantry.countThrown', productId: 'milk', delta: 1 });
+    expect(repo.last[3]).toEqual({ type: 'pantry.countThrown', productId: 'milk', delta: 1, on: TODAY });
     expect(undo.changes).toEqual([
       { type: 'pantry.restoreBatch', batch: b },
       { type: 'pantry.deleteEvent', eventId: event.eventId },
       { ...counted, delta: -1 },
-      { type: 'pantry.countThrown', productId: 'milk', delta: -1 },
+      { type: 'pantry.countThrown', productId: 'milk', delta: -1, on: TODAY },
     ]);
   });
 
@@ -266,8 +266,8 @@ describe('PantryService', () => {
     expect(ofType(repo.last, 'pantry.logEvent').filter((e) => e.reason === 'expired')).toHaveLength(2);
     expect(repo.last.filter((c) => c.type === 'stats.countThrownAway')).toHaveLength(2);
     expect(ofType(repo.last, 'pantry.countThrown')).toEqual([
-      { type: 'pantry.countThrown', productId: 'milk', delta: 1 },
-      { type: 'pantry.countThrown', productId: 'yogurt', delta: 1 },
+      { type: 'pantry.countThrown', productId: 'milk', delta: 1, on: TODAY },
+      { type: 'pantry.countThrown', productId: 'yogurt', delta: 1, on: TODAY },
     ]);
     expect(ofType(undo!.changes, 'pantry.restoreBatch').map((c) => c.batch)).toEqual([a, b]);
     expect(undo!.changes.filter((c) => c.type === 'stats.countThrownAway')).toHaveLength(2);
@@ -293,6 +293,17 @@ describe('PantryService', () => {
     repo.last = [];
     await service.move('h', actor, b, b.location);
     expect(repo.last).toEqual([]);
+  });
+
+  it("Always have this is saved on the product, and a review keeps the person's own choice", async () => {
+    const salt = product('salt');
+    const base = { batch: batch('s1', 'salt'), product: salt };
+    const was = itemEditOf(base);
+    const on = { ...was, alwaysHave: true };
+    await service.editItem('h', actor, base, on, data([salt], [base.batch]));
+    expect(repo.last).toEqual([{ type: 'pantry.updateProduct', product: { ...salt, alwaysHave: true }, before: salt }]);
+    expect(rebaseEdit(on, was, was).alwaysHave).toBe(true);
+    expect(rebaseEdit(was, was, on).alwaysHave).toBe(true);
   });
 
   it("the edit window writes only what changed, so another member's use stays (SYNC-03)", async () => {

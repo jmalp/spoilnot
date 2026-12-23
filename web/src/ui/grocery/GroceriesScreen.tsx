@@ -1,5 +1,7 @@
+import { NameCase } from '../../domain/pantry/nameCase';
 import { AddMany, type ManyLine } from '../../domain/grocery/addMany';
-import { AddManySheet } from './AddManySheet';
+import { BuyHints } from '../../domain/grocery/buyHints';
+import { AddManySheet, buyHintText } from './AddManySheet';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { catchError, combineLatest, firstValueFrom, map, of, startWith, timeout } from 'rxjs';
 import { useSessionDraft } from '../../core/drafts';
@@ -330,8 +332,21 @@ export function GroceriesScreen({
           addAnyway,
           listName: list.name,
         });
-        if (result.kind === 'added') setText('');
-        else setDuplicate({ result, text: value });
+        if (result.kind === 'added') {
+          setText('');
+          // Said only when there is something worth knowing; otherwise the new row is enough.
+          const name = parseQuickAdd(value).name;
+          const hint = BuyHints.of(name, pantryData, today);
+          if (hint) {
+            const shownName = NameCase.title(name);
+            snackbars.showUndo(
+              hint.thrown !== null
+                ? str('grocery_added_thrown', shownName, String(hint.thrown))
+                : str('grocery_added_have', shownName),
+              () => void groceryService.undo(hid, actor, result.undo),
+            );
+          }
+        } else setDuplicate({ result, text: value });
       } catch (e: unknown) {
         failed(e);
       }
@@ -800,6 +815,7 @@ export function GroceriesScreen({
           initial={many}
           products={productNames}
           onList={new Set(shown.filter((i) => !i.checked).map((i) => i.nameKey))}
+          details={(value) => buyHintText(BuyHints.of(parseQuickAdd(value).name, pantryData, today))}
           onDismiss={() => setMany(null)}
           onAdd={(texts) => {
             void groceryService.addMany(hid, actor, list, texts, pantryData).then((undo) => {

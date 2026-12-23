@@ -67,6 +67,7 @@ object ItemEditWatch {
             } else {
                 draft.preferredListId
             },
+            alwaysHave = if (draft.alwaysHave == base.alwaysHave) live.alwaysHave else draft.alwaysHave,
         )
     }
 }

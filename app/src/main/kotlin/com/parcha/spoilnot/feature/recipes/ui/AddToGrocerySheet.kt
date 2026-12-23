@@ -249,6 +249,10 @@ internal fun CandidateRow(
                         Icons.Rounded.Kitchen to
                             stringResource(R.string.recipe_probably_in_pantry)
 
+                    candidate.alwaysHave ->
+                        Icons.Rounded.Kitchen to
+                            stringResource(R.string.recipe_always_have)
+
                     candidate.onList ->
                         Icons.AutoMirrored.Rounded.PlaylistAddCheck to
                             stringResource(R.string.recipe_on_the_list)

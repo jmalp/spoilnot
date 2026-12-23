@@ -1,6 +1,8 @@
+import { amountText } from '../pantry/labels';
 import { useState } from 'react';
 import { plural, str } from '../../core/i18n';
 import { AddMany, lineKey, type ManyLine } from '../../domain/grocery/addMany';
+import type { BuyHint } from '../../domain/grocery/buyHints';
 import { GroceryRules } from '../../domain/grocery/models';
 import {
   BottomSheet,
@@ -213,3 +215,13 @@ function ChangeLineDialog({
     </Dialog>
   );
 }
+
+/** "You have 2 at home. Thrown away 3 times lately. Buy less?" */
+export const buyHintText = (hint: BuyHint | null): string | null =>
+  hint &&
+  [
+    hint.have !== null && str('grocery_hint_have', amountText(hint.have, hint.unit)),
+    hint.thrown !== null && str('grocery_hint_thrown', String(hint.thrown)),
+  ]
+    .filter((part) => part !== false)
+    .join(' ');

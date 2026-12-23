@@ -4,6 +4,7 @@ import com.parcha.spoilnot.core.error.AppError
 import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.HouseholdChange
 import com.parcha.spoilnot.core.write.HouseholdWriter
+import com.parcha.spoilnot.core.write.Undo
 import com.parcha.spoilnot.feature.pantry.domain.Category
 import com.parcha.spoilnot.feature.pantry.domain.Location
 import com.parcha.spoilnot.feature.pantry.domain.PantryChange
@@ -101,13 +102,11 @@ class GroceryServiceTest {
         assertTrue(writer.last.isEmpty())
 
         // A checked one does not count; and "Add anyway" adds a second line.
-        assertEquals(
-            QuickAddResult.Added,
-            service.quickAdd("h", actor, "g1", "eggs", listOf(eggs.copy(checked = true)), empty),
-        )
-        assertEquals(
-            QuickAddResult.Added,
-            service.quickAdd("h", actor, "g1", "eggs", listOf(eggs), empty, addAnyway = true),
+        val again = service.quickAdd("h", actor, "g1", "eggs", listOf(eggs.copy(checked = true)), empty)
+        val created = writer.last.filterIsInstance<GroceryChange.CreateItem>().single().item
+        assertEquals(QuickAddResult.Added(Undo(listOf(GroceryChange.DeleteItem("g1", created.id)))), again)
+        assertTrue(
+            service.quickAdd("h", actor, "g1", "eggs", listOf(eggs), empty, addAnyway = true) is QuickAddResult.Added,
         )
     }
 

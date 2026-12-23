@@ -15,6 +15,8 @@ import com.parcha.spoilnot.core.write.Actor
 import com.parcha.spoilnot.core.write.Undo
 import com.parcha.spoilnot.feature.grocery.data.StoreGeofenceManager
 import com.parcha.spoilnot.feature.grocery.domain.AddToPantryRules
+import com.parcha.spoilnot.feature.grocery.domain.BuyHint
+import com.parcha.spoilnot.feature.grocery.domain.BuyHints
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryLayout
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
@@ -39,6 +41,7 @@ import com.parcha.spoilnot.feature.household.domain.HouseholdRepository
 import com.parcha.spoilnot.feature.household.domain.Session
 import com.parcha.spoilnot.feature.household.domain.SessionManager
 import com.parcha.spoilnot.feature.pantry.domain.Category
+import com.parcha.spoilnot.feature.pantry.domain.NameCase
 import com.parcha.spoilnot.feature.pantry.domain.NameKey
 import com.parcha.spoilnot.feature.pantry.domain.PantryData
 import com.parcha.spoilnot.feature.pantry.domain.PantryRepository
@@ -479,7 +482,7 @@ class GroceriesViewModel @Inject constructor(
                         preferred.name,
                     )
                 ) {
-                    QuickAddResult.Added -> {
+                    is QuickAddResult.Added -> {
                         onAdded()
                         _messages.send(UiMessage(R.string.grocery_auto_routed, listOf(parsed.name, preferred.name)))
                         return@act
@@ -520,13 +523,27 @@ class GroceriesViewModel @Inject constructor(
                 list.name,
             )
         ) {
-            QuickAddResult.Added -> onAdded()
+            is QuickAddResult.Added -> {
+                onAdded()
+                addedHint(parsed.name, BuyHints.of(parsed.name, pantryData, state.value.today), result.undo)
+                    ?.let { _messages.send(it) }
+            }
 
             is QuickAddResult.AlreadyOnList -> {
                 duplicateText = text
                 duplicate.value = result
             }
         }
+    }
+
+    /** Said only when there is something worth knowing; otherwise the new row is enough. */
+    private fun addedHint(name: String, hint: BuyHint?, undo: Undo): UiMessage? = when {
+        hint == null -> null
+
+        hint.thrown != null ->
+            UiMessage(R.string.grocery_added_thrown, listOf(NameCase.title(name), hint.thrown.toString()), undo)
+
+        else -> UiMessage(R.string.grocery_added_have, NameCase.title(name), undo)
     }
 
     fun moveCrossListDuplicateHere(onDone: () -> Unit) = act { hid, actor ->

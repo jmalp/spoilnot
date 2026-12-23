@@ -69,6 +69,8 @@ type FormState = {
   keepAtLeast: string;
   buyQuantity: string;
   preferredListId: string | null;
+  /** Always have this; only the Edit window shows it. */
+  alwaysHave?: boolean;
   submitted: boolean;
 };
 
@@ -326,6 +328,7 @@ export function EditItemSheet({
     keepAtLeast: product?.minQuantity != null ? formatQuantity(product.minQuantity) : '',
     buyQuantity: product?.buyQuantity != null ? formatQuantity(product.buyQuantity) : '',
     preferredListId: product?.preferredListId ?? null,
+    alwaysHave: product?.alwaysHave === true,
     submitted: false,
   });
   const save = () => {
@@ -343,6 +346,7 @@ export function EditItemSheet({
       minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
       buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
       preferredListId: form.preferredListId,
+      alwaysHave: form.alwaysHave === true,
     });
   };
   const title = str('edit_item_title', product?.name ?? batch.productName);
@@ -378,6 +382,7 @@ export function EditItemSheet({
           onChooseProduct={() => undefined}
           allowZero
         />
+        <AlwaysHaveRow checked={form.alwaysHave === true} onChange={(alwaysHave) => setForm({ ...form, alwaysHave })} />
       </FormSheetColumn>
     </BottomSheet>
   );
@@ -414,6 +419,7 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     minQuantity: form.autoAdd ? optional(form.keepAtLeast) : null,
     buyQuantity: form.autoAdd ? optional(form.buyQuantity) : null,
     preferredListId: form.preferredListId,
+    alwaysHave: form.alwaysHave === true,
   };
   const rebased = rebaseEdit(draft, base, now);
   const keepUntouched =
@@ -429,6 +435,7 @@ function review(form: FormState, base: ItemEdit, live: ItemEditBase): FormState 
     expiry: rebased.expiryDate,
     location: rebased.location,
     preferredListId: rebased.preferredListId ?? null,
+    alwaysHave: rebased.alwaysHave === true,
     ...(keepUntouched
       ? {
           autoAdd: now.autoAddToGrocery,
@@ -682,6 +689,24 @@ function KeepInStockFields({
         </div>
       )}
     </>
+  );
+}
+
+/** "Always have this" (DESIGN 5.2): recipes leave the product unticked. */
+function AlwaysHaveRow({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+  const id = useId();
+  return (
+    <label className="sn-switch-row sn-switch-row--card" data-testid="switch_always_have">
+      <span className="sn-switch-row__text">
+        <span className="t-row-title" id={id}>
+          {str('field_always_have')}
+        </span>
+        <span className="t-row-supporting c-on-surface-variant" id={`${id}-help`}>
+          {str('field_always_have_help')}
+        </span>
+      </span>
+      <Switch checked={checked} aria-labelledby={id} aria-describedby={`${id}-help`} onCheckedChange={onChange} />
+    </label>
   );
 }
 

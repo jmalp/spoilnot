@@ -167,6 +167,7 @@ internal class ItemFormState(
     keepAtLeast: String,
     buyQuantity: String,
     preferredListId: String? = null,
+    alwaysHave: Boolean = false,
 ) {
     var name by mutableStateOf(name)
     var quantity by mutableStateOf(quantity)
@@ -178,6 +179,7 @@ internal class ItemFormState(
     var keepAtLeast by mutableStateOf(keepAtLeast)
     var buyQuantity by mutableStateOf(buyQuantity)
     var preferredListId by mutableStateOf(preferredListId)
+    var alwaysHave by mutableStateOf(alwaysHave)
     var submitted by mutableStateOf(false)
 
     /** Category was picked by hand, so the aisle guess no longer changes it (after v1, UX-09). */
@@ -235,14 +237,14 @@ internal class ItemFormState(
 
     companion object {
         /** Which fields [Saver] keeps, and in what order. A draft kept by a version with others starts afresh. */
-        private const val SHAPE = 2
+        private const val SHAPE = 3
 
         val Saver = listSaver<ItemFormState, Any?>(
             save = {
                 listOf(
                     SHAPE, it.name, it.quantity, it.unit.name, it.category.name, it.expiry?.toString(),
                     it.location.wire, it.autoAdd, it.keepAtLeast, it.buyQuantity, it.preferredListId, it.submitted,
-                    it.categoryChosen, it.locationChosen, it.expiryEdited,
+                    it.categoryChosen, it.locationChosen, it.expiryEdited, it.alwaysHave,
                 )
             },
             restore = { v ->
@@ -263,6 +265,7 @@ internal class ItemFormState(
                     it.categoryChosen = v[12] as Boolean
                     it.locationChosen = v[13] as Boolean
                     it.expiryEdited = v[14] as Boolean
+                    it.alwaysHave = v[15] as Boolean
                 }
             },
         )
@@ -419,6 +422,7 @@ fun EditItemSheet(
             keepAtLeast = product?.minQuantity?.let(::formatQuantity).orEmpty(),
             buyQuantity = product?.buyQuantity?.let(::formatQuantity).orEmpty(),
             preferredListId = product?.preferredListId,
+            alwaysHave = product?.alwaysHave == true,
         ).also {
             it.categoryChosen = true
             it.locationChosen = true
@@ -446,6 +450,7 @@ fun EditItemSheet(
                                     minQuantity = form.min.takeIf { form.autoAdd },
                                     buyQuantity = form.buy.takeIf { form.autoAdd },
                                     preferredListId = form.preferredListId,
+                                    alwaysHave = form.alwaysHave,
                                 ),
                             )
                         }
@@ -473,6 +478,15 @@ fun EditItemSheet(
                 allowZero = true,
                 groceryLists = groceryLists,
                 customLocations = customLocations,
+            )
+            SwitchRow(
+                position = SegmentPosition.Only,
+                icon = null,
+                title = stringResource(R.string.field_always_have),
+                summary = stringResource(R.string.field_always_have_help),
+                checked = form.alwaysHave,
+                onCheckedChange = { form.alwaysHave = it },
+                modifier = Modifier.testTag("switch_always_have"),
             )
         }
     }
@@ -517,6 +531,7 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
         minQuantity = min.takeIf { autoAdd },
         buyQuantity = buy.takeIf { autoAdd },
         preferredListId = preferredListId,
+        alwaysHave = alwaysHave,
     )
     val rebased = ItemEditWatch.rebase(draft, base, now)
     if (rebased.name != draft.name) name = rebased.name
@@ -526,6 +541,7 @@ private fun ItemFormState.review(base: ItemEdit, live: ItemEditBase) {
     expiry = rebased.expiryDate
     location = rebased.location
     preferredListId = rebased.preferredListId
+    alwaysHave = rebased.alwaysHave
     val keepUntouched = draft.autoAddToGrocery == base.autoAddToGrocery && draft.minQuantity == base.minQuantity &&
         draft.buyQuantity == base.buyQuantity
     if (keepUntouched) {

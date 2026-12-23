@@ -160,6 +160,10 @@ data class Product(
     val thrownCount: Int = 0,
     /** How many batches of this product were rescued within 3 days of expiring (for top-rescued insights). */
     val rescuedCount: Int = 0,
+    /** The days some of it was thrown away (DESIGN 5.3, "Buy less?"). */
+    val thrownOn: List<LocalDate> = emptyList(),
+    /** Always at home, such as salt: recipes leave it unticked (DESIGN 5.5). */
+    val alwaysHave: Boolean = false,
     /** Who wrote it last (DESIGN 8.1); the Edit window names them (after v1, 9.2). */
     val updatedBy: String? = null,
 ) {
@@ -238,6 +242,7 @@ data class ItemEdit(
     val minQuantity: Double?,
     val buyQuantity: Double?,
     val preferredListId: String? = null,
+    val alwaysHave: Boolean = false,
 ) {
     companion object {
         /** What the Edit window shows for [batch] and its [product], as the form would hand it back unchanged. */
@@ -254,6 +259,7 @@ data class ItemEdit(
                 minQuantity = product?.minQuantity?.takeIf { autoAdd },
                 buyQuantity = product?.buyQuantity?.takeIf { autoAdd },
                 preferredListId = product?.preferredListId,
+                alwaysHave = product?.alwaysHave == true,
             )
         }
     }

@@ -5,6 +5,7 @@ import {
   doc,
   getDocFromCache,
   increment,
+  arrayRemove,
   arrayUnion,
   serverTimestamp,
   type DocumentSnapshot,
@@ -85,6 +86,10 @@ export function toProduct(s: DocumentSnapshot): Product {
     ...(str(s.get('preferredListId')) ? { preferredListId: str(s.get('preferredListId')) } : {}),
     ...(num(s.get('thrownCount')) ? { thrownCount: Math.max(0, Math.trunc(num(s.get('thrownCount')) ?? 0)) } : {}),
     ...(num(s.get('rescuedCount')) ? { rescuedCount: Math.max(0, Math.trunc(num(s.get('rescuedCount')) ?? 0)) } : {}),
+    ...(strings(s.get('thrownOn')).length > 0
+      ? { thrownOn: strings(s.get('thrownOn')).filter((d) => date(d) !== null) }
+      : {}),
+    ...(s.get('alwaysHave') === true ? { alwaysHave: true } : {}),
     updatedBy: str(s.get('updatedBy')),
   };
 }
@@ -260,7 +265,10 @@ export const pantryMapper: ChangeMapper = {
         break;
       // Only what changed, so an edit never puts back what another member changed meanwhile (DESIGN 9.4).
       case 'pantry.updateProduct': {
-        const changed = changedFields(productFields(change.before), productFields(change.product));
+        const changed = changedFields(
+          { ...productFields(change.before), alwaysHave: change.before.alwaysHave === true },
+          { ...productFields(change.product), alwaysHave: change.product.alwaysHave === true },
+        );
         if (Object.keys(changed).length > 0)
           batch.set(product(change.product.id), { ...changed, ...stamp }, { merge: true });
         break;
@@ -292,7 +300,11 @@ export const pantryMapper: ChangeMapper = {
         batch.update(product(change.productId), { openedShelfLifeDays: change.days, ...stamp });
         break;
       case 'pantry.countThrown':
-        batch.update(product(change.productId), { thrownCount: increment(change.delta), ...stamp });
+        batch.update(product(change.productId), {
+          thrownCount: increment(change.delta),
+          thrownOn: change.delta > 0 ? arrayUnion(change.on) : arrayRemove(change.on),
+          ...stamp,
+        });
         break;
       case 'pantry.countRescued':
         batch.update(product(change.productId), { rescuedCount: increment(change.delta), ...stamp });

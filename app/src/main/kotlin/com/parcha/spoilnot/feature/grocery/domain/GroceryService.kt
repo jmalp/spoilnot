@@ -109,7 +109,7 @@ object QuickAddParser {
 
 /** Outcome of the quick-add field. */
 sealed interface QuickAddResult {
-    data object Added : QuickAddResult
+    data class Added(val undo: Undo) : QuickAddResult
 
     /** DESIGN 5.3: the name is already on the list unchecked; ask to increase it or add anyway. */
     data class AlreadyOnList(val existing: GroceryItem, val request: QuickAdd) : QuickAddResult
@@ -281,7 +281,7 @@ class GroceryService @Inject constructor(
                 GroceryChange.LogEvent(writer.newId(), GroceryEventType.Added, item.name, listName),
             ),
         )
-        return QuickAddResult.Added
+        return QuickAddResult.Added(Undo(listOf(GroceryChange.DeleteItem(listId, item.id, tombstone = true))))
     }
 
     /** Several items in one write (DESIGN 5.3), each as if typed in the quick-add field, on this list. */

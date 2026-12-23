@@ -122,9 +122,15 @@ describe('GroceryService', () => {
     // A checked one does not count; and "Add anyway" adds a second line.
     expect(await service.quickAdd('h', actor, 'g1', 'eggs', [{ ...eggs, checked: true }], empty)).toEqual({
       kind: 'added',
+      undo: {
+        changes: [{ type: 'grocery.deleteItem', listId: 'g1', itemId: expect.any(String) as string, tombstone: true }],
+      },
     });
     expect(await service.quickAdd('h', actor, 'g1', 'eggs', [eggs], empty, { addAnyway: true })).toEqual({
       kind: 'added',
+      undo: {
+        changes: [{ type: 'grocery.deleteItem', listId: 'g1', itemId: expect.any(String) as string, tombstone: true }],
+      },
     });
   });
 

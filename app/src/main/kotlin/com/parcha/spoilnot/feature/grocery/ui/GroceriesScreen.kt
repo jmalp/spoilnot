@@ -140,11 +140,13 @@ import com.parcha.spoilnot.core.ui.rememberHeldWhileScrolling
 import com.parcha.spoilnot.core.ui.rememberRemoteChanges
 import com.parcha.spoilnot.core.ui.remoteHighlight
 import com.parcha.spoilnot.feature.grocery.domain.AddMany
+import com.parcha.spoilnot.feature.grocery.domain.BuyHints
 import com.parcha.spoilnot.feature.grocery.domain.GroceryItem
 import com.parcha.spoilnot.feature.grocery.domain.GroceryList
 import com.parcha.spoilnot.feature.grocery.domain.GroceryRules
 import com.parcha.spoilnot.feature.grocery.domain.ItemSource
 import com.parcha.spoilnot.feature.grocery.domain.ManyLine
+import com.parcha.spoilnot.feature.grocery.domain.QuickAddParser
 import com.parcha.spoilnot.feature.grocery.domain.RestockEngine
 import com.parcha.spoilnot.feature.pantry.ui.amountDescription
 import com.parcha.spoilnot.feature.pantry.ui.amountText
@@ -330,6 +332,9 @@ fun GroceriesScreen(
             onAdd = { texts -> viewModel.addMany(texts) { many = null } },
             onDismiss = { many = null },
             onList = remember(state.items) { state.items.filter { !it.checked }.mapTo(HashSet()) { it.nameKey } },
+            details = { text ->
+                BuyHints.of(QuickAddParser.parse(text).name, state.pantry, state.today)?.let { buyHintText(it) }
+            },
         )
     }
     editing?.let { item ->
