@@ -94,6 +94,16 @@ and `stock.location` accept any 1–40 char string (matching `shapes.ts`); `prod
 name and 1–40 meals. Re-reviewed against 12.1: membership is enforced on every path, sizes are bounded, and restore validation
 in `backend/reminder/src/shapes.ts` matches `firestore.rules`. 140 rules tests in total.
 
+**After v1:** store names and who is at a store (2026-12-23, DESIGN 20.15, 20.16). A list's `storeLocation` accepts a `name`
+of up to 60 characters. A member's document accepts `atStore`, written only by that member (not by the owner either) and
+alone, so a visit can't carry a change of name or role. It is null or exactly `listId` and `since`: other keys are
+refused, `since` must be the time of the write, and the list must exist in the household, so its ID can't hold a position
+as text. A member can't be created with one. Reading it needs membership, like the rest of the document; people waiting to
+join and removed members are refused. Sign-out clears it, and no export contains it. Re-reviewed against 12.1: the
+household learns which of its lists' stores someone is at, which is the feature; no position leaves the phone in it. Not
+checked by the rules: whether the person really is there, and how often they write. 13 tests ("who is at a store", store
+names, and the writes of 1.7.0-beta.1, which all still pass), 154 in total.
+
 Rules are deployed to both projects (spoilnot-dev since M3, spoilnot-prod on 2026-10-18). Rule changes after v1 are
 deployed with the release that needs them (`scripts/release-beta.sh` asks when `firestore.rules` changed). The
 2026-11-08 rules refuse two things the released builds (Android 1.0.0-beta.9, web 55edcc5) do, so they are deployed

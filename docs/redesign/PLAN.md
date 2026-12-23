@@ -45,6 +45,14 @@ builds go only to the address in CLAUDE.md.
 **Releases wait.** R01 changes the shared pieces, so between R01 and R11 `main` mixes old and new screens. Don't
 release from it. An urgent fix goes on a branch from tag `v1.6.2`.
 
+**1.7.0 after group 7 is merged: rules first.** From R12 on, builds from `main` write a store `name`, which the rules
+deployed before R12 refuse, so saving a store would fail. `release-beta.sh` and `deploy-web.sh prod` run only from
+`main`, so 1.7.0 can't be released from a branch at `b1c11ea7` (the last commit before R12) unless both scripts change.
+Release it from `main`, and answer **yes** when `release-beta.sh` asks to deploy the rules. It asks before it uploads,
+because the rules changed since `v1.7.0-beta.1`; a "no" doesn't stop the upload. Deploy the web app after that. Older
+builds keep working under the new rules (R12's rules tests). 1.7.0 then has everything merged by that day, so release it
+before group 8 is merged if store mode should come later (O3).
+
 ## Checks
 
 A group runs this list instead of all of CLAUDE.md's "Before finishing a task" (DECISIONS 2026-12-22). The commands are
@@ -491,7 +499,8 @@ stay. Rewrite the steps' texts that name something that moved.
 **Web half.** `web/src/ui/auth/`, `web/src/ui/household/GateScreen.tsx`, `web/src/ui/install/`.
 
 **Release 1, with the owner.** Read every Roborazzi and Playwright image once more, run QA section 2 on a phone and an
-iPhone, then `./scripts/release-beta.sh --name 1.7.0 "…"` and `./scripts/deploy-web.sh prod`. No rules change.
+iPhone, then `./scripts/release-beta.sh --name 1.7.0 "…"` and `./scripts/deploy-web.sh prod`. No rules change up to
+here; once R12 is merged, the new rules go first ("Releases wait").
 
 ---
 
@@ -527,7 +536,7 @@ iPhone, then `./scripts/release-beta.sh --name 1.7.0 "…"` and `./scripts/deplo
    }
    ```
 
-   This is a draft: the tests decide. `create` on members doesn't change, so a new member can't arrive "at a store".
+   This is a draft: the tests decide. (They did: the list must also exist, DECISIONS 2026-12-23.) `create` on members doesn't change, so a new member can't arrive "at a store".
 2. Rules tests: your own `atStore` works; another member's and the owner's attempt on yours fail; a `since` that isn't
    the server's time fails; extra keys (`lat`, `lng`) fail; null clears it; changing `atStore` and `displayName` or
    `role` in one write fails; someone outside the household can't read it. For `name`: 60 characters pass, 61 fail.
@@ -550,7 +559,8 @@ web's counterparts.
 **Docs.** DESIGN 8.2, 9.1, 12.3, 12.4; SECURITY_REVIEW: a member can only write their own. **Owner step:** deploy the
 rules to `dev`, try both current apps, then `prod`, before release 2.
 
-**Done when.** All rules tests pass, and the released 1.7.0 works against the new rules in the emulator.
+**Done when.** All rules tests pass, and 1.7.0 works against the new rules in the emulator. (Group 7 ran before 1.7.0 was
+released, so it checked what tag `v1.7.0-beta.1` writes, as rules tests.)
 
 ---
 
@@ -747,8 +757,6 @@ until its next full sync, up to 6 days; nothing shows them.
 - The app wasn't built or run here. Files, functions, tests and rules were read at `440a174`; line counts and names
   come from there.
 - material3 1.5.0 for BOM 2026.12.00 comes from other projects' reports, not from this repo's build (R00 checks it).
-- R12's rule for `atStore` is a draft that has never run: the Firestore emulator couldn't be downloaded here. Its tests
-  come first.
 - That arrival alerts don't reach a closed app without background location is my reading of Android's rules and the
   manifest, not a test (R00's phone check).
 - The prototype was checked on a computer: 121 click-through checks, text contrast in all themes. Not on a phone, and
