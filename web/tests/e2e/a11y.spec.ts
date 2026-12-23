@@ -190,6 +190,35 @@ test('at the largest text size what sits beside a name goes under it, and nothin
   await expectBelow(row.locator('.sn-cook-row__amount'), row.locator('.sn-cook-row__main'));
 });
 
+test('every button on the tabs and in Settings takes a finger 44 px tall (DESIGN 19.9)', async ({ page }) => {
+  await setUp(page, 1);
+  /** Buttons with less than 44 px, from top to bottom through their middle, that take the tap; a label passes it on. */
+  const small = () =>
+    page.locator('button:visible').evaluateAll((all) =>
+      all
+        .filter((b) => {
+          b.scrollIntoView({ block: 'center' });
+          const { left, top, width, height } = b.getBoundingClientRect();
+          const target = b.closest('label') ?? b;
+          let taps = 0;
+          for (let y = Math.floor(top) - 40; y < top + height + 40; y++) {
+            if (target.contains(document.elementFromPoint(left + width / 2, y + 0.5))) taps++;
+          }
+          return taps < 43;
+        })
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    );
+  for (const tab of ['home', 'pantry', 'plan', 'recipes', 'groceries']) {
+    await page.getByTestId(`tab_${tab}`).click();
+    await page.waitForTimeout(600); // the tab's fade
+    expect.soft(await small(), tab).toEqual([]);
+  }
+  await page.getByRole('button', { name: /Open settings/ }).click();
+  await expect(page.getByTestId('row_auto_geofence')).toBeVisible();
+  await page.waitForTimeout(600);
+  expect.soft(await small(), 'settings').toEqual([]);
+});
+
 test('VoiceOver reads rows as one sentence, with the right roles, states and headings (A11Y-07 to A11Y-09, A11Y-12)', async ({
   page,
 }) => {
