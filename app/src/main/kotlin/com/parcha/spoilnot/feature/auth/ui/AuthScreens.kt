@@ -67,8 +67,7 @@ import com.parcha.spoilnot.feature.auth.domain.AccountValidation.NameProblem
 
 /**
  * Welcome (DESIGN 5.1, 19.12) in the 2026-11 look: the app's jar in a large leaf, its name in Fredoka and the tagline in
- * the middle of the page, Create account and Sign in at the bottom as 60 dp buttons (19.9). The page scrolls when the
- * text is large.
+ * the middle of the page, Create account and Sign in at the bottom (20.18). The page scrolls when the text is large.
  */
 @Composable
 fun WelcomeScreen(onCreateAccount: () -> Unit, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
@@ -129,24 +128,17 @@ fun WelcomeScreen(onCreateAccount: () -> Unit, onSignIn: () -> Unit, modifier: M
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    PrimaryButton(
-                        stringResource(R.string.action_create_account),
-                        onClick = onCreateAccount,
-                        modifier = Modifier.heightIn(min = WelcomeButtonHeight),
-                    )
+                    PrimaryButton(stringResource(R.string.action_create_account), onClick = onCreateAccount)
                     FilledTonalButton(
                         onClick = onSignIn,
                         shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = WelcomeButtonHeight),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(stringResource(R.string.action_sign_in), style = SpoilNotText.ButtonLarge) }
                 }
             }
         }
     }
 }
-
-/** Welcome's and Sign in's main buttons are 60 dp, a step up from the 56 dp elsewhere (DESIGN 19.9). */
-private val WelcomeButtonHeight = 60.dp
 
 /**
  * Sign in (DESIGN 5.1, 19.12): Email and Password, Sign in and Forgot password?. A wrong email or password outlines the
@@ -204,7 +196,7 @@ fun SignInScreen(
             stringResource(R.string.action_sign_in),
             onClick = submit,
             busy = state.busy,
-            modifier = Modifier.padding(top = 6.dp).heightIn(min = WelcomeButtonHeight),
+            modifier = Modifier.padding(top = 6.dp),
         )
         TextButton(
             onClick = { onForgotPassword(email) },

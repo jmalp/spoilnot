@@ -206,20 +206,27 @@ internal fun RecipesTab(
                     message = stringResource(R.string.empty_recipes),
                 ) {
                     // The main button, a tonal second and a text button (DESIGN 19.9).
-                    PrimaryButton(
-                        text = stringResource(R.string.recipe_add_paste),
-                        onClick = handlers.onPaste,
-                        modifier = Modifier.testTag("empty_recipes_paste"),
-                    )
-                    TonalButton(
-                        text = stringResource(R.string.recipe_add_browse),
-                        onClick = navigation.openBrowser,
-                        modifier = Modifier.fillMaxWidth().testTag("empty_recipes_browse"),
-                    )
-                    TextButton(
-                        onClick = navigation.createManually,
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("empty_recipes_manual"),
-                    ) { Text(stringResource(R.string.recipe_add_manual), style = SpoilNotText.ButtonMedium) }
+                    // The tour's Add recipe points at them while there is no floating button.
+                    Column(
+                        Modifier.coachMark(TourTarget.AddRecipe.key),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PrimaryButton(
+                            text = stringResource(R.string.recipe_add_paste),
+                            onClick = handlers.onPaste,
+                            modifier = Modifier.testTag("empty_recipes_paste"),
+                        )
+                        TonalButton(
+                            text = stringResource(R.string.recipe_add_browse),
+                            onClick = navigation.openBrowser,
+                            modifier = Modifier.fillMaxWidth().testTag("empty_recipes_browse"),
+                        )
+                        TextButton(
+                            onClick = navigation.createManually,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("empty_recipes_manual"),
+                        ) { Text(stringResource(R.string.recipe_add_manual), style = SpoilNotText.ButtonMedium) }
+                    }
                 }
 
                 else -> {

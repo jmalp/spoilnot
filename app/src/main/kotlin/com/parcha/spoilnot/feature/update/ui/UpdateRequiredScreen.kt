@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +55,7 @@ fun UpdateRequiredScreen(config: AppConfig, modifier: Modifier = Modifier) {
                 size = 112.dp,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ) { Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(52.dp)) }
+            ) { Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(52.dp)) }
             Text(
                 stringResource(R.string.update_title),
                 style = SpoilNotText.SheetTitle,

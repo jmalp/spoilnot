@@ -205,7 +205,7 @@ fun CoachMarkOverlay(
             Scrim(Rect(0f, hole.bottom, width, height), clear)
             Scrim(Rect(0f, hole.top, hole.left, hole.bottom), clear)
             Scrim(Rect(hole.right, hole.top, width, hole.bottom), clear)
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize().testTag("coach_mark_target")) {
                 val corner = CornerRadius(16.dp.toPx())
                 val cutOut = Path().apply { addRoundRect(RoundRect(hole, corner)) }
                 clipPath(cutOut, ClipOp.Difference) { drawRect(scrim) }
@@ -241,7 +241,7 @@ fun CoachMarkOverlay(
             // A target as tall as the screen: the card covers its lower part.
             else -> Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
         }
-        // The 2026-11 look (DESIGN 19.11, step 8): the dialogs' surface and 28 dp corners, the title in DialogTitle and
+        // The dialogs' surface (DESIGN 20.5) and 28 dp corners, the title in DialogTitle and
         // Next as a filled round button.
         Surface(
             cardModifier
@@ -264,7 +264,7 @@ fun CoachMarkOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 progress?.let {
-                    Text(it, style = SpoilNotText.RowSupporting, color = MaterialTheme.colorScheme.primary)
+                    Text(it, style = SpoilNotText.ButtonMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 title?.let { Text(it, style = SpoilNotText.DialogTitle) }
                 Text(text, style = MaterialTheme.typography.bodyLarge)

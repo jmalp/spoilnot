@@ -1,5 +1,5 @@
 /* Welcome (WelcomeScreen; DESIGN 19.12, step 8): on the page's color, the jar in a 208 px leaf, the name in Fredoka
-   and the tagline in the middle, Create account and Sign in as 60 px buttons at the bottom. */
+   and the tagline in the middle, Create account and Sign in at the bottom. */
 .sn-welcome {
   min-height: 100%;
   box-sizing: border-box;
@@ -66,9 +66,10 @@
   gap: 10px;
   padding: 8px 20px 24px;
 }
-/* Welcome's and Sign in's main buttons are 60 px (DESIGN 19.9). */
-.sn-auth__tall {
-  min-height: 60px;
+/* Welcome's Sign in is as tall as Create account over it. */
+.sn-auth__second {
+  min-height: 56px;
+  border-radius: 28px;
 }
 .sn-auth__main {
   margin-top: 6px;

@@ -35,9 +35,20 @@
   flex-direction: column;
   gap: 14px;
 }
+.sn-gate-card__continue {
+  min-height: 56px;
+  border-radius: 28px;
+}
 .sn-gate-card__progress {
   display: flex;
-  justify-content: center;
+  padding: 0 8px;
+}
+/* A white button on the green card, as Tonight's View recipe. */
+.sn-join-status__action.m3-button {
+  align-self: flex-start;
+  margin: 0 8px;
+  background: var(--sn-surface-nested-row);
+  color: var(--md-sys-color-primary);
 }
 .sn-join-status__head {
   display: flex;
@@ -45,7 +56,7 @@
   gap: 8px;
   padding: 0 8px;
 }
-.sn-code-field input {
+.sn-code-field input:not(:placeholder-shown) {
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
