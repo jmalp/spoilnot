@@ -21,7 +21,7 @@ export type UserProfile = {
 export const ProfileDefaults = {
   UNITS: 'imperial' as Units,
   LOCALE: 'en',
-  DIGEST_MINUTES: 9 * 60,
+  DIGEST_MINUTES: 16 * 60,
   STAGES: [3, 2, 1, 0],
   EXPIRED_MODE: 'once',
 } as const;

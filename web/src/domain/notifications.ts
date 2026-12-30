@@ -22,7 +22,7 @@ export type NotificationPrefs = {
 };
 
 export const NotificationRules = {
-  DEFAULT_MINUTES: 9 * 60,
+  DEFAULT_MINUTES: 16 * 60,
   ALL_STAGES: [3, 2, 1, 0] as readonly number[],
   /**
    * The job sends nothing at or after this local hour (`LATEST_MINUTES` in backend/reminder/src/digest.ts, DESIGN 10.3).

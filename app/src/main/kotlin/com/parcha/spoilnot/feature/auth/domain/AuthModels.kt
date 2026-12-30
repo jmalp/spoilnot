@@ -22,7 +22,7 @@ enum class Units { Metric, Imperial }
 object ProfileDefaults {
     val UNITS = Units.Imperial
     const val LOCALE = "en"
-    const val DIGEST_MINUTES = 9 * 60
+    const val DIGEST_MINUTES = 16 * 60
     val STAGES = listOf(3, 2, 1, 0)
     const val EXPIRED_MODE = "once"
 }
