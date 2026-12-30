@@ -35,17 +35,23 @@ architecture and the quality bar. A small app that solves a real problem at home
   its date to how long it keeps once open.
 - **Expiry reminders.** One daily notification at the time each person chooses, listing what expires in the next
   few days and what should be thrown away.
-- **Shared grocery lists.** Quick add, check-off, and an "Add to pantry" step after shopping that moves everything
-  into the pantry at once. Staples are added to the list automatically when they run low.
+- **Shared grocery lists.** Quick add and check-off, then *Unpack* moves the cart into the pantry in one tap, with an
+  estimated expiry date for food that has no date of its own yet. Staples are added to the list automatically when they
+  run low, and the app says when something you add is already at home or keeps getting thrown away.
+- **Several items at once.** Say, type or paste a list the way people talk ("so, eggs, two breads, and maybe oil"). The
+  app drops the filler words, leaves what you weren't sure about unticked, and shows the list before adding it.
+- **Store mode.** Open the app at a saved store and Shop goes straight to that store's list. The household sees who is
+  shopping and where, never a position on a map, and each person can turn that off.
 - **Recipes.** Import from a recipe website (share a link from the browser or use the built-in browser), scale
-  servings, cook step by step, and send the ingredients to the grocery list with a hint for what is probably already
-  at home. Home suggests saved recipes that use up what expires soon.
+  servings, cook step by step with timers, and send the ingredients to the grocery list as things you can buy: "3/4
+  tsp paprika" becomes Paprika. Each one says if it is probably at home already. Home suggests saved recipes that use
+  up what expires soon.
 - **Households.** One person creates a household and shares an invite code; the owner approves each person who asks
   to join. Changes on one phone show up on the others in about a second, and the app keeps working offline.
 - **Meal planner.** A shared week of breakfasts, lunches and dinners with who is cooking, suggestions that use what
   expires soon, the week's ingredients sent to the grocery list in one step, and a reminder line for whoever cooks
-  today.
-- **Insights.** A monthly view of how much was used versus thrown away, with charts, a streak and the reasons food
+  today. In the evening Home asks if you cooked the planned dinner, and a yes takes its ingredients out of the pantry.
+- **Your kitchen.** A monthly view of how much was used versus thrown away, with charts, a streak and the reasons food
   was wasted.
 - **App tour.** On Android, a short follow-along tour on the first open that points at each tab and its main button,
   and can be taken again from Settings.
@@ -55,7 +61,7 @@ architecture and the quality bar. A small app that solves a real problem at home
 - **On a computer.** In a wide browser window the web app has its own layout: the tabs sit at the side, Pantry and
   Recipes open an item beside the list, and Plan shows the whole week at once.
 - **Personalization.** Light and dark mode, Material You colors, and five preset color themes built from palettes I
-  picked, on a look redesigned after v1 around grouped rows, one highlight card per screen and the app icon's leaf.
+  picked, on a look redesigned in December 2026 with the sizes, shapes and patterns of Material 3 Expressive.
 
 Every destructive action can be undone, and status is never shown by color alone.
 
@@ -67,8 +73,7 @@ shared database (Firestore), push notifications and the web app's hosting, all o
 TypeScript job on GitHub Actions sends the daily reminders on time and makes a nightly backup.
 There are no paid services, no ads and no analytics.
 
-It is past 1.0 and with a small group of testers: the Android app through Firebase App Distribution, the web app on
-Firebase Hosting.
+It is past 1.0. The Android app is shared through Firebase App Distribution, and the web app runs on Firebase Hosting.
 
 ## How I built it with Claude Code
 
@@ -123,7 +128,15 @@ to leave, and the fixes went out as themed pull requests. The [plan and the repo
 repository; the security ones were published once their fixes had shipped. One result is that the scheduled jobs now
 sign in to Google without any stored key.
 
-### 8. Every change leaves a record
+### 8. I redesigned it from a prototype, in small groups
+
+In December I chose a direction for a new look and approved a clickable prototype before the build started. It became a
+new section of the design document and a [build plan](docs/redesign/PLAN.md) with a picture of every screen, the order
+of the work and the checks for each step. When the first steps took too long, I put the rest into ten larger groups
+and cut the checks repeated along the way, keeping the full tests for where they mattered. While I was away, groups
+merged on my standing approval once their checks passed, but releases and security rules still waited for me.
+
+### 9. Every change leaves a record
 
 Every deviation from the design goes in [docs/DECISIONS.md](docs/DECISIONS.md) with its reason. After v1, every
 change also updates the design document in the same pull request, so anyone can trace why the app is the way it is.
@@ -139,6 +152,7 @@ change also updates the design document in the same pull request, so anyone can 
 | [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) | The security review and its sign-off |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | What data the app keeps and why |
 | [docs/reviews](docs/reviews) | The in-depth review of November 2026: its plan, reports and the roadmap of fixes |
+| [docs/redesign](docs/redesign/PLAN.md) | The build plan for the December 2026 redesign, with a picture of each screen |
 | [CLAUDE.md](CLAUDE.md) | The working rules for Claude Code |
 
 The repository's layout is in [DESIGN Appendix B](docs/DESIGN.md#appendix-b-repository-layout).
