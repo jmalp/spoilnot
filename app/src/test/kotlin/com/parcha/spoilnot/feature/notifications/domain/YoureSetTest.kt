@@ -24,7 +24,7 @@ class YoureSetTest {
             batch("e", "eggs", inDays = 1, quantity = 0.0),
         )
         val content = YoureSet.of(prefs, batches, TODAY)
-        assertEquals(9, content.hour)
+        assertEquals(16, content.hour)
         assertEquals(listOf("Chicken", "Spinach", "Yogurt"), content.tomorrow)
         assertEquals(0, content.more)
     }

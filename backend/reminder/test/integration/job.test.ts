@@ -225,6 +225,20 @@ describe('reminder job against the emulator', () => {
     assert.equal(summary.emptyDigests, 0);
   });
 
+  it('an afternoon digest leaves out the breakfast that has passed, and sends nothing for it alone', async () => {
+    const meal = (slot: string, title: string, cooks: string[]) => ({ date: '2026-10-12', slot, position: 0, title, cooks, cookedAt: null });
+    await db.doc('households/h1/meals/m-breakfast').set(meal('breakfast', 'Pancakes', ['alice', 'frank']));
+    await db.doc('households/h1/meals/m-dinner').set(meal('dinner', 'Tacos', ['alice']));
+    const sender = new RecordingSender();
+    // 4:07 PM in New York.
+    await runJob(db, sender, { now: new Date('2026-10-12T20:07:00Z'), prune: false });
+    const alice = sender.sent.find((m) => m.token.startsWith('alice'))!;
+    assert.equal(alice.notification.body, 'Throw away: Milk. Tomorrow: Yogurt, Eggs. You\'re cooking: Tacos (dinner).');
+    // Frank has no food in his stages and only cooked breakfast.
+    assert.equal(sender.sent.some((m) => m.token.startsWith('frank')), false);
+    assert.equal((await db.doc('users/frank').get()).get('lastDigestDate'), '2026-10-12');
+  });
+
   it('a removed member gets nothing, and their pointer is cleared as their app would', async () => {
     // The owner removed gus, who cooks tonight; his app has not run since. Hana's household was deleted.
     await db.doc('households/h1/meals/m-today').set({
@@ -406,6 +420,18 @@ describe('reminder job against the emulator', () => {
     const summary = await runJob(watching, new RecordingSender(), { now: NOW, prune: false });
     assert.equal(summary.skippedNoDevices, 1);
     assert.deepEqual(queried.filter((p) => p.startsWith('households/')), []);
+  });
+
+  it('asks to check food whose saved date is an estimate, instead of throwing it away', async () => {
+    await db.doc('households/h1/stock/guess').set({
+      productName: 'Spinach', expiryDate: '2026-10-11', dateType: 'use_by', quantity: 1, location: 'fridge', dateEstimated: true,
+    });
+    const sender = new RecordingSender();
+    await runJob(db, sender, { now: NOW, prune: false });
+    const alice = sender.sent.find((m) => m.token.startsWith('alice'))!;
+    assert.deepEqual(alice.notification, {
+      title: '4 items need attention', body: 'Throw away: Milk. Check if still good: Spinach. Tomorrow: Yogurt, Eggs.',
+    });
   });
 
   it(`one household's stock query reads at most ${MAX_STOCK} batches, soonest first`, async () => {

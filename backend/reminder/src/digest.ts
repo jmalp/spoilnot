@@ -5,7 +5,7 @@ export type ExpiredMode = 'once' | 'daily' | 'never';
 
 export interface NotificationPrefs {
   enabled: boolean;
-  /** Minutes after local midnight; the UI offers whole hours. Default 540 (9 AM). */
+  /** Minutes after local midnight; the UI offers whole hours. Default 960 (4 PM). */
   digestMinutes: number;
   /** Subset of [3, 2, 1, 0]. */
   stages: number[];
@@ -31,6 +31,8 @@ export interface Batch {
   expiryDate: string;
   dateType: 'use_by' | 'best_before';
   quantity: number;
+  /** The date is the app's estimate (DESIGN 5.2), so nothing says the food has gone bad. */
+  estimated: boolean;
 }
 
 /** 'expired' or the number of days left (0 to 3). */
@@ -40,6 +42,7 @@ export interface DigestItem {
   stage: Stage;
   name: string;
   dateType: Batch['dateType'];
+  estimated: boolean;
   /** Days until expiry; negative when expired. */
   days: number;
 }
@@ -47,7 +50,7 @@ export interface DigestItem {
 /** No digest after 22:00 local time; the next day's run catches up (DESIGN 10.3). */
 export const LATEST_MINUTES = 22 * 60;
 
-export const DEFAULT_PREFS: NotificationPrefs = { enabled: true, digestMinutes: 540, stages: [3, 2, 1, 0], expiredMode: 'once', cooking: true };
+export const DEFAULT_PREFS: NotificationPrefs = { enabled: true, digestMinutes: 960, stages: [3, 2, 1, 0], expiredMode: 'once', cooking: true };
 
 /** Prefs as stored, with defaults for anything missing (new fields are optional on read, DESIGN 8.1). */
 export function readPrefs(raw: unknown): NotificationPrefs {
@@ -147,12 +150,12 @@ export function selectItems(user: UserDoc, localDate: string, batches: Batch[]):
   for (const { batch: b, days: d } of needsAttention(localDate, batches)) {
     if (d >= 0) {
       if (user.prefs.stages.includes(d)) {
-        items.push({ stage: d as Stage, name: b.productName, dateType: b.dateType, days: d });
+        items.push({ stage: d as Stage, name: b.productName, dateType: b.dateType, estimated: b.estimated, days: d });
       }
     } else if (user.prefs.expiredMode !== 'never') {
       // Once: only items that expired after the last digest that reported expired items.
       if (user.prefs.expiredMode === 'daily' || b.expiryDate > (user.lastExpiredThrough ?? '')) {
-        items.push({ stage: 'expired', name: b.productName, dateType: b.dateType, days: d });
+        items.push({ stage: 'expired', name: b.productName, dateType: b.dateType, estimated: b.estimated, days: d });
       }
     }
   }
@@ -193,10 +196,10 @@ function names(items: DigestItem[]): string {
   return unique.length > MAX_NAMES ? `${shown} +${unique.length - MAX_NAMES} more` : shown;
 }
 
-/** Most urgent first, in the body's order: throw away, past best before, today, tomorrow, in 2 to 3 days. */
+/** Most urgent first, in the body's order: throw away, check, past best before, today, tomorrow, in 2 to 3 days. */
 function urgency(item: DigestItem): number {
-  if (item.stage === 'expired') return item.dateType === 'use_by' ? 0 : 1;
-  return 2 + item.stage;
+  if (item.stage === 'expired') return item.dateType === 'best_before' ? 2 : item.estimated ? 1 : 0;
+  return 3 + item.stage;
 }
 
 function single(item: DigestItem): string {
@@ -204,7 +207,8 @@ function single(item: DigestItem): string {
   const name = shorten(item.name);
   switch (item.stage) {
     case 'expired':
-      return bb ? `${name} is past its best before date` : `${name} has expired. Throw it away`;
+      if (bb) return `${name} is past its best before date`;
+      return item.estimated ? `${name} may have expired. Check it` : `${name} has expired. Throw it away`;
     case 0:
       return bb ? `${name} is best before today` : `${name} expires today`;
     case 1:
@@ -217,17 +221,19 @@ function single(item: DigestItem): string {
 /**
  * The notification text (DESIGN 10.3). One product: "Milk expires tomorrow", from its most urgent batch. Several:
  * "N items need attention", N being the number of distinct names.
- * The body lists, in order, Throw away, Past best before, Today, Tomorrow and In 2 to 3 days, up to three names
- * each then "+K more". Best-before items say "past best before" instead of "throw away".
+ * The body lists, in order, Throw away, Check if still good, Past best before, Today, Tomorrow and In 2 to 3 days, up
+ * to three names each then "+K more". An estimated date that passed asks to check the food, and best-before items say
+ * "past best before", instead of "throw away".
  */
 export function buildDigest(items: DigestItem[]): { title: string; body: string } | null {
   const distinct = new Map<string, DigestItem>();
-  for (const i of items) distinct.set(`${i.stage}|${i.name}|${i.dateType}`, i);
+  for (const i of items) distinct.set(`${i.stage}|${i.name}|${i.dateType}|${i.estimated}`, i);
   const all = [...distinct.values()];
   if (all.length === 0) return null;
 
   const groups: Array<[string, DigestItem[]]> = [
-    ['Throw away', all.filter((i) => i.stage === 'expired' && i.dateType === 'use_by')],
+    ['Throw away', all.filter((i) => i.stage === 'expired' && i.dateType === 'use_by' && !i.estimated)],
+    ['Check if still good', all.filter((i) => i.stage === 'expired' && i.dateType === 'use_by' && i.estimated)],
     ['Past best before', all.filter((i) => i.stage === 'expired' && i.dateType === 'best_before')],
     ['Today', all.filter((i) => i.stage === 0)],
     ['Tomorrow', all.filter((i) => i.stage === 1)],
@@ -257,11 +263,17 @@ export interface Meal {
 
 const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
 
-/** The meals [user] cooks on their local date, not yet cooked, breakfast first (after v1, DESIGN 5.9). */
-export function cookingFor(user: UserDoc, localDate: string, meals: Meal[]): Meal[] {
+/** From this local minute a meal has passed and is no longer named. Dinner never does: no digest goes out after 22:00. */
+const PASSED_FROM: Record<Slot, number> = { breakfast: 11 * 60, lunch: 15 * 60, dinner: Infinity };
+
+/**
+ * The meals [user] still cooks today, at their local time: not yet cooked and not passed, breakfast first (after v1,
+ * DESIGN 5.4, 5.9).
+ */
+export function cookingFor(user: UserDoc, local: LocalTime, meals: Meal[]): Meal[] {
   if (!user.prefs.cooking) return [];
   return meals
-    .filter((m) => m.date === localDate && !m.cooked && m.cooks.includes(user.uid))
+    .filter((m) => m.date === local.date && local.minutesOfDay < PASSED_FROM[m.slot] && !m.cooked && m.cooks.includes(user.uid))
     .sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || a.position - b.position);
 }
 

@@ -1,5 +1,6 @@
 package com.parcha.spoilnot.feature.notifications.domain
 
+import com.parcha.spoilnot.feature.auth.domain.ProfileDefaults
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,6 +11,13 @@ class NotificationPrefsTest {
         assertEquals(5..21, NotificationPrefs.HOURS.first..NotificationPrefs.HOURS.last)
         // backend/reminder/src/digest.ts LATEST_MINUTES.
         assertEquals(22, NotificationPrefs.LATEST_HOUR)
+    }
+
+    /** The same default as digest.test.ts (reminder job) and notifications.test.ts (web). */
+    @Test
+    fun default_isFourInTheAfternoon_alsoForANewProfile() {
+        assertEquals(16 * 60, NotificationPrefs().digestMinutes)
+        assertEquals(16 * 60, ProfileDefaults.DIGEST_MINUTES)
     }
 
     @Test

@@ -228,6 +228,7 @@ function toBatch(data: FirebaseFirestore.DocumentData): Batch | null {
     expiryDate: data.expiryDate,
     dateType: data.dateType === 'best_before' ? 'best_before' : 'use_by',
     quantity: typeof data.quantity === 'number' ? data.quantity : 0,
+    estimated: data.dateEstimated === true,
   };
 }
 
@@ -528,7 +529,7 @@ async function digestFor(
   const doneToday = (date: string) => ({ nextDigestAt: scheduleValue(nextDigestAt({ ...user, lastDigestDate: date }, now)) });
   // 4. Each user's digest from their own stages and local date.
   const items = selectItems(user, local.date, batches);
-  const cooking = cookingFor(user, local.date, meals);
+  const cooking = cookingFor(user, local, meals);
   const suggestion = suggestUseItUp(items, recipes);
   const userRef = profile.ref;
   const digest = buildDigestWithMeals(items, cooking, suggestion);

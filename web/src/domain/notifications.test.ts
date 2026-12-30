@@ -29,7 +29,8 @@ describe('NotificationRules', () => {
   it("reads the stored prefs with the app's defaults", () => {
     expect(NotificationRules.read(undefined)).toEqual({
       enabled: true,
-      digestMinutes: 540,
+      // 4 PM, in time to decide about dinner; the same default as the app and the reminder job.
+      digestMinutes: 16 * 60,
       stages: [3, 2, 1, 0],
       expiredMode: 'once',
       cooking: true,
@@ -158,7 +159,7 @@ describe('YoureSet', () => {
       batch('e', 'eggs', { inDays: 1, quantity: 0 }),
     ];
     expect(YoureSet.of(prefs, batches, TODAY)).toEqual({
-      hour: 9,
+      hour: 16,
       tomorrow: ['Chicken', 'Spinach', 'Yogurt'],
       more: 0,
     });
@@ -175,11 +176,15 @@ describe('YoureSet', () => {
 
   it('more than three products are counted', () => {
     const batches = [1, 2, 3, 4, 5].map((i) => batch(`b${i}`, `p${i}`, { inDays: 1, name: `Item ${i}` }));
-    expect(YoureSet.of(prefs, batches, TODAY)).toEqual({ hour: 9, tomorrow: ['Item 1', 'Item 2', 'Item 3'], more: 2 });
+    expect(YoureSet.of(prefs, batches, TODAY)).toEqual({ hour: 16, tomorrow: ['Item 1', 'Item 2', 'Item 3'], more: 2 });
   });
 
   it('nothing due tomorrow', () => {
-    expect(YoureSet.of(prefs, [batch('r', 'rice', { inDays: 30 })], TODAY)).toEqual({ hour: 9, tomorrow: [], more: 0 });
+    expect(YoureSet.of(prefs, [batch('r', 'rice', { inDays: 30 })], TODAY)).toEqual({
+      hour: 16,
+      tomorrow: [],
+      more: 0,
+    });
   });
 });
 

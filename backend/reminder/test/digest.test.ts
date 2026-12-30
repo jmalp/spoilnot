@@ -7,14 +7,18 @@ const user = (over: Partial<UserDoc> = {}, prefs: Partial<UserDoc['prefs']> = {}
   householdId: 'h1',
   timezone: 'America/New_York',
   locale: 'en',
-  prefs: { ...DEFAULT_PREFS, ...prefs },
+  // This member chose 9 AM; the default is tested on its own.
+  prefs: { ...DEFAULT_PREFS, digestMinutes: 9 * 60, ...prefs },
   lastDigestDate: null,
   lastExpiredThrough: null,
   ...over,
 });
 
 const batch = (productName: string, expiryDate: string, dateType: Batch['dateType'] = 'use_by', quantity = 1): Batch =>
-  ({ productName, expiryDate, dateType, quantity });
+  ({ productName, expiryDate, dateType, quantity, estimated: false });
+
+/** Food whose date the app estimated (DESIGN 5.2). */
+const guess = (productName: string, expiryDate: string): Batch => ({ ...batch(productName, expiryDate), estimated: true });
 
 describe('who is due', () => {
   // 2026-10-12 is EDT (UTC-4): 13:00 UTC is 9:00 local.
@@ -51,6 +55,8 @@ describe('who is due', () => {
   });
 
   it('reads prefs with defaults', () => {
+    // The same default as NotificationPrefsTest (Android) and notifications.test.ts (web).
+    assert.equal(readPrefs(undefined).digestMinutes, 16 * 60);
     assert.deepEqual(readPrefs(undefined), DEFAULT_PREFS);
     assert.deepEqual(readPrefs({ stages: [3, 9, 0], expiredMode: 'bogus' }), { ...DEFAULT_PREFS, stages: [3, 0] });
   });
@@ -197,6 +203,26 @@ describe('digest text', () => {
     assert.equal(both?.body, 'Throw away: Milk. Past best before: Bread.');
   });
 
+  it('an estimated date that passed asks to check the food, never to throw it away', () => {
+    assert.deepEqual(buildDigest(selectItems(user(), today, [guess('Spinach', '2026-10-11')])),
+      { title: 'Spinach may have expired. Check it', body: 'Check if still good: Spinach.' });
+    assert.deepEqual(
+      buildDigest(selectItems(user(), today, [
+        batch('Bread', '2026-10-11', 'best_before'), guess('Spinach', '2026-10-11'), batch('Milk', '2026-10-11'), batch('Eggs', '2026-10-13'),
+      ])),
+      { title: '4 items need attention', body: 'Throw away: Milk. Check if still good: Spinach. Past best before: Bread. Tomorrow: Eggs.' },
+    );
+    // Before the date the text is the usual one.
+    assert.equal(buildDigest(selectItems(user(), today, [guess('Spinach', '2026-10-13')]))?.title, 'Spinach expires tomorrow');
+  });
+
+  it('a typed and an estimated date of one product are both named, in any order', () => {
+    const stock = [batch('Milk', '2026-10-11'), guess('Milk', '2026-10-10')];
+    const expected = { title: 'Milk has expired. Throw it away', body: 'Throw away: Milk. Check if still good: Milk.' };
+    assert.deepEqual(buildDigest(selectItems(user(), today, stock)), expected);
+    assert.deepEqual(buildDigest(selectItems(user(), today, [...stock].reverse())), expected);
+  });
+
   it('several items: a count, then lines in order with up to three names', () => {
     const digest = buildDigest(selectItems(user(), today, [
       batch('Milk', '2026-10-10'),
@@ -294,8 +320,20 @@ describe('meals in the digest (after v1, DESIGN 5.9)', () => {
       meal('Salad', 'lunch', { cooks: ['u2'] }),
       meal('Curry', 'dinner', { date: '2026-10-13' }),
     ];
-    assert.deepEqual(cookingFor(user(), today, meals).map((m) => m.title), ['Pancakes', 'Tacos']);
-    assert.deepEqual(cookingFor(user({}, { cooking: false }), today, meals), []);
+    const morning = { date: today, minutesOfDay: 9 * 60 };
+    assert.deepEqual(cookingFor(user(), morning, meals).map((m) => m.title), ['Pancakes', 'Tacos']);
+    assert.deepEqual(cookingFor(user({}, { cooking: false }), morning, meals), []);
+  });
+
+  it('leaves out breakfast from 11 AM and lunch from 3 PM, local time; dinner always stays', () => {
+    const day: Meal[] = (['breakfast', 'lunch', 'dinner'] as const).map((slot) => (
+      { date: today, slot, position: 0, title: slot, cooks: ['u1'], cooked: false }));
+    const at = (minutesOfDay: number) => cookingFor(user(), { date: today, minutesOfDay }, day).map((m) => m.slot);
+    assert.deepEqual(at(10 * 60 + 59), ['breakfast', 'lunch', 'dinner']);
+    assert.deepEqual(at(11 * 60), ['lunch', 'dinner']);
+    assert.deepEqual(at(14 * 60 + 59), ['lunch', 'dinner']);
+    assert.deepEqual(at(15 * 60), ['dinner']);
+    assert.deepEqual(at(21 * 60 + 59), ['dinner']);
   });
 
   it('adds a line after the food, or makes its own digest', () => {

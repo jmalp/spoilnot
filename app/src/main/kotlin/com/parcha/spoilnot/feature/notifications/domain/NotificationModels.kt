@@ -26,7 +26,7 @@ data class NotificationPrefs(
     val hour: Int get() = digestMinutes / 60
 
     companion object {
-        const val DEFAULT_MINUTES = 9 * 60
+        const val DEFAULT_MINUTES = 16 * 60
         val ALL_STAGES = setOf(3, 2, 1, 0)
 
         /**

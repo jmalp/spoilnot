@@ -122,6 +122,7 @@ its Home Screen, and three accounts are ready.
     without Cooked; copying again says they are already here. ⋮ > Clear this week
     empties the week at once; Undo brings them back. As a cook of tonight's meal with nothing expiring, run the reminder job:
     the notification says "You're cooking … for dinner" and opens Plan. With items expiring the meal is the last line.
+    A reminder at 4 PM names dinner, but not a breakfast or lunch left uncooked.
     Settings > Notifications > Meals I'm cooking off: no meal line the next day.
 28. Web app W1 (iPhone, Safari, with `npm run dev` on the Mac and the emulators): Create account, create a household;
     on a second iPhone (or a private tab) create an account and join with the code; the owner sees the badge on the
@@ -362,10 +363,10 @@ its Home Screen, and three accounts are ready.
 57. Reminders people can count on (Android, after v1, 2026-11-13, DESIGN 1, 5.4, 5.6, 10.2): on a phone that never
     ran the app (or after clearing its storage), sign in as a **member** of a household that has dated food, and
     finish or skip the tour. Without opening Pantry, Home asks "Get a heads-up before food expires" and names the time
-    ("…one notification a day, at 9:00 AM, …"). Tap Not now: Needs attention ends with "Reminders are off on this phone · Turn on", and Settings
+    ("…one notification a day, at 4:00 PM, …"; an account from before 2026-12-30 names its own hour). Tap Not now: Needs attention ends with "Reminders are off on this phone · Turn on", and Settings
     says Notifications "Off on this phone". Tap Turn on and Allow: within seconds a "You're set" notification says
-    "Spoil Not reminds you once a day, at 9:00 AM…" and names tomorrow's items (or "Nothing is due
-    tomorrow"); the Home line goes away and Settings says "Daily at 9:00 AM". Tapping it opens Pantry on Needs attention.
+    "Spoil Not reminds you once a day, at 4:00 PM…" and names tomorrow's items (or "Nothing is due
+    tomorrow"); the Home line goes away and Settings says "Daily at 4:00 PM". Tapping it opens Pantry on Needs attention.
     Turn notifications off for Spoil Not in the system settings and come back: the line is back; Turn on now opens the
     system settings, and turning them on there and coming back shows "You're set". Turn the daily reminder off in
     Settings > Notifications: Home has no line and Settings says Off. On a new household as **owner**: no question
@@ -391,7 +392,7 @@ its Home Screen, and three accounts are ready.
     install), sign in as a **member** of a household that has dated food. Without opening Pantry, Home asks "Get a
     heads-up before food expires", naming the time. Tap Not now: Needs attention ends with "Reminders are off on this
     phone · Turn on", and Settings says Notifications "Off on this phone". Tap Turn on and Allow: a "You're set"
-    notification says "Spoil Not reminds you once a day, at 9:00 AM…" and names tomorrow's items (or
+    notification says "Spoil Not reminds you once a day, at 4:00 PM…" and names tomorrow's items (or
     "Nothing is due tomorrow"); tapping it opens Pantry on Needs attention. Turn notifications off for Spoil Not in the iPhone's
     Settings and come back: the line is back, and Turn on opens Settings > Notifications, which says where to turn
     them on. In Safari (not the Home Screen app) nothing asks, and Settings says Off on this phone. On Groceries,
@@ -627,10 +628,11 @@ its Home Screen, and three accounts are ready.
     comes back cooked. Turn Airplane Mode off: within a minute the other phone shows it cooked, and it stays there.
     Online, remove it again and Undo: still cooked on both phones. Repeat on the iPhone, then delete the test dinner.
 83. Reminder times (both apps, after v1, 2026-11-22 and 2026-11-24, DESIGN 10.2, 10.4): Settings says Notifications
-    "Daily at 9:00 AM" (the hour in the phone's format). In Settings > Notifications the time's helper says "It arrives
+    "Daily at 4:00 PM" (the hour in the phone's format). In Settings > Notifications the time's helper says "It arrives
     within a few minutes of this time." Pick the next whole hour and keep some food expiring within 3 days: the digest
     arrives within a few minutes after that hour on both phones. Pick 9:00 PM: the row says "Daily at 9:00 PM". Then
-    set the time back.
+    set the time back. **Estimated dates (after v1, 2026-12-30, DESIGN 5.4):** the day after a date marked "~" passes, the
+    digest says "Spinach may have expired. Check it", or lists it after "Check if still good:", never "Throw away".
 84. Font licences (both apps, after v1, 2026-11-24, DESIGN 5.6): Settings > About lists Fredoka and Manrope among the
     open source licences. On Android each opens the SIL Open Font License 1.1, starting with the font's copyright
     line ("Copyright 2016 The Fredoka Project Authors …", "Copyright 2019 The Manrope Project Authors …"); the
